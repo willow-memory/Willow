@@ -840,6 +840,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "play-odds": ("play_odds.py", ["2d6"]),
     "play-quiz": ("play_quiz.py", ["--box", "{box}", "ask", *NOW]),
     "play-tarot": ("play_tarot.py", ["--box", "{box}", "draw", *NOW]),
+    "play-ten-thousand": ("play_ten_thousand.py", ["--box", "{box}", "new"]),
     "play-yacht": ("play_yacht.py", ["--box", "{box}", "new"]),
     "policy-watch": ("policy_watch.py", ["--url", "http://127.0.0.1:9/terms", "--to", "{tmp}/w"]),
     # the steps it would run, read and listed: nothing of the repo's touched

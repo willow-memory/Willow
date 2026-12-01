@@ -1734,6 +1734,10 @@ willow/
 │   │   │   ├── play_tarot.py a seeded tarot draw on the record, replayable by anyone with it
 │   │   │   ├── test_play_tarot.py
 │   │   │   └── README.md     its card
+│   │   ├── play-ten-thousand/
+│   │   │   ├── play_ten_thousand.py 10,000 on the record, the five-dice game of pushing your luck: every throw dice's own, set aside what scores, throw again or keep, and lose the turn on a throw with nothing in it
+│   │   │   ├── test_play_ten_thousand.py
+│   │   │   └── README.md     its card
 │   │   ├── play-yacht/
 │   │   │   ├── cases.json
 │   │   │   ├── LICENSE-exercism
@@ -1744,6 +1748,11 @@ willow/
 │   │   │   ├── story_ideas.py story ideas between sessions, dealt from a game box's own words
 │   │   │   ├── test_story_ideas.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from table/
+
+```
 │   │   ├── table/
 │   │   │   ├── table.py      one way to sit at any table on the record
 │   │   │   ├── test_table.py

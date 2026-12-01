@@ -44,6 +44,13 @@ class Table:
     def game_n(self):
         return [r for r in self.rows() if r["kind"] == yt.OPEN][-1]["n"]
 
+    def game(self):
+        """The game on the table, as a turn about to throw its first."""
+        rows = self.rows()
+        g = yt.replay(rows, yt.games(rows)[-1])
+        g.dice, g.throws = None, 0
+        return g
+
     def dice(self):
         return [r for r in self.rows() if r["kind"] == yt.THROW][-1]["dice"]
 
@@ -521,6 +528,36 @@ def test_check_finds_a_game_opened_for_seats_it_cant_have(t):
 
 def test_check_on_a_record_with_no_games_holds(t):
     assert t.run("check").stdout == "0 games of yacht on the record; every one holds.\n"
+
+
+def test_a_row_of_another_games_kind_is_none_of_this_games(t):
+    t.run("new")
+    kernel.append(
+        t.box,
+        NOW[1],
+        "liars-dice-bid",
+        who="liars-dice",
+        game=t.game_n(),
+        seat="east",
+        quantity=1,
+        face=2,
+    )
+    assert t.run("check").returncode == 0 and t.run("show").returncode == 0
+
+
+@pytest.mark.parametrize("body,said", [("import sys\nprint('no dice today', file=sys.stderr)\nraise SystemExit(2)\n", "no dice today"), ("print('threw nothing')\n", "threw nothing")])  # fmt: skip
+def test_a_throw_dice_refuses_or_doesnt_write_is_not_played(
+    t, tmp_path, monkeypatch, body, said
+):
+    t.run("new", "1")
+    g = t.game()
+    fake = tmp_path / "dice.py"
+    fake.write_text(body)
+    monkeypatch.setattr(yt, "DICE", fake)
+    before = len(t.rows())
+    with pytest.raises(RuntimeError, match=f"dice refused the throw: {said}"):
+        yt.throw_dice(t.box, t.game_n(), g, [], NOW[1])
+    assert len(t.rows()) == before
 
 
 # ── the command line ─────────────────────────────────────────────────────────

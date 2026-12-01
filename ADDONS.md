@@ -2099,6 +2099,9 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="play-tarot"></a>[**play-tarot**](adapters/stdlib/play-tarot/) \
   A seeded tarot draw on the record, replayable by anyone with the seed. \
   *new* `no-install` `offline` `seeded` `draw` · near: play-hearts, play-crazy-eights, play-checkers
+- <a id="play-ten-thousand"></a>[**play-ten-thousand**](adapters/stdlib/play-ten-thousand/) \
+  10,000 on the record, five dice and your luck: set aside what scores, throw again or keep, and lose the turn on a throw of nothing. \
+  Uses play-dice. *new* `no-install` `offline` `throw` `dice` · near: play-yacht, play-backgammon, play-liars-dice
 - <a id="play-yacht"></a>[**play-yacht**](adapters/stdlib/play-yacht/) \
   Yacht on the record, the old five-dice game: three throws a turn, each dice's own, and a card of twelve boxes scored as the dice give. \
   Uses play-dice. From: code of [exercism/problem-specifications](https://github.com/exercism/problem-specifications), MIT. *new* `no-install` `offline`
