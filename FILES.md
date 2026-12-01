@@ -1747,21 +1747,10 @@ willow/
 │   │   │   ├── play_ten_thousand.py 10,000 on the record, the five-dice game of pushing your luck: every throw dice's own, set aside what scores, throw again or keep, and lose the turn on a throw with nothing in it
 │   │   │   ├── test_play_ten_thousand.py
 │   │   │   └── README.md     its card
-│   │   ├── play-yacht/
-│   │   │   ├── cases.json
-│   │   │   ├── LICENSE-exercism
-│   │   │   ├── play_yacht.py Yacht on the record, the old five-dice game: three throws a turn, each dice's own, and a card of twelve boxes scored as the dice give
-│   │   │   ├── test_play_yacht.py
-│   │   │   └── README.md     its card
 │   │   ├── story-ideas/
 │   │   │   ├── story_ideas.py story ideas between sessions, dealt from a game box's own words
 │   │   │   ├── test_story_ideas.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/stdlib/, from table/
-
-```
 │   │   ├── table/
 │   │   │   ├── table.py      one way to sit at any table on the record
 │   │   │   ├── test_table.py

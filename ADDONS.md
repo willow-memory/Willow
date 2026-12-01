@@ -19,7 +19,7 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **398 of 626 built** · 563 need no install · 63 need one
+`█████████████░░░░░░░` **398 of 625 built** · 562 need no install · 63 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@ tag its author chose, if any. *near* names the three add-ons closest to it.
 | Privacy and safety | 15 | 5 | 18 | 2 |
 | Assistants | 52 | 24 | 68 | 8 |
 | Ways to use it | 32 | 20 | 44 | 8 |
-| Play | 28 | 32 | 54 | 6 |
+| Play | 28 | 31 | 53 | 6 |
 | For maintainers | 26 | 24 | 45 | 5 |
 <!-- /willow:pools -->
 
@@ -2104,11 +2104,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `seeded` `draw` · near: play-hearts, play-crazy-eights, play-checkers
 - <a id="play-ten-thousand"></a>[**play-ten-thousand**](adapters/stdlib/play-ten-thousand/) \
   10,000 on the record, five dice and your luck: set aside what scores, throw again or keep, and lose the turn on a throw of nothing. \
-  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-yacht, play-backgammon, play-liars-dice
-- <a id="play-yacht"></a>[**play-yacht**](adapters/stdlib/play-yacht/) \
-  Yacht on the record, the old five-dice game: three throws a turn, each dice's own, and a card of twelve boxes scored as the dice give. \
-  Uses play-dice. From: code of [exercism/problem-specifications](https://github.com/exercism/problem-specifications), MIT. *new* `no-install` `offline`
-  `dice` `throw` · near: play-liars-dice, play-backgammon, play-dominoes
+  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-backgammon, play-liars-dice, play-dominoes
 - <a id="story-ideas"></a>[**story-ideas**](adapters/stdlib/story-ideas/) \
   Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open. \
   Uses game-master, oracle-text, random-passage. *box* `no-install` `offline` `game` `seeded` · near: game-master, game-canon, random-passage
