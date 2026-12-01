@@ -1,7 +1,8 @@
 """play_ten_thousand.py: 10,000 played on the record, five dice, every throw dice's own row. Python 3.9+.
 
-    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR new [SEATS]
+    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR new [SEATS] [--said]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR show
+    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR roll --said FACES
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR keep FACE [FACE ...]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR bank [FACE ...]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR check
@@ -23,6 +24,12 @@ are 500. Past the three only 1s and 5s score, so four 6s are 600 and four
 turn, and can't keep less until then. The first seat to 10,000 wins, and
 the game stops there.
 
+A table that throws its own dice opens with `new --said`. Then nothing is
+thrown for it: each throw is made at the table and said, `roll --said
+1,5,2`, as many dice as the seat has left, and kept as said by the dice
+add-on (a roll with no seed, marked so). Its honesty is the table watching.
+A game is one or the other from its first row to its last.
+
 Each throw, each setting aside and each turn kept is a row through the
 kernel's own `append`. `check` plays every game on the record again from
 its first row: every throw dice's own, thrown straight before its row, as
@@ -35,6 +42,7 @@ Exit codes, the kernel's: 0 done, or every game holds; 2 refused.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -54,6 +62,7 @@ SEATS = ("north", "east", "south", "west")
 FIVE, TARGET, ON_BOARD = 5, 10_000, 500
 STRAIGHTS = ([1, 2, 3, 4, 5], [2, 3, 4, 5, 6])
 SINGLE = {1: 100, 5: 50}
+HOW = {False: "thrown on the record", True: "said at the table"}
 
 
 # ── the rules ────────────────────────────────────────────────────────────────
@@ -96,10 +105,12 @@ class Game:
     """A game of 10,000 as its rows say it went; ValueError at the first row
     the rules don't allow."""
 
-    def __init__(self, seats: int = 2):
+    def __init__(self, seats: int = 2, table: bool = False):
         if not (type(seats) is int and 1 <= seats <= len(SEATS)):
             raise ValueError(f"a game seats 1 to {len(SEATS)}")
-        self.seats = seats
+        if type(table) is not bool:
+            raise ValueError("a game's dice are the record's or the table's own")
+        self.seats, self.table = seats, table
         self.scores, self.on_board = [0] * seats, [False] * seats
         self.turn, self.pot, self.hand, self.dice = 0, 0, FIVE, None
         self.last, self.over = None, False
@@ -211,13 +222,17 @@ def thrown(rows: list[dict], r: dict, g: Game) -> list[int]:
     n = r.get("roll")
     if n != r["n"] - 1 or rows[n].get("kind") != "roll" or rows[n].get("dice") != spec:
         raise ValueError(f"its dice aren't a {spec} throw straight before it")
+    if (rows[n].get("generator") == play_dice.SAID) != g.table:
+        raise ValueError(
+            f"its dice were {HOW[not g.table]}, and this game's are {HOW[g.table]}"
+        )
     return faces_of(rows[n])
 
 
 def replay(rows: list[dict], game: dict) -> Game:
     """The game its rows make, or ValueError naming the first row that isn't."""
     try:
-        g = Game(game["open"].get("seats"))
+        g = Game(game["open"].get("seats"), game["open"].get("table", False))
     except ValueError as e:
         raise ValueError(f"row {game['open']['n']}: {e}") from None
     for r in game["rows"]:
@@ -247,7 +262,7 @@ def replay(rows: list[dict], game: dict) -> Game:
 
 
 def check(rows: list[dict]) -> tuple[int, str | None]:
-    _, why = play_dice.check(rows)
+    _, why = play_dice.check(rows, said=True)
     if why:
         return 0, why
     held, opened = 0, set()
@@ -271,13 +286,31 @@ def fail(why: str) -> int:
     return kernel.REFUSED
 
 
-def throw_dice(box: Path, game_n: int, g: Game, ts: str) -> list[str]:
+def throw_dice(
+    box: Path, game_n: int, g: Game, ts: str, said: list[int] | None = None
+) -> list[str]:
     """Throw for the seat whose turn it is, dice's own row then the throw's
-    row, and again for the next seat while a throw has nothing in it. What
-    happened, a line a throw."""
-    said = []
+    row. On the record, again for the next seat while a throw has nothing in
+    it; at a table that throws its own, the one throw said. What happened, a
+    line a throw that scored nothing. The rules are asked first: a throw the
+    game refuses is never thrown."""
+    spec = g.wanted()
+    if (said is not None) != g.table:
+        raise ValueError(
+            f"this table throws its own dice: say them, roll --said FACES, {g.hand} of them"
+            if g.table
+            else "this game's dice are thrown on the record, not said"
+        )
+    if said is not None and len(said) != g.hand:
+        raise ValueError(f"the throw is {spec}: say {g.hand} faces")
+    lines = []
     while True:
-        got = subprocess.run([sys.executable, str(DICE), "--box", str(box), "roll", g.wanted(), "--now", ts],
+        how = (
+            ["said", g.wanted(), ",".join(map(str, said))]
+            if g.table
+            else ["roll", g.wanted()]
+        )
+        got = subprocess.run([sys.executable, str(DICE), "--box", str(box), *how, "--now", ts],
                              capture_output=True, text=True, check=False)  # fmt: skip
         rows, _ = kernel.read(box / "record.jsonl")
         if got.returncode != 0 or rows[-1].get("kind") != "roll":
@@ -288,9 +321,10 @@ def throw_dice(box: Path, game_n: int, g: Game, ts: str) -> list[str]:
         row = kernel.append(
             box, ts, THROW, who=WHO, game=game_n, roll=rows[-1]["n"], **t
         )
-        if not t["bust"]:
-            return said
-        said.append(f"{t['seat']} throws {' '.join(map(str, t['dice']))}: nothing scores, {t['lost']} lost   (row {row['n']})")  # fmt: skip
+        if t["bust"]:
+            lines.append(f"{t['seat']} throws {' '.join(map(str, t['dice']))}: nothing scores, {t['lost']} lost   (row {row['n']})")  # fmt: skip
+        if g.table or not t["bust"]:
+            return lines
 
 
 def current(box: Path):
@@ -308,6 +342,8 @@ def standing(g: Game) -> str:
         if g.on_board[g.turn]
         else f", not on the board ({ON_BOARD} in one turn gets on)"
     )
+    if g.dice is None:
+        return f"{seat} to throw {g.hand}: roll --said {','.join('F' * g.hand)}   ({g.pot} this turn{on})"
     return (
         f"{seat}: {' '.join(map(str, g.dice))}   ({g.pot} this turn{on}; keep or bank)"
     )
@@ -321,12 +357,12 @@ def picture(g: Game) -> str:
     return "\n".join(out) + "\n\n" + standing(g)
 
 
-def cmd_new(box: Path, seats: str, ts: str) -> int:
+def cmd_new(box: Path, seats: str, table: bool, ts: str) -> int:
     _, gm, g = current(box)
     if gm is not None and not g.over:
         return fail(f"the game opened at row {gm['open']['n']} isn't over")
     try:
-        g = Game(int(seats) if seats.isdigit() else None)
+        g = Game(int(seats) if seats.isdigit() else None, table)
     except ValueError as e:
         return fail(f"{seats} seats: {e}")
     op = kernel.append(
@@ -335,23 +371,41 @@ def cmd_new(box: Path, seats: str, ts: str) -> int:
         OPEN,
         who=WHO,
         seats=g.seats,
+        table=g.table,
         dice=FIVE,
         target=TARGET,
         on_board=ON_BOARD,
     )
-    try:
-        said = throw_dice(box, op["n"], g, ts)
-    except RuntimeError as e:
-        return fail(str(e))
+    lines = []
+    if not g.table:
+        try:
+            lines = throw_dice(box, op["n"], g, ts)
+        except RuntimeError as e:
+            return fail(str(e))
+    own = ", the table's own dice" if g.table else ""
     print(
         "\n".join(
             [
-                f"new game at row {op['n']}, {g.seats} seat{'s' if g.seats != 1 else ''}",
-                *said,
+                f"new game at row {op['n']}, {g.seats} seat{'s' if g.seats != 1 else ''}{own}",
+                *lines,
                 standing(g),
             ]
         )
     )
+    return kernel.ALIVE
+
+
+def cmd_roll(box: Path, said: str, ts: str) -> int:
+    _, gm, g = current(box)
+    if gm is None:
+        return fail("no game is open: start one with new")
+    try:
+        lines = throw_dice(
+            box, gm["open"]["n"], g, ts, [int(f) for f in said.split(",")]
+        )
+    except (ValueError, RuntimeError) as e:
+        return fail(str(e))
+    print("\n".join([*lines, standing(g)]))
     return kernel.ALIVE
 
 
@@ -376,7 +430,7 @@ def cmd_aside(box: Path, verb: str, faces: list[str], ts: str) -> int:
         )
         print(f"{said['seat']} sets aside {shown} for {said['points']} and keeps {said['pot']}: {said['score']} in all   (row {row['n']})")  # fmt: skip
     more = []
-    if not g.over:
+    if not g.over and not g.table:
         try:
             more = throw_dice(box, game_n, g, ts)
         except RuntimeError as e:
@@ -403,19 +457,29 @@ def cmd_check(box: Path) -> int:
     return kernel.ALIVE
 
 
+SAID_FACES = re.compile(r"[1-6](,[1-6])*")
+
+
 def main(argv: list[str]) -> int:
-    opts, args, it = {}, [], iter(argv)
-    for a in it:
+    opts, args, i = {}, [], 0
+    while i < len(argv):
+        a, nxt = argv[i], argv[i + 1] if i + 1 < len(argv) else None
         if a in ("--box", "--now"):
-            opts[a] = next(it, "")
+            opts[a], i = nxt or "", i + 1
+        elif a == "--said" and nxt is not None and SAID_FACES.fullmatch(nxt):
+            opts[a], i = nxt, i + 1
+        elif a == "--said":
+            opts[a] = ""
         else:
             args.append(a)
-    verb = args[0] if args else ""
+        i += 1
+    verb, said = args[0] if args else "", opts.get("--said")
     shape = (
-        (verb in ("show", "check") and len(args) == 1)
-        or (verb == "new" and len(args) <= 2)
-        or (verb == "keep" and 2 <= len(args) <= FIVE + 1)
-        or (verb == "bank" and len(args) <= FIVE + 1)
+        (verb in ("show", "check") and len(args) == 1 and said is None)
+        or (verb == "new" and len(args) <= 2 and said in (None, ""))
+        or (verb == "roll" and len(args) == 1 and said)
+        or (verb == "keep" and 2 <= len(args) <= FIVE + 1 and said is None)
+        or (verb == "bank" and len(args) <= FIVE + 1 and said is None)
     )
     if not opts.get("--box") or not shape:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
@@ -435,7 +499,9 @@ def main(argv: list[str]) -> int:
         return cmd_show(box)
     ts = opts.get("--now") or kernel.now()
     if verb == "new":
-        return cmd_new(box, args[1] if len(args) == 2 else "2", ts)
+        return cmd_new(box, args[1] if len(args) == 2 else "2", said == "", ts)
+    if verb == "roll":
+        return cmd_roll(box, said, ts)
     return cmd_aside(box, verb, args[1:], ts)
 
 

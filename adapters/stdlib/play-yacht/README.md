@@ -15,9 +15,9 @@ uses: play-dice
 Yacht, the old five-dice game, where every throw is one nobody picked and
 every box on the card is scored from it.
 
-    python adapters/stdlib/play-yacht/play_yacht.py --box DIR new [SEATS]
+    python adapters/stdlib/play-yacht/play_yacht.py --box DIR new [SEATS] [--said]
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR show
-    python adapters/stdlib/play-yacht/play_yacht.py --box DIR roll [FACE ...]
+    python adapters/stdlib/play-yacht/play_yacht.py --box DIR roll [FACE ...] [--said FACES]
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR score BOX
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR check
 
@@ -34,6 +34,16 @@ every box on the card is scored from it.
 - Each throw is [play-dice](../play-dice/)'s own roll row (`5d6`, then
   fewer), seeded by the record's tip, thrown straight before the row that
   names it.
+
+**The table's own dice.** A table that throws real dice opens its game with
+`new --said`. Then nothing is thrown for it. Each throw is made at the
+table and said: `roll --said 4,6,1,2,2` for the first, `roll 6 6 --said
+1,2,3` keeping two sixes and saying the three thrown again. play-dice
+keeps each as said, a roll with no seed, marked so, and the card is scored
+from it like any other. Nothing on the record chose those faces and
+nothing can throw them again: their honesty is the table watching. A game
+is one or the other from its first row to its last; said dice in a game
+thrown on the record, or the other way, don't hold.
 
 **The card.**
 
@@ -53,13 +63,14 @@ When every card is full, the most points wins; seats level at the top tie.
 throws are left.
 
 **Rows**, each through the kernel's own `append`: `yacht-open` (how many
-seats, the boxes), `yacht-throw` (the seat, the round, which throw, the
+seats, whose dice, the boxes), `yacht-throw` (the seat, the round, which throw, the
 dice kept, dice's row, the five dice now on the table) and `yacht-score`
 (the box, the dice, the score, the seat's total, how the game stands).
 
 `check` plays every game on the record again from its first row: dice's own
 check throws every roll again from its seed; every throw is dice's row
-straight before it, as many dice as weren't kept, the kept ones dice the
+straight before it, thrown on the record or said as its game says, as many
+dice as weren't kept, the kept ones dice the
 seat had; every box empty until then and scored as the dice give. The first
 that isn't is named, and while one doesn't hold, nothing else is played.
 
@@ -75,6 +86,7 @@ It is built for a family's table in
 [Die-Namic](https://github.com/rudi193-cmd/die-namic-games): no bonus for
 the number boxes and none for a second yacht, as the folk game has none.
 
-**Never:** throws without writing the row, lets a seat pick a face, scores
+**Never:** throws without writing the row, lets a seat pick a face in a game
+thrown on the record, passes dice said off as thrown, scores
 a box any way but the dice's, reads the key, or writes the record except
 through the kernel and dice.

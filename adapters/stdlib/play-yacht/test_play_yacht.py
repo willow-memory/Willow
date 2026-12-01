@@ -508,12 +508,177 @@ def test_check_finds_a_throw_that_doesnt_say_what_it_kept(t):
     refused(t, "row 5 (game 1): a throw says the dice kept, a list")
 
 
-def test_check_refuses_dice_a_person_said_instead_of_threw(t):
+def test_check_finds_said_dice_in_a_game_thrown_on_the_record(t):
+    t.run("new")
+    keep = t.dice()[:2]
+    roll = t.roll(["said", "3d6", "6,6,6"])
+    t.forge(
+        yt.THROW,
+        game=t.game_n(),
+        seat="north",
+        round=1,
+        throw=2,
+        kept=keep,
+        roll=roll["n"],
+        dice=[*keep, 6, 6, 6],
+    )
+    refused(
+        t,
+        "row 5 (game 1): its dice were said at the table, and this game's are thrown on the record",
+    )
+
+
+def test_check_finds_dice_thrown_on_the_record_in_a_game_of_the_tables_own(t):
+    t.run("new", "--said")
+    roll = t.roll(["roll", "5d6"])
+    t.forge(
+        yt.THROW,
+        game=t.game_n(),
+        seat="north",
+        round=1,
+        throw=1,
+        kept=[],
+        roll=roll["n"],
+        dice=yt.faces_of(roll),
+    )
+    refused(
+        t,
+        "row 3 (game 1): its dice were thrown on the record, and this game's are said at the table",
+    )
+
+
+def test_a_roll_said_beside_the_games_is_dices_own_business(t):
     t.run("new")
     t.roll(["said", "5d6", "6,6,6,6,6"])
-    got = t.run("check")
-    assert got.returncode == 2 and "row 4" in got.stderr and "said" in got.stderr
-    assert got.stderr.endswith("(0 games before it held)\n")
+    assert t.run("check").returncode == 0
+
+
+def test_check_finds_a_game_that_doesnt_say_whose_dice_it_plays_with(t):
+    t.forge(yt.OPEN, seats=2, table="yes", boxes=list(yt.BOXES))
+    refused(t, "row 1: a game's dice are the record's or the table's own")
+
+
+def test_a_game_opened_before_tables_had_their_own_dice_is_thrown_on_the_record(t):
+    t.forge(yt.OPEN, seats=1, boxes=list(yt.BOXES))
+    assert (
+        t.run("check").returncode == 0
+        and yt.replay(t.rows(), yt.games(t.rows())[0]).table is False
+    )
+
+
+# ── the table's own dice ─────────────────────────────────────────────────────
+def test_new_said_opens_a_game_and_throws_nothing(t):
+    got = t.run("new", "3", "--said")
+    rows = t.rows()
+    assert (
+        got.returncode == 0
+        and len(rows) == 2
+        and rows[1]["table"] is True
+        and rows[1]["seats"] == 3
+    )
+    assert (
+        got.stdout
+        == "new game at row 1, 3 seats, the table's own dice\nround 1 of 12, north to throw: roll --said F,F,F,F,F\n"
+    )
+    assert (
+        t.run("show").stdout.splitlines()[-1]
+        == "round 1 of 12, north to throw: roll --said F,F,F,F,F"
+    )
+
+
+def test_a_game_thrown_on_the_record_says_so_in_its_first_row(t):
+    t.run("new")
+    assert t.rows()[1]["table"] is False
+
+
+def test_dice_said_are_kept_as_said_and_played_like_any(t):
+    t.run("new", "--said")
+    got = t.run("roll", "--said", "6,6,1,2,3")
+    roll, throw = t.rows()[-2:]
+    assert (
+        got.returncode == 0
+        and (roll["kind"], roll["dice"], roll["generator"]) == ("roll", "5d6", "said")
+        and "seed" not in roll
+    )
+    assert (throw["dice"], throw["kept"], throw["roll"], throw["throw"]) == (
+        [6, 6, 1, 2, 3],
+        [],
+        roll["n"],
+        1,
+    )
+    assert "north: 6 6 1 2 3   (2 throws left, or score a box)" in got.stdout
+    t.run("roll", "6", "6", "--said", "6,3,3")
+    roll, throw = t.rows()[-2:]
+    assert (
+        roll["dice"] == "3d6"
+        and throw["dice"] == [6, 6, 6, 3, 3]
+        and throw["kept"] == [6, 6]
+    )
+    got = t.run("score", "full-house")
+    assert "north writes 24 in full-house" in got.stdout and len(t.rows()) == 7
+    assert (
+        got.stdout.splitlines()[-1]
+        == "round 1 of 12, east to throw: roll --said F,F,F,F,F"
+    )
+
+
+def test_a_whole_game_of_the_tables_own_dice_holds(t):
+    t.run("new", "1", "--said")
+    for box in yt.BOXES:
+        assert t.run("roll", "--said", "6,6,6,6,6").returncode == 0
+        assert t.run("score", box).returncode == 0
+    assert t.rows()[-1]["result"] == "north finished on 134"
+    assert sum(r["kind"] == "roll" and r["generator"] == "said" for r in t.rows()) == 12
+    assert t.run("check").stdout == "1 game of yacht on the record; every one holds.\n"
+
+
+def test_a_table_says_its_dice_and_says_as_many_as_it_threw(t):
+    t.run("new", "--said")
+    for argv, why in [
+        (
+            ("roll",),
+            "this table throws its own dice: say them, --said FACES, 5 of them",
+        ),
+        (("roll", "--said", "6,6,1"), "the throw is 5d6: say 5 faces"),
+        (
+            ("roll", "6", "--said", "1,2,3,4"),
+            "the first throw of a turn throws all five",
+        ),
+        (("score", "choice"), "north hasn't thrown yet"),
+    ]:
+        got = t.run(*argv)
+        assert got.returncode == 2 and why in got.stderr, argv
+    assert len(t.rows()) == 2
+    t.run("roll", "--said", "6,6,1,2,3")
+    got = t.run("roll", "6", "6")
+    assert got.returncode == 2 and "say them, --said FACES, 3 of them" in got.stderr
+    got = t.run("roll", "6", "6", "--said", "1,2")
+    assert (
+        got.returncode == 2
+        and "the throw is 3d6: say 3 faces" in got.stderr
+        and len(t.rows()) == 4
+    )
+
+
+def test_a_game_thrown_on_the_record_takes_no_said_dice(t):
+    t.run("new")
+    before = len(t.rows())
+    got = t.run("roll", "--said", "6,6,6,6,6")
+    assert (
+        got.returncode == 2
+        and "this game's dice are thrown on the record, not said" in got.stderr
+    )
+    assert len(t.rows()) == before
+
+
+@pytest.mark.parametrize("argv", [("roll", "--said"), ("roll", "--said", "7,1,1,1,1"), ("roll", "--said", "1 2 3"), ("new", "--said", "1,2"), ("show", "--said"), ("check", "--said"), ("score", "choice", "--said")])  # fmt: skip
+def test_said_is_faces_with_commas_and_only_where_dice_are_thrown(t, argv):
+    got = t.run(*argv)
+    assert (
+        got.returncode == 2
+        and got.stderr.count("play_yacht.py --box DIR") == 5
+        and len(t.rows()) == 1
+    )
 
 
 def test_check_finds_a_row_whose_game_was_never_opened(t):

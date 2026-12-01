@@ -745,13 +745,200 @@ def test_check_finds_a_throw_called_a_bust_that_isnt_or_the_other_way(t):
     assert ("nothing scores and" in t.run("check").stderr) == bust
 
 
-def test_check_refuses_dice_a_person_said_instead_of_threw(t):
+def test_check_finds_said_dice_in_a_game_thrown_on_the_record(t):
+    n, seat, hand = kept_one(t)
+    roll = t.roll(["said", f"{hand}d6", ",".join("1" * hand)])
+    t.forge(
+        tt.THROW,
+        game=t.game_n(),
+        seat=seat,
+        roll=roll["n"],
+        dice=[1] * hand,
+        bust=False,
+    )
+    refused(
+        t,
+        f"row {n + 1} (game 1): its dice were said at the table, and this game's are thrown on the record",
+    )
+
+
+def test_check_finds_dice_thrown_on_the_record_in_a_game_of_the_tables_own(t):
+    t.run("new", "--said")
+    roll = t.roll(["roll", "5d6"])
+    faces = tt.faces_of(roll)
+    t.forge(
+        tt.THROW,
+        game=t.game_n(),
+        seat="north",
+        roll=roll["n"],
+        dice=faces,
+        bust=not tt.best(faces),
+    )
+    refused(
+        t,
+        "row 3 (game 1): its dice were thrown on the record, and this game's are said at the table",
+    )
+
+
+def test_a_roll_said_beside_the_games_is_dices_own_business(t):
     t.run("new")
-    n = len(t.rows())
     t.roll(["said", "5d6", "1,1,1,1,1"])
-    got = t.run("check")
-    assert got.returncode == 2 and f"row {n}" in got.stderr and "said" in got.stderr
-    assert got.stderr.endswith("(0 games before it held)\n")
+    assert t.run("check").returncode == 0
+
+
+def test_check_finds_a_game_that_doesnt_say_whose_dice_it_plays_with(t):
+    t.forge(tt.OPEN, seats=2, table="yes")
+    refused(t, "row 1: a game's dice are the record's or the table's own")
+
+
+def test_a_game_opened_without_saying_is_thrown_on_the_record(t):
+    t.forge(tt.OPEN, seats=1)
+    assert t.run("check").returncode == 0 and t.game().table is False
+
+
+# ── the table's own dice ─────────────────────────────────────────────────────
+def test_new_said_opens_a_game_and_throws_nothing(t):
+    got = t.run("new", "3", "--said")
+    rows = t.rows()
+    assert (
+        got.returncode == 0
+        and len(rows) == 2
+        and rows[1]["table"] is True
+        and rows[1]["seats"] == 3
+    )
+    assert got.stdout == (
+        "new game at row 1, 3 seats, the table's own dice\n"
+        "north to throw 5: roll --said F,F,F,F,F   (0 this turn, not on the board (500 in one turn gets on))\n"
+    )
+    assert (
+        t.run("show")
+        .stdout.splitlines()[-1]
+        .startswith("north to throw 5: roll --said F,F,F,F,F")
+    )
+
+
+def test_a_game_thrown_on_the_record_says_so_in_its_first_row(t):
+    t.run("new")
+    assert t.rows()[1]["table"] is False
+
+
+def test_dice_said_are_kept_as_said_and_played_like_any(t):
+    t.run("new", "--said")
+    got = t.run("roll", "--said", "1,1,1,5,2")
+    roll, throw = t.rows()[-2:]
+    assert (
+        got.returncode == 0
+        and (roll["kind"], roll["dice"], roll["generator"]) == ("roll", "5d6", "said")
+        and "seed" not in roll
+    )
+    assert (throw["dice"], throw["roll"], throw["bust"], throw["seat"]) == (
+        [1, 1, 1, 5, 2],
+        roll["n"],
+        False,
+        "north",
+    )
+    assert (
+        got.stdout
+        == "north: 1 1 1 5 2   (0 this turn, not on the board (500 in one turn gets on); keep or bank)\n"
+    )
+    got = t.run("keep", "1", "1", "1", "5")
+    assert len(t.rows()) == 5 and got.stdout.splitlines()[-1] == "north to throw 1: roll --said F   (1050 this turn, not on the board (500 in one turn gets on))"  # fmt: skip
+    got = t.run("roll", "--said", "3")
+    assert (
+        t.rows()[-1]["bust"] is True
+        and t.rows()[-1]["lost"] == 1050
+        and t.rows()[-2]["dice"] == "1d6"
+    )
+    assert got.stdout == (
+        "north throws 3: nothing scores, 1050 lost   (row 6)\n"
+        "east to throw 5: roll --said F,F,F,F,F   (0 this turn, not on the board (500 in one turn gets on))\n"
+    )
+    t.run("roll", "--said", "5,5,5,2,3")
+    got = t.run("bank")
+    assert "east sets aside 5 5 5 for 500 and keeps 500: 500 in all" in got.stdout
+    assert (
+        got.stdout.splitlines()[-1].startswith("north to throw 5:")
+        and t.rows()[-1]["kind"] == tt.BANK
+    )
+    assert t.run("check").stdout == "1 game of 10,000 on the record; every one holds.\n"
+
+
+def test_a_seat_on_the_board_is_no_longer_told_how_to_get_on(t):
+    t.run("new", "1", "--said")
+    t.run("roll", "--said", "5,5,5,2,3")
+    assert (
+        t.run("bank").stdout.splitlines()[-1]
+        == "north to throw 5: roll --said F,F,F,F,F   (0 this turn)"
+    )
+
+
+def test_a_whole_game_of_the_tables_own_dice_holds_and_stops_at_10000(t):
+    t.run("new", "1", "--said")
+    for _ in range(9):
+        assert tt.main(["--box", str(t.box), "roll", "--said", "1,1,1,1,2", *NOW]) == 0
+        assert tt.main(["--box", str(t.box), "bank", *NOW]) == 0
+    t.run("roll", "--said", "1,2,2,3,3")
+    got = t.run("bank")
+    assert (
+        got.stdout.splitlines()[-1] == "the game is over: north won, 10000"
+        and t.rows()[-1]["result"] == "north won, 10000"
+    )
+    assert sum(r["kind"] == "roll" and r["generator"] == "said" for r in t.rows()) == 10
+    assert t.run("check").stdout == "1 game of 10,000 on the record; every one holds.\n"
+    assert "the game is over" in t.run("roll", "--said", "1,1,1,1,1").stderr
+
+
+def test_a_table_says_its_dice_and_says_as_many_as_it_threw(t):
+    t.run("new", "--said")
+    for argv, why in [
+        (("roll", "--said", "1,5"), "the throw is 5d6: say 5 faces"),
+        (("keep", "1"), "no throw is on the table"),
+        (("bank",), "no throw is on the table"),
+    ]:
+        got = t.run(*argv)
+        assert got.returncode == 2 and why in got.stderr, argv
+    assert len(t.rows()) == 2
+    t.run("roll", "--said", "1,5,2,3,3")
+    got = t.run("roll", "--said", "1,1,1,1,1")
+    assert (
+        got.returncode == 2
+        and "north has a throw on the table: keep or bank" in got.stderr
+    )
+    t.run("keep", "1", "5")
+    got = t.run("roll", "--said", "1,1")
+    assert (
+        got.returncode == 2
+        and "the throw is 3d6: say 3 faces" in got.stderr
+        and len(t.rows()) == 5
+    )
+
+
+def test_a_game_thrown_on_the_record_takes_no_said_dice(t):
+    t.run("new")
+    g = t.game()
+    t.run("keep", *map(str, one(g.dice)))
+    while (
+        t.game().dice is not None
+    ):  # thrown at once; set one aside by hand so a throw is due
+        g = t.game()
+        t.forge(tt.KEEP, game=t.game_n(), seat=tt.SEATS[g.turn], aside=one(g.dice), points=tt.points(one(g.dice)), pot=g.pot + tt.points(one(g.dice)), hand=(len(g.dice) - len(one(g.dice))) or 5)  # fmt: skip
+    before = len(t.rows())
+    got = t.run("roll", "--said", ",".join("1" * t.game().hand))
+    assert (
+        got.returncode == 2
+        and "this game's dice are thrown on the record, not said" in got.stderr
+    )
+    assert len(t.rows()) == before
+
+
+@pytest.mark.parametrize("argv", [("roll",), ("roll", "--said"), ("roll", "1", "--said", "1,1"), ("roll", "--said", "7,1,1,1,1"), ("roll", "--said", "1 2 3"), ("new", "--said", "1,2"), ("show", "--said"), ("check", "--said"), ("keep", "1", "--said"), ("bank", "--said", "1,5")])  # fmt: skip
+def test_said_is_faces_with_commas_and_only_where_dice_are_thrown(t, argv):
+    got = t.run(*argv)
+    assert (
+        got.returncode == 2
+        and got.stderr.count("play_ten_thousand.py --box DIR") == 6
+        and len(t.rows()) == 1
+    )
 
 
 def test_check_finds_a_row_whose_game_was_never_opened(t):
@@ -810,7 +997,7 @@ def test_a_command_line_that_isnt_one_is_refused(t, argv):
     got = t.run(*argv)
     assert (
         got.returncode == 2
-        and got.stderr.count("play_ten_thousand.py --box DIR") == 5
+        and got.stderr.count("play_ten_thousand.py --box DIR") == 6
         and got.stdout == ""
     )
 

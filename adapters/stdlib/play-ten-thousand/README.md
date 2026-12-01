@@ -15,8 +15,9 @@ uses: play-dice
 throw what's left or stop and keep the turn. Every throw is one nobody
 picked.
 
-    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR new [SEATS]
+    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR new [SEATS] [--said]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR show
+    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR roll --said FACES
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR keep FACE [FACE ...]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR bank [FACE ...]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR check
@@ -37,6 +38,16 @@ says). One seat plays alone to 10,000.
   points are lost. The next seat's five are thrown at once.
 - Each throw is [play-dice](../play-dice/)'s own roll row, seeded by the
   record's tip, thrown straight before the row that names it.
+
+**The table's own dice.** A table that throws real dice opens its game with
+`new --said`. Then nothing is thrown for it. Each throw is made at the
+table and said, `roll --said 1,5,2`, as many faces as the seat has dice
+left, and play-dice keeps it as said, a roll with no seed, marked so. The
+game is played from it like any other: what is set aside must be in it, a
+throw with nothing in it loses the turn, and the points are what the dice
+give. Nothing on the record chose those faces and nothing can throw them
+again: their honesty is the table watching. A game is one or the other
+from its first row to its last.
 
 **What scores.**
 
@@ -62,7 +73,7 @@ gets a last turn.
 the table and the turn's points so far.
 
 **Rows**, each through the kernel's own `append`: `ten-thousand-open` (the
-seats, the dice, the target, the points to get on the board),
+seats, whose dice, how many, the target, the points to get on the board),
 `ten-thousand-throw` (the seat, dice's row, the faces, whether nothing
 scored and what was lost), `ten-thousand-keep` (the dice set aside, their
 points, the turn so far, the dice left) and `ten-thousand-bank` (the same,
@@ -70,7 +81,8 @@ the seat's points, how the game stands).
 
 `check` plays every game on the record again from its first row: dice's own
 check throws every roll again from its seed; every throw is dice's row
-straight before it, as many dice as the seat had left; the dice set aside
+straight before it, thrown on the record or said as its game says, as many
+dice as the seat had left; the dice set aside
 are in the throw and every one scores; every point is what the dice give;
 no seat is on the board with less than 500 from a turn. The first that
 isn't is named, and while one doesn't hold, nothing else is played.
@@ -86,6 +98,7 @@ dice, and every choice of dice from each, are scored against the rules
 written a second way, and a thousand games thrown at random each end with
 one seat at 10,000 and the rest under it.
 
-**Never:** throws without writing the row, lets a seat pick a face, sets
+**Never:** throws without writing the row, lets a seat pick a face in a game
+thrown on the record, passes dice said off as thrown, sets
 aside a die that wasn't thrown or doesn't score, reads the key, or writes
 the record except through the kernel and dice.
