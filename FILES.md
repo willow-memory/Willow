@@ -1007,6 +1007,10 @@ willow/
 │   │   │   ├── licenses.py   the licence of every installed Python and npm package, and which are copyleft, by file and line
 │   │   │   ├── test_licenses.py
 │   │   │   └── README.md
+│   │   ├── outside-addresses/
+│   │   │   ├── outside_addresses.py Every outside address your pages load, link to or name, by file and line: what a page reaches for when someone opens it
+│   │   │   ├── test_outside_addresses.py
+│   │   │   └── README.md     its card
 │   │   ├── pair-drift/
 │   │   │   ├── pair_drift.py   figures a summary says that its full text does not
 │   │   │   ├── test_pair_drift.py
@@ -1035,6 +1039,11 @@ willow/
 │   │   │   ├── what_changed.py what's new, edited or gone in your folder since the last check
 │   │   │   ├── test_what_changed.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from world-ids/
+
+```
 │   │   ├── world-ids/
 │   │   │   ├── world_ids.py  each file and passage by the names the rest of the world uses
 │   │   │   ├── test_world_ids.py

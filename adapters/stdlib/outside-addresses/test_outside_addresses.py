@@ -1,0 +1,315 @@
+"""outside-addresses: each way a page reaches out told apart, what isn't an
+address left alone, and the report's counts. Pages are made up here."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE / "outside_addresses.py"
+spec = importlib.util.spec_from_file_location("outside_addresses", SCRIPT)
+oa = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(oa)
+
+
+def found(text: str) -> list[tuple]:
+    return list(oa.addresses(text))
+
+
+def run(*argv):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *argv],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def folder(tmp_path: Path, files: dict[str, str]) -> Path:
+    pile = tmp_path / "pile"
+    for rel, text in files.items():
+        (pile / rel).parent.mkdir(parents=True, exist_ok=True)
+        (pile / rel).write_text(text, encoding="utf-8")
+    pile.mkdir(exist_ok=True)
+    return pile
+
+
+# ── how an address is reached ────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<script src="https://cdn.example/a.js"></script>',
+        "<img src='https://cdn.example/a.png'>",
+        '<link rel="stylesheet" href="https://cdn.example/a.css">',
+        '<link rel="preconnect" href="https://cdn.example">',
+        '<base href="https://cdn.example/">',
+        '<img srcset="https://cdn.example/a.png 2x">',
+        '<form action="https://cdn.example/send">',
+        '<video poster="https://cdn.example/p.jpg">',
+        '<object data="https://cdn.example/o.swf">',
+        '<meta http-equiv="refresh" content="https://cdn.example/next">',
+        '<use xlink:href="https://cdn.example/s.svg#a"/>',
+        "body { background: url(https://cdn.example/bg.png) }",
+        'body { background: url("https://cdn.example/bg.png") }',
+        '@import "https://cdn.example/a.css";',
+        "@import url('https://cdn.example/a.css');",
+        'fetch("https://cdn.example/api")',
+        "fetch(`https://cdn.example/api`)",
+        'x.open("GET", "https://cdn.example/api")',
+        'new WebSocket("wss://cdn.example/live")',
+        'new EventSource("https://cdn.example/events")',
+        'navigator.sendBeacon("https://cdn.example/b")',
+        'import x from "https://cdn.example/m.js";',
+        'import "https://cdn.example/m.js";',
+        'const m = await import("https://cdn.example/m.js")',
+        'importScripts("https://cdn.example/w.js")',
+        'new Worker("https://cdn.example/w.js")',
+        'new Request("https://cdn.example/api")',
+        '<script src="//cdn.example/a.js"></script>',
+        "body { background: url(//cdn.example/bg.png) }",
+        '<script\n  defer\n  src="https://cdn.example/a.js"></script>',
+    ],
+)
+def test_what_a_page_fetches_is_a_load(text):
+    assert [(k, h) for _, k, h, _ in found(text)] == [("loads", "cdn.example")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<a href="https://cdn.example/about">about</a>',
+        "<a class='x' href='https://cdn.example/about'>about</a>",
+        '<area shape="rect" href="https://cdn.example/about">',
+        '<a\n   class="x"\n   href="https://cdn.example/about">about</a>',
+        'el.innerHTML = `<a href="https://cdn.example/about">`',
+    ],
+)
+def test_what_a_person_clicks_is_a_link(text):
+    assert [(k, h) for _, k, h, _ in found(text)] == [("links", "cdn.example")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'const HOME = "https://cdn.example/";',
+        "<p>See https://cdn.example/rules for the rules.</p>",
+        '{"card": "https://cdn.example/card"}',
+        '<div title="https://cdn.example/x">',
+        'log("https://cdn.example/x")',
+        "// see https://cdn.example/x",
+    ],
+)
+def test_an_address_only_written_is_a_name(text):
+    assert [(k, h) for _, k, h, _ in found(text)] == [("names", "cdn.example")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<svg xmlns="http://www.w3.org/2000/svg">',
+        '<svg xmlns:xlink="http://www.w3.org/1999/xlink">',
+        'document.createElementNS("http://www.w3.org/2000/svg", "g")',
+        'el.setAttributeNS("http://www.w3.org/1999/xlink", "href", "#a")',
+    ],
+)
+def test_an_xml_namespace_is_never_fetched(text):
+    assert [(k, h) for _, k, h, _ in found(text)] == [("namespace", "www.w3.org")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<script src="tables/a.js"></script>',
+        '<a href="index.html">back</a>',
+        '<a href="/about">about</a>',
+        '<a href="#top">top</a>',
+        '<a href="mailto:someone@example.com">write</a>',
+        '<a href="tel:+15550100">ring</a>',
+        '<img src="data:image/png;base64,AAAA//BBBB">',
+        "const u = URL.createObjectURL(b); // blob:https never written",
+        "// a comment, not an address",
+        "const half = total // 2",
+        'x = "//"',
+        "a //b c",
+        "const re = /https?:\\/\\//;",
+        "myhttps://not.one",
+    ],
+)
+def test_what_isnt_an_outside_address_is_left_alone(text):
+    assert found(text) == []
+
+
+def test_two_slashes_alone_are_a_host_only_after_a_quote_or_a_bracket_and_with_a_dot():
+    assert [h for _, _, h, _ in found('src="//cdn.example/a.js"')] == ["cdn.example"]
+    assert found('src="//localhost/a.js"') == [] and found("x = 1 //cdn.example") != []
+    assert [h for _, _, h, _ in found('fetch("http://localhost:8420/api")')] == [
+        "localhost"
+    ]
+
+
+def test_the_line_the_host_and_the_address_are_told():
+    text = "<html>\n<head>\n<link href='HTTPS://Fonts.Example/css2?family=Lora&x=1'>\n</head>\n<a href=\"https://b.example/x.\">x</a>"
+    assert found(text.replace("HTTPS", "https")) == [
+        (3, "loads", "fonts.example", "https://Fonts.Example/css2?family=Lora&x=1"),
+        (5, "links", "b.example", "https://b.example/x"),
+    ]
+
+
+def test_every_address_on_a_line_is_found():
+    got = found(
+        '<a href="https://a.example/">a</a> <img src="https://b.example/i.png"> https://c.example'
+    )
+    assert [(k, h) for _, k, h, _ in got] == [
+        ("links", "a.example"),
+        ("loads", "b.example"),
+        ("names", "c.example"),
+    ]
+
+
+@pytest.mark.parametrize("host,ok", [("example.com", True), ("a.example.com", True), ("b.a.example.com", True), ("notexample.com", False), ("example.com.evil", False), ("com", False)])  # fmt: skip
+def test_a_host_allowed_allows_the_hosts_under_it(host, ok):
+    assert oa.allowed(host, ["example.com"]) is ok and oa.allowed(host, []) is False
+
+
+# ── the report ───────────────────────────────────────────────────────────────
+PAGES = {
+    "index.html": '<link rel="stylesheet" href="https://fonts.example/css2?family=Lora">\n<a href="https://cdn.example/about">about</a>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
+    "tables/play.js": 'const HOME = "https://cdn.example/";\n\nfetch("https://cdn.example/dice.json");\n',
+    "plain.html": "<p>nothing here</p>\n",
+    "notes.md": "https://not.a.page.example/ is in a file that isn't a page\n",
+    ".hidden/x.html": '<script src="https://hidden.example/a.js"></script>\n',
+}
+
+
+def test_the_report_groups_every_address_by_how_it_is_reached(tmp_path):
+    got = run("--from", str(folder(tmp_path, PAGES)))
+    assert got.returncode == 42
+    assert got.stdout == (
+        "outside-addresses: populated, 4 outside addresses in 2 of 3 files, to 2 hosts: cdn.example, fonts.example; 1 XML namespace, never fetched\n"
+        "## loads\n"
+        "  index.html:1      fonts.example  https://fonts.example/css2?family=Lora\n"
+        "  tables/play.js:3  cdn.example    https://cdn.example/dice.json\n"
+        "## links\n"
+        "  index.html:2      cdn.example    https://cdn.example/about\n"
+        "## names\n"
+        "  tables/play.js:1  cdn.example    https://cdn.example/\n"
+    )
+
+
+def test_json_is_the_same_report(tmp_path):
+    pile = folder(tmp_path, PAGES)
+    doc = json.loads(run("--from", str(pile), "--json").stdout)
+    assert doc["addon"] == "outside-addresses" and doc["state"] == "populated"
+    assert [g["name"] for g in doc["groups"]] == ["loads", "links", "names"]
+    assert doc["groups"][0]["rows"][0] == {
+        "where": "index.html:1",
+        "what": "fonts.example  https://fonts.example/css2?family=Lora",
+    }
+    assert oa.report_text(doc) + "\n" == run("--from", str(pile)).stdout
+    assert run("--from", str(pile), "--json").returncode == 42
+
+
+def test_a_host_allowed_is_counted_and_not_listed(tmp_path):
+    pile = folder(tmp_path, PAGES)
+    got = run("--from", str(pile), "--allow", "Fonts.Example")
+    assert got.returncode == 42 and "fonts.example" not in got.stdout.split("\n", 1)[1]
+    assert got.stdout.startswith("outside-addresses: populated, 3 outside addresses in 2 of 3 files, to 1 host: cdn.example; 1 to hosts you allow, not listed; 1 XML namespace, never fetched\n")  # fmt: skip
+    got = run("--from", str(pile), "--allow", "fonts.example", "--allow", "cdn.example")
+    assert got.returncode == 0
+    assert got.stdout == "outside-addresses: empty, 0 outside addresses in 0 of 3 files; 4 to hosts you allow, not listed; 1 XML namespace, never fetched\n"  # fmt: skip
+
+
+def test_only_a_load_waits_on_you(tmp_path):
+    pile = folder(
+        tmp_path,
+        {
+            "a.html": '<a href="https://cdn.example/about">about</a>\n<p>https://cdn.example/x</p>\n'
+        },
+    )
+    got = run("--from", str(pile))
+    assert got.returncode == 0 and got.stdout.startswith(
+        "outside-addresses: populated, 2 outside addresses in 1 of 1 file, to 1 host: cdn.example\n"
+    )
+    assert (
+        "## links\n" in got.stdout
+        and "## names\n" in got.stdout
+        and "## loads" not in got.stdout
+    )
+
+
+def test_a_folder_with_nothing_outside_is_empty(tmp_path):
+    got = run(
+        "--from",
+        str(folder(tmp_path, {"a.html": "<p>hello</p>\n", "b.js": "let a = 1;\n"})),
+    )
+    assert (
+        got.returncode == 0
+        and got.stdout
+        == "outside-addresses: empty, 0 outside addresses in 0 of 2 files\n"
+    )
+
+
+def test_an_empty_folder_is_empty(tmp_path):
+    got = run("--from", str(folder(tmp_path, {})))
+    assert (
+        got.returncode == 0
+        and got.stdout
+        == "outside-addresses: empty, 0 outside addresses in 0 of 0 files\n"
+    )
+
+
+def test_a_long_address_is_cut_short_in_its_row(tmp_path):
+    long = "https://cdn.example/" + "a" * 200
+    got = run("--from", str(folder(tmp_path, {"a.html": f'<img src="{long}">\n'})))
+    row = got.stdout.splitlines()[2]
+    assert row.endswith("…") and row.split("  ")[-1] == long[:99] + "…"
+    exact = "https://cdn.example/" + "a" * 80
+    got = run(
+        "--from", str(folder(tmp_path / "b", {"a.html": f'<img src="{exact}">\n'}))
+    )
+    assert len(exact) == 100 and got.stdout.splitlines()[2].endswith(exact)
+
+
+def test_only_pages_are_read_and_a_binary_or_oversize_one_is_passed_over(tmp_path):
+    pile = folder(
+        tmp_path,
+        {
+            "a.HTML": '<img src="https://cdn.example/a.png">\n',
+            "b.txt": '<img src="https://no.example/a.png">\n',
+        },
+    )
+    (pile / "c.js").write_bytes(b'fetch("https://bin.example/x")\0')
+    (pile / "d.js").write_bytes(
+        b'fetch("https://big.example/x")\n' + b"/" * (oa.kernel.MAX_FILE + 1)
+    )
+    (pile / "e.css").write_bytes(b"\xff\xfe url(https://bad.example/x)")
+    for ext in (".htm", ".mjs", ".css", ".svg"):
+        (pile / f"f{ext}").write_text('"https://ok.example/"\n')
+    got = run("--from", str(pile))
+    assert "in 5 of 5 files, to 2 hosts: cdn.example, ok.example\n" in got.stdout
+
+
+# ── the command line ─────────────────────────────────────────────────────────
+@pytest.mark.parametrize("argv", [(), ("--from",), ("x",), ("--from", "{pile}", "x"), ("--from", "{pile}", "--allow"), ("--from", "{pile}", "--from", "{pile}"), ("--allow", "a.example")])  # fmt: skip
+def test_a_command_line_that_isnt_one_is_refused(tmp_path, argv):
+    pile = folder(tmp_path, {"a.html": "x\n"})
+    got = run(*(a.format(pile=pile) for a in argv))
+    assert (
+        got.returncode == 2
+        and "outside_addresses.py --from FOLDER" in got.stderr
+        and got.stdout == ""
+    )
+
+
+def test_a_folder_that_isnt_there_is_refused(tmp_path):
+    got = run("--from", str(tmp_path / "nowhere"))
+    assert (
+        got.returncode == 2
+        and got.stderr == f"refused: {tmp_path / 'nowhere'} isn't a folder\n"
+    )
