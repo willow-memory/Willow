@@ -554,8 +554,11 @@ def test_a_roll_said_beside_the_games_is_dices_own_business(t):
 
 
 def test_check_finds_a_game_that_doesnt_say_whose_dice_it_plays_with(t):
-    t.forge(yt.OPEN, seats=2, table="yes", boxes=list(yt.BOXES))
-    refused(t, "row 1: a game's dice are the record's or the table's own")
+    t.forge(yt.OPEN, seats=2, throws="paper", boxes=list(yt.BOXES))
+    refused(
+        t,
+        "row 1: a game's dice are the record's, said at the table, or written a turn at a time",
+    )
 
 
 def test_a_game_opened_before_tables_had_their_own_dice_is_thrown_on_the_record(t):
@@ -573,7 +576,7 @@ def test_new_said_opens_a_game_and_throws_nothing(t):
     assert (
         got.returncode == 0
         and len(rows) == 2
-        and rows[1]["table"] is True
+        and rows[1]["throws"] == "said"
         and rows[1]["seats"] == 3
     )
     assert (
@@ -588,7 +591,7 @@ def test_new_said_opens_a_game_and_throws_nothing(t):
 
 def test_a_game_thrown_on_the_record_says_so_in_its_first_row(t):
     t.run("new")
-    assert t.rows()[1]["table"] is False
+    assert t.rows()[1]["throws"] == "record"
 
 
 def test_dice_said_are_kept_as_said_and_played_like_any(t):
@@ -676,7 +679,7 @@ def test_said_is_faces_with_commas_and_only_where_dice_are_thrown(t, argv):
     got = t.run(*argv)
     assert (
         got.returncode == 2
-        and got.stderr.count("play_yacht.py --box DIR") == 5
+        and got.stderr.count("play_yacht.py --box DIR") == 6
         and len(t.rows()) == 1
     )
 
@@ -725,6 +728,234 @@ def test_a_throw_dice_refuses_or_doesnt_write_is_not_played(
     assert len(t.rows()) == before
 
 
+# ── written a turn at a time ─────────────────────────────────────────────────
+def test_a_box_can_hold_only_what_five_dice_make_there():
+    assert yt.possible("sixes") == {0, 6, 12, 18, 24, 30} and yt.possible("ones") == {
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+    }
+    assert yt.possible("yacht") == {0, 50} and yt.possible("little-straight") == {
+        0,
+        30,
+    } == yt.possible("big-straight")
+    assert yt.possible("four-of-a-kind") == {0, 4, 8, 12, 16, 20, 24} and yt.possible(
+        "choice"
+    ) == set(range(5, 31))
+    assert yt.possible("full-house") == {0} | {
+        3 * a + 2 * b for a in range(1, 7) for b in range(1, 7) if a != b
+    }
+    assert 25 not in yt.possible("full-house") and 28 in yt.possible("full-house")
+    with pytest.raises(ValueError, match="chance isn't a box on the card"):
+        yt.possible("chance")
+
+
+def test_a_turn_written_fills_its_box_and_passes_the_turn():
+    g = yt.Game(2, "written")
+    assert g.write("sixes", 18) == {
+        "seat": "north",
+        "round": 1,
+        "category": "sixes",
+        "score": 18,
+        "total": 18,
+    }
+    assert (g.turn, g.round, g.cards[0]) == (1, 1, {"sixes": 18})
+    assert g.write("full-house", 0)["seat"] == "east" and (g.turn, g.round) == (0, 2)
+
+
+@pytest.mark.parametrize("box,score,why", [("full-house", 25, "25 isn't a score five dice can make in full-house: 0, 7, 8, 9, 11"), ("sixes", 7, "7 isn't a score five dice can make in sixes: 0, 6, 12, 18, 24, 30"), ("yacht", "50", "50 isn't a score five dice can make in yacht: 0, 50"), ("yacht", True, "True isn't a score"), ("chance", 5, "chance isn't a box on the card")])  # fmt: skip
+def test_a_score_the_box_cant_hold_isnt_written(box, score, why):
+    g = yt.Game(1, "written")
+    with pytest.raises(ValueError, match=why):
+        g.write(box, score)
+    assert g.cards == [{}] and g.round == 1
+
+
+def test_a_box_is_written_once_and_a_full_card_ends_the_game():
+    g = yt.Game(1, "written")
+    g.write("sixes", 30)
+    with pytest.raises(ValueError, match="north's sixes is already written in"):
+        g.write("sixes", 24)
+    for box in yt.BOXES:
+        if box != "sixes":
+            g.write(box, min(yt.possible(box)))
+    assert g.over and g.result() == "north finished on 35"
+    with pytest.raises(ValueError, match="the game is over"):
+        g.write("ones", 0)
+
+
+def test_a_game_is_written_or_thrown_and_not_both():
+    g = yt.Game(1, "written")
+    for doing in (
+        lambda: g.wanted([]),
+        lambda: g.throw([], [1, 2, 3, 4, 5]),
+        lambda: g.score("choice"),
+    ):
+        with pytest.raises(
+            ValueError, match="this game is written a turn at a time: write BOX SCORE"
+        ):
+            doing()
+    for how in ("record", "said"):
+        with pytest.raises(
+            ValueError, match="this game's dice are on the record: score BOX"
+        ):
+            yt.Game(1, how).write("sixes", 6)
+    with pytest.raises(
+        ValueError,
+        match="a game's dice are the record's, said at the table, or written",
+    ):
+        yt.Game(1, "paper")
+    assert (yt.Game().how, yt.Game(1, "said").table, yt.Game(1, "written").written, yt.Game().written, yt.Game().table) == ("record", True, True, False, False)  # fmt: skip
+
+
+def test_new_written_opens_a_game_and_throws_nothing(t):
+    got = t.run("new", "2", "--written")
+    assert (
+        got.returncode == 0
+        and len(t.rows()) == 2
+        and t.rows()[1]["throws"] == "written"
+    )
+    assert (
+        got.stdout
+        == "new game at row 1, 2 seats, written a turn at a time\nround 1 of 12, north to write: write BOX SCORE\n"
+    )
+
+
+def test_write_keeps_the_turn_as_one_row(t):
+    t.run("new", "--written")
+    got = t.run("write", "sixes", "18")
+    row = t.rows()[-1]
+    assert got.returncode == 0 and len(t.rows()) == 3
+    assert {k: row[k] for k in ("kind", "seat", "round", "category", "score", "total", "result", "game")} == {"kind": yt.WRITE, "seat": "north", "round": 1, "category": "sixes", "score": 18, "total": 18, "result": "on", "game": 1}  # fmt: skip
+    assert (
+        got.stdout
+        == "north writes 18 in sixes, 18 in all   (row 2)\nround 1 of 12, east to write: write BOX SCORE\n"
+    )
+    shown = t.run("show").stdout.splitlines()
+    assert (
+        shown[6].split() == ["sixes", "18", "."]
+        and shown[-1] == "round 1 of 12, east to write: write BOX SCORE"
+    )
+
+
+def test_a_whole_game_written_holds(t):
+    t.run("new", "2", "--written")
+    for box in yt.BOXES:
+        for seat in range(2):
+            assert (
+                yt.main(
+                    [
+                        "--box",
+                        str(t.box),
+                        "write",
+                        box,
+                        str(max(yt.possible(box)) if seat else min(yt.possible(box))),
+                        *NOW,
+                    ]
+                )
+                == 0
+            )
+    last = t.rows()[-1]
+    assert last["result"] == "east won, 297 to 5" and not any(
+        r["kind"] == "roll" for r in t.rows()
+    )
+    assert (
+        t.run("show").stdout.splitlines()[-1] == "the game is over: east won, 297 to 5"
+    )
+    assert t.run("check").stdout == "1 game of yacht on the record; every one holds.\n"
+    assert "the game is over" in t.run("write", "ones", "0").stderr
+
+
+def test_what_a_written_game_doesnt_allow_is_refused_and_writes_nothing(t):
+    t.run("new", "--written")
+    for argv, why in [
+        (
+            ("write", "full-house", "25"),
+            "25 isn't a score five dice can make in full-house",
+        ),
+        (("write", "sixes", "six"), "six isn't a score five dice can make in sixes"),
+        (("write", "chance", "5"), "chance isn't a box on the card"),
+        (("roll",), "this game is written a turn at a time: write BOX SCORE"),
+        (("roll", "--said", "1,2,3,4,5"), "this game is written a turn at a time"),
+        (("score", "choice"), "this game is written a turn at a time"),
+    ]:
+        got = t.run(*argv)
+        assert got.returncode == 2 and why in got.stderr, argv
+    assert len(t.rows()) == 2
+    t.run("write", "sixes", "6")
+    t.run("write", "sixes", "6")
+    assert "north's sixes is already written in" in t.run("write", "sixes", "12").stderr
+
+
+def test_a_game_on_the_record_takes_no_written_turn(t):
+    t.run("new")
+    before = len(t.rows())
+    got = t.run("write", "sixes", "6")
+    assert (
+        got.returncode == 2
+        and "this game's dice are on the record: score BOX" in got.stderr
+        and len(t.rows()) == before
+    )
+
+
+def test_write_is_refused_before_a_game_is_opened(t):
+    assert "no game is open: start one with new" in t.run("write", "sixes", "6").stderr
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("score", 25),
+        ("total", 99),
+        ("round", 2),
+        ("result", "north won"),
+        ("seat", "east"),
+        ("category", "chance"),
+    ],
+)
+def test_check_finds_a_written_turn_that_doesnt_hold(t, field, value):
+    t.run("new", "--written")
+    said = {
+        "seat": "north",
+        "round": 1,
+        "category": "full-house",
+        "score": 28,
+        "total": 28,
+        "result": "on",
+    }
+    t.forge(yt.WRITE, game=t.game_n(), **{**said, field: value})
+    refused(t, "row 2 (game 1): ")
+
+
+def test_check_finds_a_written_turn_in_a_game_on_the_record(t):
+    t.run("new")
+    n = len(t.rows())
+    t.forge(
+        yt.WRITE,
+        game=t.game_n(),
+        seat="north",
+        round=1,
+        category="sixes",
+        score=6,
+        total=6,
+        result="on",
+    )
+    refused(t, f"row {n} (game 1): this game's dice are on the record: score BOX")
+
+
+@pytest.mark.parametrize("argv", [("new", "--said", "--written"), ("write", "sixes"), ("write", "sixes", "6", "7"), ("write", "sixes", "6", "--written"), ("show", "--written"), ("roll", "--written"), ("write", "sixes", "6", "--said", "1,2")])  # fmt: skip
+def test_written_is_said_once_when_a_game_is_opened(t, argv):
+    got = t.run(*argv)
+    assert (
+        got.returncode == 2
+        and got.stderr.count("play_yacht.py --box DIR") == 6
+        and len(t.rows()) == 1
+    )
+
+
 # ── the command line ─────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     "argv",
@@ -743,7 +974,7 @@ def test_a_command_line_that_isnt_one_is_refused(t, argv):
     got = t.run(*argv)
     assert (
         got.returncode == 2
-        and got.stderr.count("play_yacht.py --box DIR") == 5
+        and got.stderr.count("play_yacht.py --box DIR") == 6
         and got.stdout == ""
     )
 

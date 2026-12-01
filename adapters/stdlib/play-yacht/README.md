@@ -15,10 +15,11 @@ uses: play-dice
 Yacht, the old five-dice game, where every throw is one nobody picked and
 every box on the card is scored from it.
 
-    python adapters/stdlib/play-yacht/play_yacht.py --box DIR new [SEATS] [--said]
+    python adapters/stdlib/play-yacht/play_yacht.py --box DIR new [SEATS] [--said | --written]
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR show
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR roll [FACE ...] [--said FACES]
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR score BOX
+    python adapters/stdlib/play-yacht/play_yacht.py --box DIR write BOX SCORE
     python adapters/stdlib/play-yacht/play_yacht.py --box DIR check
 
 **The seats.** One to four, north, east, south and west (two unless
@@ -45,6 +46,20 @@ nothing can throw them again: their honesty is the table watching. A game
 is one or the other from its first row to its last; said dice in a game
 thrown on the record, or the other way, don't hold.
 
+**Written a turn at a time.** A table keeping score the paper way opens
+its game with `new --written`. The dice are thrown and nobody says them:
+each turn is one line, the box and what was scored in it, `write full-house
+28`. The box must be empty, and the score one five dice can make there: a
+full house is never 25, sixes come in sixes, a yacht is 50 or nothing. What
+it can't know is whether the dice made it, and neither can a notebook: the
+table was watching.
+
+| A game opened with | Its dice | A turn is |
+|---|---|---|
+| `new` | thrown on the record, seeded | `roll` and `score` |
+| `new --said` | thrown at the table, each throw said | `roll --said` and `score` |
+| `new --written` | thrown at the table, never said | `write` |
+
 **The card.**
 
 | Box | Scores |
@@ -64,14 +79,16 @@ throws are left.
 
 **Rows**, each through the kernel's own `append`: `yacht-open` (how many
 seats, whose dice, the boxes), `yacht-throw` (the seat, the round, which throw, the
-dice kept, dice's row, the five dice now on the table) and `yacht-score`
-(the box, the dice, the score, the seat's total, how the game stands).
+dice kept, dice's row, the five dice now on the table), `yacht-score`
+(the box, the dice, the score, the seat's total, how the game stands) and
+`yacht-write` (a turn written: the box, the score, the total, how it stands).
 
 `check` plays every game on the record again from its first row: dice's own
 check throws every roll again from its seed; every throw is dice's row
 straight before it, thrown on the record or said as its game says, as many
 dice as weren't kept, the kept ones dice the
-seat had; every box empty until then and scored as the dice give. The first
+seat had; every box empty until then and scored as the dice give, or, written, holding
+a score five dice can make there. The first
 that isn't is named, and while one doesn't hold, nothing else is played.
 
 Exit codes, the kernel's: 0 done, or every game holds; 2 refused.

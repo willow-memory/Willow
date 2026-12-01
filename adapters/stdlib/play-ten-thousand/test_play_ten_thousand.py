@@ -787,8 +787,11 @@ def test_a_roll_said_beside_the_games_is_dices_own_business(t):
 
 
 def test_check_finds_a_game_that_doesnt_say_whose_dice_it_plays_with(t):
-    t.forge(tt.OPEN, seats=2, table="yes")
-    refused(t, "row 1: a game's dice are the record's or the table's own")
+    t.forge(tt.OPEN, seats=2, throws="paper")
+    refused(
+        t,
+        "row 1: a game's dice are the record's, said at the table, or written a turn at a time",
+    )
 
 
 def test_a_game_opened_without_saying_is_thrown_on_the_record(t):
@@ -803,7 +806,7 @@ def test_new_said_opens_a_game_and_throws_nothing(t):
     assert (
         got.returncode == 0
         and len(rows) == 2
-        and rows[1]["table"] is True
+        and rows[1]["throws"] == "said"
         and rows[1]["seats"] == 3
     )
     assert got.stdout == (
@@ -819,7 +822,7 @@ def test_new_said_opens_a_game_and_throws_nothing(t):
 
 def test_a_game_thrown_on_the_record_says_so_in_its_first_row(t):
     t.run("new")
-    assert t.rows()[1]["table"] is False
+    assert t.rows()[1]["throws"] == "record"
 
 
 def test_dice_said_are_kept_as_said_and_played_like_any(t):
@@ -936,7 +939,7 @@ def test_said_is_faces_with_commas_and_only_where_dice_are_thrown(t, argv):
     got = t.run(*argv)
     assert (
         got.returncode == 2
-        and got.stderr.count("play_ten_thousand.py --box DIR") == 6
+        and got.stderr.count("play_ten_thousand.py --box DIR") == 7
         and len(t.rows()) == 1
     )
 
@@ -988,6 +991,211 @@ def test_a_throw_dice_refuses_or_doesnt_write_is_not_played(
     assert len(t.rows()) == before
 
 
+# ── written a turn at a time ─────────────────────────────────────────────────
+def test_a_turn_written_adds_its_points_and_passes_the_turn():
+    g = tt.Game(2, "written")
+    assert g.write(650) == {"seat": "north", "points": 650, "score": 650}
+    assert (g.turn, g.scores, g.on_board) == (1, [650, 0], [True, False])
+    assert g.write(0) == {"seat": "east", "points": 0, "score": 0}
+    assert (g.turn, g.scores, g.on_board) == (0, [650, 0], [True, False])
+    assert g.write(50)["score"] == 700
+
+
+@pytest.mark.parametrize("points,why", [(125, "125 isn't a turn's points: they come in 50s"), (-50, "-50 isn't a turn's points"), ("650", "650 isn't a turn's points"), (True, "True isn't a turn's points"), (None, "None isn't a turn's points"), (450, "north isn't on the board: 500 in one turn gets on, so 450 is written 0"), (50, "so 50 is written 0")])  # fmt: skip
+def test_points_that_arent_a_turns_arent_written(points, why):
+    g = tt.Game(2, "written")
+    with pytest.raises(ValueError, match=why):
+        g.write(points)
+    assert g.scores == [0, 0] and g.turn == 0 and not g.on_board[0]
+
+
+def test_500_exactly_gets_on_the_board_and_a_turn_of_nothing_doesnt():
+    g = tt.Game(1, "written")
+    g.write(0)
+    assert g.on_board == [False]
+    g.write(500)
+    assert g.on_board == [True] and g.scores == [500]
+    g.write(0)
+    assert g.on_board == [True] and g.scores == [500]
+
+
+def test_a_written_game_stops_at_10000():
+    g = tt.Game(2, "written")
+    for _ in range(4):
+        g.write(2400)
+        g.write(2450)
+    g.write(350)
+    assert g.scores == [9950, 9800] and not g.over
+    g.write(200)
+    assert g.over and g.turn == 1 and g.result() == "east won, 10000 to 9950"
+    with pytest.raises(ValueError, match="the game is over"):
+        g.write(50)
+
+
+def test_a_game_is_written_or_thrown_and_not_both():
+    g = tt.Game(1, "written")
+    for doing in (
+        g.wanted,
+        lambda: g.throw([1, 2, 3, 4, 5]),
+        lambda: g.keep([1]),
+        lambda: g.bank([1]),
+    ):
+        with pytest.raises(
+            ValueError, match="this game is written a turn at a time: write POINTS"
+        ):
+            doing()
+    for how in ("record", "said"):
+        with pytest.raises(
+            ValueError, match="this game's dice are on the record: keep or bank"
+        ):
+            tt.Game(1, how).write(650)
+    with pytest.raises(
+        ValueError,
+        match="a game's dice are the record's, said at the table, or written",
+    ):
+        tt.Game(1, "paper")
+    assert (tt.Game().how, tt.Game(1, "said").table, tt.Game(1, "written").written, tt.Game().written, tt.Game().table) == ("record", True, True, False, False)  # fmt: skip
+
+
+def test_new_written_opens_a_game_and_throws_nothing(t):
+    got = t.run("new", "3", "--written")
+    assert (
+        got.returncode == 0
+        and len(t.rows()) == 2
+        and t.rows()[1]["throws"] == "written"
+    )
+    assert got.stdout == (
+        "new game at row 1, 3 seats, written a turn at a time\n"
+        "north to write: write POINTS   (0 for a turn that made nothing, not on the board (500 in one turn gets on))\n"
+    )
+
+
+def test_write_keeps_the_turn_as_one_row(t):
+    t.run("new", "--written")
+    got = t.run("write", "650")
+    row = t.rows()[-1]
+    assert got.returncode == 0 and len(t.rows()) == 3
+    assert {k: row[k] for k in ("kind", "seat", "points", "score", "result", "game")} == {"kind": tt.WRITE, "seat": "north", "points": 650, "score": 650, "result": "on", "game": 1}  # fmt: skip
+    assert got.stdout == (
+        "north keeps 650: 650 in all   (row 2)\n"
+        "east to write: write POINTS   (0 for a turn that made nothing, not on the board (500 in one turn gets on))\n"
+    )
+    got = t.run("write", "0")
+    assert (
+        got.stdout
+        == "east keeps nothing: 0 in all   (row 3)\nnorth to write: write POINTS   (0 for a turn that made nothing)\n"
+    )
+    shown = t.run("show").stdout.splitlines()
+    assert shown[0].split() == ["north", "650"] and shown[1].split() == [
+        "east",
+        "0",
+        "not",
+        "on",
+        "the",
+        "board",
+    ]
+
+
+def test_a_whole_game_written_holds_and_stops_at_10000(t):
+    t.run("new", "2", "--written")
+    for _ in range(9):
+        assert tt.main(["--box", str(t.box), "write", "1100", *NOW]) == 0
+        assert tt.main(["--box", str(t.box), "write", "0", *NOW]) == 0
+    got = t.run("write", "100")
+    assert (
+        got.stdout
+        == "north keeps 100: 10000 in all   (row 20)\nthe game is over: north won, 10000 to 0\n"
+    )
+    assert t.rows()[-1]["result"] == "north won, 10000 to 0" and not any(
+        r["kind"] == "roll" for r in t.rows()
+    )
+    assert t.run("check").stdout == "1 game of 10,000 on the record; every one holds.\n"
+    assert "the game is over" in t.run("write", "50").stderr
+
+
+def test_what_a_written_game_doesnt_allow_is_refused_and_writes_nothing(t):
+    t.run("new", "--written")
+    for argv, why in [
+        (
+            ("write", "125"),
+            "125 isn't a turn's points: they come in 50s, and 0 is a turn that made nothing",
+        ),
+        (("write", "lots"), "lots isn't a turn's points"),
+        (
+            ("write", "350"),
+            "north isn't on the board: 500 in one turn gets on, so 350 is written 0",
+        ),
+        (("keep", "1"), "this game is written a turn at a time: write POINTS"),
+        (("bank",), "this game is written a turn at a time"),
+        (("roll", "--said", "1,2,3,4,5"), "this game is written a turn at a time"),
+    ]:
+        got = t.run(*argv)
+        assert got.returncode == 2 and why in got.stderr, argv
+    assert len(t.rows()) == 2
+
+
+def test_a_game_on_the_record_takes_no_written_turn(t):
+    t.run("new")
+    before = len(t.rows())
+    got = t.run("write", "650")
+    assert (
+        got.returncode == 2
+        and "this game's dice are on the record: keep or bank" in got.stderr
+        and len(t.rows()) == before
+    )
+
+
+def test_write_is_refused_before_a_game_is_opened(t):
+    assert "no game is open: start one with new" in t.run("write", "650").stderr
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("points", 125),
+        ("points", 450),
+        ("score", 9999),
+        ("result", "north won, 650"),
+        ("seat", "east"),
+    ],
+)
+def test_check_finds_a_written_turn_that_doesnt_hold(t, field, value):
+    t.run("new", "--written")
+    said = {"seat": "north", "points": 650, "score": 650, "result": "on"}
+    t.forge(tt.WRITE, game=t.game_n(), **{**said, field: value})
+    refused(t, "row 2 (game 1): ")
+
+
+def test_check_says_what_a_written_turn_makes(t):
+    t.run("new", "--written")
+    t.forge(tt.WRITE, game=t.game_n(), seat="north", points=650, score=700, result="on")
+    refused(t, "row 2 (game 1): that makes 650 in all, on")
+
+
+def test_check_finds_a_written_turn_in_a_game_on_the_record(t):
+    t.run("new")
+    n = len(t.rows())
+    t.forge(
+        tt.WRITE,
+        game=t.game_n(),
+        seat=tt.SEATS[t.game().turn],
+        points=650,
+        score=650,
+        result="on",
+    )
+    refused(t, f"row {n} (game 1): this game's dice are on the record: keep or bank")
+
+
+@pytest.mark.parametrize("argv", [("new", "--said", "--written"), ("write",), ("write", "650", "50"), ("write", "650", "--written"), ("show", "--written"), ("keep", "1", "--written"), ("write", "650", "--said", "1,2")])  # fmt: skip
+def test_written_is_said_once_when_a_game_is_opened(t, argv):
+    got = t.run(*argv)
+    assert (
+        got.returncode == 2
+        and got.stderr.count("play_ten_thousand.py --box DIR") == 7
+        and len(t.rows()) == 1
+    )
+
+
 # ── the command line ─────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     "argv",
@@ -997,7 +1205,7 @@ def test_a_command_line_that_isnt_one_is_refused(t, argv):
     got = t.run(*argv)
     assert (
         got.returncode == 2
-        and got.stderr.count("play_ten_thousand.py --box DIR") == 6
+        and got.stderr.count("play_ten_thousand.py --box DIR") == 7
         and got.stdout == ""
     )
 

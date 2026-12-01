@@ -15,9 +15,10 @@ uses: play-dice
 throw what's left or stop and keep the turn. Every throw is one nobody
 picked.
 
-    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR new [SEATS] [--said]
+    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR new [SEATS] [--said | --written]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR show
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR roll --said FACES
+    python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR write POINTS
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR keep FACE [FACE ...]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR bank [FACE ...]
     python adapters/stdlib/play-ten-thousand/play_ten_thousand.py --box DIR check
@@ -49,6 +50,20 @@ give. Nothing on the record chose those faces and nothing can throw them
 again: their honesty is the table watching. A game is one or the other
 from its first row to its last.
 
+**Written a turn at a time.** Nobody says every throw of a game of 10,000.
+A table keeping score the paper way opens its game with `new --written`,
+and each turn is one line: the points the seat kept, `write 650`, or `write
+0` when the turn made nothing. It is held to what a line can be held to:
+points come in 50s, a seat's first are 500 or more, the adding is done, and
+the game stops at 10,000. What it can't know is whether the dice made it,
+and neither can a notebook: the table was watching.
+
+| A game opened with | Its dice | A turn is |
+|---|---|---|
+| `new` | thrown on the record, seeded | `keep` and `bank` |
+| `new --said` | thrown at the table, each throw said | `roll --said`, `keep` and `bank` |
+| `new --written` | thrown at the table, never said | `write` |
+
 **What scores.**
 
 | Dice set aside | Points |
@@ -76,8 +91,9 @@ the table and the turn's points so far.
 seats, whose dice, how many, the target, the points to get on the board),
 `ten-thousand-throw` (the seat, dice's row, the faces, whether nothing
 scored and what was lost), `ten-thousand-keep` (the dice set aside, their
-points, the turn so far, the dice left) and `ten-thousand-bank` (the same,
-the seat's points, how the game stands).
+points, the turn so far, the dice left), `ten-thousand-bank` (the same,
+the seat's points, how the game stands) and `ten-thousand-write` (a turn
+written: its points, the seat's points, how the game stands).
 
 `check` plays every game on the record again from its first row: dice's own
 check throws every roll again from its seed; every throw is dice's row
