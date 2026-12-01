@@ -506,6 +506,7 @@ def test_check_refuses_dice_a_person_said_instead_of_threw(t):
     t.roll(["said", "5d6", "6,6,6,6,6"])
     got = t.run("check")
     assert got.returncode == 2 and "row 4" in got.stderr and "said" in got.stderr
+    assert got.stderr.endswith("(0 games before it held)\n")
 
 
 def test_check_finds_a_row_whose_game_was_never_opened(t):
