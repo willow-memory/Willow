@@ -177,6 +177,38 @@ def test_a_host_allowed_allows_the_hosts_under_it(host, ok):
     assert oa.allowed(host, ["example.com"]) is ok and oa.allowed(host, []) is False
 
 
+def test_a_line_is_counted_from_the_first_character():
+    assert [n for n, *_ in found('\n"https://cdn.example/"')] == [2]
+    assert [n for n, *_ in found('"https://a.example/"\n\n"https://b.example/"')] == [
+        1,
+        3,
+    ]
+
+
+def test_what_stands_before_an_address_is_read_400_characters_back():
+    def reach(n):
+        return [
+            k
+            for _, k, _, _ in found(
+                "<img src=" + " " * n + '"https://cdn.example/a.png">'
+            )
+        ]
+
+    assert reach(395) == ["loads"] and reach(396) == ["names"]
+
+
+def test_the_tag_an_href_is_in_is_looked_for_2000_characters_back():
+    def reach(n):
+        return [
+            k
+            for _, k, _, _ in found(
+                "<link" + " " * n + 'href="https://cdn.example/a.css">'
+            )
+        ]
+
+    assert reach(1989) == ["loads"] and reach(1990) == ["links"]
+
+
 # ── the report ───────────────────────────────────────────────────────────────
 PAGES = {
     "index.html": '<link rel="stylesheet" href="https://fonts.example/css2?family=Lora">\n<a href="https://cdn.example/about">about</a>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
@@ -293,6 +325,23 @@ def test_only_pages_are_read_and_a_binary_or_oversize_one_is_passed_over(tmp_pat
         (pile / f"f{ext}").write_text('"https://ok.example/"\n')
     got = run("--from", str(pile))
     assert "in 5 of 5 files, to 2 hosts: cdn.example, ok.example\n" in got.stdout
+
+
+def test_the_where_column_is_as_wide_as_its_longest_up_to_60(tmp_path):
+    deep = "a" * 30 + "/" + "b" * 30 + "/long.html"
+    pile = folder(
+        tmp_path,
+        {
+            "a.html": '<img src="https://cdn.example/a.png">\n',
+            deep: '<img src="https://cdn.example/b.png">\n',
+        },
+    )
+    rows = run("--from", str(pile)).stdout.splitlines()[2:]
+    assert (
+        rows[0]
+        == "  " + "a.html:1".ljust(60) + "  cdn.example  https://cdn.example/a.png"
+    )
+    assert rows[1] == f"  {deep}:1  cdn.example  https://cdn.example/b.png"
 
 
 # ── the command line ─────────────────────────────────────────────────────────
