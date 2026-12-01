@@ -339,6 +339,11 @@ def test_just_short_of_10000_plays_on():
     assert g.over and g.result() == "north won, 10000"
 
 
+def test_a_game_seats_two_unless_told():
+    g = tt.Game()
+    assert g.seats == 2 and g.scores == [0, 0] and g.on_board == [False, False]
+
+
 @pytest.mark.parametrize("seats", [0, 5, None, "2", True])
 def test_a_game_seats_one_to_four(seats):
     with pytest.raises(ValueError, match="a game seats 1 to 4"):
