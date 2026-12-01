@@ -1744,7 +1744,7 @@ willow/
 │   │   │   ├── test_play_tarot.py
 │   │   │   └── README.md     its card
 │   │   ├── play-ten-thousand/
-│   │   │   ├── play_ten_thousand.py 10,000 on the record, the five-dice game of pushing your luck: every throw dice's own, set aside what scores, throw again or keep, and lose the turn on a throw with nothing in it
+│   │   │   ├── play_ten_thousand.py 10,000 played on the record, five dice, every throw dice's own row
 │   │   │   ├── test_play_ten_thousand.py
 │   │   │   └── README.md     its card
 │   │   ├── story-ideas/
