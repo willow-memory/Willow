@@ -149,15 +149,15 @@ says how to pick one up:
 - **For maintainers:** the repo's own tools: CI, the list, tests that can fail. For example [mutants](adapters/stdlib/mutants/) and [ci](adapters/stdlib/ci/).
 <!-- /willow:summary -->
 
-<!-- willow:front show=pick week=2026-W48 -->
+<!-- willow:front show=pick week=2026-W49 -->
 **Add-on of the week**
 
-**[quotes](adapters/stdlib/quotes/)** \
-Every quote in a document checked against your files: as written, almost (and what it adds, drops or changes), or not there.
+**[play-dice](adapters/stdlib/play-dice/)** \
+Seeded dice rolls as rows: every roll replayable and checkable.
 
-*Drawn for 2026-W48: SHA-256 of "willow add-on of the week 2026-W48", modulo the 391 built add-ons in name order.*
+*Drawn for 2026-W49: SHA-256 of "willow add-on of the week 2026-W49", modulo the 398 built add-ons in name order.*
 
-[Every add-on, 391 built of 618, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 398 built of 626, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 

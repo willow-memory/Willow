@@ -1734,6 +1734,12 @@ willow/
 │   │   │   ├── play_tarot.py a seeded tarot draw on the record, replayable by anyone with it
 │   │   │   ├── test_play_tarot.py
 │   │   │   └── README.md     its card
+│   │   ├── play-yacht/
+│   │   │   ├── cases.json
+│   │   │   ├── LICENSE-exercism
+│   │   │   ├── play_yacht.py Yacht on the record, the old five-dice game: three throws a turn, each dice's own, and a card of twelve boxes scored as the dice give
+│   │   │   ├── test_play_yacht.py
+│   │   │   └── README.md     its card
 │   │   ├── story-ideas/
 │   │   │   ├── story_ideas.py story ideas between sessions, dealt from a game box's own words
 │   │   │   ├── test_story_ideas.py
