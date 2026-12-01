@@ -809,7 +809,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "opencode": ("opencode.py", ["--box", "{box}"]),
     "oracle-text": ("oracle_text.py", ["--seed", "demo"]),
     "outdated": ("outdated.py", ["--box", "{box}"]),
-    "outside-addresses": ("outside_addresses.py", ["--from", "{pile}"]),
+    "outside-addresses": ("outside_addresses.py", ["--box", "{box}"]),
     "package-contents": ("package_contents.py", ["--box", "{box}"]),
     "pair-drift": ("pair_drift.py", ["--box", "{box}"]),
     "parallel-read": ("parallel_read.py", ["--reader", "notes", "--from", "{pile}", "--to", "{tmp}/pm"]),

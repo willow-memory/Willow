@@ -344,6 +344,133 @@ def test_the_where_column_is_as_wide_as_its_longest_up_to_60(tmp_path):
     assert rows[1] == f"  {deep}:1  cdn.example  https://cdn.example/b.png"
 
 
+# ── a box ────────────────────────────────────────────────────────────────────
+KERNEL = HERE.parents[2] / "kernel.py"
+NOW = ["--now", "2026-12-01T09:00:00Z"]
+
+
+def init(tmp_path: Path, *argv: str) -> Path:
+    box = tmp_path / "box"
+    got = subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), *argv, "--key", str(tmp_path / "key"), *NOW], capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return box
+
+
+def test_a_boxs_folder_is_read_as_a_folder_is(tmp_path):
+    pile = folder(tmp_path, PAGES)
+    box = init(tmp_path, "--pile", str(pile))
+    got = run("--box", str(box))
+    assert got.returncode == 42 and got.stdout == run("--from", str(pile)).stdout
+
+
+def test_a_box_reading_several_places_is_read_in_each_named_as_the_box_names_them(
+    tmp_path,
+):
+    site = folder(
+        tmp_path / "s",
+        {
+            "index.html": '<img src="https://cdn.example/a.png">\n',
+            "deep/play.js": 'fetch("https://api.example/x")\n',
+        },
+    )
+    docs = folder(
+        tmp_path / "d",
+        {"about.html": '<a href="https://cdn.example/about">about</a>\n'},
+    )
+    box = init(tmp_path, "--from", f"site={site}", "--from", f"docs={docs}")
+    got = run("--box", str(box))
+    assert got.returncode == 42
+    assert got.stdout == (
+        "outside-addresses: populated, 3 outside addresses in 3 of 3 files, to 2 hosts: api.example, cdn.example\n"
+        "## loads\n"
+        "  site/deep/play.js:1  api.example  https://api.example/x\n"
+        "  site/index.html:1    cdn.example  https://cdn.example/a.png\n"
+        "## links\n"
+        "  docs/about.html:1    cdn.example  https://cdn.example/about\n"
+    )
+
+
+def test_a_box_with_a_folder_and_another_place_reads_both(tmp_path):
+    pile = folder(tmp_path, {"a.html": '<img src="https://one.example/a.png">\n'})
+    site = folder(tmp_path / "s", {"b.html": '<img src="https://two.example/b.png">\n'})
+    got = run(
+        "--box", str(init(tmp_path, "--pile", str(pile), "--from", f"site={site}"))
+    )
+    assert [ln.split()[0] for ln in got.stdout.splitlines()[2:]] == [
+        "a.html:1",
+        "site/b.html:1",
+    ]
+
+
+def test_a_place_that_is_a_list_reads_the_pages_it_names_and_no_others(tmp_path):
+    site = folder(
+        tmp_path / "s",
+        {
+            "index.html": '<img src="https://cdn.example/a.png">\n',
+            "deep/play.js": 'fetch("https://api.example/x")\n',
+            "left-out.html": '<img src="https://out.example/a.png">\n',
+            "notes.md": "https://not.a.page.example/\n",
+            "gone.html": '<img src="https://gone.example/a.png">\n',
+        },
+    )
+    lst = tmp_path / "pages.txt"
+    lst.write_text(
+        "".join(
+            f"{site / rel}\n"
+            for rel in ("index.html", "deep/play.js", "notes.md", "gone.html")
+        )
+    )
+    box = init(tmp_path, "--from", f"site=@{lst}")
+    (site / "gone.html").unlink()  # listed when the box was laid, gone since
+    got = run("--box", str(box))
+    assert (
+        got.returncode == 42
+        and "in 2 of 2 files, to 2 hosts: api.example, cdn.example\n" in got.stdout
+    )
+    assert [ln.split()[0] for ln in got.stdout.splitlines()[2:]] == [
+        "site/deep/play.js:1",
+        "site/index.html:1",
+    ]
+
+
+def test_a_box_with_no_pages_is_empty_and_allow_works_on_a_box(tmp_path):
+    pile = folder(tmp_path, {"notes.md": "https://not.a.page.example/\n"})
+    box = init(tmp_path, "--pile", str(pile))
+    assert (
+        run("--box", str(box)).stdout
+        == "outside-addresses: empty, 0 outside addresses in 0 of 0 files\n"
+    )
+    (pile / "a.html").write_text('<img src="https://cdn.example/a.png">\n')
+    got = run("--box", str(box), "--allow", "cdn.example", "--json")
+    assert (
+        got.returncode == 0
+        and json.loads(got.stdout)["said"]
+        == "0 outside addresses in 0 of 1 file; 1 to hosts you allow, not listed"
+    )
+
+
+def test_a_folder_that_isnt_a_box_is_refused_as_a_box(tmp_path):
+    got = run("--box", str(tmp_path))
+    assert (
+        got.returncode == 2 and got.stderr == "refused: not a kernel box; init first\n"
+    )
+
+
+def test_a_box_or_a_folder_and_not_both(tmp_path):
+    pile = folder(tmp_path, {"a.html": "x\n"})
+    for argv in (
+        ("--box", str(tmp_path), "--from", str(pile)),
+        ("--box",),
+        ("--box", str(tmp_path), "--box", str(tmp_path)),
+    ):
+        got = run(*argv)
+        assert (
+            got.returncode == 2
+            and got.stderr.count("outside_addresses.py --") == 2
+            and got.stdout == ""
+        )
+
+
 # ── the command line ─────────────────────────────────────────────────────────
 @pytest.mark.parametrize("argv", [(), ("--from",), ("x",), ("--from", "{pile}", "x"), ("--from", "{pile}", "--allow"), ("--from", "{pile}", "--from", "{pile}"), ("--allow", "a.example")])  # fmt: skip
 def test_a_command_line_that_isnt_one_is_refused(tmp_path, argv):

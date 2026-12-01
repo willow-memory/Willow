@@ -13,6 +13,7 @@ output: report
 
 What your pages reach for when someone opens them.
 
+    python adapters/stdlib/outside-addresses/outside_addresses.py --box DIR [--allow HOST ...] [--json]
     python adapters/stdlib/outside-addresses/outside_addresses.py --from FOLDER [--allow HOST ...] [--json]
 
 A page that is opened fetches things: a stylesheet, a script, a font, an
@@ -36,6 +37,11 @@ way it is reached:
 | loads | fetched when the page is opened or its script runs: a `src`, a stylesheet's `<link>`, a `srcset`, a `url()` or `@import`, a form's `action`, a `fetch`, an `XMLHttpRequest`, a `WebSocket`, an `import` |
 | links | an `<a href>`: followed only when a person clicks it |
 | names | written in the file some other way, in a string or in the text; whether the page ever fetches it, this can't say |
+
+**A box, or a folder.** `--box` reads the pages of everything the box
+reads: its folder, and each place it reads where it is kept, named as the
+box names them (the place's name, a slash, the path). `--from` reads any
+folder, a box or not.
 
 **What counts.** An address with a host: `http`, `https`, `ws`, `wss` or
 `ftp`, or one that starts with two slashes and a host. A place in the

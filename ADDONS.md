@@ -1150,7 +1150,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `dependency` · near: lending, on-this-day, browse
 - <a id="outside-addresses"></a>[**outside-addresses**](adapters/stdlib/outside-addresses/) \
   Every outside address your pages load, link to or name, by file and line: what a page reaches for when someone opens it. \
-  *new* `no-install` `offline` `link` `address` · near: restack-open, ref-check, snapshot
+  *new* `no-install` `offline` `link` · near: ref-check, jetbrains, secrets-audit
 - <a id="pair-drift"></a>[**pair-drift**](adapters/stdlib/pair-drift/) \
   Figures a summary says that its full text doesn't: a draft and its packet side by side, ranges and billions read as written. \
   *new* `no-install` `offline` `ranges` `drift` `writing` · near: contradictions, sheet-drift, connect

@@ -1,10 +1,12 @@
 """outside_addresses.py: every outside address your pages load, link to or name. Python 3.9+.
 
+    python adapters/stdlib/outside-addresses/outside_addresses.py --box DIR [--allow HOST ...] [--json]
     python adapters/stdlib/outside-addresses/outside_addresses.py --from FOLDER [--allow HOST ...] [--json]
 
 A page that is opened reaches for things: a stylesheet, a script, a font,
-an address its script fetches. This reads the pages in a folder (.html,
-.htm, .js, .mjs, .css, .svg) and lists every address that isn't in the
+an address its script fetches. This reads the pages (.html, .htm, .js,
+.mjs, .css, .svg) of a folder, or of everything a box reads, its folder
+and each place it reads where it is kept, and lists every address that isn't in the
 folder, by file and line, a group for each way it is reached:
 
     loads    fetched when the page is opened or its script runs: a src, a
@@ -41,6 +43,7 @@ allow (populated), and waits on you; 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -90,8 +93,20 @@ def say(doc: dict, as_json: bool) -> None:
     print(json.dumps(doc, ensure_ascii=False) if as_json else report_text(doc))
 
 
+def page_text(p: Path) -> str | None:
+    """A page's text, read as the kernel reads a file, or None for one it
+    would pass over."""
+    try:
+        raw = p.read_bytes()
+        if len(raw) > kernel.MAX_FILE or b"\0" in raw[: kernel.SNIFF]:
+            return None
+        return raw.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def pages(pile: Path):
-    """(relative path, text) for each page, read as the kernel reads a file."""
+    """(relative path, text) for each page under a folder."""
     for p in sorted(pile.rglob("*")):
         rel = p.relative_to(pile)
         if (
@@ -100,13 +115,32 @@ def pages(pile: Path):
             or any(part.startswith(".") for part in rel.parts)
         ):
             continue
-        try:
-            raw = p.read_bytes()
-            if len(raw) > kernel.MAX_FILE or b"\0" in raw[: kernel.SNIFF]:
-                continue
-            yield rel.as_posix(), raw.decode("utf-8")
-        except (OSError, UnicodeDecodeError):
+        text = page_text(p)
+        if text is not None:
+            yield rel.as_posix(), text
+
+
+def box_pages(cfg: dict):
+    """(name, text) for each page of everything a box reads, named as the
+    kernel names its passages: the pile folder's paths as they are, then each
+    source's as its name, a slash, and its path; a list's files from the
+    folder they share."""
+    if "pile" in cfg:
+        yield from pages(Path(cfg["pile"]))
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            yield from ((f"{name}/{rel}", text) for rel, text in pages(at))
             continue
+        files = kernel.listed(at)
+        top = (
+            Path(os.path.commonpath([str(f.parent) for f in files]))
+            if files
+            else at.parent
+        )
+        for f in sorted(files):
+            text = page_text(f) if f.is_file() and f.suffix.lower() in PAGES else None
+            if text is not None:
+                yield f"{name}/{f.relative_to(top).as_posix()}", text
 
 
 def how(text: str, at: int) -> str:
@@ -152,7 +186,7 @@ def allowed(host: str, allow: list[str]) -> bool:
     return any(host == a or host.endswith("." + a) for a in allow)
 
 
-def look(pile: Path, allow: list[str]) -> dict:
+def look(found, allow: list[str]) -> dict:
     """{"rows": {kind: [(where, host, address)]}, "files": n, "with": n,
     "allowed": n, "namespaces": n}."""
     out = {
@@ -162,7 +196,7 @@ def look(pile: Path, allow: list[str]) -> dict:
         "allowed": 0,
         "namespaces": 0,
     }
-    for rel, text in pages(pile):
+    for rel, text in found:
         out["files"] += 1
         found = False
         for line, kind, host, address in addresses(text):
@@ -180,21 +214,29 @@ def look(pile: Path, allow: list[str]) -> dict:
 def main(argv: list[str]) -> int:
     as_json = "--json" in argv
     argv = [a for a in argv if a != "--json"]
-    pile, allow, args, it = None, [], [], iter(argv)
+    opts, allow, args, it = {}, [], [], iter(argv)
     for a in it:
-        if a == "--from" and pile is None:
-            pile = next(it, "")
+        if a in ("--box", "--from") and a not in opts:
+            opts[a] = next(it, "")
         elif a == "--allow":
             allow.append(next(it, "").lower())
         else:
             args.append(a)
-    if args or not pile or not all(allow):
+    if args or len(opts) != 1 or not next(iter(opts.values())) or not all(allow):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return kernel.REFUSED
-    if not Path(pile).is_dir():
-        print(f"refused: {pile} isn't a folder", file=sys.stderr)
-        return kernel.REFUSED
-    got = look(Path(pile), allow)
+    if "--box" in opts:
+        box = Path(opts["--box"])
+        if not (box / "kernel.json").exists():
+            print("refused: not a kernel box; init first", file=sys.stderr)
+            return kernel.REFUSED
+        found = box_pages(kernel.config(box))
+    else:
+        if not Path(opts["--from"]).is_dir():
+            print(f"refused: {opts['--from']} isn't a folder", file=sys.stderr)
+            return kernel.REFUSED
+        found = pages(Path(opts["--from"]))
+    got = look(found, allow)
     rows = [r for k in KINDS for r in got["rows"][k]]
     hosts = sorted({host for _, host, _ in rows})
     wide = max((len(h) for h in hosts), default=0)
