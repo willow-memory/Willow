@@ -2,7 +2,7 @@ r"""logs.py: System and app logs (syslog, journald's export, nginx): each line d
 
     python adapters/stdlib/logs/logs.py mirror --from FOLDER --to MIRROR
 
-Walks FOLDER for .log files that are one of three kinds of log (hidden folders
+Walks FOLDER for .log files that are one of four kinds of log (hidden folders
 and files skipped; any other .log skipped and counted) and writes each entry as a
 dated line, so you can ask when something started:
 
@@ -13,8 +13,10 @@ dated line, so you can ask when something started:
 Syslog (`Mar  2 08:15:30 host sshd[1234]: message`, or the ISO form rsyslog writes,
 `2024-03-02T08:15:30+00:00 host sshd[1234]: message`), journald's export format
 (`journalctl -o export`: KEY=value blocks with `__REALTIME_TIMESTAMP`, `MESSAGE`
-and `SYSLOG_IDENTIFIER`) and the web servers' access log (nginx and Apache's
-combined format). A classic syslog line has no year, and none is invented: it
+and `SYSLOG_IDENTIFIER`), the web servers' access log (nginx and Apache's
+combined format), and an application's own log: an ISO time, then its level
+(`2026-02-27T08:03:10Z ERROR build 813 failed`, `2026-02-27 08:03:10,412
+[WARN] disk low`, the level kept, the seconds taken off). A classic syslog line has no year, and none is invented: it
 keeps its month and day as written. Process ids are taken off. Lines that are not
 entries (a stack trace under an error) are left out. A file is a log of one of the
 kinds when most of its first twenty lines are; one over 50 MB is not read.
@@ -47,6 +49,12 @@ SYSLOG = re.compile(
 ISO = re.compile(
     r"^(?P<d>\d{4}-\d{2}-\d{2})[T ](?P<hm>\d{2}:\d{2})[\d:.]*(?:Z|[+-]\d{2}:?\d{2})? (?P<host>\S+) (?P<proc>[^\s:\[]+)(?:\[\d+\])?: ?(?P<msg>.*)$"
 )
+LEVELS = (
+    "TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|ERR|CRITICAL|CRIT|FATAL|ALERT|EMERG"
+)
+APP = re.compile(
+    rf"^(?P<d>\d{{4}}-\d{{2}}-\d{{2}})[T ](?P<hm>\d{{2}}:\d{{2}})[\d:.,]*(?:Z|[+-]\d{{2}}:?\d{{2}})? \[?(?P<level>{LEVELS})\]?:? (?P<msg>.*)$"
+)
 ACCESS = re.compile(
     r'^(?P<ip>\S+) \S+ \S+ \[(?P<d>\d{2})/(?P<mon>[A-Z][a-z]{2})/(?P<y>\d{4}):(?P<hm>\d{2}:\d{2}):\d{2} [^\]]*\] "(?P<req>[^"]*)" (?P<status>\d{3}) (?P<size>\S+)'
 )
@@ -58,6 +66,8 @@ MONTHS = {
 
 def entry(line: str) -> str:
     """A log line as a dated line, or "" when it is not an entry of a known kind."""
+    if m := APP.match(line):
+        return f"{m['d']} {m['hm']}  {m['level']} {m['msg'].strip()}".rstrip()
     if m := ISO.match(line):
         return (
             f"{m['d']} {m['hm']}  {m['host']} {m['proc']}: {m['msg'].strip()}".rstrip(

@@ -234,3 +234,19 @@ def test_a_bad_command_line_says_how_to_run_it():
     ):
         got = run(*argv)
         assert got.returncode == 2 and "logs.py" in got.stderr
+
+
+def test_an_applications_own_log_is_an_iso_time_then_its_level():
+    assert mod.entry("2026-02-27T08:03:10Z ERROR build 813 failed: disk full") == (
+        "2026-02-27 08:03  ERROR build 813 failed: disk full"
+    )
+    assert mod.entry("2026-02-27 08:03:10,412 [WARN] disk low") == (
+        "2026-02-27 08:03  WARN disk low"
+    )
+    assert mod.entry("2026-02-27T08:03:10Z Error build 813 failed") == ""
+    build = "\n".join(
+        f"2026-02-2{d}T08:00:01Z INFO build 81{d} started" for d in range(6, 9)
+    )
+    assert mod.convert(build.encode()).splitlines()[0] == (
+        "2026-02-26 08:00  INFO build 816 started"
+    )

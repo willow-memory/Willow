@@ -1,0 +1,1 @@
+`logs`: an application's own log, an ISO time and then its level (`2026-02-27T08:03:10Z ERROR build 813 failed`, `[WARN]` bracketed, Python's `,412` milliseconds), is a fourth kind read, the level kept; before, a build server's log was skipped as "nothing to read" (found by Osier's closed site trial)

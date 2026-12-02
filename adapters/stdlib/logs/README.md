@@ -21,9 +21,11 @@ Each entry of a log is a dated line:
     Mar 02 08:16  host cron: (root) CMD (run-parts /etc/cron.hourly)
     2024-03-02 08:17  192.0.2.7 GET /garden 200 1234
 
-Three kinds are read: syslog (the classic `Mar  2 08:15:30 host sshd[1234]:`
-form or rsyslog's ISO form), journald's export (`journalctl -o export`) and a web
-server's access log (nginx and Apache combined). A classic syslog line has no
+Four kinds are read: syslog (the classic `Mar  2 08:15:30 host sshd[1234]:`
+form or rsyslog's ISO form), journald's export (`journalctl -o export`), a web
+server's access log (nginx and Apache combined), and an application's own log,
+an ISO time and then its level (`2026-02-27T08:03:10Z ERROR build 813 failed`,
+`2026-02-27 08:03:10,412 [WARN] disk low`), the level kept. A classic syslog line has no
 year and none is invented: it keeps its month and day as written. Process ids are
 taken off, and a line that is not an entry (a stack trace) is left out. A file is
 one of these when most of its first twenty lines are; any other `.log` is
