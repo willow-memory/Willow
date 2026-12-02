@@ -3,7 +3,7 @@ section: Your own words
 line: The names you call people, mapped to who they are, so 'Mum' finds Margaret.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.2.0
 writes: to
 network: none
 role: words
@@ -39,6 +39,23 @@ as the name. The shapes:
 | Margaret, my mum | mum = margaret |
 | my mum Margaret, my mum is Margaret | mum = margaret |
 | Auntie Jean, Grandad was Albert | auntie = jean, grandad = albert |
+
+**A scene's nickname**, in quotes beside the name, is read the same way:
+
+| Written as | Read as |
+|---|---|
+| Rowan "Bird" Hart | bird = rowan |
+| Ines ("Sparky") | sparky = ines |
+
+kept only where the files write the nickname capitalized at least as often
+as lowercase, so a quoted "Okay" after a name, which is speech, is none. A
+nickname of several words (Odette "Big Wheel" Marsh) is said on standard
+error, with where it was, and not written: the words list holds one word a
+side. Words in a thing's title are no nickname: where a field gives a title
+(`title: Mummy Mayhem`, or name, event, rally), a pair whose words sit in it
+names a rally, not a mum. Built for NASA, a scooter-rally archive in the
+SAFE App Store, whose scene goes by its nicknames; on NASA's own files it
+now writes nothing, where it wrote "mummy = mayhem" before.
 
 A day, a month, a word like "The" and a chat's speaker label ("Dad: Thank
 you") is no name, and father, mother, brother and sister are left out since

@@ -220,3 +220,57 @@ def test_two_nicknames_are_counted_in_the_plural_and_one_mention_in_the_singular
         f"wrote {tmp_path / 'words.txt'}: 2 nicknames" in got.stdout
         and "(1 mention)" in got.stdout
     )
+
+
+def test_a_scene_nickname_in_quotes_beside_the_name(tmp_path):
+    for text, pair in [
+        ('Rowan "Bird" Hart came along.\n', ("bird", "rowan")),
+        ("Ines (“Sparky”) fixed the clutch.\n", ("sparky", "ines")),
+        ('Then Odette "Moth" rode in.\nMoth again.\n', ("moth", "odette")),
+    ]:
+        assert set(nn.collect(pile(tmp_path / pair[0], {"a.txt": text}))) == {pair}, (
+            text
+        )
+    # speech after a name is no nickname: "thanks" and "okay" are mostly lowercase
+    text = 'I told Kati "Okay" and okay it was, okay.\nRowan "Thanks" thanks\n'
+    assert nn.collect(pile(tmp_path / "speech", {"a.txt": text})) == {}
+    # a family pair found plainly stands, though its quoted form is lowercase more
+    text = 'Mum (Margaret) rang.\nMargaret "Mum" again, mum, mum, mum\n'
+    assert set(nn.collect(pile(tmp_path / "kin", {"a.txt": text}))) == {
+        ("mum", "margaret")
+    }
+
+
+def test_a_nickname_of_several_words_is_said_not_written(tmp_path):
+    p = pile(tmp_path, {"a.txt": 'Odette "Big Wheel" Marsh and Ines ("The Top Box")\n'})
+    long: dict = {}
+    assert nn.collect(p, long) == {}
+    assert set(long) == {("big wheel", "odette"), ("the top box", "ines")}
+    got, words = listed(p, tmp_path)
+    assert got.returncode == 42 and words == {}
+    assert (
+        "not written: 'big wheel' for odette, a.txt:1: the words list holds one word a side"
+        in got.stderr
+    )
+
+
+def test_words_in_a_things_title_are_no_nickname(tmp_path):
+    files = {
+        "a.txt": "Mummy Mayhem was hot.\nAuntie Jean came.\n",
+        "b.txt": "title: Mummy Mayhem\n",
+        "c.txt": 'title: Boston Stranglers "Notice of Eviction" Run 2002\n'
+        'Stranglers "Notice of Eviction" Run\nRowan "Bird" Hart\n'
+        'title: The Rowan "Bird" Hart Memorial\n',
+    }
+    long: dict = {}
+    found = nn.collect(pile(tmp_path, files), long)
+    assert set(found) == {("auntie", "jean")} and long == {}
+
+
+def test_a_quoted_nickname_stands_on_a_tie_and_falls_one_short(tmp_path):
+    tie = 'Rowan "Bird" came; a bird.\n'
+    assert set(nn.collect(pile(tmp_path / "tie", {"a.txt": tie}))) == {
+        ("bird", "rowan")
+    }
+    short = 'Rowan "Bird" came; a bird, a bird.\n'
+    assert nn.collect(pile(tmp_path / "short", {"a.txt": short})) == {}
