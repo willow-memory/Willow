@@ -693,6 +693,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "coming-up": ("coming_up.py", ["--box", "{box}", *NOW]),
     # two places with no passage: nothing is asked of any model, and it says so, 42
     "connect": ("connect.py", ["--box", "{box}", "--first", "no-such-file.txt:1", "--second", "no-such-file.txt:2", "--host", "127.0.0.1:9"]),
+    "consent-register": ("consent_register.py", ["list", "--box", "{box}", *NOW]),
     "contradictions": ("contradictions.py", ["--box", "{box}"]),
     "copilot": ("copilot.py", ["--box", "{box}"]),
     "copy-in": ("copy_in.py", ["--from", "{pile}", "--to", "{tmp}/copied-in"]),
@@ -779,6 +780,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "market-calls": ("market_calls.py", ["score", "--box", "{box}"]),
     "mcp-lite": ("server.py", ["--box", "{box}"]),
     "mcp-sampling": ("mcp_sampling.py", ["--box", "{box}"]),
+    "memoir": ("memoir.py", ["ask", "--to", "{tmp}", "--box", "{box}", *NOW]),
     "merkle": ("merkle.py", ["root", "--box", "{box}"]),
     "mileage": ("mileage.py", ["--box", "{box}"]),
     "milestones": ("milestones.py", ["--box", "{box}", "--born", "2020-01-01"]),
@@ -827,6 +829,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "pile-store": ("pile_store.py", ["--from", "{pile}", "--to", "{tmp}/pile.sqlite"]),
     "pile-sweep": ("pile_sweep.py", ["--box", "{box}", "--questions", "{pile}/garden.md"]),
     "pipe": ("pipe.py", ["--box", "{box}", *NOW]),
+    "place-names": ("place_names.py", ["--box", "{box}"]),
     "play-backgammon": ("play_backgammon.py", ["--box", "{box}", "new"]),
     "play-bureau": ("play_bureau.py", ["--box", "{box}", "new"]),
     "play-catgrid": ("play_catgrid.py", ["--box", "{box}", "play", *NOW]),

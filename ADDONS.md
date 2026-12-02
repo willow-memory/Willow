@@ -268,7 +268,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `address` `unpacking` · near: joplin, web-pages, webarchive
 - <a id="web-pages"></a>[**web-pages**](adapters/stdlib/web-pages/) \
   Saved web pages, .html and .mhtml, as their readable text, with the address they came from. \
-  Uses clauses. *new* `no-install` `offline` `address` `readable` · near: webarchive, snapshot, pdf
+  Uses clauses, json-paths. *new* `no-install` `offline` `address` `readable` · near: webarchive, snapshot, pdf
 - <a id="webarchive"></a>[**webarchive**](adapters/stdlib/webarchive/) \
   Pages Safari saved as .webarchive, as their readable text with the address they came from, and their frames' text after them. \
   Uses web-pages. *new* `no-install` `offline` `address` `readable` · near: web-pages, snapshot, photos
@@ -597,6 +597,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="people"></a>[**people**](adapters/stdlib/people/) \
   Everyone your files name, and every place each is mentioned. \
   *new* `no-install` `offline` `mention` · near: first-mention, play-hearts, play-crazy-eights
+- <a id="place-names"></a>[**place-names**](adapters/stdlib/place-names/) \
+  Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer. \
+  Uses people. *new* `no-install` `offline` `mention` · near: people, first-mention, places
 - <a id="random-passage"></a>[**random-passage**](adapters/stdlib/random-passage/) \
   One passage from your folder at random, seeded so it can be replayed. \
   *bot* `no-install` `offline` · near: story-ideas, on-this-day, retire
@@ -811,6 +814,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="accents"></a>[**accents**](adapters/stdlib/accents/) \
   A word typed without its accent read as your files write it, and the words-list lines that make it last. \
   *new* `no-install` `offline` · near: abbreviations, stems, synonyms
+- <a id="memoir"></a>[**memoir**](adapters/stdlib/memoir/) \
+  A question a week about your life, answered in your own words and kept, so your story is in your files. \
+  *new* `no-install` `offline` `story` · near: story-ideas, play-quiz, run-answer
 - <a id="nicknames"></a>[**nicknames**](adapters/stdlib/nicknames/) \
   The names you call people, mapped to who they are, so 'Mum' finds Margaret. \
   *new* `no-install` `offline` · near: starter-words, abbreviations, notes
@@ -832,12 +838,12 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="words-cy"></a>[**words-cy**](adapters/stdlib/words-cy/) \
   Welsh common words ("a", "y", "yn"). \
   *new* `no-install` `offline` `common` `welsh` · near: words-it, words-es, words-pl
-- <a id="words-de"></a>[**words-de**](adapters/stdlib/words-de/) \
-  German common words, so questions aren't matched on "der" and "und". \
-  *new* `no-install` `offline` `common` `german` · near: words-nl, words-pl, words-it
 
 #### What words it knows, w to w
 
+- <a id="words-de"></a>[**words-de**](adapters/stdlib/words-de/) \
+  German common words, so questions aren't matched on "der" and "und". \
+  *new* `no-install` `offline` `common` `german` · near: words-nl, words-pl, words-it
 - <a id="words-es"></a>[**words-es**](adapters/stdlib/words-es/) \
   Spanish common words ("el", "y"). \
   *new* `no-install` `offline` `common` `spanish` · near: words-it, words-pt, words-cy
@@ -871,9 +877,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 #### What words it knows: ideas, not built yet
 
-- <a id="memoir"></a>**memoir** (idea) \
-  A question a week about your life, answered in your own words and kept, so your story is in your files. \
-  *new* `no-install` `offline` `story` · near: story-ideas, play-quiz, run-answer
 - <a id="tatoeba"></a>**tatoeba** (idea) \
   A question in one language finds the same idea in another, through Tatoeba's sentence pairs, downloaded once. \
   *new* `no-install` `offline` `pairs` `language` · near: why-not, stems, latent
@@ -1283,6 +1286,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="claim-check"></a>[**claim-check**](adapters/stdlib/claim-check/) \
   A claim checked against your sources: the passages that hold all of its parts, the ones that hold only some, and the parts no file names. \
   *new* `no-install` `offline` `top` `claim` · near: thesis, all-passages, typosquat
+- <a id="consent-register"></a>[**consent-register**](adapters/stdlib/consent-register/) \
+  A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one. \
+  *new* `no-install` `offline` `narrator` `register` · near: narrator-review, hosts, hook-ask-first
 - <a id="decisions"></a>[**decisions**](adapters/stdlib/decisions/) \
   A recorded no with its reason and the condition that would reopen it, so a rejection is kept, not forgotten. \
   *new* `no-install` `offline` · near: pile-sweep, forecast-ask, synonyms
@@ -1317,7 +1323,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   A local model's weights file hashed before each run and refused when it differs from the hash on its model card. \
   Uses weights-card. *new* `no-install` `offline` `local` `weights` · near: weights-card, model-card, model-fit
 
-#### Tools you run yourself: ideas, not built yet, b to m
+#### Tools you run yourself: ideas, not built yet, b to n
 
 - <a id="before-copy"></a>**before-copy** (idea) \
   A file beside its dated before-copy (plan.py.pre-2026-09-30, notes.md.bak) side by side: what changed since the copy was made. \
@@ -1328,9 +1334,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="chain-check"></a>**chain-check** (idea) \
   A hash-chained JSONL log that isn't willow's own record, checked link by link: where its chain holds, and the first row where it breaks. \
   *new* `no-install` `offline` `chain` `hash` · near: merkle, record-sync, diverge
-- <a id="consent-register"></a>**consent-register** (idea) \
-  A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one. \
-  *new* `no-install` `offline` `narrator` `register` · near: narrator-review, hosts, hook-ask-first
 - <a id="encrypt"></a>**encrypt** (idea) \
   Keeps the record folder encrypted at rest. \
   Needs cryptography; Apache-2.0 or BSD. From: shape of [willow-memory/willow-data-vault](https://github.com/willow-memory/willow-data-vault), Apache-2.0.
@@ -1352,13 +1355,13 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="model-recall"></a>**model-recall** (idea) \
   Every sealed answer a model suggested, listed for a second look once you mark its card as flawed; nothing is unsealed for you. \
   *new* `no-install` `offline` `suggested` `second` · near: openai-compatible, model-exam, sort-ask
-
-#### Tools you run yourself: ideas, not built yet, n to y
-
 - <a id="notary"></a>**notary** (idea) \
   The record's newest hash timestamped by an outside time server, so anyone can see it existed by then. \
   Goes online: an RFC 3161 time server you choose, sent only the hash. *new* `no-install` `online` `hash` `existed` · near: opentimestamps, dice-tower,
   persona-card
+
+#### Tools you run yourself: ideas, not built yet, o to y
+
 - <a id="opentimestamps"></a>**opentimestamps** (idea) \
   The record's newest hash anchored by OpenTimestamps, proof that it existed by a given block. \
   Goes online: the OpenTimestamps calendars, sent only the hash. *new* `no-install` `online` `hash` `existed` · near: notary, merkle, three-two-one

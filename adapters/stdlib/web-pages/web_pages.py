@@ -1,7 +1,7 @@
 """web_pages.py: saved web pages as their readable text, with the address
 they came from.
 
-    python adapters/stdlib/web-pages/web_pages.py mirror --from FOLDER --to MIRROR [--body-only]
+    python adapters/stdlib/web-pages/web_pages.py mirror --from FOLDER --to MIRROR [--body-only] [--data]
 
 The kernel reads a web page as the words it shows, but a page saved from a
 browser is one long line of markup, and a .mhtml file is a whole message of
@@ -25,6 +25,15 @@ the same folder gives the same bytes as before. A header is kept (an
 article's title is often in one), and so is an element that never closes:
 what the rule cannot cut cleanly stays in.
 
+With `--data`, the data a page keeps in its own scripts is written too: a
+`<script type="application/json">` (or ld+json), and an assignment in a
+script, `window.RALLIES = [...]`, whose value is an array or object that
+reads as JSON as written. Nothing is run: a value that isn't strict JSON is
+left, and so is an empty one. Each is written beside the page's text as
+`MIRROR/<same relative path>.<name>.txt` (the script's id, or the name
+assigned), one record a passage, by the json-paths add-on's own `convert`,
+under a first line naming it: `data: window.RALLIES, in the page's scripts`.
+
 A page is read as UTF-8, or as the charset its own `<meta charset>` names
 in its first 4,096 bytes; an .mhtml's page in the charset its part names,
 else the same way. The contract every reader shares: hidden
@@ -37,6 +46,7 @@ from __future__ import annotations
 
 import codecs
 import email
+import json
 import email.policy
 import re
 import sys
@@ -46,7 +56,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[3]))
 sys.path.insert(0, str(HERE.parents[1] / "clauses"))
+sys.path.insert(0, str(HERE.parents[1] / "json-paths"))
 import clauses  # noqa: E402
+import json_paths  # noqa: E402
 import kernel  # noqa: E402
 
 READS = (".html", ".htm", ".mhtml", ".mht")
@@ -178,7 +190,52 @@ def as_text(page: str, said: str = "", body_only: bool = False) -> str:
     )
 
 
-def mirror(src: Path, dst: Path, body_only: bool = False) -> int:
+#: a script, its attributes and its body; one with a src has no body to read
+SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.I | re.S)
+JSON_TYPE = re.compile(r"""\btype\s*=\s*["']?application/(?:ld\+)?json\b""", re.I)
+SCRIPT_ID = re.compile(r"""\bid\s*=\s*["']?([\w.$-]+)""", re.I)
+#: an assignment of an array or object: `window.RALLIES = [`, `const X = {`
+ASSIGN = re.compile(
+    r"(?:^|[;{}\s])(?:(?:const|let|var)\s+)?"
+    r"([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*(?<![=!<>])=(?!=)\s*(?=[\[{])"
+)
+
+
+def script_data(page: str) -> list[tuple[str, str]]:
+    """(name, JSON as written) for each array or object a page's own scripts
+    hold that reads as JSON: a JSON script whole, named by its id, and each
+    assignment's value, named by what it is assigned to. Nothing is run; a
+    value that isn't strict JSON, or is empty, is left."""
+    out: list[tuple[str, str]] = []
+    dec = json.JSONDecoder()
+    for n, m in enumerate(SCRIPT.finditer(page), 1):
+        attrs, body = m.group(1), m.group(2)
+        if re.search(r"\bsrc\s*=", attrs, re.I):
+            continue
+        if JSON_TYPE.search(attrs):
+            got = SCRIPT_ID.search(attrs)
+            try:
+                value = json.loads(body)
+            except ValueError:
+                continue
+            if isinstance(value, (list, dict)) and value:
+                out.append((got.group(1) if got else f"script{n}", body.strip()))
+            continue
+        for a in ASSIGN.finditer(body):
+            try:
+                value, end = dec.raw_decode(body, a.end())
+            except ValueError:
+                continue
+            if isinstance(value, (list, dict)) and value:
+                out.append((a.group(1), body[a.end() : end]))
+    return out
+
+
+def file_name(name: str) -> str:
+    return re.sub(r"[^\w.$-]", "_", name)
+
+
+def mirror(src: Path, dst: Path, body_only: bool = False, data: bool = False) -> int:
     src, dst = src.resolve(), dst.resolve()
     if not src.is_dir():
         print(f"refused: {src} is not a folder", file=sys.stderr)
@@ -187,7 +244,7 @@ def mirror(src: Path, dst: Path, body_only: bool = False) -> int:
         print("refused: the mirror and the folder can't be inside each other",
               file=sys.stderr)  # fmt: skip
         return kernel.REFUSED
-    wrote = skipped = 0
+    wrote = skipped = datas = 0
     for p in sorted(src.rglob("*")):
         rel = p.relative_to(src)
         if not p.is_file() or p.suffix.lower() not in READS:
@@ -208,20 +265,36 @@ def mirror(src: Path, dst: Path, body_only: bool = False) -> int:
         with open(out, "w", encoding="utf-8", newline="\n") as f:
             f.write(as_text(*got, body_only=body_only))
         wrote += 1
-    print(f"wrote {wrote} files to {dst}; skipped {skipped}")
+        if data:
+            for name, value in script_data(got[0]):
+                text = json_paths.convert(value.encode("utf-8"))
+                if text is None:
+                    continue
+                head = f"data: {name}, in the page's scripts\n\n"
+                for k, piece in enumerate(json_paths.parts(head + text), 1):
+                    tail = "" if k == 1 else f".part{k}"
+                    part = dst / f"{rel}.{file_name(name)}{tail}.txt"
+                    with open(part, "w", encoding="utf-8", newline="\n") as f:
+                        f.write(piece)
+                    datas += 1
+    print(f"wrote {wrote} files to {dst}; skipped {skipped}"
+          + (f"; {datas} of the pages' data" if data else ""))  # fmt: skip
     return kernel.ALIVE if wrote else kernel.ESCALATE
 
 
 def main(argv: list[str]) -> int:
-    body_only = argv[5:] == ["--body-only"]
+    flags = argv[5:]
     if (
-        len(argv) in (5, 6)
-        and (len(argv) == 5 or body_only)
+        len(argv) >= 5
+        and len(set(flags)) == len(flags)
+        and set(flags) <= {"--body-only", "--data"}
         and argv[0] == "mirror"
         and argv[1] == "--from"
         and argv[3] == "--to"
     ):
-        return mirror(Path(argv[2]), Path(argv[4]), body_only)
+        return mirror(
+            Path(argv[2]), Path(argv[4]), "--body-only" in flags, "--data" in flags
+        )
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return kernel.REFUSED
 

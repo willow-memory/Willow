@@ -3,18 +3,18 @@ section: Reading more kinds of files
 line: Saved web pages, .html and .mhtml, as their readable text, with the address they came from.
 source: new
 added: 2026-10-24
-version: 0.1.2
+version: 0.2.0
 writes: to
 network: none
 role: reads
 reads: .html, .htm, .mhtml, .mht
-uses: clauses
+uses: clauses, json-paths
 -->
 # web-pages
 
 Saved web pages as their readable text, with the address they came from.
 
-    python adapters/stdlib/web-pages/web_pages.py mirror --from FOLDER --to MIRROR [--body-only]
+    python adapters/stdlib/web-pages/web_pages.py mirror --from FOLDER --to MIRROR [--body-only] [--data]
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
 The kernel reads a web page as the words it shows, but a page saved from a
@@ -60,6 +60,32 @@ went from 647 words to 174, the menu gone and its history facts kept; the
 other five that had menus lost between 39 and 568 words, and one with no menu markup came
 out the same.
 
+**The data a page keeps in its scripts, with `--data`.** A site's pages
+often carry their records in a script, not in the words they show: a list
+of rallies the page draws its table from, a catalog's items. With `--data`,
+each is written beside the page's text: a `<script type="application/json">`
+(or `application/ld+json`), named by its id, and an assignment in a script
+(`window._RALLY_DATA = [...]`, `const ITEMS = {...}`), named by what it is
+assigned to, as `MIRROR/<same path>.<name>.txt`:
+
+    data: window._RALLY_DATA, in the page's scripts
+
+    [1155]
+    Pharaohs 30th Anniversary
+    2023
+    pharaohs-30th-anniversary
+    Hosted by Ogden, Utah, organized by Fat Bastard and Just the Tiph.
+
+one record a passage, written by the [json-paths](../json-paths/) add-on's
+own `convert`, so a page's data reads the way a .json file does. Nothing is
+run: only a value that reads as JSON exactly as written is taken, so a
+script's loose objects (`{id: 7, title: 'x'}`) are left, and so is an empty
+array or object. A script with a `src` has no body here to read. Without
+the flag, nothing of the scripts is written and the same folder gives the
+same bytes as before. Built for NASA, the North America Scootering Archive
+in the SAFE App Store, whose rally pages hold 1,158 rallies and their
+hand-written history in a script, and showed none of it.
+
 **Its charset:** UTF-8, or the one the page's own `<meta charset>` names
 in its first 4,096 bytes. An .mhtml's page is read in the charset its part
 names, else the same way: Chrome names none on the part, only in the page.
@@ -81,7 +107,8 @@ save puts the page's files in a folder beside it; an .html there (a frame)
 is read as a page of its own.
 
 **Can't:** run a page's scripts, so text a page only draws with JavaScript
-isn't there; or keep a page's pictures. A page's menus and footers come out
+isn't there, beyond the JSON `--data` reads as written; or keep a page's
+pictures. A page's menus and footers come out
 as paragraphs too unless `--body-only` leaves them out; that rule reads the
 page's own markup, so a menu a page draws from a plain div with no role
 stays, and so does a "Skip to content" link.
@@ -89,7 +116,8 @@ stays, and so does a "Skip to content" link.
 **Exit codes:** 0 wrote at least one file; 42 nothing to read; 2 refused.
 
 **Uses:** the clauses add-on's `blocks_of_html` and `inside`, which read a
-page's blocks the kernel's way; the kernel's exit codes; Python's `email`
+page's blocks the kernel's way; the json-paths add-on's `convert` and
+`parts`, for a page's data; the kernel's exit codes; Python's `email`
 package for .mhtml.
 
 **Never:** writes inside your folder, changes an original, or goes online.

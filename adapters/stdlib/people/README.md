@@ -3,7 +3,7 @@ section: Finding things
 line: Everyone your files name, and every place each is mentioned.
 source: new
 added: 2026-10-27
-version: 0.1.2
+version: 0.2.0
 writes: nothing
 network: none
 role: page
@@ -41,7 +41,31 @@ person's thing — it speaks (a chat's stamped speaker line, "Kati said" and
 the other speech verbs), or it comes, calls, rings, visits, meets, asks,
 tells, thanks, pays or helps, or is rung, met, told or thanked by name — and
 it isn't a month's or a weekday's name, which also come and go, or a value code
-writes capitalized (None, True, False). Every word
+writes capitalized (None, True, False).
+
+**Credited by name.** "Organized by Fat Bastard and Just the Tiph", and
+proposed, founded, run, led or started by: each name after the by, split at
+a comma, "and" or "&", is a person, and a name of several words is kept
+whole, a small word inside it (the, of, de, van, von and a few more) and
+all ("Just the Tiph", "Teo van Dijk"). Its mentions are the lines that
+write all of it, in any case, and it is asked whole:
+
+    $ python adapters/stdlib/people/people.py --box DIR "just the tiph"
+
+Hosted by isn't a credit: a town or a club hosts as often ("Hosted by
+Ogden, Utah"). A name only credited is no one where the files also write it
+before a year or an anniversary, as a club's or an event's ("Secret Society
+- 2003", "Pharaohs 30th Anniversary"); a name that also does a person's
+thing stands, whatever follows it.
+
+**What isn't a person's doing.** Called just after a thing's word (a, an,
+the, is, was, also, so, within two words of it) names the thing: "a scooter
+rally called Scotch Turkey Fest" and "the town is called Moab" call no one,
+while "Dad called Nell" and "then called Ferris" still do. And a line of a
+code file (.py, .ts, .astro, .sql, .sh and the like) is never a person's
+doing: "calls Willow server" is a function called, and "Keep replies short"
+a prompt's instruction. A code file's lines still mention a name the rest of
+the folder makes a person. A web page is not code. Every word
 that passes is a person, and the roster says what it counted, never who
 matters: a town someone "left" can stand in it (Odile's roster seats a
 Creek), and reading the roster is how you'd notice.
@@ -55,7 +79,10 @@ On willow's demo folders the rosters come out as the families they are:
 Hollis's Nell, Dad, Mom, Dana, Ferris and Dr Marchetti; Bernadette's Bernie,
 Gerry, Mags and Siobhán; Teodora's Teo, Sam, Row, Maisie, Ana and Jo;
 Odile's Kati, Harriet, Everett and Cyrus — 44 names for Odile, a few of them
-places that moved.
+places that moved. NASA, a scooter-rally archive in the SAFE App Store, used
+to seat Willow, Keep and Scotch, from its code and a rally's name; now it
+seats the four its rally notes credit, Sweetpea, Dudley, Fat Bastard and
+Just the Tiph, and not the two clubs credited beside them.
 
 It only reads, and the same folder gives the same bytes. Exit codes, the
 kernel's: 0 people found; 42 none, or WHO is no one the files name; 2
@@ -64,4 +91,4 @@ refused.
 **Uses:** the kernel's `chunks`, `words`, `newest`, `FUNCTION` and `config`.
 
 **Never:** changes your files; writes anything, even the record; keeps a
-list of names; says who matters.
+list of names; says who matters; takes a host for a person.

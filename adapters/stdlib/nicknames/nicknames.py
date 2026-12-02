@@ -19,6 +19,12 @@ shapes, the nickname is read as the name:
     Mum (Margaret)       Margaret (Mum)       Margaret, my mum
     Auntie Jean          my mum Margaret      my mum is Margaret
 
+A scene's nickname in quotes beside the name is read too (Rowan "Bird"
+Hart, Ines ("Sparky")), where the files write it capitalized at least
+as often as lowercase; one of several words is said, not written, since the
+words list holds one word a side; and words in a thing's title ("title:
+Mummy Mayhem") are no nickname.
+
 A day, a month and a word like "The" is no name. With --both the list also
 reads the name as the nickname, so "Margaret" finds what is written "Mum".
 Each line is shown above with the file and line of its first mention and how
@@ -65,9 +71,29 @@ SHAPES = [
     re.compile(rf"\b{KIN_RX}\s*\(\s*{N}\s*\)"),  # Mum (Margaret)
     re.compile(rf"\b{N}\s*\(\s*{KIN_RX}\s*\)"),  # Margaret (Mum)
     re.compile(rf"\b{N},?\s+{POSS}\s+(?P<kin>(?i:{ANY}))\b"),  # Margaret, my mum
-    re.compile(rf"\b{POSS}\s+(?P<kin>(?i:{ANY}))\s+(?:is\s+|was\s+)?{N}\b"),  # my mum Margaret
-    re.compile(rf"\b{CAP}\s+(?:(?:is|was)\s+)?{N}\b"),  # Auntie Jean, Grandad was Albert
+    re.compile(
+        rf"\b{POSS}\s+(?P<kin>(?i:{ANY}))\s+(?:is\s+|was\s+)?{N}\b"
+    ),  # my mum Margaret
+    re.compile(
+        rf"\b{CAP}\s+(?:(?:is|was)\s+)?{N}\b"
+    ),  # Auntie Jean, Grandad was Albert
+]
+#: a scene's nickname, in quotes beside the name: Rowan "Bird" Hart,
+#: Ines ("Sparky"); kept only where the files write it capitalized at
+#: least as often as lowercase, so a quoted "Thanks" after a name is speech
+QUOTED = [
+    re.compile(rf"\b{N}\s+[\"“](?P<kin>[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+)[\"”]"),
+    re.compile(rf"\b{N}\s*\(\s*[\"“](?P<kin>[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+)[\"”]\s*\)"),
 ]  # fmt: skip
+#: a nickname of several words, in quotes beside a name: Odette "Big Wheel"
+#: Marsh. The words list holds one word a side, so it is said, not written.
+LONG = [
+    re.compile(rf"\b{N}\s+\(?\s*[\"“](?P<kin>[A-ZÀ-ÖØ-Þ][\w'’-]*(?:\s+[\w'’-]+)+)[\"”]"),
+]  # fmt: skip
+#: a thing's title as a field's value: "title: Mummy Mayhem" names a rally,
+#: so "Mummy Mayhem" is no one's mum, and words in a title are no nickname
+#: ('title: Boston Stranglers "Notice of Eviction" Run 2002')
+TITLE = re.compile(r"^\s*(?i:title|name|event|rally)\s*:\s*(?P<t>.+?)\s*$")
 NOT_NAMES = set(
     "the this that these those and but then there their they when what where why how who which with without from into "
     "monday tuesday wednesday thursday friday saturday sunday mon tue tues wed weds thu thur thurs fri sat sun january february march april may june july august "
@@ -109,9 +135,9 @@ def box_files(cfg: dict) -> list[tuple[str, Path]]:
     return out
 
 
-def mentions(files: Path | list[tuple[str, Path]]):
-    """((nickname, name), file, line) for each place a nickname sits beside a
-    name, in a folder or in each (name, file) of a box's."""
+def lines_of(files: Path | list[tuple[str, Path]]):
+    """(file, line number, line) for each line of each readable text file,
+    in a folder or in each (name, file) of a box's."""
     if isinstance(files, Path):
         files = in_folder(files)
     for rel, p in files:
@@ -125,25 +151,85 @@ def mentions(files: Path | list[tuple[str, Path]]):
         except (OSError, UnicodeDecodeError):
             continue
         for n, line in enumerate(text.splitlines(), 1):
-            seen = set()
-            for rx in SHAPES:
-                for m in rx.finditer(line):
-                    nick, name = m.group("kin").lower(), m.group("name").lower()
-                    if name in NOT_NAMES or name in KIN or (nick, name) in seen:
-                        continue
-                    seen.add((nick, name))
-                    yield (nick, name), rel, n
+            yield rel, n, line
 
 
-def collect(files: list[tuple[str, Path]]):
-    """{(nickname, name): (file, line, count)}, first mention kept."""
+def pairs(line: str, shapes: list) -> list[tuple[str, str, str]]:
+    """(nickname, name, the words as written) for each shape the line holds,
+    a name that is no name or a family word left out."""
+    out, seen = [], set()
+    for rx in shapes:
+        for m in rx.finditer(line):
+            nick, name = (
+                " ".join(m.group("kin").lower().split()),
+                m.group("name").lower(),
+            )
+            if (
+                name in NOT_NAMES
+                or name in KIN
+                or nick in NOT_NAMES
+                or (nick, name) in seen
+            ):
+                continue
+            seen.add((nick, name))
+            out.append((nick, name, m.group()))
+    return out
+
+
+def mentions(files: Path | list[tuple[str, Path]]):
+    """((nickname, name), file, line) for each place a nickname sits beside a
+    name, in a folder or in each (name, file) of a box's."""
+    for file, n, line in lines_of(files):
+        for nick, name, _ in pairs(line, SHAPES):
+            yield (nick, name), file, n
+
+
+def titled(said: set[str], titles: set[str]) -> bool:
+    """Whether the words as written sit in a thing's title."""
+    return any(w in t for w in said for t in titles)
+
+
+def collect(files: Path | list[tuple[str, Path]], long: dict | None = None):
+    """{(nickname, name): (file, line, count)}, first mention kept, a pair
+    whose words sit in a thing's title ("title: Mummy Mayhem") left out. With long, a
+    dict, the nicknames of several words are put in it, {pair: (file, line)}
+    of the first."""
     found: dict[tuple[str, str], list] = {}
-    for key, file, line in mentions(files):
-        if key in found:
-            found[key][2] += 1
-        else:
-            found[key] = [file, line, 1]
-    return {k: tuple(v) for k, v in found.items()}
+    words: dict[tuple[str, str], set[str]] = {}
+    titles: set[str] = set()
+    longs: dict[tuple[str, str], tuple[str, int]] = {}
+    long_words: dict[tuple[str, str], set[str]] = {}
+    plain: set[tuple[str, str]] = set()
+    #: how much more often a word is written capitalized than lowercase
+    lean: dict[str, int] = {}
+    for file, n, line in lines_of(files):
+        t = TITLE.match(line)
+        if t:
+            titles.add(" ".join(t["t"].lower().split()))
+        for w in re.findall(r"\b[^\W\d_][\w'’]*", line):
+            lean[w.lower()] = lean.get(w.lower(), 0) + (-1 if w[0].islower() else 1)
+        got, inq = pairs(line, SHAPES), pairs(line, QUOTED)
+        plain |= {(nick, name) for nick, name, _ in got}
+        for nick, name, said in got + inq:
+            words.setdefault((nick, name), set()).add(" ".join(said.lower().split()))
+            if (nick, name) in found:
+                found[(nick, name)][2] += 1
+            else:
+                found[(nick, name)] = [file, n, 1]
+        for nick, name, said in pairs(line, LONG):
+            long_words.setdefault((nick, name), set()).add(
+                " ".join(said.lower().split())
+            )
+            longs.setdefault((nick, name), (file, n))
+    if long is not None:
+        long.update(
+            {k: v for k, v in longs.items() if not titled(long_words[k], titles)}
+        )
+    return {
+        k: tuple(v)
+        for k, v in found.items()
+        if not titled(words[k], titles) and (k in plain or lean[k[0]] >= 0)
+    }
 
 
 def render(found: dict, both: bool) -> tuple[str, list[str]]:
@@ -206,7 +292,14 @@ def main(argv: list[str]) -> int:
             return kernel.REFUSED
         files = in_folder(folder)
     to = Path(opts["--to"])
-    found = collect(files)
+    long: dict = {}
+    found = collect(files, long)
+    for (nick, name), (file, line) in sorted(long.items()):
+        print(
+            f"not written: {nick!r} for {name}, {file}:{line}: the words list"
+            " holds one word a side",
+            file=sys.stderr,
+        )
     if not found:
         print("No nickname found beside a name, so no words list was written.")
         return kernel.ESCALATE

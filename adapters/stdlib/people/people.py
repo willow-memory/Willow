@@ -28,6 +28,13 @@ named, any one of them with every place they're mentioned:
 - and it isn't a month's or a weekday's name, which also come and go, or
   a value code writes capitalized (None, True, False).
 
+A name credited ("organized by Fat Bastard and Just the Tiph", or proposed,
+founded, run, led or started by) is a person too, a name of several words
+kept whole and asked whole. Hosted by isn't a credit: a town or a club hosts
+as often. A name only credited is no one where the files also write it
+before a year or an anniversary, as a club's or an event's ("Secret Society
+- 2003").
+
 Every word that passes is a person, and every time the files write it, in
 any case, is a mention. What slips past the shapes is still shown, for you
 to weigh: a company that "called" will stand in the roster, and the roster
@@ -80,25 +87,121 @@ NEVER = frozenset(
 )
 
 
+#: "a rally called Scotch", "is called Moab": called names a thing there
+NAMING = re.compile(
+    r"\b(?:a|an|the|is|was|are|were|be|been|also|so)(?:\s+[\w'’-]+){0,2}\s+$",
+    re.IGNORECASE,
+)
+#: a name as written: capitalized words, a small word between two of them
+#: ("Just the Tiph", "Fat Bastard", "Dudley")
+SMALL = ("the", "of", "de", "da", "del", "van", "von", "la", "le")
+NAME = (
+    r"[A-ZÀ-Ö][a-zà-öø-ÿ'’]+"
+    rf"(?:\s+(?:(?:{'|'.join(SMALL)})\s+)?[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)*"
+)
+#: credited by name: "organized by Fat Bastard and Just the Tiph"; never
+#: hosted, which a town or a club does as often ("Hosted by Ogden, Utah")
+CREDIT = re.compile(
+    r"\b(?i:organi[sz]ed|proposed|founded|run|led|started)\s+by\s+"
+    rf"(?P<names>{NAME}(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+){NAME})*)"
+)
+AND = re.compile(r"\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+")
+#: files of code, whose lines call functions, not people: "calls Willow"
+CODE = frozenset(
+    ".py .pyi .js .jsx .mjs .ts .tsx .astro .vue .svelte .java .kt .scala .go .rs "
+    ".c .h .cc .cpp .hpp .cs .rb .php .swift .sh .bash .zsh .ps1 .sql .css .scss".split()
+)
+
+
+def acts(shape: re.Pattern, line: str) -> str | None:
+    """The first word the line has doing a person's thing in this shape,
+    lowercased, or None. Called after a thing's article names it."""
+    for got in shape.finditer(line):
+        if (
+            shape is DONE_TO
+            and got.group().lower().startswith("called")
+            and NAMING.search(line[: got.start()])
+        ):
+            continue
+        return next(filter(None, got.groups())).lower()
+    return None
+
+
+def credited(line: str) -> list[str]:
+    """The names the line credits with organizing, proposing, founding,
+    running, leading or starting something, lowercased, a name of several
+    words kept whole."""
+    return [
+        " ".join(n.lower().split())
+        for got in CREDIT.finditer(line)
+        for n in AND.split(got["names"])
+    ]
+
+
+def as_word(name: str) -> re.Pattern:
+    """A name matched as a whole word or words, case aside, any spacing."""
+    inner = r"\s+".join(map(re.escape, name.split()))
+    return re.compile(rf"(?<![\w'’-]){inner}(?![\w'’-])", re.IGNORECASE)
+
+
+def written_as_name(pile: list[dict], name: str) -> bool:
+    """A name of several words is written capitalized (its small words
+    aside) at least as often as all in lowercase."""
+    up = low = 0
+    for c in pile:
+        for got in as_word(name).finditer(c["text"]):
+            words = got.group().split()
+            up += all(w[0].isupper() or w in SMALL for w in words)
+            low += got.group().islower()
+    return up > 0 and up >= low
+
+
+#: what follows a club's or an event's name and never a person's: a year,
+#: an anniversary ("Secret Society - 2003", "Pharaohs 30th Anniversary")
+YEARS = (
+    r"\s*[-–—:]?\s*(?:(?:19|20)\d\d\b(?![-/.]\d)|\d+(?:st|nd|rd|th)\b|\d+\s+years?\b)"
+)
+
+
+def titles(pile: list[dict], names: set[str]) -> set[str]:
+    """Of these names, the ones the files write before a year or an
+    anniversary, as a club's or an event's."""
+    shapes = {w: re.compile(as_word(w).pattern + YEARS, re.IGNORECASE) for w in names}
+    return {
+        w for w, shape in shapes.items() if any(shape.search(c["text"]) for c in pile)
+    }
+
+
 def persons(pile: list[dict]) -> set[str]:
     """The words the files treat as people: capitalized at least as often as
-    lowercase, at least once doing a person's thing, and no month or
-    weekday."""
+    lowercase, at least once doing a person's thing in a file that isn't
+    code (called only where it isn't naming a thing), and no month or
+    weekday. A name the files credit ("organized by Fat Bastard") may be
+    several words, kept whole; credited and doing nothing else, it is no one
+    where the files also write it before a year or an anniversary, as a
+    club's or an event's ("Secret Society - 2003")."""
     cased: dict[str, list[int]] = {}
     acted: set[str] = set()
+    credit: set[str] = set()
     for c in pile:
+        code = Path(c["path"]).suffix.lower() in CODE
         for line in c["text"].splitlines():
             for m in CAP.finditer(line):
                 w = m.group().lower()
                 cased.setdefault(w, [0, 0])[0] += 1
+            if code:
+                continue
             for shape in (DOES, DONE_TO, SPEAKER):
-                got = shape.search(line)
-                if got:
-                    acted.add(next(filter(None, got.groups())).lower())
+                w = acts(shape, line)
+                if w is not None:
+                    acted.add(w)
+            credit.update(credited(line))
         for w in re.findall(r"\b[a-zà-öø-ÿ][a-zà-öø-ÿ'’]+\b", c["text"]):
             if w in cased:
                 cased[w][1] += 1
-    return {
+    only_credited = credit - acted
+    acted |= credit
+    single = {
         w
         for w in acted
         if w not in NEVER
@@ -106,6 +209,8 @@ def persons(pile: list[dict]) -> set[str]:
         and w in cased
         and cased[w][0] >= cased[w][1]
     }
+    named = single | {w for w in acted if " " in w and written_as_name(pile, w)}
+    return named - titles(pile, named & only_credited)
 
 
 def file_lines(pile: list[dict]) -> dict[str, list[tuple[int, str]]]:
@@ -122,17 +227,27 @@ def mentions(pile: list[dict], names: set[str]) -> dict[str, list[dict]]:
     """{person: every line mentioning them, dated by the line, the nearest
     date above it, or the file's name}, in file order."""
     out: dict[str, list[dict]] = {w: [] for w in names}
+    several = {w: as_word(w) for w in names if " " in w}
     for path, rows in file_lines(pile).items():
         above, filed = "", kernel.newest(path)
         for n, line in rows:
             said = kernel.newest(line)
             here = set(kernel.words(line)) & names
+            here |= {w for w in several if several[w].search(line)}
             for w in here:
                 out[w].append({"when": said or above or filed, "path": path,
                                "line": n, "text": line.strip()})  # fmt: skip
             if said:
                 above = said
     return out
+
+
+def shown(w: str) -> str:
+    """A name as the roster writes it: each word capitalized, a small word
+    inside a name left small ("Just the Tiph")."""
+    return " ".join(
+        x if i and x in SMALL else x.capitalize() for i, x in enumerate(w.split())
+    )
 
 
 def day(d: str) -> str:
@@ -147,7 +262,7 @@ def roster(found: dict[str, list[dict]]) -> list[str]:
         files = len({m["path"] for m in ms})
         dated = sorted(m["when"] for m in ms if m["when"])
         span = f", {day(dated[0])} to {day(dated[-1])}" if dated else ""
-        out.append(f"{len(ms):>5}  {w.capitalize():<{width}}  in {files}"
+        out.append(f"{len(ms):>5}  {shown(w):<{width}}  in {files}"
                    f" file{'s' if files != 1 else ''}{span}")  # fmt: skip
     out.append(f"{len(rows)} people, by what the files do with a name")
     return out
@@ -162,7 +277,7 @@ def drill(who: str, ms: list[dict]) -> list[str]:
         out.append(f"{day(m['when']):<10}  {where:<{wp}}  {m['text'][:100]}")
     files = len({m["path"] for m in ms})
     out.append(f'{len(ms)} mention{"s" if len(ms) != 1 else ""} of'
-               f' "{who.capitalize()}" in {files} file{"s" if files != 1 else ""}')  # fmt: skip
+               f' "{shown(who)}" in {files} file{"s" if files != 1 else ""}')  # fmt: skip
     return out
 
 
@@ -176,7 +291,7 @@ def report(found: dict[str, list[dict]]) -> dict:
         ms = sorted(
             ms, key=lambda m: (m["when"] == "", m["when"], m["path"], m["line"])
         )
-        groups.append({"name": w.capitalize(),
+        groups.append({"name": shown(w),
                        "rows": [{"where": f"{m['path']}:{m['line']}",
                                  "what": f"{day(m['when'])}  {m['text'][:100]}"}
                                 for m in ms]})  # fmt: skip
@@ -211,7 +326,7 @@ def main(argv: list[str]) -> int:
         return kernel.ESCALATE
     found = mentions(pile, names)
     if args:
-        who = args[0].lower()
+        who = " ".join(args[0].lower().split())
         if who not in found:
             said = f'No one your files name answers to "{args[0]}".'
             print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)

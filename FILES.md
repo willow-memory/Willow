@@ -537,6 +537,10 @@ willow/
 │   │   │   ├── people.py     everyone the files name, by what they do with a name, and each one's every mention
 │   │   │   ├── test_people.py
 │   │   │   └── README.md
+│   │   ├── place-names/
+│   │   │   ├── place_names.py Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer
+│   │   │   ├── test_place_names.py
+│   │   │   └── README.md     its card
 │   │   ├── random-passage/
 │   │   │   ├── random_passage.py one passage from your folder, drawn at random, and replayable
 │   │   │   ├── test_random_passage.py
@@ -706,6 +710,10 @@ willow/
 │   │   │   ├── accents.py    a word typed without its accent, read as the files write it; words-list lines
 │   │   │   ├── test_accents.py
 │   │   │   └── README.md
+│   │   ├── memoir/
+│   │   │   ├── memoir.py     A question a week about your life, answered in your own words and kept, so your story is in your files
+│   │   │   ├── test_memoir.py
+│   │   │   └── README.md     its card
 │   │   ├── nicknames/
 │   │   │   ├── nicknames.py   the names you call people, found beside a family word in your files, as a words list
 │   │   │   ├── test_nicknames.py
@@ -748,15 +756,15 @@ willow/
 │   │   │   ├── words_it.py   a question in Italian, its common words out, then the kernel's bite
 │   │   │   ├── test_words_it.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from words-nl/
+
+```
 │   │   ├── words-nl/
 │   │   │   ├── words_nl.py   a question in Dutch, its common words out, then the kernel's bite
 │   │   │   ├── test_words_nl.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from words-pl/
-
-```
 │   │   ├── words-pl/
 │   │   │   ├── words_pl.py   Polish questions without Polish's common words, then the kernel's own bite
 │   │   │   ├── test_words_pl.py
@@ -1127,6 +1135,10 @@ willow/
 │   │   │   ├── claim_check.py  a claim, part by part: what holds it all, some of it, and what no file names
 │   │   │   ├── test_claim_check.py
 │   │   │   └── README.md
+│   │   ├── consent-register/
+│   │   │   ├── consent_register.py A narrator's grants, who holds them and until when, sealed; an export refuses a line without one
+│   │   │   ├── test_consent_register.py
+│   │   │   └── README.md     its card
 │   │   ├── decisions/
 │   │   │   ├── decisions.py  a yes and a no with their reasons, a never told from a not-yet, asked about a new question
 │   │   │   ├── test_decisions.py
@@ -1171,6 +1183,11 @@ willow/
 │   │   │   ├── three_two_one.py  how many verified copies of the record exist, held to three, two kinds, one away
 │   │   │   ├── test_three_two_one.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from weights-pin/
+
+```
 │   │   ├── weights-pin/
 │   │   │   ├── weights_pin.py  a weights file held to the SHA-256 and size on its model card before it runs
 │   │   │   ├── test_weights_pin.py

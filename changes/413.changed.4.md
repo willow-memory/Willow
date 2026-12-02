@@ -1,0 +1,1 @@
+`place-names`: `--at FILE` gives each place its point from a GeoJSON file or a JSON array of records with lat and lng, a point where its points lie within 25 km, a region where wider or where its records hold another place's; no field is taken to be the city

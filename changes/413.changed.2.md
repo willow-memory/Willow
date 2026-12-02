@@ -1,0 +1,1 @@
+`web-pages`: `--data` writes the data a page keeps in its scripts (a JSON script, or an array or object assigned in one that reads as JSON as written) beside its text, one record a passage by json-paths' own `convert`; nothing is run

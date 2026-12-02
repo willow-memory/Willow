@@ -226,3 +226,103 @@ def test_json_says_empty_when_no_one_is_named_and_still_escalates(tmp_path):
     got = run(str(HERE / "people.py"), "--box", str(b2), "gerry", "--json")
     doc = json.loads(got.stdout)
     assert got.returncode == 42 and doc["state"] == "empty" and "gerry" in doc["said"]
+
+
+def test_called_naming_a_thing_is_no_one_called():
+    pile = pile_of(a="A scooter rally called Scotch Turkey Fest.\nScotch again.\n")
+    assert pp.persons(pile) == set(), "a rally called Scotch names the rally"
+    for text in ("The town is called Moab.\n", "it was called Gotham\n",
+                 "an old club also called Vespa\n", "the big one called Amerivespa\n"):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    # a person who calls, or is called, still does a person's thing
+    assert pp.persons(pile_of(a="Dad called Nell about the piano.\n")) == {
+        "dad",
+        "nell",
+    }
+    assert pp.persons(pile_of(a="I called Priya twice.\n")) == {"priya"}
+    assert pp.persons(pile_of(a="Then called Ferris.\n")) == {"ferris"}
+    # one naming match doesn't hide a call later in the line
+    got = pp.persons(pile_of(a="a band called Wire; then I called Ada.\n"))
+    assert got == {"ada"}
+
+
+def test_a_line_of_code_is_no_ones_doing_but_its_mentions_count():
+    code = "# Willow fleet API -- calls Willow server\nKeep replies short.\n"
+    for name in ("a.py", "b.ts", "c.astro", "d.SQL", "e.sh"):
+        assert pp.persons(pile_of(**{name: code})) == set(), name
+    pile = pile_of(
+        **{"notes.md": "Willow called back.\n", "api.py": "# calls Willow\n"}
+    )
+    assert pp.persons(pile) == {"willow"}, "a note's doing counts, code's doesn't"
+    found = pp.mentions(pile, pp.persons(pile))
+    assert len(found["willow"]) == 2, "the code's line still mentions her"
+    assert pp.persons(pile_of(**{"page.html": "Nell said hi.\n"})) == {"nell"}, (
+        "a page is not code"
+    )
+
+
+def test_a_credited_name_is_a_person_and_may_be_several_words():
+    line = "Hosted by Ogden, Utah, organized by Fat Bastard and Just the Tiph.\n"
+    assert pp.persons(pile_of(a=line)) == {"fat bastard", "just the tiph"}
+    for text, who in [
+        ("Annual rally organized by Sweetpea.\n", {"sweetpea"}),
+        ("TBD, proposed by Dudley to be hosted in Paliza.\n", {"dudley"}),
+        ("Founded by Joe, Paul, and Dave in 1993.\n", {"joe", "paul", "dave"}),
+        ("Run by Ana & Jo.\n", {"ana", "jo"}),
+        ("led by Mags; started by Gerry\n", {"mags", "gerry"}),
+        ("organised by Teo van Dijk\n", {"teo van dijk"}),
+    ]:
+        assert pp.persons(pile_of(a=text)) == who, text
+    # hosted is a town's or a club's as often; a lowercase run credits no one
+    for text in ("Hosted by Phoenix, Arizona.\n", "organized by the club\n",
+                 "run by hand\n", "Organized by\n"):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+
+
+def test_a_credited_name_written_lowercase_more_often_is_no_one():
+    pile = pile_of(
+        a="organized by Fat Bastard\n", b="a fat bastard of a hill\nfat bastard\n"
+    )
+    assert pp.persons(pile) == set()
+    assert pp.written_as_name(
+        pile_of(a="Just the Tiph\njust the tiph\n"), "just the tiph"
+    )
+    assert not pp.written_as_name(pile_of(a="no one here\n"), "just the tiph")
+
+
+def test_a_name_credited_and_written_before_a_year_is_a_club_or_an_event():
+    pile = pile_of(
+        a="Co-organized by Pharaohs and Secret Society for many years.\n",
+        b="Secret Society - 2003\nPharaohs 30th Anniversary\n",
+    )
+    assert pp.persons(pile) == set()
+    for title in (
+        "Dudley 2003",
+        "Dudley: 1999",
+        "Dudley 10 Year rally",
+        "Dudley 15 years on",
+    ):
+        got = pp.persons(pile_of(a="proposed by Dudley\n", b=title + "\n"))
+        assert got == set(), title
+    # a date after the name isn't a year after a title, and a person who
+    # does a person's thing stands though the files write a year after them
+    assert pp.persons(
+        pile_of(a="proposed by Dudley\n", b="Dudley 2003-05-01 rang\n")
+    ) == {"dudley"}
+    pile = pile_of(a="organized by Kati\n", b="Kati said hi.\nKati 2024 was good.\n")
+    assert pp.persons(pile) == {"kati"}
+
+
+def test_a_name_of_several_words_is_mentioned_shown_and_asked_whole(tmp_path):
+    b = box(tmp_path, {
+        "a.md": "2023-06-01 Organized by Fat Bastard and Just the Tiph.\n",
+        "b.md": "Thanks to just  the tiph for the patches.\nJust a tip.\n",
+    })  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(b))
+    assert got.returncode == 0
+    assert "Just the Tiph  in 2 files, 2023-06-01 to 2023-06-01" in got.stdout
+    assert "Fat Bastard" in got.stdout
+    got = run(str(HERE / "people.py"), "--box", str(b), "Just  the TIPH")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.endswith('2 mentions of "Just the Tiph" in 2 files\n')
+    assert pp.shown("teo van dijk") == "Teo van Dijk" and pp.shown("nell") == "Nell"

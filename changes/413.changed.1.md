@@ -1,0 +1,1 @@
+`fuzzy-dates`: a month and its year with no day (March 1972, May of 2003, the ISO 2003-05) read as that month, EDTF `1972-03`, the day being the doubt; the kernel reads no month without its day, and the card said it did

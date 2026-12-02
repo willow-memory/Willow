@@ -30,11 +30,14 @@ The grammar is words, small and said in full, and nothing else is guessed:
 - a year said as two digits, in '79 or of '79, or a season of it, spring of
   '79: `XX79`, `XX79-21`, the century left unspecified because it is unsaid.
 
+- a month and its year with no day, March 1972 or the ISO 1972-03: `1972-03`,
+  the day being the doubt. A day's month, 3 March 1972 or the 3rd of March
+  1972, is a date with its day, and never reads as one.
 A year is four digits, 1000 to 2999, so a price or a page number never
 reads as one. Early, mid and late stay in the phrase, not the EDTF: the
-decade is what the format can carry. Exact dates are the kernel's job
-(`newest`), not this one's, and a plain "March 1972" admits no doubt to
-keep.
+decade is what the format can carry. Exact days are the kernel's job
+(`newest`), not this one's; the kernel reads no month without its day,
+which is why this does.
 
 It only reads. Exit codes, the kernel's: 0 fuzzy dates found; 42 none; 2
 refused.
@@ -85,6 +88,13 @@ SHAPES = [
         re.IGNORECASE)),
     ("season2", re.compile(rf"\b{SEASON}(?:\s+of)?\s+{APOS}", re.IGNORECASE)),
     ("year2", re.compile(rf"\b(?:in|of)\s+{APOS}", re.IGNORECASE)),
+    # a month and its year with no day: the day is the doubt. Never a day's
+    # month ("3 March 1972", "3rd of March"), which is a date with its day
+    ("month", re.compile(
+        rf"(?<!\d )(?<!\d(?:st|nd|rd|th) )(?<!\d(?:st|nd|rd|th) of )"
+        rf"\b{MONTH}(?:\s+of)?,?\s+{YEAR}", re.IGNORECASE)),
+    # the ISO year and month, 2003-05: never part of a whole day, 2003-05-01
+    ("iso-month", re.compile(rf"(?<![\d./-])\b{YEAR}-(?P<mm>0[1-9]|1[0-2])(?![\d-])")),
 ]  # fmt: skip
 
 
@@ -113,6 +123,8 @@ def edtf(kind: str, m: re.Match) -> str:
         return f"XX{got['yy']}-{SEASONS[got['season'].lower()]}"
     if kind == "year2":
         return f"XX{got['yy']}"  # the century is unsaid, so it is left unspecified
+    if kind == "iso-month":
+        return f"{year}-{got['mm']}"
     month = f"{MONTHS[got['month'].lower()]:02}"
     return f"{year}-{month}" if year else f"XXXX-{month}"
 

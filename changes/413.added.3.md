@@ -1,0 +1,1 @@
+`memoir`: a question a week about your life, answered in your own words and kept as a file of its own; a `then:` question follows up on your answer, with the passages of a box that hold what you said, as a prompt for the memory

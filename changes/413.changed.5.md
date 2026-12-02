@@ -1,0 +1,1 @@
+`nicknames`: a scene's nickname in quotes beside the name (Rowan "Bird" Hart, Ines ("Sparky")) is read, where the files write it capitalized as often as lowercase; one of several words is said, not written; words in a thing's title (`title: Mummy Mayhem`) are no nickname
