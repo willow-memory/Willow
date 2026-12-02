@@ -1437,3 +1437,16 @@ def test_every_suggestion_keeps_the_suggestions_contract(name, tmp_path):
     assert c and c["url"] == url and c["who"] == "m", said
     assert list(c["settings"])[:2] == ["temperature", "seed"], said
     assert said == OC.claim(c["who"], c["where"], list(c["settings"].items()), c["did"])
+
+
+#: test-impact's rows record (`impact.py rows`): with WILLOW_ROWS_NOTED naming
+#: its noting dict, every read of COMMANDS from here on, by these tests or by
+#: any reader of them (the forge), says which rows it was. Last, so the tables
+#: this file builds from COMMANDS as it loads are not counted as reads.
+if os.environ.get("WILLOW_ROWS_NOTED"):
+    _spec = importlib.util.spec_from_file_location(
+        "willow_rows_noted", os.environ["WILLOW_ROWS_NOTED"]
+    )
+    _noted = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_noted)
+    COMMANDS = _noted.Noted(COMMANDS)

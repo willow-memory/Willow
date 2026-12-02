@@ -3,8 +3,8 @@ section: For maintainers
 line: Only the tests a change can reach run first, from the import graph; the full suite still runs after.
 source: new
 added: 2026-10-24
-version: 0.1.2
-writes: nothing
+version: 0.1.3
+writes: to, adapters/stdlib/test-impact/rows.json
 network: none
 role: repo
 uses: ci
@@ -56,7 +56,7 @@ can't show:
 | Change | Also runs |
 |---|---|
 | an add-on's folder | its tests; `../ci/test_contract.py` narrowed to it (`WILLOW_ONLY`); its mutants when its code changed; ruff on its changed Python files |
-| `../ci/test_contract.py` | the whole of it; when only rows of its `COMMANDS` changed, as adding an add-on does, it narrowed to the add-ons those rows name, and what reads `COMMANDS` (the forge) |
+| `../ci/test_contract.py` | the whole of it; when only rows of its `COMMANDS` changed, as adding an add-on does, it narrowed to the add-ons those rows name, and of the tests that read `COMMANDS`, those the rows record says read those rows |
 | anything at all | `test_docs.py` (FILES.md, README counts, generated lists, the law's citations); `test_docs_fires.py` too when a docs test changed |
 | `constitution/` | its tests and the coverage report |
 | `vectors/` | its tests and every port |
@@ -69,6 +69,29 @@ can't show:
 belongs to no gate: it says `couldn't place PATH: running everything`, and
 everything is every gate of ci.py, run in memory with no record. It never
 shrinks silently.
+
+**The rows record.** `COMMANDS` is one dict in one file, and two dozen test
+files come to it by import, the forge's and the table's among them, so a
+new add-on's row would run them all. Most read none of it: a test of the
+table reads the rows of the steps its forge plan writes (todo, coming-up),
+never a new add-on's. `rows.json` says, for each of those tests, the rows
+it read when it last ran, and a hash of the Python files it reaches (all
+but the contract). A change that is only rows of `COMMANDS` runs such a test
+when it read one of those rows, or every row (`*`: `COMMANDS` taken whole,
+or the file read as text), or which rows there are (`?`) when a row was
+added or taken out; and when the record doesn't know it, or its hash is no
+longer its files' (its code changed, so what it reads may have). The rest
+are skipped, and the plan says how many.
+
+    python adapters/stdlib/test-impact/impact.py rows [--jobs N] [--to DIR]
+
+runs each of them, every process it starts noting what it reads of
+`COMMANDS` ([rows/sitecustomize.py](rows/sitecustomize.py)), and writes
+`rows.json` (into DIR with `--to`); a test that fails is left out, so it
+always runs. A stale record only runs more, never less: run `rows` again to
+make it current. What it can't see: a process a test starts with
+`PYTHONPATH` emptied, and a reader that takes its rows from somewhere other
+than `COMMANDS` or the file's text.
 
 **`run`** says the plan, then runs it in order and stops at the first gate that
 fails, naming the gates it did not reach. The gates are ci.py's own: the
@@ -92,5 +115,6 @@ a path outside the repo), or a gate failed.
 
 **Uses:** `../ci/ci.py`'s gates and guard, and `git`, to list what changed.
 
-**Never:** writes a file or a record, goes online, or changes your files.
+**Never:** writes a file or a record but `rows.json` (`rows`, or under
+`--to`), goes online, or changes your files.
 (The tests it runs write their own temporary folders, as they do under ci.py.)

@@ -179,6 +179,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -756,19 +757,57 @@ def tradeoff(card) -> str:
     return f"{card.line} ({promises(card)})"
 
 
-#: each add-on's step line, `NAME -- ARGS`, filled by `commands`; the default
-#: when the contract's rows can't be read is the one every page add-on takes
+#: each add-on's step line, `NAME -- ARGS`, made from its row by `commands`
+#: the first time a step names it; the default when the contract's rows can't
+#: be read is the one every page add-on takes
 STEPS: dict[str, str] = {}
+#: the contract's rows as `commands` read them, made into args only when asked
+LINES: Mapping[str, str] = {}
 CONTRACT = ROOT / "adapters/stdlib/ci/test_contract.py"
 
 
-def commands(pile: str) -> tuple[dict[str, str], str]:
+class Lines(Mapping):
+    """{add-on: its step's args}, each made from its row of COMMANDS only
+    when a step names it, so what a plan reads of the contract is the rows
+    of the steps it writes (test-impact's rows record counts on it)."""
+
+    def __init__(self, rows, pile: str):
+        self.rows, self.pile = rows, pile
+
+    def __getitem__(self, name: str) -> str:
+        return as_args(self.rows[name][1], self.pile)
+
+    def __iter__(self):
+        return iter(self.rows)
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+
+def as_args(argv: list[str], pile: str) -> str:
+    """A row's argv as a step's args: `{pile}` filled, the pinned `--now`
+    and its time taken off, and an arg with a space or a quote quoted."""
+    args, skip = [], False
+    for a in argv:
+        if skip:
+            skip = False
+            continue
+        if a == "--now":
+            skip = True
+            continue
+        a = a.replace("{pile}", pile)
+        args.append(shlex.quote(a) if re.search(r"[\s'\"]", a) else a)
+    return " ".join(args)
+
+
+def commands(pile: str) -> tuple[Mapping[str, str], str]:
     """Each add-on's own good command line, from the ci add-on's contract
     (test_contract.py's COMMANDS: the argv its contract test runs against a
     fresh box), as a step's args: `{box}` kept for the stack add-on to fill,
     `{pile}` filled with this box's folder, `{tmp}` kept for `build` to fill
     with a folder of its own, and the test's pinned `--now` taken off so the
-    add-on runs at the real now. ({name: args}, where they came from); the
+    add-on runs at the real now. ({name: args}, each made when it is asked
+    for; where they came from); the
     ci add-on absent, or pytest (which its test file imports) missing, is
     said, and every step then takes the default `--box {box}`."""
     if not CONTRACT.is_file():
@@ -782,23 +821,14 @@ def commands(pile: str) -> tuple[dict[str, str], str]:
             {},
             f"the ci add-on's contract couldn't be read ({type(e).__name__}: {e}); steps take --box {{box}}",
         )
-    out = {}
-    for name, (_, argv) in tc.COMMANDS.items():
-        args, skip = [], False
-        for a in argv:
-            if skip:
-                skip = False
-                continue
-            if a == "--now":
-                skip = True
-                continue
-            a = a.replace("{pile}", pile)
-            args.append(shlex.quote(a) if re.search(r"[\s'\"]", a) else a)
-        out[name] = " ".join(args)
-    return out, "from the ci add-on's contract, each add-on's own good command line"
+    return Lines(
+        tc.COMMANDS, pile
+    ), "from the ci add-on's contract, each add-on's own good command line"
 
 
 def step_line(name: str) -> str:
+    if name not in STEPS and name in LINES:
+        STEPS[name] = LINES[name]
     return f"- {name} -- {STEPS.get(name, '--box {box}')}\n"
 
 
@@ -1677,8 +1707,9 @@ def main(argv: list[str]) -> int:
             print(f"refused: {a.defaults} isn't a file of defaults", file=sys.stderr)
             return kernel.REFUSED
     sealed, stacks = on_record(box, rec)
-    lines, where_from = commands(str(kernel.folder(kernel.config(box))))
-    STEPS.update(lines)
+    global LINES
+    LINES, where_from = commands(str(kernel.folder(kernel.config(box))))
+    STEPS.clear()  # made again from these rows, for this box's folder
 
     def measured():  # only when a close fork is open: the matcher builds the search
         return confidence(outcomes(box, rec), matcher())

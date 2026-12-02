@@ -2,6 +2,7 @@
 
     python adapters/stdlib/test-impact/impact.py plan [--base REF [--head REF]] [PATH ...]
     python adapters/stdlib/test-impact/impact.py run  [--base REF [--head REF]] [--narrow] [--jobs N] [PATH ...]
+    python adapters/stdlib/test-impact/impact.py rows [--jobs N] [--to DIR]
 
 The change is the paths git says differ from REF (`--base`; to `--head` when
 given, else to the files as they are now, edits and new files included), and
@@ -40,7 +41,9 @@ How a path is placed:
       test_contract.py         the whole of it; when only rows of its
                                COMMANDS changed (an add-on added, as each
                                new one is), narrowed to the add-ons those
-                               rows name, as their own folders are
+                               rows name, as their own folders are, and of
+                               the tests that come to it by import, those
+                               the rows record says read those rows (below)
       any change at all        test_docs.py (FILES.md, README counts, the
                                generated lists, the law's citations);
                                test_docs_fires.py too when a docs test changed
@@ -60,6 +63,20 @@ How a path is placed:
     "couldn't place PATH: running everything", and everything is every gate
     of ci.py, in memory, with no record written. It never shrinks silently.
 
+The rows record (rows.json, made by `rows`): the tests that come to
+test_contract.py by import, each with the rows of COMMANDS it read when it
+last ran, and a hash of the .py files it reaches (all but the contract). A
+change that is only rows of COMMANDS runs such a test when the record says
+it read one of those rows, or every row (`*`: COMMANDS taken whole, or the
+file read as text), or which rows there are (`?`) when a row was added or
+taken out; and when the record doesn't know it, or the hash is no longer
+its files' (its code changed since: what it reads may have too). The rest
+read none of what changed, and are skipped. `rows` runs each of them, every
+process it starts noting what it reads (rows/sitecustomize.py), and writes
+what it saw (to DIR/rows.json with `--to`); a test that fails is left
+out, so it always runs. A record
+gone stale only runs more, never less; run `rows` again to make it current.
+
 What it leaves to the full run, always: test_strip.py whole (minutes; named
 only when GitHub's files or the strip test changed; a change that reaches it
 by import runs only its own reached tests in the stripped copy, in seconds),
@@ -76,6 +93,7 @@ from __future__ import annotations
 
 import ast
 import concurrent.futures
+import hashlib
 import importlib.util
 import json
 import os
@@ -98,10 +116,15 @@ spec.loader.exec_module(ci)
 USAGE = (
     "usage: impact.py plan|run [--base REF [--head REF]] [--narrow] [--jobs N] [PATH ...]"
     " (--narrow and --jobs: run only)"
-    "  (give --base, a PATH, or both)"
+    "  (give --base, a PATH, or both); impact.py rows [--jobs N] [--to DIR]"
 )
 STDLIB = "adapters/stdlib/"
 CONTRACT = "adapters/stdlib/ci/test_contract.py"
+#: what each test that comes to the contract read of COMMANDS, and the noter
+RECORD = HERE / "rows.json"
+NOTER = HERE / "rows" / "sitecustomize.py"
+#: runs the reached tests again in a copy; it is kept when any of them is
+STRIP = "test_strip.py"
 #: at most how many steps the add-on test files a change reaches are cut into
 PARTS = 4
 
@@ -193,11 +216,12 @@ def commands_of(text: str) -> tuple[str, dict] | None:
     return None
 
 
-def contract_rows(base: str, head: str | None) -> list[str] | None:
-    """The add-ons whose rows of test_contract.py's COMMANDS were added,
-    changed or taken out since `base` (where this branch left it), when
-    those rows are all of what changed in it; None when anything else in
-    it changed, or either side can't be read so."""
+def contract_rows(base: str, head: str | None) -> tuple[list[str], bool] | None:
+    """(the add-ons whose rows of test_contract.py's COMMANDS were added,
+    changed or taken out since `base` (where this branch left it), whether
+    a row was added or taken out), when those rows are all of what changed
+    in it; None when anything else in it changed, or either side can't be
+    read so."""
     start = git("merge-base", base, head or "HEAD").strip()
     try:
         old = git("show", f"{start}:{CONTRACT}")
@@ -208,7 +232,8 @@ def contract_rows(base: str, head: str | None) -> list[str] | None:
         )
     except (Refused, OSError):
         return None
-    return rows_changed(old, new)
+    names = rows_changed(old, new)
+    return None if names is None else (names, keys_changed(old, new))
 
 
 def rows_changed(old: str, new: str) -> list[str] | None:
@@ -219,6 +244,111 @@ def rows_changed(old: str, new: str) -> list[str] | None:
         return None
     a, b = was[1], now[1]
     return sorted(n for n in a.keys() | b.keys() if a.get(n) != b.get(n))
+
+
+def keys_changed(old: str, new: str) -> bool:
+    """Whether a row of COMMANDS was added or taken out (not only changed)."""
+    was, now = commands_of(old), commands_of(new)
+    return bool(was and now and set(was[1]) != set(now[1]))
+
+
+# ── the rows record ──────────────────────────────────────────────────────────
+def contract_users(graph) -> list[str]:
+    """The test files that come to test_contract.py by import, but the
+    contract itself and the strip test (which runs the others again)."""
+    return sorted(
+        t for t in graph.reach({CONTRACT}) if is_test(t) and t not in (CONTRACT, STRIP)
+    )
+
+
+def inputs_of(graph, test: str) -> str:
+    """A hash of the .py files `test` reaches by import, all but the
+    contract: while it holds, the test asks COMMANDS what it asked before."""
+    seen, todo = {test}, [test]
+    while todo:
+        for d in graph.needs.get(todo.pop(), ()):
+            if d != CONTRACT and d not in seen:
+                seen.add(d)
+                todo.append(d)
+    h = hashlib.sha256()
+    for f in sorted(seen):
+        at = ROOT / f
+        h.update(
+            f.encode() + b"\0" + (at.read_bytes() if at.is_file() else b"") + b"\0"
+        )
+    return h.hexdigest()[:16]
+
+
+def the_record(path: Path = RECORD) -> dict:
+    """{test: {inputs, rows}} from rows.json; {} when there is none."""
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))["tests"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def needs_rows(entry, inputs: str, rows: list[str], keys: bool) -> str | None:
+    """Why a test that comes to the contract runs for a change of these
+    rows (`keys`: one was added or taken out), or None: it read none."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("rows"), list):
+        return "not in the rows record"
+    if entry.get("inputs") != inputs:
+        return "its code changed since the rows record"
+    read = set(entry["rows"])
+    if "*" in read:
+        return "reads every row"
+    if keys and "?" in read:
+        return "reads which rows there are"
+    hit = sorted(read & set(rows))
+    return "reads " + ", ".join(hit) if hit else None
+
+
+def said_rows(read: list[str]) -> str:
+    if "*" in read:
+        return "every row"
+    named = [r for r in read if r != "?"]
+    return ", ".join(
+        (["which rows there are"] if "?" in read else []) + (named or ["no row"])
+    )
+
+
+def record_rows(jobs: int = 1, to: Path = RECORD) -> int:
+    """Run each test that comes to the contract with the noter loaded, and
+    write what each read to `to` (rows.json)."""
+    graph = Graph(repo_pythons())
+
+    def one(test: str) -> tuple[str, int, list[str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "rows.log"
+            env = dict(os.environ)
+            env["PYTHONPATH"] = os.pathsep.join(
+                p for p in (str(NOTER.parent), env.get("PYTHONPATH", "")) if p
+            )
+            env.update(WILLOW_ROWS_LOG=str(log), WILLOW_ROWS_NOTED=str(NOTER),
+                       PYTHONDONTWRITEBYTECODE="1")  # fmt: skip
+            got = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test],
+                cwd=ROOT, env=env, capture_output=True, text=True,
+            )  # fmt: skip
+            read = log.read_text(encoding="utf-8").split() if log.is_file() else []
+            return test, got.returncode, sorted(set(read))
+
+    users = contract_users(graph)
+    print(f"the rows record: {len(users)} test files come to {CONTRACT}")
+    tests, failed = {}, 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        for test, code, read in pool.map(one, users):
+            if code not in (0, 5):  # 5: pytest collected nothing
+                failed += 1
+                print(f"  {test}: failed (exit {code}); left out, so it always runs")
+                continue
+            tests[test] = {"inputs": inputs_of(graph, test), "rows": read}
+            print(f"  {test}: {said_rows(read)}")
+    to.write_text(json.dumps({"tests": tests}, indent=1, sort_keys=True) + "\n",
+                      encoding="utf-8")  # fmt: skip
+    print(f"written: {os.path.relpath(to, ROOT)}")
+    return kernel.ESCALATE if failed else kernel.ALIVE
 
 
 def by_hand(arg: str) -> str:
@@ -444,15 +574,24 @@ class Plan:
 TEODORA_WORDS = "demo/teodora/test_words.py"
 
 
-def place(changed: list[str], graph: Graph, rows: list[str] | None = None) -> Plan:
+def place(
+    changed: list[str],
+    graph: Graph,
+    rows: list[str] | None = None,
+    keys: bool = False,
+    record: dict | None = None,
+) -> Plan:
     """The plan for these paths. `rows`, when given, says the change to
-    test_contract.py is only rows of its COMMANDS, for these add-ons."""
+    test_contract.py is only rows of its COMMANDS, for these add-ons (`keys`:
+    a row was added or taken out); `record` is the rows record, which says
+    which of the tests that read COMMANDS read those rows."""
     plan = Plan(changed)
     stdlib_dirs = {
         p.name for p in (ROOT / "adapters" / "stdlib").iterdir() if p.is_dir()
     }
     targets = set(ci.mutant_targets())
     seeds: set[str] = set()
+    kept: set[str] = set()  # tests the rows record keeps, beside the graph's
     stack = stacked()
     for p in changed:
         py = p.endswith(".py")
@@ -482,7 +621,17 @@ def place(changed: list[str], graph: Graph, rows: list[str] | None = None) -> Pl
                     plan.say(p, f"add-on {n} (removed)")
                 elif n not in plan.narrow:
                     plan.narrow.append(n)
-            seeds |= graph.seeds_for(p)  # what reads COMMANDS (the forge) still runs
+            # of what reads COMMANDS, the tests that read these rows (#407)
+            users = contract_users(graph)
+            for t in users:
+                why = needs_rows((record or {}).get(t), inputs_of(graph, t), rows, keys)
+                if why:
+                    kept.add(t)
+                    plan.say(p, f"{t}: {why}")
+            plan.say(p, f"{len(users) - len(kept)} of the {len(users)} tests that"
+                        " read COMMANDS read none of these rows (rows.json)")  # fmt: skip
+            if kept and STRIP in graph.reach({CONTRACT}):
+                kept.add(STRIP)
             continue
         if p == CONTRACT:
             plan.contract_whole = True
@@ -549,7 +698,7 @@ def place(changed: list[str], graph: Graph, rows: list[str] | None = None) -> Pl
         if py:
             seeds |= graph.seeds_for(p)
     # the graph: every test that comes to a changed file
-    reached = graph.reach(seeds)
+    reached = graph.reach(seeds) | kept
     for t in sorted(f for f in reached if is_test(f) and f != CONTRACT):
         if t.startswith(STDLIB):
             plan.own.add(t)
@@ -812,6 +961,20 @@ def _run_at_once(todo: list, jobs: int) -> list[tuple[str, str, str | None]]:
 
 def main(argv: list[str]) -> int:
     verb, rest = (argv[0], argv[1:]) if argv else ("", [])
+    if verb == "rows":
+        opts = dict(zip(rest[::2], rest[1::2]))
+        jobs_at, to_at = opts.get("--jobs", "1"), opts.get("--to")
+        if (len(rest) % 2 or set(opts) - {"--jobs", "--to"} or len(opts) * 2 != len(rest)
+                or not jobs_at.isdigit() or int(jobs_at) < 1
+                or (to_at is not None and not Path(to_at).is_dir())):  # fmt: skip
+            print(USAGE, file=sys.stderr)
+            return kernel.REFUSED
+        try:
+            to = Path(to_at) / RECORD.name if to_at else RECORD
+            return record_rows(int(jobs_at), to)
+        except Refused as why:
+            print(f"refused: {why}", file=sys.stderr)
+            return kernel.REFUSED
     base = head = None
     narrow = False
     jobs = 1
@@ -847,8 +1010,13 @@ def main(argv: list[str]) -> int:
         changed = set(by_hand(p) for p in paths)
         if base:
             changed |= set(changed_by_git(base, head))
-        rows = contract_rows(base, head) if base and CONTRACT in changed else None
-        plan = place(sorted(changed), Graph(repo_pythons()), rows) if changed else None
+        got = contract_rows(base, head) if base and CONTRACT in changed else None
+        rows, keys = got if got else (None, False)
+        plan = (
+            place(sorted(changed), Graph(repo_pythons()), rows, keys, the_record())
+            if changed
+            else None
+        )
     except Refused as why:
         print(f"refused: {why}", file=sys.stderr)
         return kernel.REFUSED
