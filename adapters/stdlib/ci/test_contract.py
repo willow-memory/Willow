@@ -1020,7 +1020,7 @@ ON_ONE_FOLDER = sorted(
 #: bug #383: each of these lets kernel.folder's refusal out as a traceback
 CRASH_ON_SOURCES = frozenset({
     "advisories", "agents-md-check", "backup", "box-health",
-    "codeowners", "deep-links", "fixity",
+    "codeowners", "fixity",
     "folder-card", "install-scripts", "instruction-files",
     "invoices", "licenses", "nicknames", "outdated",
     "package-contents", "profile",
