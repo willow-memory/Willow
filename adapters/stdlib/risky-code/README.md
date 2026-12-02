@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Code lines matching a known-dangerous pattern (command injection, eval, SQL concatenation, broken TLS and more), by file and line, as leads.
 source: new
 added: 2026-10-25
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -31,6 +31,8 @@ It prints [a report](../ci/README.md#the-report-contract), the shape every
 report add-on shares: a line saying what it found, then a group per
 vulnerability class, each row the file and line and then the matching line
 (cut to 90 characters). `--json` gives the same report as one JSON object.
+A box that reads its files where they are kept (`init --from`) is read in
+every place, each file named `NAME/` and its path, as the kernel names it.
 
 | Class | What it points at |
 |---|---|
