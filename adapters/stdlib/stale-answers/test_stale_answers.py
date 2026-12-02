@@ -150,6 +150,19 @@ def test_a_box_of_sources_is_checked_where_each_place_is_kept(tmp_path):
     assert got.returncode == 42 and "  a/garden.md:1  cited " in got.stdout
 
 
+def test_a_place_the_box_reads_that_is_gone_is_refused_not_crashed_on(tmp_path):
+    b, _ = approved(tmp_path)
+    cfg = json.loads((b / "kernel.json").read_text())
+    cfg.pop("pile")
+    gone = tmp_path / "gone.txt"
+    cfg["sources"] = {"a": f"@{gone}"}
+    (b / "kernel.json").write_text(json.dumps(cfg))
+    got = stale(b)
+    assert got.returncode == 2 and "Traceback" not in got.stderr, got.stderr
+    assert got.stderr == f"refused: can't read {gone}: No such file or directory\n"
+    assert got.stdout == ""
+
+
 def test_it_reads_and_never_writes(tmp_path):
     b, pile = approved(tmp_path)
     (pile / "garden.md").unlink()
