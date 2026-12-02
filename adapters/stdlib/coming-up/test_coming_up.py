@@ -183,3 +183,11 @@ def test_a_date_written_out_in_a_sentence_comes_up():
         ("2026-07-02", "henley/attendance.md:5"),
         ("2026-07-31", "henley/attendance.md:3"),
     ]
+
+
+def test_the_pieces_add_on_is_found_when_it_is_beside_this_one():
+    beside = (HERE.parent / "pieces" / "pieces.py").is_file()
+    got = cu.pieces()
+    assert (got is not None) == beside
+    if beside:
+        assert got.__file__ == str(HERE.parent / "pieces" / "pieces.py")
