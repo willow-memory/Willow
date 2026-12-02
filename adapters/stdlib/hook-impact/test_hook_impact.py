@@ -161,6 +161,39 @@ def test_nothing_found_or_another_tool_or_a_call_it_cannot_read_prints_nothing(
         assert got.returncode == 0 and got.stdout == "", raw
 
 
+def test_a_box_of_sources_is_read_in_every_place_it_keeps(tmp_path):
+    """A box laid with --from reads two places where they are kept: the lines
+    from both are found, each named by its source, and the edited file's own
+    lines, in a source, still don't count."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    (a / "src").mkdir(parents=True)
+    (a / "src" / "kernel.py").write_text("# kernel.py names itself\n")
+    (a / "notes.md").write_text("see kernel.py for the rules\n")
+    b.mkdir()
+    (b / "todo.md").write_text("nothing here\nfix kernel.py\n")
+    (tmp_path / "list.txt").write_text("b/todo.md\na/src/kernel.py\n")
+    bx = tmp_path / "box"
+    got = subprocess.run(
+        [sys.executable, str(KERNEL), "init", "--box", str(bx),
+         "--from", f"a={a}", "--from", f"b={b}",
+         "--from", f"c=@{tmp_path / 'list.txt'}",
+         "--key", str(tmp_path / "k"), *NOW],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    got = run("check", "--box", str(bx), str(a / "src" / "kernel.py"))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert got.stdout.splitlines() == [
+        "a/notes.md:1  see kernel.py for the rules",
+        "b/todo.md:2  fix kernel.py",
+        "c/b/todo.md:2  fix kernel.py",
+    ]
+    hook = run("run", "--box", str(bx), stdin=call("Edit", file_path="kernel.py"))
+    assert hook.returncode == 0 and "c/a/src/kernel.py:1" in hook.stdout
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
 def test_check_lists_the_places_for_a_person(tmp_path):
     b = box(tmp_path, FILES)
     got = run("check", "--box", str(b), str(tmp_path / "pile" / "src" / "kernel.py"))

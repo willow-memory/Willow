@@ -24,7 +24,8 @@ other tool passes untouched.
 `check` is the same look for a person: the places that name FILE, one to a
 line, and exit 42 when there are some.
 
-It reads the box's folder only, never the key, and writes nothing, not even
+It reads the box's files only (its pile folder, and each place it reads
+where they are kept, a source's named NAME/ and its path), never the key, and writes nothing, not even
 the row `kernel.py out` appends. Exit codes: 0 allowed (or `check` found
 nothing); 42 `check` found places; 2 refused (a bad command line, not a box).
 A hook should fail open here: a refusal prints its reason on standard error
@@ -34,6 +35,7 @@ and adds nothing.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -51,10 +53,11 @@ WIDTH = 100  # characters of a line shown
 
 
 def places(
-    pile: list[dict], target: Path, pile_dir: Path
+    pile: list[dict], target: Path, where: Path | dict
 ) -> list[tuple[str, int, str]]:
     """(file, line number, line) for each line of the pile that names target's
-    file name, other than the target's own lines."""
+    file name, other than the target's own lines. `where` is the pile folder,
+    or the box's config, which says where each of its passages' files is."""
     name = target.name
     rx = re.compile(r"(?<![\w.-])" + re.escape(name) + r"(?![\w-])")
     own = None
@@ -62,10 +65,11 @@ def places(
         own = target.resolve()
     except (OSError, RuntimeError):
         pass
+    at = tops(where if isinstance(where, dict) else {"pile": str(where)})
     out = []
     for path, rows in sorted(habits.file_lines(pile).items()):
         try:
-            if own is not None and (pile_dir / path).resolve() == own:
+            if own is not None and at(path).resolve() == own:
                 continue
         except (OSError, RuntimeError):
             pass
@@ -73,6 +77,30 @@ def places(
             if rx.search(line):
                 out.append((path, n, " ".join(line.split())))
     return out
+
+
+def tops(cfg: dict):
+    """A passage's path to the file it was read from, as kernel.place finds
+    it: a source's files from its folder, or the folder its list's files
+    share (worked out once, not once a file), the rest from the pile."""
+    roots = {}
+    for name, at in kernel.sources(cfg).items():
+        if cfg["sources"][name].startswith("@"):
+            files = kernel.listed(at)
+            at = (
+                Path(os.path.commonpath([str(f.parent) for f in files]))
+                if files
+                else at.parent
+            )
+        roots[name] = at
+
+    def at(rel: str) -> Path:
+        name, _, rest = rel.partition("/")
+        if name in roots and rest:
+            return roots[name] / rest
+        return Path(cfg["pile"]) / rel
+
+    return at
 
 
 def sentences(name: str, found: list[tuple[str, int, str]]) -> str:
@@ -107,8 +135,10 @@ def target_of(raw: str) -> Path | None:
 
 
 def look(box: Path, target: Path) -> list[tuple[str, int, str]]:
-    pile_dir = kernel.folder(kernel.config(box))
-    return places(kernel.chunks(pile_dir), target, pile_dir)
+    """The places in everything the box reads: its pile folder, and each
+    place it reads where the files are kept (init --from)."""
+    cfg = kernel.config(box)
+    return places(kernel.pile_of_box(cfg), target, cfg)
 
 
 def main(argv: list[str]) -> int:
