@@ -281,6 +281,33 @@ def test_scores_are_said_the_way_a_card_writes_them(scores, want):
     assert ss.spoken(scores) == want
 
 
+@pytest.mark.parametrize(
+    "scores,want",
+    [
+        ([1, 2, 3], "1 to 3"),
+        ([0, 5, 10], "0 to 10 by 5"),
+        ([1, 3], "1, 3"),
+        ([0, 1, 2, 5, 6, 7], "0 to 2, 5 to 7"),
+        ([0, 2, 4, 5], "0 to 4 by 2, 5"),
+        ([0, 1, 3, 5, 7], "0, 1 to 7 by 2"),
+        ([4], "4"),
+        ([], ""),
+    ],
+)
+def test_a_run_is_three_or_more_evenly_apart_and_what_is_left_is_said_singly(
+    scores, want
+):
+    assert ss.spoken(scores) == want
+    assert ss.takes(want) == scores if want else True
+
+
+def test_an_empty_score_between_commas_is_said_with_the_whole_of_what_was_written():
+    with pytest.raises(ValueError, match="^0,,5: a score is a number"):
+        ss.takes("0,,5")
+    with pytest.raises(ValueError, match="^lots: a score is a number"):
+        ss.takes("0, lots")
+
+
 # ── sealed before it is played on ────────────────────────────────────────────
 def test_a_card_nobody_proposed_waits_and_says_how(t):
     for argv in (("card", "Toy"), ("new", "Toy")):
@@ -571,6 +598,19 @@ def test_new_refuses_seats_a_game_doesnt_have(sealed, seats):
 def test_nothing_is_kept_before_a_game_is_opened(t, argv):
     got = t.run(*argv)
     assert got.returncode == 2 and "no game is open: start one with new" in got.stderr
+
+
+def test_a_turn_with_no_time_given_is_kept_at_the_time_it_was_written(sealed):
+    got = run("--box", str(sealed.box), "new", "Toy", "1")
+    assert got.returncode == 0
+    got = run("--box", str(sealed.box), "write", "sixes", "6")
+    assert got.returncode == 0
+    opened, wrote = sealed.rows()[-2:]
+    assert (
+        opened["ts"] != NOW[1]
+        and wrote["ts"] != NOW[1]
+        and wrote["ts"] >= opened["ts"] > "2026-12-01"
+    )
 
 
 # ── check ────────────────────────────────────────────────────────────────────
