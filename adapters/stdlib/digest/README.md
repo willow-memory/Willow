@@ -3,7 +3,7 @@ section: Keeping track
 line: One page of what your folder needs from you: suggestions waiting, approvals gone stale, dates coming up, questions that find nothing.
 source: bot
 added: 2026-10-24
-version: 0.1.4
+version: 0.1.5
 writes: nothing
 network: none
 role: page
@@ -39,7 +39,7 @@ same report as one JSON object. A suggestion's where is its whole subject
 |---|---|
 | Waiting for you | Suggestions that passed the kernel's door and wait for your approval, each with its why and the line that approves it |
 | Gone stale | Approved answers whose cited passage changed or went (the [stale-answers](../stale-answers/) add-on's check) |
-| Coming up | Dates in your files in the next N days, 14 unless `--days` says (the [coming-up](../coming-up/) add-on's) |
+| Coming up | Dates in your files in the next N days, 14 unless `--days` says, in every place a box reads (the [coming-up](../coming-up/) add-on's) |
 | Asked again | Questions asked more than once that your folder never answered. Counted, not shown, because the record keeps no words. A words list may help. |
 
 Each section is in one of three states, never collapsed into one another:

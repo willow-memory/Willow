@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Security advisories from a downloaded OSV or GitHub database, matched to your lockfiles: which dependency each names, and since when.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -33,9 +33,10 @@ object.
 
 Two things it reads:
 
-- **Your lockfiles**, found in the folder (the box's pile, or any folder with
-  `--from`): package-lock.json (npm), requirements.txt (the `name==version`
-  pins, PyPI), poetry.lock (PyPI) and Cargo.lock (crates.io). A lockfile
+- **Your lockfiles**, found in the folder (the box's pile and each place it
+  reads where it is kept, a list's own lockfiles and no others, or any folder
+  with `--from`): package-lock.json (npm), requirements.txt (the
+  `name==version` pins, PyPI), poetry.lock (PyPI) and Cargo.lock (crates.io). A lockfile
   inside a `node_modules`, `vendor` or `.git` folder is skipped, so each
   dependency is counted once.
 - **The advisory database** given with `--db`: a folder of OSV JSON files, the

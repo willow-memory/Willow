@@ -3,7 +3,7 @@ section: Privacy and safety
 line: The install scripts the packages in node_modules would run (preinstall, install, postinstall), each cited by file and line.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -46,6 +46,9 @@ as it is written, on one line (a newline shows as `\n`). A key written with
 escapes can't be placed, so it is cited at line 1. A package.json that isn't
 valid JSON is noted on stderr, counted in the report's first line, and not
 checked. A name is the package's own `name`, or else its folder's.
+
+On a box laid with `init --from`, every place it reads is checked, and a
+file is named by its source's name, a slash and its path.
 
 Exit codes, the kernel's: 0 nothing would run, or no node_modules folder
 (empty); 42 an install script is there, and waits on you (populated), or no

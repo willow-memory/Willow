@@ -3,7 +3,7 @@ section: Trust and proof
 line: Every file and passage given its Software Heritage ID and IPFS CID, names the rest of the world already uses.
 source: new
 added: 2026-10-27
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -42,6 +42,9 @@ names.
 
 Nothing goes online: the names are for the world, made at home. Hidden
 files and folders are never read, and the same folder gives the same bytes.
+On a box laid with `init --from`, the files in every place it reads are
+named, each by its source's name, a slash and its path; PATH is written the
+same way.
 Exit codes, the kernel's: 0 files named; 42 nothing in the folder, or PATH
 isn't a file of it; 2 refused.
 

@@ -39,6 +39,7 @@ waits on you; 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import sysconfig
@@ -215,11 +216,12 @@ def npm_license(raw: str, data: dict, folder_name: str):
     )
 
 
-def find(folder: Path):
-    """[(name, version, file, line, shown, class)] and the files that couldn't be read."""
+def find(folder: Path, files=None):
+    """[(name, version, file, line, shown, class)] and the files that couldn't
+    be read: every file under the folder, or only `files` under it (a list's)."""
     out, bad = [], []
     base = folder.resolve().name
-    for p in sorted(folder.rglob("*")):
+    for p in sorted(folder.rglob("*") if files is None else files):
         rel = p.relative_to(folder)
         if not p.is_file() or ".git" in rel.parts:
             continue
@@ -243,6 +245,20 @@ def find(folder: Path):
     return out, bad
 
 
+def places(cfg: dict) -> list[tuple[str, Path, list | None]]:
+    """(name prefix, folder, files or None) for every place a box reads: its
+    pile folder as it is, each source's folder under its name, and a list's
+    own files from the folder they share, as the kernel names them."""
+    out = [("", Path(cfg["pile"]), None)] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.append((f"{name}/", at, None))
+        elif files := kernel.listed(at):
+            top = Path(os.path.commonpath([str(f.parent) for f in files]))
+            out.append((f"{name}/", top, [f for f in files if f.is_file()]))
+    return out
+
+
 def main(argv: list[str]) -> int:
     site = "--site" in argv
     argv = [a for a in argv if a != "--site"]
@@ -257,28 +273,31 @@ def main(argv: list[str]) -> int:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return kernel.REFUSED
     if site:
-        folders = sorted(
-            {Path(sysconfig.get_paths()[k]) for k in ("purelib", "platlib")}
-        )
+        folders = [
+            (f"{f.name}/", f, None)
+            for f in sorted(
+                {Path(sysconfig.get_paths()[k]) for k in ("purelib", "platlib")}
+            )
+        ]
     elif "--box" in opts:
         box = Path(opts["--box"])
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folders = [kernel.folder(kernel.config(box))]
+        folders = places(kernel.config(box))  # every place the box reads
     else:
-        folders = [Path(opts["--from"])]
-        if not folders[0].is_dir():
-            print(f"refused: {folders[0]} isn't a folder", file=sys.stderr)
+        folders = [("", Path(opts["--from"]), None)]
+        if not folders[0][1].is_dir():
+            print(f"refused: {folders[0][1]} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
     rows, bad = [], []
-    for f in folders:
-        r, b = find(f)
+    for prefix, f, files in folders:
+        r, b = find(f, files)
         rows += [
-            (n, v, (f.name + "/" if site else "") + file, line, shown, cls)
+            (n, v, prefix + file, line, shown, cls)
             for n, v, file, line, shown, cls in r
         ]
-        bad += b
+        bad += [prefix + x for x in b]
     for path in bad:
         print(
             f"note: {path} couldn't be read, so its licence was not checked",

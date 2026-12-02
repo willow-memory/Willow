@@ -3,7 +3,7 @@ section: Trust and proof
 line: Your record in one zip, every byte and the chain checked before it's kept; never beside your key, and it never reads the key.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -31,8 +31,9 @@ backup: a USB stick, a password manager. The output says where your key is
 and how to copy it.
 
 **Refused:** a `--to` that is the key's own folder, or that is inside the
-box or your files. A backup beside the key, or inside what it backs up,
-isn't a backup.
+box or your files (for a box that reads them where they are kept,
+`init --from`, any place it reads). A backup beside the key, or inside what
+it backs up, isn't a backup.
 
 **To restore:** unzip it where you want the box, and copy your key back to
 where the box's kernel.json says it lives. `kernel.py verify` then holds.

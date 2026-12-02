@@ -220,3 +220,22 @@ def test_two_nicknames_are_counted_in_the_plural_and_one_mention_in_the_singular
         f"wrote {tmp_path / 'words.txt'}: 2 nicknames" in got.stdout
         and "(1 mention)" in got.stdout
     )
+
+
+def test_a_box_of_sources_is_read_in_every_place_it_keeps(tmp_path):
+    """A box laid with --from reads its files where they are kept: each
+    place's nicknames are found, cited by its source's name and path; a file
+    its list leaves out is not read."""
+    a = pile(tmp_path / "a", {"notes.txt": "Mum (Margaret) rang.\n"})
+    b = pile(tmp_path / "b", {"in.txt": "my dad Robert is 80\n", "out.txt": "Auntie Jean came\n"})  # fmt: skip
+    (tmp_path / "l.txt").write_text(f"{b / 'in.txt'}\n")
+    bx = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k")],
+                   check=True, capture_output=True)  # fmt: skip
+    to = tmp_path / "words.txt"
+    got = run("--box", str(bx), "--to", str(to))
+    assert got.returncode == 0, got.stderr
+    assert "mum = margaret    a/notes.txt:1" in got.stdout
+    assert "dad = robert    b/in.txt:1" in got.stdout
+    assert set(kernel.parse_words(to.read_text())[0]) == {"mum", "dad"}

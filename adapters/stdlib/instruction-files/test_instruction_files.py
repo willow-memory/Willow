@@ -195,3 +195,18 @@ def test_sizes_are_shown_in_bytes_kilobytes_and_megabytes(tmp_path):
     assert "1023 B" in out and "2.0 KB" in out and "1.0 MB" in out
     (r / "CLAUDE.md").write_text("x" * ((1 << 20) - 1))
     assert "1024.0 KB" in run("--from", str(r)).stdout
+
+
+def test_a_box_of_sources_is_refused_in_a_line_for_an_agent_starts_in_one_folder(
+    tmp_path,
+):
+    a = repo(tmp_path / "a", {"AGENTS.md": "a\n"})
+    b = repo(tmp_path / "b", {"CLAUDE.md": "b\n"})
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"b={b}", "--key", str(tmp_path / "k")],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(box))
+    assert got.returncode == 2 and got.stderr.startswith("refused: ") and not got.stdout
+    assert "Traceback" not in got.stderr and "--from FOLDER" in got.stderr
+    assert run("--from", str(a)).returncode == 0  # each place, named

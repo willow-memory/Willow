@@ -3,7 +3,7 @@ section: Keeping track
 line: For freelancers: invoices and payments matched by the id pattern you give, never guessed.
 source: new
 added: 2026-11-01
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: tools
@@ -35,6 +35,9 @@ or in a file named for it (its `Total`, `Payment due`, `Invoice date` or
 date (`Net 30`, `due within 14 days`) is due that many days after its own
 date, as written. Each sum keeps its own currency, and totals in two
 currencies are added up apart.
+
+On a box laid with `init --from`, the files in every place it reads are
+read, each cited by its source's name, a slash and its path.
 
 **Paid means a line names it as paid.** A paid date or a status of paid in
 its ledger row; money in on a bank statement whose line quotes the number

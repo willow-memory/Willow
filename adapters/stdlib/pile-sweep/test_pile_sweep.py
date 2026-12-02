@@ -97,10 +97,11 @@ def test_a_passage_is_a_file_and_its_lines(tmp_path):
 
 def test_each_size_is_read_at_that_size_and_the_kernels_put_back(tmp_path):
     _, pile = a_box(tmp_path)
-    small = pile_sweep.at_size(pile, 60)
+    cfg = {"pile": str(pile)}
+    small = pile_sweep.at_size(cfg, 60)
     assert kernel.MAX_CHUNK == 500
     assert all(len(c["text"]) <= 60 for c in small) and len(small) > 2
-    assert pile_sweep.at_size(pile, 500) == kernel.chunks(pile)
+    assert pile_sweep.at_size(cfg, 500) == kernel.chunks(pile)
 
 
 def test_the_best_finds_most_then_reads_least_then_is_the_kernels():
@@ -171,3 +172,27 @@ def test_without_sizes_it_sweeps_the_documented_five(tmp_path):
     rows = [line.split()[0] for line in got.stdout.splitlines()[2:-1]]
     assert rows == ["200", "350", "500", "800", "1200"]
     assert "--sizes 200,350,500,800,1200" in pile_sweep.__doc__
+
+
+def test_a_box_of_sources_is_swept_in_every_place_it_reads(tmp_path):
+    """A box laid on its files where they are kept (init --from) is read in
+    each place, as the kernel reads it: an answer in either is found."""
+    places = {"a": tmp_path / "a", "b": tmp_path / "b"}
+    for at in places.values():
+        at.mkdir()
+    (places["a"] / "house.md").write_text(HOUSE)
+    (places["b"] / "garden.md").write_text("The tomatoes in bed 2 want more sun.\n")
+    box = tmp_path / "box"
+    assert k("init", "--box", str(box),
+             *(x for n, at in places.items() for x in ("--from", f"{n}={at}")),
+             "--key", str(tmp_path / "key")).returncode == 0  # fmt: skip
+    seal(box, tmp_path, Q)
+    seal(box, tmp_path, "which tomatoes want more sun")
+    cfg = kernel.config(box)
+    assert {c["path"] for c in pile_sweep.at_size(cfg, 60)} == {
+        "a/house.md", "b/garden.md"}  # fmt: skip
+    qs = questions(tmp_path, Q, "which tomatoes want more sun")
+    got = sweep_cmd(box, "--questions", str(qs), "--sizes", "500")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert got.stdout.splitlines()[0] == "2 questions, 2 approved passages, top 5"
+    assert got.stdout.splitlines()[2].startswith("  500  2 of 2,"), got.stdout

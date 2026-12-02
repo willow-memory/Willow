@@ -23,7 +23,7 @@ sources do; this is how a person finds out the ground moved under one.
 Exit codes, the kernel's: 0 every approval holds, or there are none (empty);
 42 an approval's cited passage has changed or gone, or its proposal file is
 broken, and waits on you (populated); 2 refused (a record that doesn't
-verify).
+verify, or a place the box reads from that isn't there now).
 
 It only reads: the record, the approved suggestions, your folder. It writes
 nothing, and it doesn't take an approval back; that stays the person's.
@@ -54,14 +54,15 @@ def pieces():
     return mod
 
 
-def present(pile: Path, ids: set[str]) -> set[str]:
-    """Which of these ids are passages of the pile now. With pieces beside,
-    the pile is read a folder at a time and only these ids are kept."""
+def present(cfg: dict, ids: set[str]) -> set[str]:
+    """Which of these ids are passages of the box now: its pile and each
+    source where it is kept. With pieces beside, it is read a folder at a
+    time and only these ids are kept."""
     if not ids:
         return set()
     pc = pieces()
     found = set()
-    for c in pc.passages(pile) if pc else kernel.chunks(pile):
+    for c in pc.box_passages(cfg) if pc else kernel.pile_of_box(cfg):
         if c["id"] in ids:
             found.add(c["id"])
             if len(found) == len(ids):
@@ -83,7 +84,10 @@ def check(box: Path) -> tuple[int, list[dict]]:
         for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"])
     ]  # fmt: skip
     cited = {c for _, _, prop, _, why in standing if why is None for c in prop["cites"]}
-    here = present(kernel.folder(kernel.config(box)), cited)
+    try:
+        here = present(kernel.config(box), cited)
+    except OSError as e:  # a place the box reads from that isn't there now
+        return kernel.REFUSED, [{"refused": f"can't read {e.filename}: {e.strerror}"}]
     out = []
     for subj, row, prop, _, why in standing:
         if (

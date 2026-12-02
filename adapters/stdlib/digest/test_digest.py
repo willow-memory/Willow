@@ -83,6 +83,24 @@ def test_each_section_shows_what_it_found(tmp_path):
     assert dg.code_of(doc) == 42
 
 
+def test_a_box_of_sources_is_read_where_each_place_is_kept(tmp_path):
+    places = {"a": tmp_path / "a", "b": tmp_path / "b"}
+    for at in places.values():
+        at.mkdir()
+    (places["a"] / "bins.txt").write_text("Bins go out on Thursday night.\n")
+    (places["b"] / "car.txt").write_text("The car insurance renews on 2026-10-30.\n")
+    b = tmp_path / "box"
+    lay = [x for n, at in places.items() for x in ("--from", f"{n}={at}")]
+    assert k("init", "--box", str(b), *lay, "--key", str(tmp_path / "key"), *NOW).returncode == 0  # fmt: skip
+    doc = dg.digest(b, TODAY)
+    if BESIDE["coming-up"]:
+        assert [(c["date"], c["where"]) for c in doc["coming"]["items"]] == [
+            ("2026-10-30", "b/car.txt:1")
+        ]
+    if BESIDE["stale-answers"]:
+        assert doc["stale"]["items"] == []
+
+
 def test_it_writes_nothing_not_even_an_out_row(tmp_path, capsys):
     b = life(tmp_path)
     before = {p: p.read_bytes() for p in b.rglob("*") if p.is_file()}

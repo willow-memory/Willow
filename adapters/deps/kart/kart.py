@@ -154,6 +154,22 @@ def box_rows(box: Path) -> tuple[list[dict], str | None]:
     return rows, None
 
 
+#: why a job can't run on a box laid with init --from
+ONE_FOLDER = (
+    "this box reads its files where they are kept, from several places (init "
+    "--from), and a job sees one folder, mounted read-only as {pile}; run it "
+    "on a box laid on a pile (init --pile)"
+)
+
+
+def the_folder(box: Path) -> tuple[Path | None, str | None]:
+    """(the box's one folder, why not): a box of sources has none to mount."""
+    try:
+        return kernel.folder(kernel.config(box)).resolve(), None
+    except ValueError:
+        return None, ONE_FOLDER
+
+
 def kernel_says(argv: list[str]) -> tuple[int, str]:
     got = io.StringIO()
     with contextlib.redirect_stdout(got):
@@ -320,7 +336,9 @@ def do_policy(opts: dict) -> int:
         run = Path("<the command, made new for each run>")
         print(json.dumps(shell_policy(project, Path.home().resolve(), hidden, held, run), indent=1))  # fmt: skip
         return kernel.ALIVE
-    pile = kernel.folder(kernel.config(box)).resolve()
+    pile, why = the_folder(box)
+    if why:
+        return refuse(why)
     print(json.dumps(policy(pile, Path("<scratch, made new for each run>")), indent=1))
     return kernel.ALIVE
 
@@ -387,6 +405,9 @@ def do_try(opts: dict, ts: str) -> int:
     _, why = box_rows(box)
     if why:
         return refuse(why)
+    pile, why = the_folder(box)
+    if why:
+        return refuse(why)
     job, why = own_job(Path(opts["--file"]), box)
     why = why or missing()
     if why:
@@ -399,7 +420,6 @@ def do_try(opts: dict, ts: str) -> int:
     why = share.new_file(to, "", 0o600, box)  # new, outside the box and folder
     if why:
         return refuse(why)
-    pile = kernel.folder(kernel.config(box)).resolve()
     used = tools(job)
     status, result = sandboxed(job, pile, timeout)
     out = str(result.get("stdout") or "")
@@ -438,7 +458,9 @@ def queue_at(db: Path, box: Path, must_exist: bool):
             None,
             "Kartikeya isn't installed: pip install -r adapters/deps/kart/requirements.txt",
         )
-    pile = kernel.folder(kernel.config(box)).resolve()
+    pile, why = the_folder(box)
+    if why:
+        return None, why
     for name, root in (("the box", box.resolve()), ("your folder", pile)):
         if db.resolve().is_relative_to(root):
             return None, f"{db} is inside {name}; a queue holds what jobs printed"
@@ -461,6 +483,9 @@ def do_queue(opts: dict) -> int:
     _, why = box_rows(box)
     if why:
         return refuse(why)
+    pile, why = the_folder(box)
+    if why:
+        return refuse(why)
     job, why = own_job(Path(opts["--file"]), box)
     if why:
         return refuse(why)
@@ -481,6 +506,9 @@ def do_work(opts: dict, ts: str) -> int:
     _, why = box_rows(box)
     if why:
         return refuse(why)
+    pile, why = the_folder(box)
+    if why:
+        return refuse(why)
     queue, why = queue_at(Path(opts["--db"]), box, must_exist=True)
     why = why or missing()
     if why:
@@ -489,7 +517,6 @@ def do_work(opts: dict, ts: str) -> int:
         timeout = int(opts.get("--timeout", str(LATER)))
     except ValueError:
         return refuse("--timeout is whole seconds")
-    pile = kernel.folder(kernel.config(box)).resolve()
     # an old Kartikeya's queue has no stale jobs to take back
     for tid in getattr(queue, "reap_stale", list)():
         print(f"gave up  {tid}  a worker stopped while it ran; it is not run again")
@@ -603,6 +630,9 @@ def do_run(opts: dict, ts: str) -> int:
     rows, why = box_rows(box)
     if why:
         return refuse(why)
+    pile, why = the_folder(box)
+    if why:
+        return refuse(why)
     subj = opts["--job"]
     seal = kernel.sealed(box, rows).get(subj)
     if seal is None:
@@ -626,7 +656,6 @@ def do_run(opts: dict, ts: str) -> int:
     why = share.new_file(to, "", 0o600, box)  # new, outside the box and folder
     if why:
         return refuse(why)
-    pile = kernel.folder(kernel.config(box)).resolve()
     used = tools(prop["data"])
     status, result = sandboxed(prop["data"], pile, timeout)
     out = str(result.get("stdout") or "")

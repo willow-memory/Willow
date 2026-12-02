@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -62,13 +63,36 @@ def cid(data: bytes) -> str | None:
     return "b" + base64.b32encode(body).decode().lower().rstrip("=")
 
 
-def files_of(pile: Path) -> list[Path]:
-    return sorted(
-        p
-        for p in pile.rglob("*")
-        if p.is_file()
-        and not any(part.startswith(".") for part in p.relative_to(pile).parts)
-    )
+def in_folder(folder: Path) -> list[tuple[str, Path]]:
+    """(path, file) for each file under a folder, hidden ones left out."""
+    out = []
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder)
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            out.append((rel.as_posix(), p))
+    return out
+
+
+def files_of(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for every file the box reads, named as the kernel's
+    `pile_of_box` names its passages: the pile folder's by their path, then
+    each source's by its name, a slash and its path (a list's own files
+    only, named from the folder they share)."""
+    out = in_folder(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            part = in_folder(at)
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            part = sorted(
+                (f.relative_to(root).as_posix(), f)
+                for f in fs
+                if not any(x.startswith(".") for x in f.relative_to(root).parts)
+            )
+        else:
+            part = []
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
 
 
 def named(data: bytes) -> list[str]:
@@ -76,22 +100,21 @@ def named(data: bytes) -> list[str]:
     return [f"  {swhid(data)}", f"  {got}" if got else "  too big for a one-chunk CID"]
 
 
-def show_all(pile: Path) -> list[str]:
+def show_all(files: list[tuple[str, Path]]) -> list[str]:
     out = []
-    files = files_of(pile)
-    for p in files:
-        out.append(p.relative_to(pile).as_posix())
+    for rel, p in files:
+        out.append(rel)
         out += named(p.read_bytes())
     out.append(f"{len(files)} file{'s' if len(files) != 1 else ''} named")
     return out
 
 
-def show_one(pile: Path, rel: str) -> list[str] | None:
-    p = pile / rel
-    if p not in files_of(pile):
+def show_one(cfg: dict, files: list[tuple[str, Path]], rel: str) -> list[str] | None:
+    p = dict(files).get(Path(rel).as_posix())
+    if p is None:
         return None
     out = [rel, *named(p.read_bytes())]
-    for c in kernel.chunks(pile):
+    for c in kernel.pile_of_box(cfg):
         if c["path"] == rel:
             out.append(f"{rel}:{c['line']}")
             out += named(c["text"].encode("utf-8"))
@@ -112,15 +135,20 @@ def main(argv: list[str]) -> int:
     if not (box / "kernel.json").exists():
         print("refused: not a kernel box; init first", file=sys.stderr)
         return kernel.REFUSED
-    pile = kernel.folder(kernel.config(box))
+    cfg = kernel.config(box)
+    files = files_of(cfg)
     if args:
-        lines = show_one(pile, args[0])
+        try:
+            lines = show_one(cfg, files, args[0])
+        except ValueError as e:  # a source named as a name at the top of the pile
+            print(f"refused: {e}", file=sys.stderr)
+            return kernel.REFUSED
         if lines is None:
             print(f"{args[0]} isn't a file of your folder.")
             return kernel.ESCALATE
     else:
-        lines = show_all(pile)
-        if not files_of(pile):
+        lines = show_all(files)
+        if not files:
             print("Nothing in your folder to name.")
             return kernel.ESCALATE
     for line in lines:

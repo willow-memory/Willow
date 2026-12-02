@@ -127,13 +127,28 @@ def links(passage: dict, pile: Path, base: str | None, origin: Path | None = Non
     return out
 
 
-def show(passage: dict, pile: Path, base: str | None, origin: Path | None = None,
+def root_of(cfg: dict, path: str) -> tuple[Path, str]:
+    """(the place a passage of the box is read from, its path there): a
+    source's folder, or the folder a list's files share, for NAME/...; the
+    pile folder otherwise, as the kernel's `place` reads it."""
+    name, _, rest = path.partition("/")
+    at = cfg.get("sources", {}).get(name)
+    if at is None or not rest:
+        return Path(cfg["pile"]), path
+    return kernel.place(cfg, path).parents[len(Path(rest).parts) - 1], rest
+
+
+def show(passage: dict, cfg: dict, base: str | None, origin: Path | None = None,
          maps: dict | None = None) -> list[str]:  # fmt: skip
     tag = f"{passage['path']}:{passage['line']}"
-    placed = place_of(passage, pile, {} if maps is None else maps)
+    pile, rel = root_of(cfg, passage["path"])
+    here = {**passage, "path": rel}  # a source's mirror map is its own
+    placed = place_of(
+        here, pile, (maps if maps is not None else {}).setdefault(str(pile), {})
+    )
     if placed is not None:
         tag += f" ({placed[0]}, {placed[1]})"
-    got = links(passage, pile, base, origin, placed)
+    got = links(here, pile, base, origin, placed)
     return [f"  {tag}   {got[0]}"] + [f"  {' ' * len(tag)}   {x}" for x in got[1:]]
 
 
@@ -163,9 +178,17 @@ def main(argv: list[str]) -> int:
         print(f"refused: --from {origin} is not a folder", file=sys.stderr)
         return kernel.REFUSED
     cfg = kernel.config(box)
-    pile_dir = kernel.folder(cfg)
+    if cfg.get("sources") and (base or origin):
+        print("refused: --base and --from name where one folder came from, and this box"
+              " reads several where they are kept (init --from); ask without them",
+              file=sys.stderr)  # fmt: skip
+        return kernel.REFUSED
     maps: dict = {}
-    pile = kernel.chunks(pile_dir)
+    try:  # everything the box reads, its pile and each source where it is kept
+        pile = kernel.pile_of_box(cfg)
+    except ValueError as e:  # a source named as a file at the pile's top
+        print(f"refused: {e}", file=sys.stderr)
+        return kernel.REFUSED
     by_id = {c["id"]: c for c in pile}
     if args:
         alias: dict = {}
@@ -177,7 +200,7 @@ def main(argv: list[str]) -> int:
         found = kernel.rank(pile, args[0], alias or {})
         for c in found:
             print(" ".join(c["text"].split())[:100])
-            print("\n".join(show(c, pile_dir, base, origin, maps)))
+            print("\n".join(show(c, cfg, base, origin, maps)))
         if not found:
             print("No passage holds that, so there is nothing to link.")
         return kernel.ALIVE if found else kernel.ESCALATE
@@ -194,7 +217,7 @@ def main(argv: list[str]) -> int:
         print(" ".join(prop["data"].split())[:100])
         for cite in prop["cites"]:
             if cite in by_id:
-                print("\n".join(show(by_id[cite], pile_dir, base, origin, maps)))
+                print("\n".join(show(by_id[cite], cfg, base, origin, maps)))
             else:
                 gone += 1
         printed += 1

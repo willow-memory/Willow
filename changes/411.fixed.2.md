@@ -1,0 +1,1 @@
+`retire` 0.1.1, `stale-answers`: a box whose source's list of files (`@FILE`) is gone is refused by stale-answers in a line (`refused: can't read …`), and `retire` says stale answers weren't looked for, instead of a traceback; retire's test of a box stale-answers can't read now lays one, since a box of sources is read

@@ -3,7 +3,7 @@ section: Play
 line: One way to sit at any game on the record: whose seat it is, the moves it may make, one move; so a GM, a bot or a person plays them all.
 source: new
 added: 2026-11-21
-version: 0.1.0
+version: 0.1.1
 looks-for: contradictions, session-seal, stack, forge
 writes: record, to, beside
 network: none
@@ -381,7 +381,11 @@ with what its step said and up to five of the lines it found:
     Each one's page is in DIR/prep/001
 
 Every run is kept in a folder of its own beside the box, numbered, with a
-page for each step. Nothing runs until the host asks, and a sheet seals
+page for each step. A sheet runs at the sitting's time: a step whose add-on
+says in its own usage lines that it takes `--now` is given the table's (the
+time the table was opened with, or the real one), unless the step names a
+time of its own. So a step that counts days from today, coming-up say,
+reads the sitting's today, as the table's record does. Nothing runs until the host asks, and a sheet seals
 nothing. The end sheet runs after the host says the sitting is over; it may
 bundle the sitting itself with a session-seal step, and when it doesn't the
 table does, so a sitting is sealed once either way.

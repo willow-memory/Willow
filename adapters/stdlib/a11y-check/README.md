@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Your documents checked for screen-reader problems: images without descriptions, headings out of order.
 source: new
 added: 2026-10-27
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -36,6 +36,11 @@ hole. A document's first heading may be any level: notes start at h2 on
 purpose. Markdown headings are the `#` kind; a line underlined with equals
 signs is not read, and said here so the silence isn't a pass.
 
+**A box, or a folder.** `--box` reads the documents of everything the box
+reads: its folder, and each place it reads where it is kept (`init
+--from`), named as the box names them (the place's name, a slash, the
+path). `--from` reads any folder, a box or not.
+
 **What is and isn't a document.** It reads `*.md`, `*.markdown`, `*.html`
 and `*.htm` files by their own bytes, never a mirror's text, which has no tags
 left to check. Lines inside fenced code blocks are code, not document.
@@ -51,7 +56,7 @@ It only reads, and the same folder gives the same bytes. Exit codes, the
 kernel's, as the audits use them: 0 no problems; 42 problems found, or
 nothing there to check; 2 refused.
 
-**Uses:** the kernel's `config` and exit codes.
+**Uses:** the kernel's `config`, `sources`, `listed` and exit codes.
 
 **Never:** changes your files; writes anything, even the record; reads a
 hidden file; calls a folder with no documents clean.

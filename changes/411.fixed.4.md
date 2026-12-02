@@ -1,0 +1,1 @@
+table 0.1.1: a sheet runs its steps at the sitting's time. A step whose add-on takes `--now` is given the table's, so coming-up counts days from the sitting's today rather than the real one, and `test_a_bite_at_every_table_gathers_what_each_found_into_one_list` no longer fails once its fixture's dates have passed.

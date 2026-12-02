@@ -3,7 +3,7 @@ section: Ways to use it
 line: Sealed answers sent to someone, checkable by them and by whoever they pass them on to, without giving anyone the folder.
 source: new
 added: 2026-11-03
-version: 0.1.1
+version: 0.1.2
 writes: record, to
 network: none
 role: makes
@@ -136,7 +136,7 @@ witness doesn't hold to, and waits on you; 2 refused.
 **Never:** reads your seal key; writes a seal; goes online (how a package
 travels is yours: mail, a stick, a shared folder); writes anything but
 FILE or IDFILE, new, in a folder that exists, outside the box and your
-folder, and the record through the kernel. IDFILE is readable only by you.
+folder (every place a box laid with `init --from` reads), and the record through the kernel. IDFILE is readable only by you.
 
 **Try it** on the Johnson case: five people, one report, a forged copy and a
 correction, in [demo/johnson](../../../demo/johnson/).

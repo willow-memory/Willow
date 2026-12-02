@@ -3,7 +3,7 @@ section: Trust and proof
 line: A dated timeline of one matter (a dispute, an illness, a tenancy), every line cited, to hand to a lawyer, doctor or council.
 source: new
 added: 2026-10-24
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: makes
@@ -51,14 +51,16 @@ you have one), gives all of its lines, oldest first.
 
 The file starts with your words and how many lines are dated and undated. It
 holds no clock time and no folder paths beyond your files' own names, so the
-same folder gives the same bytes.
+same folder gives the same bytes. A box that reads its files where they are
+kept (`init --from`) is read in every place, each file named as the kernel
+names it, by its source's name, a slash and its path.
 
 **Exit codes:** 0 written; 42 nothing holds the words, so nothing is
 written; 2 refused.
 
-**Uses:** the kernel's `chunks`, `newest`, `words`, `toks`, `held_by`,
-`HOLD`, `FUNCTION`, `read_words` and `config`.
+**Uses:** the kernel's `pile_of_box`, `sources`, `listed`, `newest`, `words`,
+`toks`, `held_by`, `HOLD`, `FUNCTION`, `read_words` and `config`.
 
 **Never:** changes your files; writes anywhere but FILE; writes FILE inside
-your folder or the box, or over a file that's already there. FILE is
+your folder (any place a box reads) or the box, or over a file that's already there. FILE is
 readable only by you.

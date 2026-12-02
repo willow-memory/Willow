@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 
 import importlib.util
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +26,18 @@ ROOT = imp.ROOT
 def cli(*argv: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(HERE / "impact.py"), *argv],
                           capture_output=True, text=True, cwd=ROOT)  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def no_record(request, monkeypatch):
+    """A whole rows record is never made by these tests (it runs them): a
+    call that reaches it but for the one test of it fails, and at once."""
+    if request.node.name != "test_rows_runs_each_test_and_keeps_what_it_read":
+
+        def made(jobs, to):
+            raise AssertionError(f"a rows record was made ({jobs}, {to})")
+
+        monkeypatch.setattr(imp, "record_rows", made)
 
 
 @pytest.fixture
@@ -721,3 +735,292 @@ def test_a_wide_run_says_it_was_everything_and_a_failure_is_2(capsys, monkeypatc
     assert imp.main(["run", "kernel.py"]) == 2
     out = capsys.readouterr().out
     assert "kernel.py is imported by" in out and "That was every gate of ci.py" in out
+
+
+# ── #407: a change to test_contract.py that is only rows of COMMANDS ─────────
+CONTRACT_TEXT = (ROOT / imp.CONTRACT).read_text(encoding="utf-8")
+ROW = '    "what-changed": ("what_changed.py", ["--box", "{box}", *NOW]),\n'
+
+
+def test_rows_of_commands_alone_are_named_and_anything_else_is_not():
+    assert ROW in CONTRACT_TEXT, "the row these cases edit"
+    without = CONTRACT_TEXT.replace(ROW, "", 1)
+    assert imp.rows_changed(without, CONTRACT_TEXT) == ["what-changed"]  # added
+    assert imp.rows_changed(CONTRACT_TEXT, without) == ["what-changed"]  # taken out
+    changed = CONTRACT_TEXT.replace(ROW, ROW.replace("*NOW]", '*NOW, "--json"]'), 1)
+    assert imp.rows_changed(CONTRACT_TEXT, changed) == ["what-changed"]
+    # a row only reflowed is the same row: nothing to narrow to
+    reflowed = CONTRACT_TEXT.replace(ROW, ROW.replace('", [', '",\n        ['), 1)
+    assert imp.rows_changed(CONTRACT_TEXT, reflowed) == []
+    # a change outside COMMANDS, or to a ** of rows made in code, is the contract's
+    outside = CONTRACT_TEXT.replace("def on_sources(", "def on_sources_(", 1)
+    assert outside != CONTRACT_TEXT and imp.rows_changed(CONTRACT_TEXT, outside) is None
+    spread = CONTRACT_TEXT.replace('f"words_{c}.py"', 'f"words-{c}.py"', 1)
+    assert (
+        CONTRACT_TEXT.count('f"words_{c}.py"') == 1
+        and spread != CONTRACT_TEXT
+        and imp.rows_changed(CONTRACT_TEXT, spread) is None
+    )
+    assert imp.rows_changed(CONTRACT_TEXT, "x = 1\n") is None
+    assert imp.rows_changed(CONTRACT_TEXT, "def (:\n") is None
+    # COMMANDS written without its annotation is read the same; the line just
+    # above it, and just below, are the rest of the file
+    small = 'A = 1\nCOMMANDS = {\n    "a": ("a.py", []),\n}\nB = 2\n'
+    more = small.replace("}\n", '    "b": ("b.py", []),\n}\n', 1)
+    assert imp.rows_changed(small, more) == ["b"]
+    assert imp.rows_changed(small, small.replace("A = 1", "A = 2")) is None
+    assert imp.rows_changed(small, small.replace("B = 2", "B = 3")) is None
+    # a row that isn't named by a string is not a row the plan can narrow to
+    assert imp.commands_of(small.replace('"a"', "1")) is None
+    assert imp.commands_of(small.replace('"a"', "a")) is None
+
+
+def test_only_rows_narrows_to_their_add_ons_and_still_runs_what_reads_commands():
+    g = imp.Graph(imp.repo_pythons())
+    plan = imp.place([imp.CONTRACT], g, ["what-changed", "van" + "ished"])
+    assert not plan.contract_whole and plan.narrow == ["what-changed"]
+    assert "add-on van" + "ished (removed)" in plan.why[imp.CONTRACT]
+    # not read as a change to the ci add-on: its own tests aren't run for a row
+    assert "adapters/stdlib/ci/test_main_run.py" not in plan.own
+    # the forge's steps are each add-on's own command line, read from COMMANDS
+    assert (
+        "deps:forge" in plan.gates and "adapters/stdlib/ci/test_commands.py" in plan.own
+    )
+    whole = imp.place([imp.CONTRACT], g)
+    assert whole.contract_whole and "ci" in whole.narrow
+
+
+def test_the_plan_asks_git_for_the_contract_as_the_branch_left_it(plan_of, monkeypatch):
+    without = CONTRACT_TEXT.replace(ROW, "", 1)
+    asked = []
+
+    def git(*argv):
+        asked.append(argv)
+        return "base0\n" if argv[0] == "merge-base" else without
+
+    monkeypatch.setattr(imp, "git", git)
+    monkeypatch.setattr(imp, "changed_by_git", lambda base, head: [imp.CONTRACT])
+    got = plan_of("--base", "origin/main").stdout
+    assert ("merge-base", "origin/main", "HEAD") in asked, "no --head: the checkout"
+    assert ("show", f"base0:{imp.CONTRACT}") in asked
+    assert "only rows of COMMANDS: what-changed" in got
+    assert "test_contract.py, whole" not in got
+    assert "WILLOW_ONLY=what-changed pytest adapters/stdlib/ci/test_contract.py" in got
+    asked.clear()  # with --head, both sides are git's, the head's own
+    plan_of("--base", "origin/main", "--head", "topic")
+    assert ("merge-base", "origin/main", "topic") in asked
+    assert ("show", f"topic:{imp.CONTRACT}") in asked
+
+
+# ── the rows record ──────────────────────────────────────────────────────────
+def test_a_row_added_or_taken_out_is_told_from_a_row_changed():
+    without = CONTRACT_TEXT.replace(ROW, "", 1)
+    changed = CONTRACT_TEXT.replace(ROW, ROW.replace("*NOW]", '*NOW, "--json"]'), 1)
+    assert imp.keys_changed(without, CONTRACT_TEXT) and imp.keys_changed(
+        CONTRACT_TEXT, without
+    )
+    assert not imp.keys_changed(CONTRACT_TEXT, changed)
+    assert not imp.keys_changed(CONTRACT_TEXT, "def (:\n")
+
+
+def test_a_test_runs_for_rows_it_read_and_for_what_the_record_cant_vouch_for():
+    need = imp.needs_rows
+    assert need(None, "h", ["a"], False) == "not in the rows record"
+    assert need({"inputs": "h"}, "h", ["a"], False) == "not in the rows record"
+    assert need({"inputs": "old", "rows": []}, "h", ["a"], False) == (
+        "its code changed since the rows record"
+    )
+    assert need({"inputs": "h", "rows": ["*"]}, "h", ["a"], False) == "reads every row"
+    which = {"inputs": "h", "rows": ["?", "b"]}
+    assert need(which, "h", ["a"], True) == "reads which rows there are"
+    assert need(which, "h", ["a"], False) is None, "a row changed: the names stand"
+    assert need(which, "h", ["a", "b", "c"], False) == "reads b"
+    assert need({"inputs": "h", "rows": ["c", "b"]}, "h", ["a", "b", "c"], False) == (
+        "reads b, c"
+    )
+    assert need({"inputs": "h", "rows": []}, "h", ["a"], True) is None
+
+
+def test_the_inputs_are_what_the_test_reaches_but_the_contract(tmp_path, monkeypatch):
+    monkeypatch.setattr(imp, "ROOT", tmp_path)
+    for f in ("t/test_x.py", "t/x.py", "t/y.py", "far.py", imp.CONTRACT):
+        tmp_path.joinpath(f).parent.mkdir(parents=True, exist_ok=True)
+        tmp_path.joinpath(f).write_text(f + "\n")
+    graph = SimpleNamespace(needs={"t/test_x.py": {"t/x.py", imp.CONTRACT},
+                                   "t/x.py": {"t/y.py"}, imp.CONTRACT: {"far.py"}})  # fmt: skip
+    first = imp.inputs_of(graph, "t/test_x.py")
+    assert len(first) == 16 and int(first, 16) >= 0
+    tmp_path.joinpath(imp.CONTRACT).write_text("rows\n")
+    tmp_path.joinpath("far.py").write_text("beyond the contract\n")
+    assert imp.inputs_of(graph, "t/test_x.py") == first, "the contract is the rows'"
+    tmp_path.joinpath("t/y.py").write_text("changed\n")  # two steps away
+    assert imp.inputs_of(graph, "t/test_x.py") != first
+    tmp_path.joinpath("t/y.py").unlink()
+    assert imp.inputs_of(graph, "t/test_x.py") not in (first, "")
+
+
+def test_the_record_is_read_or_is_nothing(tmp_path):
+    at = tmp_path / "rows.json"
+    assert imp.the_record(at) == {}
+    for bad in ("{", "[]", '{"tests": []}', '{"other": {}}'):
+        at.write_text(bad)
+        assert imp.the_record(at) == {}, bad
+    at.write_text('{"tests": {"t.py": {"inputs": "h", "rows": ["a"]}}}')
+    assert imp.the_record(at) == {"t.py": {"inputs": "h", "rows": ["a"]}}
+    assert imp.said_rows(["*"]) == "every row"
+    assert imp.said_rows(["?", "a"]) == "which rows there are, a"
+    assert imp.said_rows([]) == "no row" and imp.said_rows(["?"]) == (
+        "which rows there are, no row"
+    )
+
+
+def test_the_record_skips_the_tests_that_read_none_of_the_rows():
+    g = imp.Graph(imp.repo_pythons())
+    users = imp.contract_users(g)
+    assert imp.CONTRACT not in users and imp.STRIP not in users
+    assert "adapters/stdlib/table/test_table.py" in users
+    reads = "adapters/stdlib/table/test_table.py"
+    record = {t: {"inputs": imp.inputs_of(g, t), "rows": []} for t in users}
+    record[reads]["rows"] = ["what-changed"]
+    plan = imp.place([imp.CONTRACT], g, ["what-changed"], False, record)
+    assert reads in plan.own
+    assert not plan.strip_reached and "tests:strip" not in plan.gates, (
+        "a row is none of GitHub's files: the strip test's second run is left out"
+    )
+    assert "adapters/stdlib/ci/test_commands.py" not in plan.own
+    assert "deps:forge" not in plan.gates, "the forge's tests read none of it"
+    said = plan.why[imp.CONTRACT]
+    assert f"{reads}: reads what-changed" in said
+    assert f"{len(users) - 1} of the {len(users)} tests that read COMMANDS" in said[-1]
+    # the github add-on's own row: the strip test removes that add-on
+    plan = imp.place([imp.CONTRACT], g, ["github"], False, record)
+    assert "tests:strip" in plan.gates and not plan.strip_reached
+    plan = imp.place([imp.CONTRACT], g, ["what-changed", "github"], False, record)
+    assert "tests:strip" in plan.gates
+    # none read it: none run
+    record[reads]["rows"] = ["todo"]
+    plan = imp.place([imp.CONTRACT], g, ["what-changed"], False, record)
+    assert not plan.own - {"adapters/stdlib/what-changed/test_what_changed.py"}
+    assert not plan.strip_reached and plan.narrow == ["what-changed"]
+    assert not any("can't vouch" in w for w in plan.why[imp.CONTRACT])
+    # an entry whose code changed, or a row added for a test that lists them
+    record[reads] = {"inputs": "stale", "rows": []}
+    record["adapters/stdlib/ci/test_commands.py"]["rows"] = ["?"]
+    del record["adapters/stdlib/ci/test_order.py"]
+    plan = imp.place([imp.CONTRACT], g, ["what-changed"], True, record)
+    assert plan.why[imp.CONTRACT][-1] == (
+        "2 of them the rows record can't vouch for, so they run:"
+        " python adapters/stdlib/test-impact/impact.py rows --jobs 4 makes it again"
+    ), "the stale and the missing, not the one that reads which rows there are"
+    assert {reads, "adapters/stdlib/ci/test_commands.py"} <= plan.own
+
+
+NOTER_ENV = {"WILLOW_ROWS_NOTED": str(imp.NOTER)}
+#: the environment as it is, but for the noter's own (so `rows` can run these)
+CLEAN = {k: v for k, v in os.environ.items() if not k.startswith("WILLOW_ROWS_")}
+
+
+def noted(tmp_path, code: str, extra_path: str = "") -> list[str]:
+    """What a process running `code` under the noter says it read."""
+    log = tmp_path / "rows"
+    shutil.rmtree(log, ignore_errors=True)
+    log.mkdir()
+    path = os.pathsep.join(p for p in (str(imp.NOTER.parent), extra_path) if p)
+    env = {**CLEAN, **NOTER_ENV, "PYTHONPATH": path, "WILLOW_ROWS_LOG": str(log)}
+    got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
+                         capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return [r for f in sorted(log.iterdir()) for r in f.read_text().split()]
+
+
+LOAD = (
+    "import importlib.util as u\n"
+    f"s = u.spec_from_file_location('c', {str(ROOT / imp.CONTRACT)!r})\n"
+    "c = u.module_from_spec(s); s.loader.exec_module(c); C = c.COMMANDS\n"
+)
+
+
+def test_the_noter_says_each_row_read_and_reading_it_whole(tmp_path):
+    assert noted(tmp_path, LOAD) == [], "loading the contract reads no row"
+    assert noted(tmp_path, LOAD + "C['todo']; C.get('zed'); 'van' in C; C['todo']") == [
+        "todo", "zed", "van"
+    ]  # fmt: skip
+    for listed in ("sorted(C)", "list(C.keys())", "len(C)"):
+        assert noted(tmp_path, LOAD + listed) == ["?"], listed
+    for whole in ("list(C.items())", "list(C.values())", "C.copy()", "C == {}",
+                  "repr(C)", "C | {}", "{} | C"):  # fmt: skip
+        assert noted(tmp_path, LOAD + whole) == ["*"], whole
+    text = f"open({str(ROOT / imp.CONTRACT)!r}).read()"
+    assert noted(tmp_path, text) == ["*"], "its text, any row of it"
+    assert noted(tmp_path, "open('README.md').read()") == []
+    log = tmp_path / "unasked"
+    log.mkdir()
+    got = subprocess.run([sys.executable, "-c", LOAD + "C['todo']"], cwd=ROOT,
+                         env={**CLEAN, "PYTHONPATH": str(imp.NOTER.parent),
+                              "WILLOW_ROWS_LOG": str(log)},
+                         capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0 and not any(log.iterdir()), "unasked, it notes nothing"
+
+
+def test_the_guard_first_on_the_path_loads_the_noter(tmp_path):
+    """A test that runs a gate under ci's guard puts the guard first: its
+    processes still note what they read, and once, not twice."""
+    log = tmp_path / "rows"
+    log.mkdir()
+    guard = ROOT / "adapters" / "stdlib" / "ci" / "guard"
+    text = f"open({str(ROOT / imp.CONTRACT)!r}).read()"
+    for first in (guard, imp.NOTER.parent):
+        path = os.pathsep.join(map(str, (first, guard, imp.NOTER.parent)))
+        env = {**CLEAN, **NOTER_ENV, "PYTHONPATH": path, "WILLOW_ROWS_LOG": str(log)}
+        got = subprocess.run([sys.executable, "-c", text], cwd=ROOT, env=env,
+                             capture_output=True, text=True)  # fmt: skip
+        assert got.returncode == 0, got.stderr
+        files = list(log.iterdir())
+        assert [f.read_text() for f in files] == ["*\n"], first
+        files[0].unlink()
+    env = {**CLEAN, "PYTHONPATH": str(guard), "WILLOW_ROWS_LOG": str(log)}
+    got = subprocess.run([sys.executable, "-c", text], cwd=ROOT, env=env,
+                         capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0 and not any(log.iterdir()), "unasked, nothing"
+
+
+def test_the_noter_loads_the_sitecustomize_it_hides(tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    other.joinpath("sitecustomize.py").write_text(
+        f"open({str(tmp_path / 'ran')!r}, 'w').write('yes')\n"
+    )
+    noted(tmp_path, "pass", str(other))
+    assert (tmp_path / "ran").read_text() == "yes"
+
+
+def test_rows_runs_each_test_and_keeps_what_it_read(tmp_path, monkeypatch, capsys):
+    reads = tmp_path / "test_reads.py"
+    reads.write_text(LOAD.replace("C = c.COMMANDS", "") + "def test_it():\n    assert c.COMMANDS['todo']\n")  # fmt: skip
+    fails = tmp_path / "test_fails.py"
+    fails.write_text("def test_it():\n    assert False\n")
+    empty = tmp_path / "test_empty.py"  # pytest collects nothing: exit 5, no failure
+    empty.write_text("X = 1\n")
+    users = [str(reads), str(fails), str(empty)]
+    monkeypatch.setattr(imp, "contract_users", lambda graph: users)
+    to = ["rows", "--to", str(tmp_path), "--jobs", "2"]
+    monkeypatch.setattr(sys, "argv", ["impact.py", *to])  # where the guard reads --to
+    assert imp.main(to) == imp.kernel.ESCALATE
+    out = capsys.readouterr().out
+    assert f"{fails}: failed (exit 1); left out, so it always runs" in out
+    got = imp.the_record(tmp_path / "rows.json")
+    assert sorted(got) == [str(empty), str(reads)] and got[str(empty)]["rows"] == []
+    assert got[str(reads)]["rows"] == ["todo"]
+    assert (tmp_path / "rows.json").read_text().startswith('{\n "tests": {\n  "')
+    users.remove(str(fails))
+    assert imp.main(["rows", "--to", str(tmp_path)]) == imp.kernel.ALIVE
+    assert imp.the_record(tmp_path / "rows.json") == got
+
+
+def test_rows_takes_only_a_number_of_jobs(capsys):
+    # a check let through is said by no_record, not a whole record made
+    for bad in (["rows", "--jobs"], ["rows", "--jobs", "0"], ["rows", "x"],
+                ["rows", "--jobs", "2", "x"], ["rows", "--jobs", "x"],
+                ["rows", "--to", "/nonesuch"], ["rows", "--now", "1"],
+                ["rows", "--jobs", "1", "--jobs", "2"]):  # fmt: skip
+        assert imp.main(bad) == imp.kernel.REFUSED, bad

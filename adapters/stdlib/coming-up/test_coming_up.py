@@ -172,3 +172,29 @@ def test_each_rule_is_kept_to():
 def test_a_rule_stops_looking_up_at_its_paragraph_or_event():
     pile = pile_of(**{"cal.txt": "2020-11-03  Old thing\n\nrepeats: FREQ=YEARLY"})
     assert soon(pile) == [], "a rule with no start in its own paragraph counts nothing"
+
+
+def test_a_box_of_sources_is_read_in_each_place_under_its_name(tmp_path):
+    """A box laid with --from reads its files where they are kept: a folder's
+    and a list's, each place's paths under its name, never a traceback."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "notes.md").write_text("Dentist 2026-10-30.\n")
+    (b / "car.txt").write_text("Rego due 2026-11-03.\n")
+    (b / "far.txt").write_text("Far off: 2027-01-01.\n")
+    (tmp_path / "b.txt").write_text("b/car.txt\n")
+    bx = tmp_path / "box"
+    init = run(str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+               "--from", f"b=@{tmp_path / 'b.txt'}", "--key", str(tmp_path / "k"),
+               *NOW)  # fmt: skip
+    assert init.returncode == 0, init.stderr
+    got = run(str(HERE / "coming_up.py"), "--box", str(bx), *NOW)
+    assert got.returncode == 0 and "Traceback" not in got.stderr
+    assert got.stdout.splitlines() == [
+        "coming-up: populated, 2 dated lines between 2026-10-23 and 2026-11-06, the next on 2026-10-30",
+        "## 2026-10-30",
+        "  a/notes.md:1  Dentist 2026-10-30.",
+        "## 2026-11-03",
+        "  b/car.txt:1   Rego due 2026-11-03.",
+    ]

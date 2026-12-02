@@ -44,6 +44,7 @@ you; 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -245,11 +246,28 @@ def check_text(text: str, root: Path, here: Path):
     return out
 
 
-def find(folder: Path):
-    for p in sorted(folder.rglob("*.md")):
+def find(folder: Path, files=None):
+    """(file, its path under the folder) for each instruction file there, or
+    among `files` alone (a list's)."""
+    for p in sorted(folder.rglob("*.md") if files is None else files):
         rel = p.relative_to(folder)
         if p.name in NAMES and p.is_file() and not SKIP & set(rel.parts[:-1]):
             yield p, rel
+
+
+def places(cfg: dict) -> list[tuple[str, Path, list | None]]:
+    """(name prefix, root, files or None) for every place a box reads: its
+    pile folder as it is, each source's folder under its name, a list's own
+    files under the folder they share. Each is a root of its own, as a
+    repository is."""
+    out = [("", Path(cfg["pile"]), None)] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.append((f"{name}/", at, None))
+        elif files := kernel.listed(at):
+            top = Path(os.path.commonpath([str(f.parent) for f in files]))
+            out.append((f"{name}/", top, files))
+    return out
 
 
 def main(argv: list[str]) -> int:
@@ -269,13 +287,15 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        root = kernel.folder(kernel.config(box))
+        roots = places(kernel.config(box))  # every place the box reads
     else:
         root = Path(opts["--from"])
         if not root.is_dir():
             print(f"refused: {root} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
-    files = list(find(root))
+        roots = [("", root, None)]
+    files = [(p, prefix + rel.as_posix(), root)
+             for prefix, root, only in roots for p, rel in find(root, only)]  # fmt: skip
     if not files:
         said = (
             "no AGENTS.md, CLAUDE.md, GEMINI.md or copilot-instructions.md here,"
@@ -284,11 +304,10 @@ def main(argv: list[str]) -> int:
         say(report(NAME, "empty", said, []), as_json)
         return kernel.ALIVE
     rows = []
-    for p, rel in files:
+    for p, rel, root in files:
         text = p.read_text(encoding="utf-8", errors="replace")
         rows += [
-            (rel.as_posix(), n, thing, why)
-            for n, thing, why in check_text(text, root, p.parent)
+            (rel, n, thing, why) for n, thing, why in check_text(text, root, p.parent)
         ]
     n_files = f"{len(files)} instruction file{'s' if len(files) != 1 else ''}"
     if not rows:
