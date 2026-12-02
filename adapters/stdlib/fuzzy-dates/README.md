@@ -3,7 +3,7 @@ section: Finding things
 line: Dates that admit doubt ('about 1880', 'sometime in March') read and kept with their doubt, in EDTF.
 source: new
 added: 2026-10-27
-version: 0.1.2
+version: 0.2.0
 writes: nothing
 network: none
 role: page
@@ -39,7 +39,9 @@ month (`XXXX-03` for a year unsaid); early or late in a year, the early or
 latter part of it, or the close, end or beginning of it (`1872`); and a year
 said as two digits, in '79 or of '79, or a season of it, spring of '79
 (`XX79`, `XX79-21`: the century is unsaid, so the format leaves it
-unspecified and the add-on does not choose one). A year is four digits, 1000
+unspecified and the add-on does not choose one); and a month and its year
+with no day, March 1972, May of 2003 or the ISO 2003-05 (`1972-03`), the
+day being the doubt. A year is four digits, 1000
 to 2999, so a price, a page number or "about 500 people" never reads as one,
 and a bare question mark is a sentence's, not a date's; a two-digit year
 needs its apostrophe, and `'60s` is a decade, not a year. Early, mid and late
@@ -50,15 +52,22 @@ The two-digit and early-or-late shapes came from reading a county's old
 histories, where "late in 1893", "very early in the year 1873" and "in the
 spring of '79" are how a date is said and none of the other shapes read them.
 
-**What admits no doubt is left to the kernel.** A plain "March 1972" and an
-exact day are `newest`'s job; this reads only the doubt, so the two never
-read the same words. Overlapping readings keep the first, so the years
+**A whole day is left to the kernel.** An exact day is `newest`'s job, and
+the kernel reads no month without its day, so this reads that. A day's
+month never reads as a month alone: 3 March 1972, the 3rd of March 1972 and
+2003-05-01 are dates with their day, and the ISO month inside a longer name
+(`2003-05-amerivespa`, a folder of rally photos) is no date. "May" is read
+as the month before a year; "maybe" stays the doubt word. Overlapping readings keep the first, so the years
 inside "between 1880 and 1885" read once, as the span.
 
-On willow's demo folders, Hollis's piano ledger gives 91 fuzzy dates, most
-of them instruments logged by their build decade ("1910s upright");
-Stewart's crossover notes give one ("from 2020 to 2023"); the other seven
-folders have none, and say so.
+On willow's demo folders, Hollis's piano ledger gives 115 fuzzy dates: 91
+are instruments logged by their build decade ("1910s upright"), the rest
+the months his guild bulletins are for. Months are most of the others:
+Teodora's 313 are the months her invoices bill ("Services for May 2026"),
+Odile's 286 her tuning log's next visits ("next: Feb 2024"), Corwin's 14
+his statements' months, Bernadette's 6 her notes'. Stewart's crossover
+notes give 2 ("from 2020 to 2023", "April 2023"); the other five folders
+have none, and say so.
 
 It only reads, and the same folder gives the same bytes. Exit codes, the
 kernel's: 0 fuzzy dates found; 42 none; 2 refused.

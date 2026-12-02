@@ -56,7 +56,7 @@ def test_each_worded_doubt_reads_as_its_edtf():
 
 
 def test_what_admits_no_doubt_in_words_reads_as_nothing():
-    for text in ("born 1880", "on 2026-03-01", "March 1972 was wet",
+    for text in ("born 1880", "on 2026-03-01", 
                  "was it 1880?", "about 500 people", "about £1880",
                  "the 80s", "page 1880", "roughly 30 minutes",
                  "about 18805 units", "maybe tomorrow"):  # fmt: skip
@@ -141,3 +141,29 @@ def test_what_looks_like_these_but_is_not_one_reads_as_nothing():
     # a year said in full after a doubt word is still the old reading
     assert reads("about 1880 and late in 1881") == [
         ("1880~", "about 1880"), ("1881", "late in 1881")]  # fmt: skip
+
+
+def test_a_month_with_no_day_reads_as_the_month_the_day_its_doubt():
+    assert reads("March 1972 was wet") == [("1972-03", "March 1972")]
+    assert reads("in May of 2003") == [("2003-05", "May of 2003")]
+    assert reads("Sept, no, Sep 1999") == [("1999-09", "Sep 1999")]
+    assert reads("May, 2003") == [("2003-05", "May, 2003")]
+    assert reads("date_rally: 2003-05") == [("2003-05", "2003-05")]
+    assert reads("1999-12 and 2000-01") == [
+        ("1999-12", "1999-12"),
+        ("2000-01", "2000-01"),
+    ]
+    # the worded doubts read as before, and the month inside them not again
+    assert reads("circa March 1972") == [("1972-03~", "circa March 1972")]
+    assert reads("sometime in March 1972") == [("1972-03", "sometime in March 1972")]
+
+
+def test_a_days_month_and_what_only_looks_like_a_month_read_as_nothing():
+    for text in ("3 March 1972", "the 3rd of March 1972", "21st May 2003",
+                 "on 2003-05-01", "2003-05-amerivespa", "2003-13", "2003-00",
+                 "v1.2003-05", "1-2003-05", "2003/05", "x2003-05",
+                 "enriched 2026-03-15T00:20:20Z", "March 3, 2003", "March 72",
+                 ):  # fmt: skip
+        assert reads(text) == [], text
+    # "may" begins "maybe": that is the doubt word, never the month
+    assert reads("Maybe 2003") == [("2003?", "Maybe 2003")]
