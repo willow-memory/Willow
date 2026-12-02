@@ -31,7 +31,7 @@
    ]
   },
   "adapters/deps/latent/test_latent.py": {
-   "inputs": "33ae5afc0efd880f",
+   "inputs": "6f1b39a758ccaf64",
    "rows": []
   },
   "adapters/stdlib/against/test_against.py": {
@@ -139,6 +139,12 @@
     "translate",
     "words-cy",
     "words-es"
+   ]
+  },
+  "adapters/stdlib/test-impact/test_impact.py": {
+   "inputs": "542460b604862aaf",
+   "rows": [
+    "*"
    ]
   },
   "demo/want-finders/test_want_finders.py": {
