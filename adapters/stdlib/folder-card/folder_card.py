@@ -78,25 +78,55 @@ def read_notes(text: str) -> dict:
     return out
 
 
-def files(pile: Path, chunks: list[dict]) -> list[dict]:
-    """Every file under the pile (hidden folders aside, as the kernel leaves
-    them): its size, its first and last date, its fiction label; or, when the
-    kernel does not read it, that it was not read."""
+def in_folder(folder: Path) -> list[tuple[str, Path]]:
+    """(name, file) for every file under a folder, hidden folders aside, as
+    the kernel leaves them, each named by its path from the folder."""
+    out = []
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder)
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            out.append((str(rel), p))
+    return out
+
+
+def placed(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for every file the box reads, named as the kernel's
+    `pile_of_box` names its passages: the pile folder's by their path, then
+    each source's by its name, a slash and its path (a list's own files
+    only, named from the folder they share)."""
+    out = in_folder(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            part = in_folder(at)
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            part = sorted(
+                (str(f.relative_to(root)), f)
+                for f in fs
+                if not any(x.startswith(".") for x in f.relative_to(root).parts)
+            )
+        else:
+            part = []
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
+
+
+def files(named: list[tuple[str, Path]], chunks: list[dict]) -> list[dict]:
+    """Every file the box reads: its size, its first and last date, its
+    fiction label; or, when the kernel does not read it, that it was not
+    read."""
     by_path: dict[str, list[dict]] = {}
     for c in chunks:
         by_path.setdefault(c["path"], []).append(c)
     out = []
-    for p in sorted(pile.rglob("*")):
-        rel = p.relative_to(pile)
-        if not p.is_file() or any(part.startswith(".") for part in rel.parts):
-            continue
+    for rel, p in named:
         row = {
-            "path": rel.as_posix(),
+            "path": Path(rel).as_posix(),
             "bytes": p.stat().st_size,
-            "read": str(rel) in by_path,
+            "read": rel in by_path,
         }
         if row["read"]:
-            cs = by_path[str(rel)]
+            cs = by_path[rel]
             days = {
                 d
                 for c in cs
@@ -127,16 +157,21 @@ def overlap(a: date, b: date, x: date, y: date) -> bool:
     return a <= y and x <= b
 
 
-def card(pile: Path, notes: dict | None, now: date | None) -> str:
-    chunks = kernel.chunks(pile)
-    fs = files(pile, chunks)
+def card(cfg: dict, notes: dict | None, now: date | None) -> str:
+    """The card for everything the box reads: its pile folder, or each place
+    a box laid with `init --from` reads where it is kept."""
+    chunks = kernel.pile_of_box(cfg)
+    fs = files(placed(cfg), chunks)
+    names = ([Path(cfg["pile"]).name] if "pile" in cfg else []) + sorted(
+        kernel.sources(cfg)
+    )
     logs = gaps.logs(chunks)
     every = set()
     for log in logs:
         every |= log["days"]
     known = notes["known"] if notes else []
     n_read = sum(1 for f in fs if f["read"])
-    L = [f"# Card for {pile.name}", "",
+    L = [f"# Card for {', '.join(names)}", "",
          "Compiled from the files in this folder"
          + (" and the person's own notes" if notes is not None else "")
          + ". It is a claim made from those files, not a signature. A gap is days with "
@@ -253,7 +288,11 @@ def main(argv: list[str]) -> int:
                 file=sys.stderr,
             )
             return kernel.REFUSED
-    text = card(kernel.folder(kernel.config(box)), notes, now)
+    try:
+        text = card(kernel.config(box), notes, now)
+    except ValueError as e:  # a source named as a name at the top of the pile
+        print(f"refused: {e}", file=sys.stderr)
+        return kernel.REFUSED
     try:
         fd = os.open(to, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except OSError as e:

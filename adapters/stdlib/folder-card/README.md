@@ -3,7 +3,7 @@ section: Assistants
 line: A card for your folder itself (what the files are, their dates, the gaps you know of), made from your files and notes, as a model's context.
 source: new
 added: 2026-11-01
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -34,7 +34,8 @@ The card (Markdown) then reads, in part:
     - 2026-03-06 to 2026-03-10: flu, no writing (the files show it too)
 
 **Files.** Every file under the pile, hidden folders aside as the kernel
-leaves them: its size, its first and last dated line (or the date in its
+leaves them (on a box laid with `init --from`, every file in each place it
+reads, named by its source's name, a slash and its path): its size, its first and last dated line (or the date in its
 name), and "labels itself fiction" when its first line starts with `fiction`
 or `fictional`. A file the kernel does not read (binary, over its size cap,
 not UTF-8) is listed as not read, never dropped.
