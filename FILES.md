@@ -1122,6 +1122,10 @@ willow/
 │   │   │   ├── claim_check.py  a claim, part by part: what holds it all, some of it, and what no file names
 │   │   │   ├── test_claim_check.py
 │   │   │   └── README.md
+│   │   ├── consent-register/
+│   │   │   ├── consent_register.py A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one
+│   │   │   ├── test_consent_register.py
+│   │   │   └── README.md     its card
 │   │   ├── decisions/
 │   │   │   ├── decisions.py  a yes and a no with their reasons, a never told from a not-yet, asked about a new question
 │   │   │   ├── test_decisions.py
@@ -1166,6 +1170,11 @@ willow/
 │   │   │   ├── three_two_one.py  how many verified copies of the record exist, held to three, two kinds, one away
 │   │   │   ├── test_three_two_one.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from weights-pin/
+
+```
 │   │   ├── weights-pin/
 │   │   │   ├── weights_pin.py  a weights file held to the SHA-256 and size on its model card before it runs
 │   │   │   ├── test_weights_pin.py

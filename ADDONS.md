@@ -1277,6 +1277,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="claim-check"></a>[**claim-check**](adapters/stdlib/claim-check/) \
   A claim checked against your sources: the passages that hold all of its parts, the ones that hold only some, and the parts no file names. \
   *new* `no-install` `offline` `top` `claim` · near: thesis, all-passages, typosquat
+- <a id="consent-register"></a>[**consent-register**](adapters/stdlib/consent-register/) \
+  A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one. \
+  *new* `no-install` `offline` `narrator` `register` · near: narrator-review, hosts, hook-ask-first
 - <a id="decisions"></a>[**decisions**](adapters/stdlib/decisions/) \
   A recorded no with its reason and the condition that would reopen it, so a rejection is kept, not forgotten. \
   *new* `no-install` `offline` · near: pile-sweep, forecast-ask, synonyms
@@ -1311,7 +1314,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   A local model's weights file hashed before each run and refused when it differs from the hash on its model card. \
   Uses weights-card. *new* `no-install` `offline` `local` `weights` · near: weights-card, model-card, model-fit
 
-#### Tools you run yourself: ideas, not built yet, b to m
+#### Tools you run yourself: ideas, not built yet, b to n
 
 - <a id="before-copy"></a>**before-copy** (idea) \
   A file beside its dated before-copy (plan.py.pre-2026-09-30, notes.md.bak) side by side: what changed since the copy was made. \
@@ -1322,9 +1325,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="chain-check"></a>**chain-check** (idea) \
   A hash-chained JSONL log that isn't willow's own record, checked link by link: where its chain holds, and the first row where it breaks. \
   *new* `no-install` `offline` `chain` `hash` · near: merkle, record-sync, diverge
-- <a id="consent-register"></a>**consent-register** (idea) \
-  A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one. \
-  *new* `no-install` `offline` `narrator` `register` · near: narrator-review, hosts, hook-ask-first
 - <a id="encrypt"></a>**encrypt** (idea) \
   Keeps the record folder encrypted at rest. \
   Needs cryptography; Apache-2.0 or BSD. From: shape of [willow-memory/willow-data-vault](https://github.com/willow-memory/willow-data-vault), Apache-2.0.
@@ -1346,13 +1346,13 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="model-recall"></a>**model-recall** (idea) \
   Every sealed answer a model suggested, listed for a second look once you mark its card as flawed; nothing is unsealed for you. \
   *new* `no-install` `offline` `suggested` `second` · near: openai-compatible, model-exam, sort-ask
-
-#### Tools you run yourself: ideas, not built yet, n to y
-
 - <a id="notary"></a>**notary** (idea) \
   The record's newest hash timestamped by an outside time server, so anyone can see it existed by then. \
   Goes online: an RFC 3161 time server you choose, sent only the hash. *new* `no-install` `online` `hash` `existed` · near: opentimestamps, dice-tower,
   persona-card
+
+#### Tools you run yourself: ideas, not built yet, o to y
+
 - <a id="opentimestamps"></a>**opentimestamps** (idea) \
   The record's newest hash anchored by OpenTimestamps, proof that it existed by a given block. \
   Goes online: the OpenTimestamps calendars, sent only the hash. *new* `no-install` `online` `hash` `existed` · near: notary, merkle, three-two-one

@@ -693,6 +693,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "coming-up": ("coming_up.py", ["--box", "{box}", *NOW]),
     # two places with no passage: nothing is asked of any model, and it says so, 42
     "connect": ("connect.py", ["--box", "{box}", "--first", "no-such-file.txt:1", "--second", "no-such-file.txt:2", "--host", "127.0.0.1:9"]),
+    "consent-register": ("consent_register.py", ["list", "--box", "{box}", *NOW]),
     "contradictions": ("contradictions.py", ["--box", "{box}"]),
     "copilot": ("copilot.py", ["--box", "{box}"]),
     "copy-in": ("copy_in.py", ["--from", "{pile}", "--to", "{tmp}/copied-in"]),

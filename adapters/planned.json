@@ -336,17 +336,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "consent-register",
-  "kind": "stdlib",
-  "section": "Trust and proof",
-  "line": "A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one.",
-  "source": "new",
-  "writes": "record",
-  "network": "none",
-  "role": "tools",
-  "version": "0.0.1"
- },
- {
   "name": "contact-audit",
   "kind": "stdlib",
   "section": "Privacy and safety",

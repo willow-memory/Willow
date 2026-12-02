@@ -1,0 +1,1 @@
+`consent-register`: a narrator's grants (keep, publish, publish with their name, or taken back), who holds them and until when, each sealed by the box's keeper; the newest sealed grant over a file stands, and an export refuses every passage without one
