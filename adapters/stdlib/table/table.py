@@ -119,7 +119,6 @@ open, what `bring` handed in), or `stands` found nothing; 2 refused.
 
 from __future__ import annotations
 
-import ast
 import importlib.util
 import json
 import re
@@ -584,32 +583,14 @@ def stack_add_on():
     return mod
 
 
-def takes_now(script: Path | None) -> bool:
-    """Whether an add-on's own usage lines (`python ... --now TS`, and the
-    indented lines a usage line runs on into) say it takes a time."""
-    try:
-        doc = ast.get_docstring(ast.parse(script.read_text(encoding="utf-8"))) or ""
-    except (AttributeError, OSError, SyntaxError, ValueError):
-        return False
-    usage, depth = [], None
-    for line in doc.splitlines():
-        lead = len(line) - len(line.lstrip())
-        if line.strip().startswith("python "):
-            usage.append(line)
-            depth = lead
-        elif depth is not None and line.strip() and lead > depth:
-            usage.append(line)
-        else:
-            depth = None
-    return any(re.search(r"(?<![\w-])--now(?![\w-])", ln) for ln in usage)
-
-
-def clocked(text: str, now: str, resolve) -> str:
+def clocked(text: str, now: str, takes) -> str:
     """The sheet's text with the table's time given to each step whose
     add-on takes one (`--now`), unless the step names a time of its own: a
     sitting held at a time runs its steps at that time, as the table's own
     record does, never at whatever day the sheet happens to be run on.
-    `resolve` is the stack add-on's: a step's name to its script."""
+    `takes` says whether a step's add-on takes `--now`: the stack add-on's
+    reading of its usage lines, since the stack reads every add-on's script
+    and the table reads none."""
     out = []
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\n")
@@ -618,7 +599,7 @@ def clocked(text: str, now: str, resolve) -> str:
             body.strip().startswith("- ")
             and sep
             and "--now" not in args.split()
-            and takes_now(resolve(name.strip()))
+            and takes(name.strip())
         ):
             line = body + " --now " + now + line[len(body) :]
         out.append(line)
@@ -650,7 +631,8 @@ def run_sheet(box: Path, which: str, page: Path | None = None, now: str | None =
         kept = Path(hold).joinpath(page.name)
         filled = text.replace("{tmp}", str(to))
         if now:
-            filled = clocked(filled, now, stack_add_on().resolve)
+            st = stack_add_on()
+            filled = clocked(filled, now, lambda n: st.takes_now(st.resolve(n)))
         kept.write_text(filled, encoding="utf-8")
         subprocess.run([sys.executable, str(STACK), "--box", str(box), "--stack", str(kept), "--to", str(to)],
                        capture_output=True, text=True, check=False)  # fmt: skip

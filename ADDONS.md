@@ -631,6 +631,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Goes online: api.github.com, to read public repositories and their recent activity. *new* `no-install` `online` `compare` · near: contradictions,
   second-opinion, sheet-drift
 
+### In your terminal
+
+- <a id="indexed-bite"></a>[**indexed-bite**](adapters/stdlib/indexed-bite/) \
+  The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network. \
+  Uses batch-ask, index-cache. *new* `no-install` `offline` `index` `scan` · near: batch-ask, index-cache, latent
+
 ### What it makes for elsewhere
 
 - <a id="batch-ask"></a>[**batch-ask**](adapters/stdlib/batch-ask/) \

@@ -560,6 +560,15 @@ willow/
 │   │   │   └── README.md
 ```
 
+### adapters/stdlib/: Finding things: In your terminal
+
+```
+│   │   ├── indexed-bite/
+│   │   │   ├── indexed_bite.py the kernel's bite answered from scan's kept index
+│   │   │   ├── test_indexed_bite.py
+│   │   │   └── README.md     its card
+```
+
 ### adapters/stdlib/: Finding things: What it makes for elsewhere
 
 ```

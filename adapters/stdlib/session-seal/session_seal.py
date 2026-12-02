@@ -23,9 +23,9 @@ JSON object. Closing a session with `--json` gives its report too: what it
 bundled, and the one proposal waiting on the person's seal. `check` as a function prints its own lines, as it always has.
 
 With `--index INDEX`, an index of the box's folder that index-cache keeps
-current, the bite is answered from it by claude-code's indexed bite, the
-same row on the record without reading every file again: on a big folder,
-seconds instead of a minute. An index that isn't current, or claude-code,
+current, the bite is answered from it by indexed-bite, the same row on
+the record without reading every file again: on a big folder, seconds
+instead of a minute. An index that isn't current, or indexed-bite,
 index-cache or scan not here, and the kernel reads the folder as before.
 
 With `--log FILE`, a log kept beside the box, a line a row, each line
@@ -147,12 +147,12 @@ def quiet(fn, *args) -> tuple[int, str]:
     return code, out.getvalue()
 
 
-def claude_code():
-    """claude-code's hook module, for its indexed bite; None when it isn't here."""
-    path = Path(__file__).resolve().parents[1] / "claude-code" / "hook.py"
+def indexed_bite():
+    """indexed-bite's module, for the bite from an index; None when it isn't here."""
+    path = Path(__file__).resolve().parents[1] / "indexed-bite" / "indexed_bite.py"
     if not path.is_file():
         return None
-    mod = types.ModuleType("session_seal_claude_code")
+    mod = types.ModuleType("session_seal_indexed_bite")
     mod.__file__ = str(path)
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), mod.__dict__)
     return mod
@@ -161,10 +161,10 @@ def claude_code():
 def bitten(box: Path, ask: str, ts: str, index: Path | None) -> tuple[int, str]:
     """The session's bite: from the index while it is current, else the
     kernel's own, reading the folder. (exit code, what it said)"""
-    cc = claude_code() if index is not None else None
-    if cc is not None:
+    ib = indexed_bite() if index is not None else None
+    if ib is not None:
         try:
-            doc = cc.indexed(box, ask, index, ts)
+            doc = ib.indexed(box, ask, index, ts)
         except (OSError, ValueError):
             doc = None  # an index half there: the kernel reads the folder
         if doc is not None:

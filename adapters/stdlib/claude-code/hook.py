@@ -21,14 +21,15 @@ exits 2 blocks the prompt, and your own folder being unreadable is no reason
 to stop you typing.
 
 `--index` names scan's index of the box's folder, kept current by
-index-cache: while its manifest says the folder hasn't changed, the bite is
-answered from the index in a few seconds, with the same row on the record
-and the same passages, not by reading every file again. Else, or without
-scan and index-cache, the kernel reads the folder as before.
+index-cache: while its manifest says the folder hasn't changed, indexed-bite
+answers the bite from the index in a few seconds, with the same row on the
+record and the same passages, not by reading every file again. Else, or
+without indexed-bite, scan and index-cache, the kernel reads the folder as
+before.
 
-`bite` is that bite for another program: it prints what `kernel.py bite`
-prints, the same JSON and the same exit code, answered from the index when
-it is current, else by the kernel reading the folder.
+`bite` is that bite for another program, indexed-bite's: it prints what
+`kernel.py bite` prints, the same JSON and the same exit code, answered from
+the index when it is current, else by the kernel reading the folder.
 """
 
 from __future__ import annotations
@@ -91,93 +92,29 @@ def sibling(folder: str, module: str):
     return mod
 
 
-def indexed(
-    box: Path, text: str, at: Path, ts: str | None = None, current: bool = False
-) -> dict | None:
-    """The kernel's bite, answered from scan's index at `at` instead of a
-    fresh read of the whole folder: the same row on the record and the same
-    passages, since scan only narrows which ones the kernel's own `rank`
-    looks at. None, and the kernel reads the folder as before, when scan or
-    index-cache isn't here, the index isn't current for what the box reads
-    (its pile and every source, by index-cache's box manifest), or the box's words list can't be read (the
-    kernel's bite then says why)."""
-    cache, scan = sibling("index-cache", "index_cache"), sibling("batch-ask", "scan")
-    if cache is None or scan is None:
-        return None
-    cfg = kernel.config(box)
-    alias, listed = {}, {}
-    if "words" in cfg:  # asked with their words, as the kernel's bite asks
-        alias, sha, why = kernel.read_words(Path(cfg["words"]), box)
-        if why is not None:
-            return None
-        listed = {"words_sha256": sha}
-    old = cache.cached(at)
-    if old is None:
-        return None
-    if not current and old != cache.box_manifest(cfg, cache.known(at)):
-        return None
-    rows, breaks = kernel.read(box / "record.jsonl")
-    k = kernel.bite_key(text)
-    if breaks or k is None:
-        return None  # the kernel's bite says why
-    ts = ts or kernel.now()
-    for subj, row in kernel.sealed(box, rows).items():  # a sealed answer first
-        prop, asked, why = kernel.standing(box, rows, subj, row)
-        if why is None and asked == k:
-            kernel.append(box, ts, "bite", bite_key=k, answered_by=subj, served=[])
-            return {"state": "sealed", "answer": prop["data"], "by": subj}
-    served = scan.Index(at).rank(text, alias, None)
-    refs = [{"id": c["id"], "where": f"{c['path']}:{c['line']}",
-             "echo": kernel.echo(text, c["text"])} for c in served]  # fmt: skip
-    kernel.append(box, ts, "bite", bite_key=k, served=refs, **listed)
-    return {"state": "populated" if refs else "empty", "bite_key": k,
-            "served": [{**r, "text": c["text"]} for r, c in zip(refs, served)]}  # fmt: skip
+def bitten():
+    """indexed-bite's module, which answers the kernel's bite from scan's
+    index; None when it isn't here, and the kernel reads the folder."""
+    return sibling("indexed-bite", "indexed_bite")
 
 
-def kept(box: Path, at: Path) -> bool:
-    """The index brought current by index-cache, here in this process rather
-    than a program of its own: made again only when a file the box reads
-    moved. What it says is kept out of the bite's own output. Whether the
-    index is now current for the box; False and the kernel reads the folder
-    when index-cache isn't here or refused."""
-    cache = sibling("index-cache", "index_cache")
-    if cache is None:
-        return False
-    args = ["--box", str(box), "--to", str(at)]
-    was = sys.argv
-    # its own command line while it runs, as runpy gives one
-    sys.argv = [cache.__file__, *args]
-    try:
-        with (
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
-            return cache.main(args) == kernel.ALIVE
-    finally:
-        sys.argv = was
+def indexed(box: Path, text: str, at: Path) -> dict | None:
+    """The kernel's bite answered from scan's index at `at` (indexed-bite's),
+    or None, and the kernel reads the folder as before, when indexed-bite
+    isn't here or the index can't answer as the kernel would."""
+    ib = bitten()
+    return None if ib is None else ib.indexed(box, text, at)
 
 
 def bite(
     box: Path, text: str, index: Path | None = None, keep: bool = False
 ) -> tuple[int, str, str]:
     """The kernel's bite as `kernel.py bite` gives it: (exit code, the JSON it
-    prints, what it says on stderr). From the index when it is current, with
-    the kernel's own states (an answer only echoing the question is `echo`),
-    else the kernel's bite itself."""
-    doc = None
-    if index is not None and (box / "kernel.json").exists():
-        try:
-            current = keep and kept(box, index)
-            doc = indexed(box, text, index, current=current)
-        except (OSError, ValueError):
-            doc = None  # an index half there: the kernel reads the folder
-    if doc is not None and doc["state"] == "sealed":
-        return kernel.ALIVE, json.dumps(doc) + "\n", ""
-    if doc is not None:
-        answers = [s for s in doc["served"] if not s["echo"]]
-        doc["state"] = "populated" if answers else "echo" if doc["served"] else "empty"
-        code = kernel.ALIVE if answers else kernel.ESCALATE
-        return code, json.dumps(doc, ensure_ascii=False) + "\n", ""
+    prints, what it says on stderr). indexed-bite's, from the index when it
+    is current; else, or without indexed-bite, the kernel's bite itself."""
+    ib = bitten()
+    if ib is not None:
+        return ib.bite(box, text, index, keep)
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = kernel.main(["bite", "--box", str(box), text])
@@ -279,8 +216,8 @@ def main(argv: list[str], stdin=None) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        if index is not None and sibling("index-cache", "index_cache") is None:
-            print("refused: --index needs index-cache and scan; add them",
+        if index is not None and (bitten() is None or not bitten().here()):
+            print("refused: --index needs indexed-bite, index-cache and scan; add them",
                   file=sys.stderr)  # fmt: skip
             return kernel.REFUSED
         print(setup(box, index), end="")

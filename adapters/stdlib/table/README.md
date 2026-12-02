@@ -3,7 +3,7 @@ section: Play
 line: One way to sit at any game on the record: whose seat it is, the moves it may make, one move; so a GM, a bot or a person plays them all.
 source: new
 added: 2026-11-21
-version: 0.1.1
+version: 0.1.2
 looks-for: contradictions, session-seal, stack, forge
 writes: record, to, beside
 network: none
