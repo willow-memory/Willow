@@ -119,8 +119,12 @@ def holds(box: Path) -> list[tuple[Path, str]]:
         for _pool, steps in pools:
             for name, args in steps:
                 args = [a.replace("{box}", str(box)) for a in args]
-                froms = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--from"]
-                tos = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--to"]
+                # a stack is run from its own folder, so a path it names
+                # without a root is from there, wherever the session is
+                froms = [resolved(args[i + 1], file.parent) for i, a in enumerate(args[:-1]) if a == "--from"]  # fmt: skip
+                tos = [resolved(args[i + 1], file.parent) for i, a in enumerate(args[:-1]) if a == "--to"]  # fmt: skip
+                froms = [f for f in froms if f is not None]
+                tos = [t for t in tos if t is not None]
                 if froms and tos:
                     moves.append((name, file.name, froms, tos))
     # A step holds its --from folders when its --to is in something held, so
@@ -129,14 +133,13 @@ def holds(box: Path) -> list[tuple[Path, str]]:
     while grew:
         grew = False
         for name, where, froms, tos in moves:
-            if not any(under(Path(t).resolve(), h) for t in tos for h, _ in out):
+            if not any(under(t, h) for t in tos for h, _ in out):
                 continue
             line = card_line(name)
             why = f"the {name} step of {where} reads it into the pile"
             if line:
                 why += f" ({name}: {line})"
-            for f in froms:
-                folder = Path(f).resolve()
+            for folder in froms:
                 if all(folder != h for h, _ in out):
                     out.append((folder, why))
                     grew = True
@@ -184,15 +187,46 @@ def read_by_hand(call: dict) -> list[Path]:
     return out
 
 
+def checkout_of(path: Path) -> Path | None:
+    """The same path in the repository's main checkout, when path is in a
+    git worktree of it (its .git a file naming the git it shares); else None."""
+    for top in (path, *path.parents):
+        dot = top / ".git"
+        if dot.is_dir():
+            return None  # a main checkout, or no worktree at all
+        if not dot.is_file():
+            continue
+        try:
+            said = dot.read_text(encoding="utf-8").strip()
+            if not said.startswith("gitdir:"):
+                return None
+            gitdir = resolved(said[len("gitdir:") :].strip(), top)
+            common = (gitdir / "commondir").read_text(encoding="utf-8").strip()
+            git = resolved(common, gitdir)
+        except (OSError, UnicodeDecodeError, TypeError):
+            return None
+        if git is None or git.name != ".git" or git.parent == top:
+            return None
+        return git.parent / path.relative_to(top)
+    return None
+
+
 def holder(path: Path, boxes: list[Path]) -> tuple[Path, Path, str] | None:
-    """(box, folder, why) for the box that holds this path most closely."""
+    """(box, folder, why) for the box that holds this path most closely. A
+    file in a git worktree is held as the same file in the main checkout:
+    the box was made from the repository, not from one of its checkouts."""
     best = None
-    for box in boxes:
-        for folder, why in holds(box):
-            if under(path, folder) and (
-                best is None or len(folder.parts) > len(best[1].parts)
-            ):
-                best = (box, folder, why)
+    for look in (path, checkout_of(path)):
+        if look is None:
+            continue
+        for box in boxes:
+            for folder, why in holds(box):
+                if under(look, folder) and (
+                    best is None or len(folder.parts) > len(best[1].parts)
+                ):
+                    best = (box, folder, why)
+        if best is not None:
+            return best
     return best
 
 
