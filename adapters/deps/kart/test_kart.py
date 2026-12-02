@@ -1159,3 +1159,45 @@ def test_gather_says_when_results_ran_on_different_tools(ask):
     subj = got.stdout.splitlines()[-1].split()[1]
     prop = json.loads((ask.ines.box / "proposals" / f"{subj[9:]}.json").read_text())
     assert "on 2 sets of tools" in prop["claim"]
+
+
+def test_a_box_of_sources_is_refused_in_a_line_for_every_job_and_nothing_written(
+    tmp_path,
+):
+    """A box laid with --from reads its files where they are kept, from
+    several places, and a job sees one folder, mounted as {pile}: each verb
+    that runs a job refuses it in a line (2), never a traceback, before it
+    writes anything, its record included."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "cases.md").write_text(NOTES["cases.md"])
+    (b / "notes.md").write_text("Kessler: a pipe.\n")
+    box = tmp_path / "box"
+    assert run(KERNEL, "init", "--box", box, "--from", f"a={a}", "--from", f"b={b}",
+               "--key", tmp_path / "key", *NOW).returncode == 0  # fmt: skip
+    run(KERNEL, "bite", "--box", box, "johnson roof", *NOW)
+    sug = tmp_path / "s.jsonl"
+    sug.write_text(json.dumps({"path": "kart/jobs/j.sh", "data": "grep -c Johnson {pile}/a/cases.md",
+                               "cites": [], "claim": "mine"}) + "\n")  # fmt: skip
+    subj = run(KERNEL, "propose", "--box", box, "--file", sug, *NOW).stdout.split()[1]
+    assert run(KERNEL, "seal", "--box", box, subj, *NOW).returncode == 0
+    job = tmp_path / "job.sh"
+    job.write_text("grep -c Johnson {pile}/a/cases.md\n")
+    record = (box / "record.jsonl").read_bytes()
+    out, db = tmp_path / "out.txt", tmp_path / "q.db"
+    for argv in (
+        ("policy",),
+        ("try", "--file", job, "--to", out),
+        ("queue", "--file", job, "--db", db),
+        ("work", "--db", db),
+        ("run", "--job", subj, "--to", out),
+    ):
+        got = run(KART, argv[0], "--box", box, *argv[1:])
+        assert got.returncode == 2, (argv[0], got.stderr)
+        assert got.stderr.startswith(
+            "refused: this box reads its files where they are kept"
+        ), (argv[0], got.stderr)
+        assert "Traceback" not in got.stderr and got.stdout == "", argv[0]
+        assert not out.exists() and not db.exists(), argv[0]
+    assert (box / "record.jsonl").read_bytes() == record
