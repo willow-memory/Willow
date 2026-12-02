@@ -52,5 +52,6 @@ record that doesn't verify, or a folder that isn't a box).
 **Uses:** the kernel's `read`, `config` and its exit codes.
 
 **Never:** reads your key; changes the box or your folder; writes anywhere
-but FILE; writes FILE inside the box or your folder (any place a box reads), over a file that's
-there, or in a folder that doesn't exist. FILE is readable only by you.
+but FILE; writes FILE inside the box or your folder (any place a box reads),
+over a file that's there, or in a folder that doesn't exist. FILE is
+readable only by you.
