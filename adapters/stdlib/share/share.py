@@ -148,12 +148,25 @@ def read_id(path: Path, box: Path | None) -> tuple[bytes | None, str | None]:
     return bytes.fromhex(seed), None
 
 
+def places(cfg: dict) -> list[Path]:
+    """Every folder the box reads its files from: its pile, each source
+    folder, and the folder of each file a list names."""
+    out = [Path(cfg["pile"])] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if cfg["sources"][name].startswith("@"):
+            out += sorted({f.parent for f in kernel.listed(at)})
+        else:
+            out.append(at)
+    return out
+
+
 def new_file(to: Path, text: str, mode: int, box: Path | None = None) -> str | None:
     """Write TEXT to a new file at TO, or say why not. Never over a file,
-    never into a folder that isn't there, never in the box or its folder."""
+    never into a folder that isn't there, never in the box or its folder
+    (any place a box laid with init --from reads from)."""
     if box is not None:
         for name, root in (
-            ("your folder", kernel.folder(kernel.config(box))),
+            *(("your folder", p) for p in places(kernel.config(box))),
             ("the box", box),
         ):
             if to.resolve().is_relative_to(root.resolve()):
