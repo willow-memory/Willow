@@ -168,7 +168,15 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        root = kernel.folder(kernel.config(box))
+        cfg = kernel.config(box)
+        if cfg.get("sources") or "pile" not in cfg:
+            print(
+                "refused: this box reads its files where they are kept (init --from), from"
+                " several places, and an agent starts in one folder; name it with --from FOLDER",
+                file=sys.stderr,
+            )
+            return kernel.REFUSED
+        root = Path(cfg["pile"])
     else:
         root = Path(opts["--from"])
     if not root.is_dir():
