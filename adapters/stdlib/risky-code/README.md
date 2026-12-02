@@ -30,9 +30,10 @@ risky-code: populated, 2 lines in 2 places match a risky-code pattern; each is a
 It prints [a report](../ci/README.md#the-report-contract), the shape every
 report add-on shares: a line saying what it found, then a group per
 vulnerability class, each row the file and line and then the matching line
-(cut to 90 characters). `--json` gives the same report as one JSON object.
-A box that reads its files where they are kept (`init --from`) is read in
-every place, each file named `NAME/` and its path, as the kernel names it.
+(cut to 90 characters). `--json` gives the same report as one JSON object. A
+box that reads its files where they are kept (`init --from`) is read in
+every place, each file named by its source's name, a slash and its path, as
+the kernel names it.
 
 | Class | What it points at |
 |---|---|

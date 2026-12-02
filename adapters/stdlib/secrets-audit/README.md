@@ -47,9 +47,9 @@ in every file and aren't secrets.
 ([willow-bot's scrub](https://github.com/willow-memory/willow-bot/blob/main/one-script/onescript/scrub.py), rebuilt there), and willow-bot's own typed-password
 rule. A file is read the way the kernel reads it, so what's listed is what
 an answer could have shown. A box that reads its files where they are kept
-(`init --from`) is read in every place, each file named `NAME/` and its
-path, as the kernel names it. If the privacy add-on was deleted, it says so
-and looks for typed passwords alone.
+(`init --from`) is read in every place, each file named by its source's
+name, a slash and its path, as the kernel names it. If the privacy add-on
+was deleted, it says so and looks for typed passwords alone.
 
 Exit codes, the kernel's: 0 nothing found (empty); 42 something found, which
 waits on you (populated), or no files to look in (unreachable); 2 refused.

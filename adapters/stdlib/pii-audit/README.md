@@ -61,10 +61,10 @@ this one's.
 It only reads, through the kernel's own `chunks`, so what the kernel
 searches is exactly what is audited, and the same folder gives the same
 bytes. A box that reads its files where they are kept (`init --from`) is
-audited in every place it reads, each file named as the kernel names it,
-`NAME/` and its path. Exit codes, the kernel's, as the audits use them: 0 nothing found
-(empty); 42 personal numbers found (populated), or nothing there to check
-(unreachable); 2 refused.
+audited in every place it reads, each file named as the kernel names it, by
+its source's name, a slash and its path. Exit codes, the kernel's, as the
+audits use them: 0 nothing found (empty); 42 personal numbers found
+(populated), or nothing there to check (unreachable); 2 refused.
 
 **Uses:** the kernel's `chunks` and `config`.
 
