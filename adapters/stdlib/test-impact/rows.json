@@ -1,3 +1,161 @@
 {
- "tests": {}
+ "tests": {
+  "adapters/deps/forge/test_suggest.py": {
+   "inputs": "2904b18805155fef",
+   "rows": [
+    "against",
+    "apple-mail",
+    "assistant-scores",
+    "backup",
+    "batch-ask",
+    "box-health",
+    "coming-up",
+    "contradictions",
+    "dialect",
+    "duplicates",
+    "forecast-ask",
+    "forge",
+    "health",
+    "mail",
+    "make-it-so",
+    "merkle",
+    "model-exam",
+    "pdf",
+    "people",
+    "pile-gold",
+    "readme",
+    "renewals",
+    "sort-ask",
+    "todo",
+    "translate"
+   ]
+  },
+  "adapters/deps/latent/test_latent.py": {
+   "inputs": "33ae5afc0efd880f",
+   "rows": []
+  },
+  "adapters/stdlib/against/test_against.py": {
+   "inputs": "ef0287b1343c6023",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci-memo/test_ci_memo.py": {
+   "inputs": "e5696b73220d08ee",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci/test_changelog.py": {
+   "inputs": "8860fc428859538d",
+   "rows": []
+  },
+  "adapters/stdlib/ci/test_ci.py": {
+   "inputs": "e16f409d884dd748",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci/test_commands.py": {
+   "inputs": "3509bac009b88301",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci/test_cores.py": {
+   "inputs": "cc6cc818fd820c31",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci/test_made.py": {
+   "inputs": "64aaf14425b4ab35",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci/test_order.py": {
+   "inputs": "46cbafa5e4bd22ef",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/ci/test_pypi_dates.py": {
+   "inputs": "fb448b9c0f7ffcc8",
+   "rows": []
+  },
+  "adapters/stdlib/ci/test_realdata.py": {
+   "inputs": "33e1aa9c0336525f",
+   "rows": [
+    "play-dice"
+   ]
+  },
+  "adapters/stdlib/ci/test_reports.py": {
+   "inputs": "29ee31c64293cc92",
+   "rows": []
+  },
+  "adapters/stdlib/game-canon/test_game_canon.py": {
+   "inputs": "4cdf7ccec54cd99c",
+   "rows": []
+  },
+  "adapters/stdlib/github/test_github.py": {
+   "inputs": "9efa0e884e6df73a",
+   "rows": []
+  },
+  "adapters/stdlib/mutants/test_mutants.py": {
+   "inputs": "53695c58bf23e7ce",
+   "rows": []
+  },
+  "adapters/stdlib/repo-digest/test_repo_digest.py": {
+   "inputs": "42ade00b6d97c4a0",
+   "rows": []
+  },
+  "adapters/stdlib/repo-kinds/test_repo_kinds.py": {
+   "inputs": "7d8d1ec7ebb2131c",
+   "rows": []
+  },
+  "adapters/stdlib/restack-open/test_restack_open.py": {
+   "inputs": "f8e64cf740e6b273",
+   "rows": []
+  },
+  "adapters/stdlib/restack/test_restack.py": {
+   "inputs": "f7f3f37f07b76302",
+   "rows": [
+    "*"
+   ]
+  },
+  "adapters/stdlib/table/test_table.py": {
+   "inputs": "605f8e38d8a93973",
+   "rows": [
+    "assistant-scores",
+    "coming-up",
+    "contradictions",
+    "duplicates",
+    "forecast-ask",
+    "people",
+    "renewals",
+    "sort-ask",
+    "todo",
+    "translate",
+    "words-cy",
+    "words-es"
+   ]
+  },
+  "demo/want-finders/test_want_finders.py": {
+   "inputs": "fd1d36ae2e2c161f",
+   "rows": []
+  },
+  "test_docs.py": {
+   "inputs": "059f970a5324effa",
+   "rows": [
+    "*"
+   ]
+  },
+  "test_docs_fires.py": {
+   "inputs": "059f970a5324effa",
+   "rows": [
+    "*"
+   ]
+  }
+ }
 }

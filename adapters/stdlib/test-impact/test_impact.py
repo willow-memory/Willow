@@ -888,6 +888,8 @@ def test_the_record_skips_the_tests_that_read_none_of_the_rows():
 
 
 NOTER_ENV = {"WILLOW_ROWS_NOTED": str(imp.NOTER)}
+#: the environment as it is, but for the noter's own (so `rows` can run these)
+CLEAN = {k: v for k, v in os.environ.items() if not k.startswith("WILLOW_ROWS_")}
 
 
 def noted(tmp_path, code: str, extra_path: str = "") -> list[str]:
@@ -895,7 +897,7 @@ def noted(tmp_path, code: str, extra_path: str = "") -> list[str]:
     log = tmp_path / "rows.log"
     log.unlink(missing_ok=True)
     path = os.pathsep.join(p for p in (str(imp.NOTER.parent), extra_path) if p)
-    env = {**os.environ, **NOTER_ENV, "PYTHONPATH": path, "WILLOW_ROWS_LOG": str(log)}
+    env = {**CLEAN, **NOTER_ENV, "PYTHONPATH": path, "WILLOW_ROWS_LOG": str(log)}
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
                          capture_output=True, text=True)  # fmt: skip
     assert got.returncode == 0, got.stderr
@@ -924,7 +926,7 @@ def test_the_noter_says_each_row_read_and_reading_it_whole(tmp_path):
     assert noted(tmp_path, "open('README.md').read()") == []
     log = tmp_path / "rows.log"
     got = subprocess.run([sys.executable, "-c", LOAD + "C['todo']"], cwd=ROOT,
-                         env={**os.environ, "PYTHONPATH": str(imp.NOTER.parent),
+                         env={**CLEAN, "PYTHONPATH": str(imp.NOTER.parent),
                               "WILLOW_ROWS_LOG": str(log)},
                          capture_output=True, text=True)  # fmt: skip
     assert got.returncode == 0 and not log.exists(), "unasked, it notes nothing"
