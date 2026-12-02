@@ -828,6 +828,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "pile-store": ("pile_store.py", ["--from", "{pile}", "--to", "{tmp}/pile.sqlite"]),
     "pile-sweep": ("pile_sweep.py", ["--box", "{box}", "--questions", "{pile}/garden.md"]),
     "pipe": ("pipe.py", ["--box", "{box}", *NOW]),
+    "place-names": ("place_names.py", ["--box", "{box}"]),
     "play-backgammon": ("play_backgammon.py", ["--box", "{box}", "new"]),
     "play-bureau": ("play_bureau.py", ["--box", "{box}", "new"]),
     "play-catgrid": ("play_catgrid.py", ["--box", "{box}", "play", *NOW]),

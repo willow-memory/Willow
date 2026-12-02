@@ -1,0 +1,1 @@
+`place-names`: every place your files name, and every line each is mentioned, known by what the files do with a name (a place's field, a region's two capitals, held or moved in it, in it with a place after the comma), not a gazetteer; built for NASA's rallies

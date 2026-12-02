@@ -597,6 +597,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="people"></a>[**people**](adapters/stdlib/people/) \
   Everyone your files name, and every place each is mentioned. \
   *new* `no-install` `offline` `mention` · near: first-mention, play-hearts, play-crazy-eights
+- <a id="place-names"></a>[**place-names**](adapters/stdlib/place-names/) \
+  Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer. \
+  Uses people. *new* `no-install` `offline` `mention` · near: people, first-mention, places
 - <a id="random-passage"></a>[**random-passage**](adapters/stdlib/random-passage/) \
   One passage from your folder at random, seeded so it can be replayed. \
   *bot* `no-install` `offline` · near: story-ideas, on-this-day, retire
