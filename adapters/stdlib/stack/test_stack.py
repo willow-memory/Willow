@@ -1096,3 +1096,20 @@ def test_notes_are_the_lines_above_a_step_and_the_stacks_own_name():
             "timeline gives every line, each cited."],
         2: ['Want 2: "What does the prince want?"'],
     }  # fmt: skip
+
+
+def test_an_add_on_takes_now_only_when_its_usage_lines_say_so(tmp_path):
+    """A usage line (`python ...`) and the indented lines it runs on into
+    are read for `--now`; prose, a longer flag and a usage line's end are not."""
+    late = tmp_path / "late.py"
+    late.write_text('"""late.\n\n    python late.py --box DIR\n        [--now TS]\n\nmore\n"""\n')  # fmt: skip
+    told = tmp_path / "told.py"
+    told.write_text('"""told.\n\n    python told.py --box DIR [--nowhere]\n    [--now-ish]\n\nIt takes no --now.\n    --now\n"""\n')  # fmt: skip
+    after = tmp_path / "after.py"
+    after.write_text('"""after.\n\n    python after.py --box DIR\n\n        --now TS\n"""\n')  # fmt: skip
+    bad = tmp_path / "bad.py"
+    bad.write_text("def (:\n")
+    assert st.takes_now(late)
+    assert not st.takes_now(told) and not st.takes_now(after)
+    assert not st.takes_now(None) and not st.takes_now(tmp_path / "gone.py")
+    assert not st.takes_now(bad)

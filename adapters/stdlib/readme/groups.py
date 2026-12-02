@@ -33,7 +33,8 @@ ROLES = (
 #: the ways in, by where you'd be. The editor and assistant ones are filed
 #: under Assistants on their cards; as a role, they're ways in like the rest.
 WAYS = (
-    ("In your terminal", ("shell", "pipe", "sentences", "first-run", "tui", "warm")),
+    ("In your terminal", ("shell", "pipe", "sentences", "first-run", "tui", "warm",
+                          "indexed-bite")),
     ("In your editor", ("vscode", "vim", "emacs", "jetbrains", "zed", "cursor",
                         "windsurf", "copilot", "obsidian")),
     ("With an AI assistant", ("claude-code", "codex-cli", "gemini-cli", "opencode",

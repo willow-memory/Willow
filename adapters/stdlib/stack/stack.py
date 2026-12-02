@@ -71,6 +71,7 @@ shown but not flagged.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -177,6 +178,26 @@ def resolve(name: str) -> Path | None:
         ]
         return mains[0] if len(mains) == 1 else None
     return None
+
+
+def takes_now(script: Path | None) -> bool:
+    """Whether an add-on's own usage lines (`python ... --now TS`, and the
+    indented lines a usage line runs on into) say it takes a time."""
+    try:
+        doc = ast.get_docstring(ast.parse(script.read_text(encoding="utf-8"))) or ""
+    except (AttributeError, OSError, SyntaxError, ValueError):
+        return False
+    usage, depth = [], None
+    for line in doc.splitlines():
+        lead = len(line) - len(line.lstrip())
+        if line.strip().startswith("python "):
+            usage.append(line)
+            depth = lead
+        elif depth is not None and line.strip() and lead > depth:
+            usage.append(line)
+        else:
+            depth = None
+    return any(re.search(r"(?<![\w-])--now(?![\w-])", ln) for ln in usage)
 
 
 def run_step(

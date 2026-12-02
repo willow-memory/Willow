@@ -745,6 +745,9 @@ def place(
             dep = deps_of(t)
             plan.gate(f"deps:{dep}", t, "reached by import")
             plan.gate(f"deps:{dep}@floor", t, "reached by import")
+        elif named := [g for g, target, _ in ci.demo_tests() if t == target]:
+            for name in named:  # a demo's test straight in demo/: demo:novelty
+                plan.gate(name, t, "reached by import")
         else:
             plan.widen.append(f"couldn't place the test {t}")
     for p in changed:
@@ -809,7 +812,7 @@ def steps(plan: Plan, gates: list):
     for gate in sorted(plan.gates, key=lambda g: order.index(g) if g in order else 99):
         if gate in every:
             out.append((gate, "whole gate, as ci.py runs it", f"ci.py run: {gate}", every[gate]))  # fmt: skip
-        elif group := group_of(gate):  # tests:strip is tests:strip-1 to -4
+        elif group := group_of(gate):  # tests:strip is tests:strip-1 to -5
             out += [(g, f"part of {gate}, as ci.py runs it", f"ci.py run: {g}", every[g]) for g in group]  # fmt: skip
         else:
             out.append((gate, "no such gate in ci.py", "", unreachable_gate(gate)))

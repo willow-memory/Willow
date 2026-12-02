@@ -151,43 +151,22 @@ def report_of(folder: str, module: str, *argv: str) -> tuple[int, dict | None]:
     return code, doc
 
 
+#: indexed-bite's module, loaded once a program, so the siblings it keeps
+#: (scan, index-cache) aren't compiled again at every question
+BITTEN: list = []
+
+
 def indexed(box: Path, text: str, at: Path) -> dict | None:
-    """The kernel's bite, answered from scan's index at `at` instead of a
-    fresh read of the whole folder: the same row on the record and the same
-    passages, since scan only narrows which ones the kernel's own `rank`
-    looks at. None, and the kernel reads the folder as before, when scan or
-    index-cache isn't here, the index isn't current for the box's folder by
-    index-cache's manifest, or the box's words list can't be read (the
-    kernel's bite then says why)."""
-    cache, scan = sibling("index-cache", "index_cache"), sibling("batch-ask", "scan")
-    if cache is None or scan is None:
-        return None
-    cfg = kernel.config(box)
-    alias, listed = {}, {}
-    if "words" in cfg:  # asked with their words, as the kernel's bite asks
-        alias, sha, why = kernel.read_words(Path(cfg["words"]), box)
-        if why is not None:
-            return None
-        listed = {"words_sha256": sha}
-    old = cache.cached(at)
-    if old is None or old != cache.manifest(kernel.folder(cfg)):
-        return None
-    rows, breaks = kernel.read(box / "record.jsonl")
-    k = kernel.bite_key(text)
-    if breaks or k is None:
-        return None  # the kernel's bite says why
-    ts = kernel.now()
-    for subj, row in kernel.sealed(box, rows).items():  # a sealed answer first
-        prop, asked, why = kernel.standing(box, rows, subj, row)
-        if why is None and asked == k:
-            kernel.append(box, ts, "bite", bite_key=k, answered_by=subj, served=[])
-            return {"state": "sealed", "answer": prop["data"], "by": subj}
-    served = scan.Index(at).rank(text, alias, None)
-    refs = [{"id": c["id"], "where": f"{c['path']}:{c['line']}",
-             "echo": kernel.echo(text, c["text"])} for c in served]  # fmt: skip
-    kernel.append(box, ts, "bite", bite_key=k, served=refs, **listed)
-    return {"state": "populated" if refs else "empty", "bite_key": k,
-            "served": [{**r, "text": c["text"]} for r, c in zip(refs, served)]}  # fmt: skip
+    """The kernel's bite, answered from scan's index at `at` by indexed-bite
+    instead of a fresh read of the whole folder: the same row on the record
+    and the same passages. None, and the kernel reads the folder as before,
+    when indexed-bite, scan or index-cache isn't here, the index isn't
+    current for what the box reads by index-cache's manifest, or the
+    kernel's bite would refuse (it then says why)."""
+    if not BITTEN:
+        BITTEN.append(sibling("indexed-bite", "indexed_bite"))
+    ib = BITTEN[0]
+    return None if ib is None else ib.indexed(box, text, at)
 
 
 def lacking(box: Path, text: str, at: Path) -> list[str]:
