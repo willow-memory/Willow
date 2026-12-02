@@ -1,0 +1,1 @@
+`people`: a name credited ("organized by Fat Bastard and Just the Tiph", or proposed, founded, run, led or started by) is a person, a name of several words kept whole and asked whole; hosted by is not a credit, and a name only credited is no one where the files write it before a year or an anniversary, as a club's or an event's
