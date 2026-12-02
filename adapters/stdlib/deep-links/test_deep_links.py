@@ -320,3 +320,18 @@ def test_a_box_of_sources_links_each_file_where_it_is_kept(tmp_path):
             and got.stderr.startswith("refused: ")
             and not got.stdout
         )
+
+
+def test_show_without_maps_reads_a_mirrors_map_and_gives_what_the_cli_gives(tmp_path):
+    """`show` called on its own, with no maps to share, still reads the
+    mirror's map and links the line, as a run of the command does."""
+    folder, mirror, b = mirrored(tmp_path, {"1": "line 1", "3": "line 3"})
+    cfg = kernel.config(b)
+    c = next(
+        c
+        for c in kernel.pile_of_box(cfg)
+        if c["path"] == "notes/g.md.txt" and c["line"] == 3
+    )
+    got = dl.show(c, cfg, None)
+    assert got[0].startswith("  notes/g.md.txt:3 (notes/g.md, line 3)   ")
+    assert got == dl.show(c, cfg, None, None, {})

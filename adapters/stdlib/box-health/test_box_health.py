@@ -347,7 +347,9 @@ def test_a_box_of_sources_counts_the_unreadable_files_in_every_place(tmp_path):
     (a / ".hid" / "skip.png").write_bytes(b"\0")
     (b / "listed.pdf").write_bytes(b"%PDF\0")
     (b / "unlisted.pdf").write_bytes(b"%PDF\0")
-    (tmp_path / "l.txt").write_text(f"{b / 'listed.pdf'}\n")
+    (b / ".h").mkdir()
+    (b / ".h" / "hidden.pdf").write_bytes(b"%PDF\0")
+    (tmp_path / "l.txt").write_text(f"{b / 'listed.pdf'}\n{b / '.h' / 'hidden.pdf'}\n")
     bx = tmp_path / "box"
     laid = k("init", "--box", str(bx), "--from", f"a={a}",
              "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip

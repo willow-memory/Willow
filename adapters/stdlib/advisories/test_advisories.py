@@ -360,7 +360,12 @@ def test_a_box_of_sources_reads_the_lockfiles_of_every_place(tmp_path):
         tmp_path / "c",
         {"requirements.txt": "django==3.0.0\n", "x/requirements.txt": "rich==1.0.0\n"},
     )
-    (tmp_path / "l.txt").write_text(f"{tmp_path / 'c' / 'x' / 'requirements.txt'}\n")
+    # and, as in a folder, not one under node_modules
+    write(tmp_path / "c", {"node_modules/requirements.txt": "left-pad==1.0.0\n"})
+    (tmp_path / "l.txt").write_text(
+        f"{tmp_path / 'c' / 'x' / 'requirements.txt'}\n"
+        f"{tmp_path / 'c' / 'node_modules' / 'requirements.txt'}\n"
+    )
     b = sources_box(
         tmp_path,
         f"a={tmp_path / 'a'}",

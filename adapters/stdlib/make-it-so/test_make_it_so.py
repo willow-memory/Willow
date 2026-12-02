@@ -268,3 +268,27 @@ def test_it_changes_nothing_but_the_plan(tmp_path):
     after = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
     assert set(after) - set(before) == {to}
     assert all(after[p] == before[p] for p in before)
+
+
+def test_a_place_read_from_a_list_is_planned_and_checked_where_its_files_are(tmp_path):
+    """A source that is a list is read from the folder its files share: its
+    passages are planned as NAME/path, and a change to one is seen."""
+    _, pile = box(tmp_path)
+    (tmp_path / "l.txt").write_text(f"{pile / 'notes' / 'garden.md'}\n")
+    b = tmp_path / "listbox"
+    got = subprocess.run(
+        [sys.executable, str(KERNEL), "init", "--box", str(b), "--from",
+         f"l=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k2"), *NOW],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    to = tmp_path / "plan.json"
+    got = plan(b, to)
+    assert got.returncode == 0, got.stderr
+    assert {p["path"] for p in json.loads(to.read_text())["passages"]} == {
+        "l/garden.md"
+    }
+    assert run("check", "--box", str(b), str(to)).stdout == "holds\n"
+    (pile / "notes" / "garden.md").write_text("Tomatoes are gone.\n")
+    got = run("check", "--box", str(b), str(to))
+    assert got.returncode == 42 and got.stdout.startswith("changed: l/garden.md\n")

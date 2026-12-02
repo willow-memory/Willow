@@ -173,7 +173,9 @@ def test_a_box_of_sources_checks_each_place_from_inside_it(tmp_path):
     (a / "index.md").write_text(
         "[ok](trips/2018.md) [gone](trips/2019.md) [b](../b/x.md)\n"
     )
-    (b / "notes.txt").write_text("See log.txt:2 and log.txt:9.\n")
+    (b / "notes.txt").write_text(
+        "See log.txt:2 and log.txt:9.\n[beside](unlisted.md)\n"
+    )
     (b / "log.txt").write_text("one\ntwo\nthree\n")
     (b / "unlisted.md").write_text("[gone](nowhere.md)\n")
     (tmp_path / "l.txt").write_text(f"{b / 'notes.txt'}\n{b / 'log.txt'}\n")
@@ -185,7 +187,7 @@ def test_a_box_of_sources_checks_each_place_from_inside_it(tmp_path):
     assert got.returncode == 42, got.stderr
     doc = json.loads(got.stdout)
     assert doc["said"] == (
-        "4 references checked, 2 don't hold; 1 leading out of your folder, not checked"
+        "5 references checked, 2 don't hold; 1 leading out of your folder, not checked"
     )
     rows = [(r["where"], r["what"]) for g in doc["groups"] for r in g["rows"]]
     assert rows == [
