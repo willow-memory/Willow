@@ -3,7 +3,7 @@ section: Finding things
 line: Everyone your files name, and every place each is mentioned.
 source: new
 added: 2026-10-27
-version: 0.1.2
+version: 0.2.0
 writes: nothing
 network: none
 role: page
@@ -41,7 +41,16 @@ person's thing — it speaks (a chat's stamped speaker line, "Kati said" and
 the other speech verbs), or it comes, calls, rings, visits, meets, asks,
 tells, thanks, pays or helps, or is rung, met, told or thanked by name — and
 it isn't a month's or a weekday's name, which also come and go, or a value code
-writes capitalized (None, True, False). Every word
+writes capitalized (None, True, False).
+
+**What isn't a person's doing.** Called just after a thing's word (a, an,
+the, is, was, also, so, within two words of it) names the thing: "a scooter
+rally called Scotch Turkey Fest" and "the town is called Moab" call no one,
+while "Dad called Nell" and "then called Ferris" still do. And a line of a
+code file (.py, .ts, .astro, .sql, .sh and the like) is never a person's
+doing: "calls Willow server" is a function called, and "Keep replies short"
+a prompt's instruction. A code file's lines still mention a name the rest of
+the folder makes a person. A web page is not code. Every word
 that passes is a person, and the roster says what it counted, never who
 matters: a town someone "left" can stand in it (Odile's roster seats a
 Creek), and reading the roster is how you'd notice.
@@ -55,7 +64,9 @@ On willow's demo folders the rosters come out as the families they are:
 Hollis's Nell, Dad, Mom, Dana, Ferris and Dr Marchetti; Bernadette's Bernie,
 Gerry, Mags and Siobhán; Teodora's Teo, Sam, Row, Maisie, Ana and Jo;
 Odile's Kati, Harriet, Everett and Cyrus — 44 names for Odile, a few of them
-places that moved.
+places that moved. NASA, a scooter-rally archive in the SAFE App Store, used
+to seat Willow, Keep and Scotch, from its code and a rally's name; it seats
+no one now, until its narrators' own stories name the people they rode with.
 
 It only reads, and the same folder gives the same bytes. Exit codes, the
 kernel's: 0 people found; 42 none, or WHO is no one the files name; 2

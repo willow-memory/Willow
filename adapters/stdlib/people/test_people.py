@@ -226,3 +226,36 @@ def test_json_says_empty_when_no_one_is_named_and_still_escalates(tmp_path):
     got = run(str(HERE / "people.py"), "--box", str(b2), "gerry", "--json")
     doc = json.loads(got.stdout)
     assert got.returncode == 42 and doc["state"] == "empty" and "gerry" in doc["said"]
+
+
+def test_called_naming_a_thing_is_no_one_called():
+    pile = pile_of(a="A scooter rally called Scotch Turkey Fest.\nScotch again.\n")
+    assert pp.persons(pile) == set(), "a rally called Scotch names the rally"
+    for text in ("The town is called Moab.\n", "it was called Gotham\n",
+                 "an old club also called Vespa\n", "the big one called Amerivespa\n"):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    # a person who calls, or is called, still does a person's thing
+    assert pp.persons(pile_of(a="Dad called Nell about the piano.\n")) == {
+        "dad",
+        "nell",
+    }
+    assert pp.persons(pile_of(a="I called Priya twice.\n")) == {"priya"}
+    assert pp.persons(pile_of(a="Then called Ferris.\n")) == {"ferris"}
+    # one naming match doesn't hide a call later in the line
+    got = pp.persons(pile_of(a="a band called Wire; then I called Ada.\n"))
+    assert got == {"ada"}
+
+
+def test_a_line_of_code_is_no_ones_doing_but_its_mentions_count():
+    code = "# Willow fleet API -- calls Willow server\nKeep replies short.\n"
+    for name in ("a.py", "b.ts", "c.astro", "d.SQL", "e.sh"):
+        assert pp.persons(pile_of(**{name: code})) == set(), name
+    pile = pile_of(
+        **{"notes.md": "Willow called back.\n", "api.py": "# calls Willow\n"}
+    )
+    assert pp.persons(pile) == {"willow"}, "a note's doing counts, code's doesn't"
+    found = pp.mentions(pile, pp.persons(pile))
+    assert len(found["willow"]) == 2, "the code's line still mentions her"
+    assert pp.persons(pile_of(**{"page.html": "Nell said hi.\n"})) == {"nell"}, (
+        "a page is not code"
+    )

@@ -80,21 +80,51 @@ NEVER = frozenset(
 )
 
 
+#: "a rally called Scotch", "is called Moab": called names a thing there
+NAMING = re.compile(
+    r"\b(?:a|an|the|is|was|are|were|be|been|also|so)(?:\s+[\w'’-]+){0,2}\s+$",
+    re.IGNORECASE,
+)
+#: files of code, whose lines call functions, not people: "calls Willow"
+CODE = frozenset(
+    ".py .pyi .js .jsx .mjs .ts .tsx .astro .vue .svelte .java .kt .scala .go .rs "
+    ".c .h .cc .cpp .hpp .cs .rb .php .swift .sh .bash .zsh .ps1 .sql .css .scss".split()
+)
+
+
+def acts(shape: re.Pattern, line: str) -> str | None:
+    """The first word the line has doing a person's thing in this shape,
+    lowercased, or None. Called after a thing's article names it."""
+    for got in shape.finditer(line):
+        if (
+            shape is DONE_TO
+            and got.group().lower().startswith("called")
+            and NAMING.search(line[: got.start()])
+        ):
+            continue
+        return next(filter(None, got.groups())).lower()
+    return None
+
+
 def persons(pile: list[dict]) -> set[str]:
     """The words the files treat as people: capitalized at least as often as
-    lowercase, at least once doing a person's thing, and no month or
+    lowercase, at least once doing a person's thing in a file that isn't
+    code (called only where it isn't naming a thing), and no month or
     weekday."""
     cased: dict[str, list[int]] = {}
     acted: set[str] = set()
     for c in pile:
+        code = Path(c["path"]).suffix.lower() in CODE
         for line in c["text"].splitlines():
             for m in CAP.finditer(line):
                 w = m.group().lower()
                 cased.setdefault(w, [0, 0])[0] += 1
+            if code:
+                continue
             for shape in (DOES, DONE_TO, SPEAKER):
-                got = shape.search(line)
-                if got:
-                    acted.add(next(filter(None, got.groups())).lower())
+                w = acts(shape, line)
+                if w is not None:
+                    acted.add(w)
         for w in re.findall(r"\b[a-zà-öø-ÿ][a-zà-öø-ÿ'’]+\b", c["text"]):
             if w in cased:
                 cased[w][1] += 1
