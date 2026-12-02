@@ -33,6 +33,11 @@ PV = sa.privacy()
     ("SSN 078-05-1120", ["ssn"]),
     ("netbank: client 61847720  pw Wendouree#14", ["password"]),
     ("myGov: ana@example.org / Tide2024!", ["password"]),
+    ("DB_PASSWORD=Tr1al-kestrel-pw-0001", ["password"]),  # a config's .env line
+    ("export SMTP_PASS=hunter22x", ["password"]),
+    ("DB_PASSWORD=${DB_PW}", []),  # names where it comes from
+    ("DB_PASSWORD_FILE=/run/secrets/db", []),
+    ("the pass: was closed for snow", []),  # pass only as a name's end
     ("password: changeme", []),
     ("password:", []),
     ("if ($p == $password) { ok(); }", []),

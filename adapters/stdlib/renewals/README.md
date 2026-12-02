@@ -3,7 +3,7 @@ section: Keeping track
 line: Passports, licences, insurance and memberships: when each expires, from your documents.
 source: new
 added: 2026-10-27
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -33,6 +33,13 @@ is never guessed), or written out with a month's name and its day (4 March
 ("renews March") says too little to place, and an expiry whose date only a
 nearby line holds is not stitched together: the line that tells you when is
 the one cited, and both silences are said here so they aren't passes.
+
+**A table's expiry column.** In a CSV, a TSV, or a table
+[csv-rows](../csv-rows/) mirrored (`[2] Ana Reyes; nurse; 2026-04-30`), a
+header row with a cell that says an expiry word (`expires`, `renewal date`)
+makes that column each row's expiry: a row of the same file whose cell
+there holds a date is cited with it, though the row never says the word. A
+row with that cell empty is left out, and a comma in prose makes no table.
 
 **Gone by is by the clock you give.** `--now`, an ISO timestamp (the
 kernel's kind), marks what has passed; without it, today. Nothing is

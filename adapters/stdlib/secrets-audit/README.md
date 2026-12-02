@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Finds passwords, keys and card numbers sitting in plain files, by file and line, never showing the value.
 source: bot
 added: 2026-10-24
-version: 0.1.2
+version: 0.1.3
 writes: nothing
 network: none
 role: page
@@ -32,7 +32,7 @@ password manager is a safer home for what it lists.
 
 | Kind | What counts |
 |---|---|
-| password | a password typed with its label: `password: hunter2`, `pw = widgets1998` |
+| password | a password typed with its label: `password: hunter2`, `pw = widgets1998`, a config's `DB_PASSWORD=…` |
 | key | a private key block; AWS, GitHub, Slack, Google, Stripe or model-provider API keys; a JWT |
 | card | a card number that passes the Luhn check, or four groups of four |
 | iban | an IBAN whose mod-97 check holds |

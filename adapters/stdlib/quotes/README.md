@@ -3,7 +3,7 @@ section: Finding things
 line: Every quote in a document checked against your files: as written, almost (and what it adds, drops or changes), or not there.
 source: new
 added: 2026-11-01
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: tools
@@ -25,7 +25,7 @@ Every quotation in a document, checked against your files at once.
 [quote-check](../quote-check/) and [misquote](../misquote/) take one quote
 at a time. A report, an article, or a catalog's notes hold dozens. This finds
 every quotation in FILE (the words between straight or curly double
-quotation marks, on one line, four words or more, each counted once) and
+quotation marks, within a paragraph (a quote may run on across a line break, never across a blank line), four words or more, each counted once) and
 gives each one verdict:
 
 - **as written**: quote-check finds it, verbatim or the same words in the
@@ -34,7 +34,9 @@ gives each one verdict:
   order, and the lines under it say what the quote adds, drops or changes;
 - **not there**: no passage holds even half of it.
 
-FILE can be anywhere; only the box's folder is searched.
+FILE can be anywhere; only the box's folder is searched. When FILE is in
+that folder (a brief kept beside its evidence), its own passages are left
+out, and it says so: a quote is never found in the document making it.
 
 **What it was built for:** the Almanac's catalog entries record what each
 source page said, in quotation marks, when a curator checked it. Fetch the
@@ -45,6 +47,6 @@ this on the entry: every quote that has drifted or was never there shows up.
 one isn't; 2 refused (no box, or FILE isn't readable UTF-8 text).
 
 **Uses:** quote-check's `find`, misquote's `closest` and `tokens`, and the
-kernel's `chunks`, `words` and `config`.
+kernel's `chunks`, `words`, `config` and `place`.
 
 **Never:** writes anything, or goes online.

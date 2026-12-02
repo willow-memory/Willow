@@ -115,3 +115,30 @@ def test_a_bad_command_line_and_a_folder_that_is_no_box_are_refused(tmp_path):
     assert got.returncode == 2, "the clock is the kernel's kind of timestamp"
     got = run(str(HERE / "renewals.py"), "--box", str(tmp_path), *NOW)
     assert got.returncode == 2 and "not a kernel box" in got.stderr
+
+
+def test_a_tables_expiry_column_dates_each_row_and_prose_is_no_table():
+    staff = (
+        "name,role,what,number,expires\n"
+        "Ana Reyes,practice nurse,basic life support certificate,BLS-4471,2026-04-30\n"
+        "Tom Hale,GP,indemnity,MDU-1,\n"
+        "Dr Hale,GP,medical indemnity,MDU-2,2026-06-01"
+    )
+    got = rn.found([{"path": "staff/registrations.csv", "line": 1, "text": staff}])
+    assert [(r["when"], r["line"]) for r in got] == [("20260430", 2), ("20260601", 4)]
+    assert got[0]["text"].startswith("Ana Reyes")
+    mirrored = [
+        {
+            "path": "brought-in/rows/rota.md",
+            "line": 1,
+            "text": "[1] name; renewal date",
+        },
+        {
+            "path": "brought-in/rows/rota.md",
+            "line": 2,
+            "text": "[2] Ana Reyes; 30 April 2026",
+        },
+    ]
+    assert [r["line"] for r in rn.found(mirrored)] == [2]
+    prose = "The cover expires, as agreed, at renewal.\nPaid on 2026-01-05, in full, by card."
+    assert rn.found([{"path": "notes.md", "line": 1, "text": prose}]) == []

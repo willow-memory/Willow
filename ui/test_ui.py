@@ -296,7 +296,8 @@ def test_only_a_sealed_pick_is_put_together_and_the_seal_is_the_kernels(site, tm
     got = call("POST", "/tok/api/propose", pick)[1]
     subject = got["subject"]
     assert "- coming-up -- --box {box} --days 30" in got["arrangement"]["stack_md"]
-    assert got["claim"] == "this is my stack: 1 folder, 1 piece, reaches no network"
+    # coming-up uses renewals (its card's `uses:`), so the stack holds both
+    assert got["claim"] == "this is my stack: 1 folder, 2 pieces, reaches no network"
     assert "refused" in call("POST", "/tok/api/assemble", {"subject": subject})[1]
     assert (
         "refused"
@@ -304,7 +305,7 @@ def test_only_a_sealed_pick_is_put_together_and_the_seal_is_the_kernels(site, tm
     )
     assert call("POST", "/tok/api/seal", {"subject": subject})[1]["sealed"] is True
     put = call("POST", "/tok/api/assemble", {"subject": subject})[1]
-    assert put["added"] == ["coming-up"]
+    assert put["added"] == ["coming-up", "renewals"]
     assert "coming-up" in assemble.manifest(cv.stack)["addons"]
     assert assemble.check(cv.to) == assemble.ALIVE
     k = cv.kernel

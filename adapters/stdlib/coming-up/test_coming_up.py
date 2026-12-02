@@ -174,6 +174,25 @@ def test_a_rule_stops_looking_up_at_its_paragraph_or_event():
     assert soon(pile) == [], "a rule with no start in its own paragraph counts nothing"
 
 
+def test_a_date_written_out_in_a_sentence_comes_up():
+    pile = [{"path": "henley/attendance.md", "line": 3,
+             "text": "Witness statements due by 31 July 2026.\nRenews in July, no day.\n"
+                     "Hearing on July 2, 2026 at ten."}]  # fmt: skip
+    got = cu.coming(pile, date(2026, 7, 1), 30)
+    assert [(str(d), w) for d, w, _ in got] == [
+        ("2026-07-02", "henley/attendance.md:5"),
+        ("2026-07-31", "henley/attendance.md:3"),
+    ]
+
+
+def test_the_pieces_add_on_is_found_when_it_is_beside_this_one():
+    beside = (HERE.parent / "pieces" / "pieces.py").is_file()
+    got = cu.pieces()
+    assert (got is not None) == beside
+    if beside:
+        assert got.__file__ == str(HERE.parent / "pieces" / "pieces.py")
+
+
 def test_a_box_of_sources_is_read_in_each_place_under_its_name(tmp_path):
     """A box laid with --from reads its files where they are kept: a folder's
     and a list's, each place's paths under its name, never a traceback."""
