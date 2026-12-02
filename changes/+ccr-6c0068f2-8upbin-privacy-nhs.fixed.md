@@ -1,0 +1,1 @@
+`privacy`: an NHS number after its label is withheld as `nhs`; before, it was withheld as a phone number, since its ten digits fit a national phone's shape, so a count of what was withheld said nothing of health data (found by Osier's medical practice trial)

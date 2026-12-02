@@ -17,9 +17,10 @@ kernel's) and withholds, in every passage and approved answer it prints:
                             ITIN, 9xx-7x-xxxx in its ranges
     ein                     a US employer number, 12-3456789
     birthdate, passport,    a number after its label (DOB, passport no., driver's
-    licence, medical, case  licence, MRN, case or claim no.); the label is kept,
-                            and the number holds a digit, so "passport renewal"
-                            and "claim no longer open" are prose and left
+    licence, medical, nhs,  licence, MRN, NHS number, case or claim no.); the
+    case                    label is kept, and the number holds a digit, so
+                            "passport renewal" and "claim no longer open" are
+                            prose and left
     ip                      an address that names a machine (not 127.x or 0.0.0.0,
                             and an IPv6 one of three groups or more)
     mac, wallet, location   a MAC address; a Bitcoin or Ethereum address; a
@@ -116,6 +117,13 @@ LABELLED = [
         "licence",
         re.compile(
             rf"(?i)(?P<label>\b(?:driver'?s?\s+licen[cs]e|DL\b){_NO})(?P<num>{_NUM}{{5,15}})\b"
+        ),
+    ),
+    (
+        # read before the phones, whose national shape ten digits also fit
+        "nhs",
+        re.compile(
+            rf"(?i)(?P<label>\bNHS{_NO})(?P<num>\d{{3}}[ -]?\d{{3}}[ -]?\d{{4}})\b"
         ),
     ),
     (
