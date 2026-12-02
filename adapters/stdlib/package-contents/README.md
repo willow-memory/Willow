@@ -3,7 +3,7 @@ section: Privacy and safety
 line: What's inside a wheel, sdist, npm tarball or .crate before you install it: every file, and any code it runs on install.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -61,7 +61,8 @@ harmful. A `.pth` import is often harmless; this says where to look. Code a
 package runs only when you use it (an entry point, say) isn't install-time
 code and isn't listed.
 
-**Uses:** the kernel's box, to find the pile.
+**Uses:** the kernel's box, to find the pile, or each place a box laid with
+`init --from` reads (a list's own files only).
 
 **Never:** unpacks, runs, fetches or writes anything. The archive is read in
 memory, a file at a time, and only to its first megabyte.

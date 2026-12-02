@@ -226,6 +226,22 @@ def find(folder: Path) -> list[Path]:
     )
 
 
+def box_packages(cfg: dict) -> list[Path]:
+    """The package files in every place the box reads: its pile folder's,
+    then each source's in name order, a list's own files only."""
+    out = find(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if cfg["sources"][name].startswith("@"):
+            out += sorted(
+                p
+                for p in kernel.listed(at)
+                if p.is_file() and p.name.lower().endswith(SUFFIXES)
+            )
+        else:
+            out += find(at)
+    return out
+
+
 # ── the report: the shape every report add-on prints (ci/README.md) ─────────
 def report(addon: str, state: str, said: str, groups: list) -> dict:
     """A report: its state, one line said, and each group's rows (where,
@@ -287,13 +303,13 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        source = kernel.folder(kernel.config(box))
+        paths = box_packages(kernel.config(box))
     else:
         source = Path(opts["--from"])
         if not source.exists():
             print(f"refused: {source} doesn't exist", file=sys.stderr)
             return kernel.REFUSED
-    paths = find(source)
+        paths = find(source)
     groups, shown, flagged, unopened = [], 0, 0, 0
     for path in paths:
         try:
