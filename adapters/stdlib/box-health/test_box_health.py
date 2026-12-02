@@ -358,5 +358,6 @@ def test_a_box_of_sources_counts_the_unreadable_files_in_every_place(tmp_path):
     assert "Traceback" not in got.stderr
     lines = got.stdout.splitlines()
     assert lines[0].endswith("2 files can't be read")
-    assert "  .pdf       1 file, read by pdf" in lines
+    pdf = ", read by pdf" if bh.reader_for(".pdf") else ""  # alone, no pdf
+    assert "  .pdf       1 file" + pdf in lines
     assert "  .png       1 file" in lines
