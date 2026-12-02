@@ -183,6 +183,31 @@ def test_an_answer_that_speaks_of_one_passage_only_is_named_and_flagged(box):
     )
 
 
+def test_a_box_of_sources_reads_each_place_where_it_is_kept(tmp_path):
+    for name, f, text in (("a", "invoices.txt", INVOICE), ("b", "log.csv", LOG)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / f).write_text(text)
+    (tmp_path / "secret.txt").write_text("the key to everything\n")
+    b = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(b),
+                    "--from", f"a={tmp_path / 'a'}", "--from", f"b={tmp_path / 'b'}",
+                    "--key", str(tmp_path / "k")], check=True, capture_output=True)  # fmt: skip
+    asked = []
+    code, out, err = go("--box", b, "--first", "a/invoices.txt:1", "--second", "b/log.csv:3",
+                        ask=lambda p: asked.append(p) or GOOD)  # fmt: skip
+    assert code == 0 and "Traceback" not in err, err
+    assert len(asked) == 1 and INVOICE.splitlines()[0] in asked[0]
+    for bad in (
+        "a/../secret.txt:1",
+        "b/../../box/kernel.json:1",
+        "c/x.txt:1",
+        "secret.txt:1",
+    ):
+        code, out, _ = go("--box", b, "--first", bad, "--second", "b/log.csv:3",
+                          ask=lambda p: pytest.fail("not asked"))  # fmt: skip
+        assert code == 42 and "no passage of your folder holds this line" in out, bad
+
+
 def test_a_place_with_no_passage_is_said_and_not_asked(box):
     code, out, _ = go("--box", box, "--first", "invoices.txt:99", "--second", "gone.txt:1",
                       "--json", ask=lambda p: pytest.fail("nothing to ask about"))  # fmt: skip

@@ -3,7 +3,7 @@ section: Assistants
 line: What a model on this machine says connects two passages of yours, in a few sentences, each number and name it gives checked against them.
 source: new
 added: 2026-11-11
-version: 0.1.2
+version: 0.1.3
 writes: nothing
 network: loopback
 role: suggests
@@ -33,7 +33,10 @@ asks it, and checks the part of the answer that can be checked.
 
 A PLACE is a file of your folder and a line in it, as every report writes
 one: `notes/iou.txt:3`. The passage is the kernel's own, the one that
-holds that line. The model is asked this and nothing more:
+holds that line. In a box that reads its files where they are kept
+(`init --from`), a place starts with its source's name, as the kernel names
+it (`notes/iou.txt:3` read from a source called notes), and its file is read
+in that source, never outside it. The model is asked this and nothing more:
 
     What's the connection between these two?
 

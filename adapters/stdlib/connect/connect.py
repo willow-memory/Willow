@@ -56,6 +56,7 @@ refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -108,18 +109,37 @@ def place(text: str) -> tuple[str, int] | None:
     return path, int(line)
 
 
-def passage(pile: Path, path: str, line: int) -> dict | None:
+def root_of(cfg: dict, path: str) -> tuple[Path | None, str]:
+    """(the place a path of the box is read from, the path within it): a
+    source's folder, or the folder a list's files share, for NAME/...; the
+    pile folder otherwise; None when the box has no such place."""
+    name, _, rest = path.partition("/")
+    at = cfg.get("sources", {}).get(name)
+    if at is not None and rest:
+        if not at.startswith("@"):
+            return Path(at), rest
+        files = kernel.listed(Path(at[1:]))
+        top = os.path.commonpath([str(f.parent) for f in files]) if files else None
+        return (Path(top) if top else None), rest
+    return (Path(cfg["pile"]) if "pile" in cfg else None), path
+
+
+def passage(cfg: dict, path: str, line: int) -> dict | None:
     """The kernel's passage of a file that holds a line: the kernel's own
     `chunks`, run on a scratch copy of that one file at the same path. None
-    when the file isn't in the folder, is one the kernel doesn't read, or
-    has no passage at that line."""
-    src = pile / path
+    when the file isn't in a place the box reads, is one the kernel doesn't
+    read, or has no passage at that line. A box's source is read where it
+    is kept (`init --from`), its paths under its name."""
+    pile, rel = root_of(cfg, path)
+    if pile is None:
+        return None
+    src = pile / rel
     try:
         inside = src.resolve().is_relative_to(pile.resolve())
         if not inside or not src.is_file() or src.stat().st_size > kernel.MAX_FILE:
             return None
         with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp) / path
+            copy = Path(tmp) / rel
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, copy)
             chunks = kernel.chunks(Path(tmp))
@@ -127,7 +147,7 @@ def passage(pile: Path, path: str, line: int) -> dict | None:
         return None
     for c in chunks:
         if c["line"] <= line < c["line"] + c["text"].count("\n") + 1:
-            return c
+            return {**c, "path": path}
     return None
 
 
@@ -255,7 +275,7 @@ def main(argv: list[str], ask=None) -> int:
     if not (box / "kernel.json").exists():
         print("refused: not a kernel box; init first", file=sys.stderr)
         return kernel.REFUSED
-    pile = kernel.folder(kernel.config(box))
+    cfg = kernel.config(box)
     if one:
         pairs = [(opts["--first"], opts["--second"])]
     else:
@@ -278,7 +298,7 @@ def main(argv: list[str], ask=None) -> int:
         ask = say.ollama_say(model, opts.get("--host"), timeout, most=chars // 3 + 40)
     groups, said_n, flagged, down = [], 0, 0, ""
     for x, y in pairs:
-        a, b = (passage(pile, *place(p)) for p in (x, y))
+        a, b = (passage(cfg, *place(p)) for p in (x, y))
         rows = [
             (p, short(c["text"]) if c else "no passage of your folder holds this line")
             for p, c in ((x, a), (y, b))
