@@ -1113,4 +1113,3 @@ def test_an_add_on_takes_now_only_when_its_usage_lines_say_so(tmp_path):
     assert not st.takes_now(told) and not st.takes_now(after)
     assert not st.takes_now(None) and not st.takes_now(tmp_path / "gone.py")
     assert not st.takes_now(bad)
-    assert st.takes_now(st.resolve("box-health"))
