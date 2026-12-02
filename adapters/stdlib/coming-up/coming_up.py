@@ -12,8 +12,10 @@ now (14 by default), soonest first: appointments, renewals, deadlines, the
 A line that is little more than its date (a calendar's start line) is shown
 with the next line of its passage that says something. A date is read the way the kernel reads one for "newest first" (its `newest`):
 2026-10-28, 20261028, and 28/10/2026 or 10.28.2026 only when it can't be read
-the other way round; 11/03/2026 is never guessed. A line with several dates
-counts by its latest.
+the other way round; 11/03/2026 is never guessed. A date written out with its
+month's name and day (`due by 31 July 2026`, `July 31, 2026`) is read as
+[renewals](../renewals/) reads one; a month with no day is no date. A line
+with several dates counts by its latest.
 
 A date that repeats comes up on each repeat in the window, not only its
 first: a calendar event with a rule (the calendar reader's `repeats:` line,
@@ -54,7 +56,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "renewals"))
 import kernel  # noqa: E402
+from renewals import prose_date  # noqa: E402
 
 
 NAME = "coming-up"
@@ -179,7 +183,7 @@ def dated_lines(pile: list[dict]):
     never past a blank line."""
     for path, rows in file_lines(pile).items():
         for k, (n, line) in enumerate(rows):
-            d = kernel.newest(line)
+            d = max(kernel.newest(line), prose_date(line))
             if not d:
                 continue
             try:

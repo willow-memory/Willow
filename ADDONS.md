@@ -935,7 +935,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits. *new* `no-install` `offline` `due` `receipts` · near: home-upkeep, pets, subscriptions
 - <a id="coming-up"></a>[**coming-up**](adapters/stdlib/coming-up/) \
   Dates written in your files in the next N days: appointments, renewals, deadlines. \
-  *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, gaps
+  Uses renewals. *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, gaps
 - <a id="debts"></a>[**debts**](adapters/stdlib/debts/) \
   Who owes whom, from the IOUs in your notes and messages, each cited. \
   Uses amounts. *new* `no-install` `offline` `debts` `money` · near: amounts, todo, route

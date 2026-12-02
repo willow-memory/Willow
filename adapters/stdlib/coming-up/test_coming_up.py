@@ -172,3 +172,14 @@ def test_each_rule_is_kept_to():
 def test_a_rule_stops_looking_up_at_its_paragraph_or_event():
     pile = pile_of(**{"cal.txt": "2020-11-03  Old thing\n\nrepeats: FREQ=YEARLY"})
     assert soon(pile) == [], "a rule with no start in its own paragraph counts nothing"
+
+
+def test_a_date_written_out_in_a_sentence_comes_up():
+    pile = [{"path": "henley/attendance.md", "line": 3,
+             "text": "Witness statements due by 31 July 2026.\nRenews in July, no day.\n"
+                     "Hearing on July 2, 2026 at ten."}]  # fmt: skip
+    got = cu.coming(pile, date(2026, 7, 1), 30)
+    assert [(str(d), w) for d, w, _ in got] == [
+        ("2026-07-02", "henley/attendance.md:5"),
+        ("2026-07-31", "henley/attendance.md:3"),
+    ]
