@@ -144,3 +144,82 @@ def test_places_mentioned_as_often_come_in_order_of_name(tmp_path):
         "Boise",
         "Tucson",
     ]
+
+
+GEO = [
+    {"n": "Moab Rally", "lat": 38.57, "lng": -109.55, "c": "Moab", "st": "Utah"},
+    {"n": "Moab again", "lat": 38.58, "lng": -109.54, "c": "Moab", "st": "Utah"},
+    {"n": "Ogden 30th", "lat": 41.22, "lng": -111.97, "c": "Ogden", "st": "Utah"},
+    {
+        "n": "Windy",
+        "latitude": 41.88,
+        "longitude": -87.63,
+        "c": "Chicago",
+        "st": "Illinois",
+    },
+    {"n": "Windy 2", "lat": 41.88, "lon": -87.63, "st": "Illinois"},
+    {"n": "no point", "c": "Tucson"},
+    {"n": "a flag", "lat": True, "lng": 1, "c": "Tucson"},
+]
+TEXT = "city: Moab\ncity: Ogden\nstate: Utah\ncity: Chicago\nstate: Illinois\ncity: Tucson\n"
+
+
+def test_a_place_gets_its_points_center_and_a_wide_or_holding_one_is_a_region():
+    recs = [(xy, w) for xy, w in pn.records_of(GEO)]
+    at = pn.located({"moab", "ogden", "utah", "chicago", "illinois", "tucson"}, recs)
+    assert at == {
+        "moab": "at 38.5750, -109.5450 (2 points)",
+        "ogden": "at 41.2200, -111.9700 (1 point)",
+        "utah": "a region: 3 points across 360 km",
+        "chicago": "at 41.8800, -87.6300 (1 point)",
+        "illinois": "a region: 2 points, holding Chicago's",
+    }, "Tucson has no point: one record has none, the other a flag"
+    # the same records can't tell two places apart: both get the point
+    same = pn.located({"a", "b"}, [((1.0, 2.0), ["A", "B"])])
+    assert same == {
+        "a": "at 1.0000, 2.0000 (1 point)",
+        "b": "at 1.0000, 2.0000 (1 point)",
+    }
+    assert round(pn.km((0, 0), (0, 1))) == 111
+
+
+def test_at_reads_geojson_points_and_the_box_prints_them(tmp_path):
+    geo = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-109.55, 38.57]},
+         "properties": {"city": "Moab", "n": 3}},
+        {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
+         "properties": {"city": "Ogden"}},
+    ]}  # fmt: skip
+    f = tmp_path / "geo.json"
+    f.write_text(json.dumps(geo))
+    b = box(tmp_path, {"a.md": "city: Moab\ncity: Ogden\nMoab\n"})
+    got = run("--box", str(b), "--at", str(f))
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.splitlines()[:2] == [
+        "    2  Moab   in 1 file; at 38.5700, -109.5500 (1 point)",
+        "    1  Ogden  in 1 file",
+    ]
+    got = run("--box", str(b), "moab", "--at", str(f))
+    assert got.stdout.startswith("geo.json: at 38.5700, -109.5500 (1 point)\n")
+    doc = json.loads(run("--box", str(b), "--json", "--at", str(f)).stdout)
+    assert doc["groups"][0]["rows"][0] == {
+        "where": "geo.json",
+        "what": "at 38.5700, -109.5500 (1 point)",
+    }
+    assert doc["groups"][1]["rows"][0]["where"] == "a.md:2", "Ogden has no point"
+
+
+def test_at_refuses_a_file_with_no_point(tmp_path):
+    b = box(tmp_path, {"a.md": "city: Moab\n"})
+    for name, text in [("none.json", "[]"), ("bad.json", "{not json"),
+                       ("obj.json", '{"lat": 1, "lng": 2}'), ("nan.json", '[{"lat": NaN, "lng": 1}]')]:  # fmt: skip
+        (tmp_path / name).write_text(text)
+        got = run("--box", str(b), "--at", str(tmp_path / name))
+        assert got.returncode == 2 and "refused: --at" in got.stderr, name
+    for args in (
+        ["--at", str(tmp_path / "missing.json")],
+        ["--at", ""],
+        ["--at", "a", "--at", "b"],
+    ):
+        got = run("--box", str(b), *args)
+        assert got.returncode == 2, args

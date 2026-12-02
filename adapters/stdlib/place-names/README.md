@@ -3,7 +3,7 @@ section: Finding things
 line: Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer.
 source: new
 added: 2026-12-02
-version: 0.1.0
+version: 0.2.0
 writes: nothing
 network: none
 role: page
@@ -25,9 +25,32 @@ $ python adapters/stdlib/place-names/place_names.py --box DIR
 $ python adapters/stdlib/place-names/place_names.py --box DIR "harmon ridge"
 ```
 
+**Where each is, with `--at FILE`.** FILE is a GeoJSON file of points, or
+a JSON array of records with a `lat` and a `lng` (or `lon`, `latitude`,
+`longitude`), as a site's map data often is. A record whose value names a
+place whole ("Moab", in any case) gives that place its point, and the list
+says where each is:
+
+```
+  203  Moab        in 18 files; at 38.5735, -109.5482 (11 points)
+  134  California  in 54 files, 2026-03-15 to 2026-03-15; a region: 49 points across 738 km
+   79  Chicago     in 15 files; at 41.8774, -87.6283 (7 points)
+   18  Illinois    in 10 files; a region: 8 points, holding Chicago's
+```
+
+No field is taken to be the city: a place is a point where its points lie
+within 25 km of their center, as a town's do, and a region where they lie
+wider (across, the farthest two apart), or where its records hold every one
+of another place's and more, as Illinois's hold Chicago's. Records the same
+for two places can't tell them apart, and both get the point. A place no
+record names gets none: the file says nothing of it. On NASA's
+map data (its web folder's geo.json), 98 places get a point and 23 are regions, and the
+regions show where the map is wrong: New York spans 3,100 km, because a
+New York rally's record carries Garden City, Utah's point.
+
 `--json` gives the list and every place's lines at once, as one
 [report](../ci/README.md#the-report-contract): a group a place, a row a
-mention.
+mention, and with `--at` the file's say on the place as its first row.
 
 **A place is known by what the files do with a name**, not by a gazetteer.
 At least once the files write it in a place's shape:
@@ -63,11 +86,12 @@ place left out is cheaper than one invented.
 
 It only reads, and the same folder gives the same bytes. Exit codes, the
 kernel's: 0 places found; 42 none, or WHERE is no place the files name; 2
-refused.
+refused, or an `--at` file that isn't JSON or holds no point.
 
 **Uses:** the people add-on's `mentions`, `drill`, `report`, `shown`,
 `written_as_name` and its name shape; the kernel's `pile_of_box`, `config`
 and `FUNCTION`.
 
 **Never:** changes your files; writes anything, even the record; keeps a
-list of places; looks a place up.
+list of places; looks a place up, or reads a point anywhere but the file you
+name.
