@@ -969,7 +969,11 @@ def test_rows_runs_each_test_and_keeps_what_it_read(tmp_path, monkeypatch, capsy
     assert imp.the_record(tmp_path / "rows.json") == got
 
 
-def test_rows_takes_only_a_number_of_jobs(capsys):
+def test_rows_takes_only_a_number_of_jobs(capsys, monkeypatch):
+    def ran(jobs, to):  # a check let through: said here, not a whole record made
+        raise AssertionError(f"ran with {jobs}, {to}")
+
+    monkeypatch.setattr(imp, "record_rows", ran)
     for bad in (["rows", "--jobs"], ["rows", "--jobs", "0"], ["rows", "x"],
                 ["rows", "--jobs", "2", "x"], ["rows", "--jobs", "x"],
                 ["rows", "--to", "/nonesuch"], ["rows", "--now", "1"],
