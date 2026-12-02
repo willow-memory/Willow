@@ -1136,7 +1136,7 @@ willow/
 │   │   │   ├── test_claim_check.py
 │   │   │   └── README.md
 │   │   ├── consent-register/
-│   │   │   ├── consent_register.py A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one
+│   │   │   ├── consent_register.py A narrator's grants, who holds them and until when, sealed; an export refuses a line without one
 │   │   │   ├── test_consent_register.py
 │   │   │   └── README.md     its card
 │   │   ├── decisions/
