@@ -4,8 +4,9 @@ run, each cited by file and line. Python 3.9+.
     python adapters/stdlib/install-scripts/install_scripts.py --box DIR [--json]
     python adapters/stdlib/install-scripts/install_scripts.py --from FOLDER [--json]
 
-Every package.json under the folder (the box's pile, or any folder) that sits
-inside a node_modules folder is read, and its `scripts` object is checked for
+Every package.json under the folder (everything the box reads, a source's
+files named by its name and their path, or any folder) that sits inside a
+node_modules folder is read, and its `scripts` object is checked for
 the three hooks npm runs on an install: preinstall, install and postinstall.
 Each one is listed under its package, by the file and line its key is on,
 and the command as written:
@@ -29,6 +30,7 @@ no package.json in node_modules could be read (unreachable); 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -67,20 +69,56 @@ def name_of(data: dict, pkg: Path) -> str:
     return pkg.name
 
 
-def find(folder: Path):
-    """(packages with install scripts, packages read, package.json files that
-    couldn't be read). A package is (name, [(file, line, hook, command)])."""
-    base = folder.resolve().name
-    found, read, bad = [], 0, []
-    for p in sorted(folder.rglob("package.json")):
-        rel = p.relative_to(folder)
-        if not p.is_file() or "node_modules" not in (base, *rel.parts[:-1]):
+def in_modules(
+    top: Path, files, name: str = "", listed: bool = False
+) -> list[tuple[str, Path]]:
+    """(name, file) for each package.json among files that sits inside a
+    node_modules folder, from top (top itself may be one; for a list's files,
+    any folder on their path may be), named by its path from top, after
+    `name/` when it is a source's."""
+    above = top.resolve().parts if listed else (top.resolve().name,)
+    out = []
+    for p in sorted(files):
+        rel = p.relative_to(top)
+        if p.name != "package.json" or not p.is_file():
             continue
+        if "node_modules" in (*above, *rel.parts[:-1]):
+            out.append((f"{name}/" * bool(name) + rel.as_posix(), p))
+    return out
+
+
+def box_files(cfg: dict) -> list[tuple[str, Path]]:
+    """The package.json files in everything a box reads: its pile folder's as
+    they are, then each source's as its name, a slash and its path, as the
+    kernel names its passages; a list's files from the folder they share."""
+    out = []
+    if "pile" in cfg:
+        pile = Path(cfg["pile"])
+        out += in_modules(pile, pile.rglob("package.json"))
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out += in_modules(at, at.rglob("package.json"), name)
+            continue
+        files = kernel.listed(at)
+        if files:
+            top = Path(os.path.commonpath([str(f.parent) for f in files]))
+            out += in_modules(top, files, name, listed=True)
+    return out
+
+
+def find(files: Path | list[tuple[str, Path]]):
+    """(packages with install scripts, packages read, package.json files that
+    couldn't be read), from a folder or a box's (name, file) list. A package
+    is (name, [(file, line, hook, command)])."""
+    if isinstance(files, Path):
+        files = in_modules(files, files.rglob("package.json"))
+    found, read, bad = [], 0, []
+    for rel, p in files:
         try:
             raw = p.read_text(encoding="utf-8", errors="replace")
             data = json.loads(raw)
         except (OSError, ValueError):
-            bad.append(rel.as_posix())
+            bad.append(rel)
             continue
         read += 1
         scripts = data.get("scripts") if isinstance(data, dict) else None
@@ -89,7 +127,7 @@ def find(folder: Path):
         hooks = [h for h in HOOKS if h in scripts]
         if hooks:
             found.append((name_of(data, p.parent), [
-                (rel.as_posix(), hook_line(raw, h), h, shown(scripts[h]))
+                (rel, hook_line(raw, h), h, shown(scripts[h]))
                 for h in hooks
             ]))  # fmt: skip
     return found, read, bad
@@ -144,7 +182,7 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        folder = box_files(kernel.config(box))
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
