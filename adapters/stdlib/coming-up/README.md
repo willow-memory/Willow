@@ -3,7 +3,7 @@ section: Keeping track
 line: Dates written in your files in the next N days: appointments, renewals, deadlines.
 source: box
 added: 2026-10-23
-version: 0.1.3
+version: 0.1.4
 writes: nothing
 network: none
 role: page
