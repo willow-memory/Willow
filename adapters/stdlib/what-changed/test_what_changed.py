@@ -152,3 +152,38 @@ def test_a_big_file_is_read_a_mebibyte_at_a_time(tmp_path, monkeypatch):
     assert ch.fingerprints(pile) == {"big.bin": hashlib.sha256(big).hexdigest()}
     assert asked and all(0 < n <= 1 << 20 for n in asked)
     assert "a mebibyte at a time" in " ".join((HERE / "README.md").read_text().split())
+
+
+def sources(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
+    """A box laid with init --from on two folders and a list of one file,
+    beside a file the list doesn't name, no pile of its own."""
+    a, o, c = tmp_path / "a", tmp_path / "o", tmp_path / "c"
+    for at in (a, o, c):
+        at.mkdir()
+    (a / "notes.txt").write_text("Tuesday.\n")
+    (o / "log.txt").write_text("Pills at 8.\n")
+    (c / "listed.txt").write_text("On the list.\n")
+    (c / "unlisted.txt").write_text("Not on it.\n")
+    (tmp_path / "l.txt").write_text(f"{c / 'listed.txt'}\n")
+    b = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(b), "--from", f"a={a}",
+                    "--from", f"o={o}", "--from", f"l=@{tmp_path / 'l.txt'}",
+                    "--key", str(tmp_path / "k"), "--now", "2026-10-20T09:12:00Z"],
+                   check=True, capture_output=True)  # fmt: skip
+    return a, o, c, b
+
+
+def test_a_box_of_sources_is_fingerprinted_in_every_place(tmp_path):
+    a, o, c, b = sources(tmp_path)
+    got = run("--box", str(b), "--now", "2026-10-20T09:12:00Z")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert sorted(rows(b)[-1]["files"]) == ["a/notes.txt", "l/listed.txt", "o/log.txt"]
+    (o / "log.txt").write_text("Pills at 9 now.\n")
+    (c / "unlisted.txt").write_text("Changed, but not on the list.\n")
+    (c / "listed.txt").unlink()
+    got = run("--box", str(b), "--now", "2026-10-22T10:00:00Z")
+    assert got.returncode == 42
+    assert got.stdout.splitlines()[1:3] == [
+        "  edited   o/log.txt",
+        "  deleted  l/listed.txt",
+    ]
