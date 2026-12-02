@@ -3,7 +3,7 @@ section: Assistants
 line: A PreToolUse hook that refuses reading by hand a file one of your boxes holds, until that box has been asked this session.
 source: new
 added: 2026-11-19
-version: 0.1.0
+version: 0.1.1
 writes: record
 network: none
 role: guards
