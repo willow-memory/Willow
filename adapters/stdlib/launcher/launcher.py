@@ -52,11 +52,12 @@ def short(text: str, n: int = TITLE) -> str:
     return one if len(one) <= n else one[: n - 1] + "…"
 
 
-def item(passage: dict, pile_dir: Path) -> dict:
+def item(passage: dict, file: Path) -> dict:
+    """The launcher's row for a passage of `file`, the file it was read from."""
     first = next(
         (x for x in passage["text"].splitlines() if x.strip()), passage["text"]
     )
-    full = (pile_dir / passage["path"]).resolve()
+    full = file.resolve()
     whole = " ".join(passage["text"].split())
     return {
         "uid": passage["id"],
@@ -97,25 +98,27 @@ def main(argv: list[str]) -> int:
         return kernel.REFUSED
     question = args[0].strip() if args else ""
     found: list[dict] = []
-    pile_dir = kernel.folder(kernel.config(box))
+    cfg = kernel.config(box)
     if question:
-        cfg = kernel.config(box)
         alias: dict = {}
         if "words" in cfg:
             alias, _, why = kernel.read_words(Path(cfg["words"]), box)
             if why is not None:
                 print(f"refused: {why}", file=sys.stderr)
                 return kernel.REFUSED
-        found = kernel.rank(kernel.chunks(pile_dir), question, alias or {})[
-            : int(limit)
-        ]
+        try:  # everything the box reads, its pile and each source where it is kept
+            pile = kernel.pile_of_box(cfg)
+        except ValueError as e:  # a source named as a file at the pile's top
+            print(f"refused: {e}", file=sys.stderr)
+            return kernel.REFUSED
+        found = kernel.rank(pile, question, alias or {})[: int(limit)]
     if fmt == "lines":
         for p in found:
-            i = item(p, pile_dir)
+            i = item(p, kernel.place(cfg, p["path"]))
             print(f"{i['title']}\t{i['subtitle']}\t{i['arg']}")
         return kernel.ALIVE if found else kernel.ESCALATE
     if found:
-        items = [item(p, pile_dir) for p in found]
+        items = [item(p, kernel.place(cfg, p["path"])) for p in found]
     elif question:
         items = [
             waiting(
