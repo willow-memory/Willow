@@ -20,6 +20,12 @@ never guessed), or written out with a month's name and its day (4 March
 too little to place, and an expiry whose date only a nearby line holds is
 not stitched together: the line that tells you when is the one cited.
 
+**A table's expiry column.** In a CSV, a TSV or [csv-rows](../csv-rows/)'
+mirror of one (`[2] Ana Reyes; nurse; 2026-04-30`), a header row with a cell
+that says an expiry word (`expires`, `renewal date`) makes that column each
+row's expiry: a row of the same file whose cell there holds a date is cited
+with that date, though the row never says the word.
+
 **Gone by is by the clock you give.** `--now` (an ISO timestamp, the
 kernel's kind) marks what has passed; without it, today. Nothing is
 reminded, totalled or renewed for you: the kernel's own `coming-up` add-on
@@ -33,6 +39,7 @@ refused.
 from __future__ import annotations
 
 import calendar
+import csv
 import re
 import sys
 from pathlib import Path
@@ -73,15 +80,47 @@ def prose_date(line: str) -> str:
     return best
 
 
+#: csv-rows' mark on a row it mirrored: `[12] `
+ROW_NO = re.compile(r"^\[\d+\]\s*")
+
+
+TABLES = (".csv", ".tsv")
+
+
+def cells(path: str, line: str) -> tuple[str, list[str]]:
+    """(its separator, its cells) when the line is a table's row, a CSV's or
+    TSV's or one csv-rows mirrored; ("", []) for any other line."""
+    if not (path.lower().endswith(TABLES) or ROW_NO.match(line)):
+        return "", []
+    line = ROW_NO.sub("", line)
+    for sep in ("\t", ";", ","):
+        if sep in line:
+            return sep, [c.strip() for c in next(csv.reader([line], delimiter=sep))]
+    return "", []
+
+
+def date_of(text: str) -> str:
+    return max(kernel.newest(text), prose_date(text))
+
+
 def found(pile: list[dict]) -> list[dict]:
     """A row per line that says an expiry word and its own date (the kernel's
-    `newest`, or written out), soonest first, then by file and line."""
-    out = []
+    `newest`, or written out), and per table row whose header names its
+    expiry column, soonest first, then by file and line."""
+    out, column = [], {}  # path -> (separator, the expiry column's index)
     for c in pile:
         for i, line in enumerate(c["text"].splitlines()):
-            if not WORDS.search(line):
-                continue
-            when = max(kernel.newest(line), prose_date(line))
+            sep, row = cells(c["path"], line)
+            when = ""
+            if WORDS.search(line):
+                said = [j for j, cell in enumerate(row) if WORDS.search(cell)]
+                if said and not any(date_of(cell) for cell in row):
+                    column[c["path"]] = (sep, said[0])  # a header row
+                    continue
+                when = date_of(line)
+            elif c["path"] in column and column[c["path"]][0] == sep:
+                at = column[c["path"]][1]
+                when = date_of(row[at]) if at < len(row) else ""
             if when:
                 out.append({"when": when, "path": c["path"],
                             "line": c["line"] + i, "text": line.strip()})  # fmt: skip

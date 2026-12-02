@@ -137,11 +137,13 @@ def test_each_system_gets_its_own_shells_quoting(monkeypatch):
     assert hk.command_line(argv) == '"/a b/python" x'
 
 
-BESIDE = (HERE.parent / "index-cache").is_dir() and (HERE.parent / "batch-ask").is_dir()
+BESIDE = all(
+    (HERE.parent / d).is_dir() for d in ("index-cache", "batch-ask", "indexed-bite")
+)
 
 
 def test_alone_an_index_is_never_asked_and_setup_says_what_it_needs(tmp_path, capsys):
-    """Without scan and index-cache beside it (a stack that didn't add them),
+    """Without indexed-bite, scan and index-cache beside it (a stack that didn't add them),
     the kernel reads the folder as ever, whatever --index names."""
     b, ask = box(tmp_path), {"prompt": "when does the bus leave the square"}
     plain = said(b, ask)
@@ -149,7 +151,7 @@ def test_alone_an_index_is_never_asked_and_setup_says_what_it_needs(tmp_path, ca
     assert got == plain and "n.md:1:" in got
     if not BESIDE:
         assert hk.main(["setup", "--box", str(b), "--index", str(tmp_path / "i")]) == 2
-        assert "needs index-cache and scan" in capsys.readouterr().err
+        assert "needs indexed-bite, index-cache and scan" in capsys.readouterr().err
 
 
 def indexed_box(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -177,7 +179,7 @@ def bites(b: Path) -> list[dict]:
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_an_index_answers_as_the_kernel_would_without_reading_the_folder(
     tmp_path, monkeypatch
@@ -225,7 +227,7 @@ def test_an_index_answers_as_the_kernel_would_without_reading_the_folder(
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_setup_with_an_index_prints_the_line_that_keeps_it_current(tmp_path, capsys):
     b, pile, at = indexed_box(tmp_path)
@@ -244,7 +246,7 @@ def test_setup_with_an_index_prints_the_line_that_keeps_it_current(tmp_path, cap
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_an_index_asks_with_their_words_list_as_the_kernel_does(tmp_path, monkeypatch):
     """A box made with a words list: the index answers with it, the row keeps
@@ -289,7 +291,7 @@ def kernel_bite(b: Path, text: str) -> tuple[int, dict]:
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_bite_prints_what_the_kernels_bite_prints_from_a_current_index(
     tmp_path, monkeypatch, capsys
@@ -333,7 +335,7 @@ def test_bite_without_an_index_is_the_kernels_bite_and_its_refusals(tmp_path, ca
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_a_box_laid_from_several_places_is_answered_from_its_index(
     tmp_path, monkeypatch
@@ -385,7 +387,7 @@ def test_a_box_laid_from_several_places_is_answered_from_its_index(
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_keep_brings_the_index_current_in_the_same_program(tmp_path, monkeypatch):
     """bite --keep makes the index when there is none, answers from it as the
@@ -421,7 +423,7 @@ def test_keep_brings_the_index_current_in_the_same_program(tmp_path, monkeypatch
 
 @pytest.mark.skipif(
     not BESIDE,
-    reason="scan and index-cache aren't beside it; the test above holds it alone",
+    reason="indexed-bite, scan or index-cache isn't beside it; the test above holds it alone",
 )
 def test_keep_checks_the_index_once_not_twice(tmp_path, monkeypatch):
     """What --keep saves: the index just found current isn't checked again
@@ -435,7 +437,7 @@ def test_keep_checks_the_index_once_not_twice(tmp_path, monkeypatch):
                           capture_output=True).returncode == 0  # fmt: skip
     at = tmp_path / "index"
     hk.bite(b, "when does the bus leave", at, keep=True)  # made
-    cache = hk.sibling("index-cache", "index_cache")
+    cache = hk.bitten().sibling("index-cache", "index_cache")
     checked = []
     real = cache.box_manifest
     monkeypatch.setattr(cache, "box_manifest", lambda *a: checked.append(1) or real(*a))

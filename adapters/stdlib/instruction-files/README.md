@@ -3,7 +3,7 @@ section: Assistants
 line: For a folder, which instruction files each coding agent loads (AGENTS.md, CLAUDE.md, GEMINI.md, rules), in what order, with size and hash.
 source: box
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -44,6 +44,10 @@ imports go five deep. Two files with the same bytes are said to be the same.
 
 It lists what each tool documents reading. An agent's version, its settings,
 and any global file in your home folder can add more, and are not read here.
+
+**Limit:** an agent starts in one folder, so a box that reads its files where
+they are kept (`init --from`), from several places, is refused, saying so:
+name the folder with `--from FOLDER`.
 
 Exit codes, the kernel's: 0 at least one instruction file would load; 42 none
 would, which waits on you; 2 refused.

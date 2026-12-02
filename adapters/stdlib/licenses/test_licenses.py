@@ -156,6 +156,24 @@ def test_a_box_is_read_through_its_pile_and_nothing_is_written(tmp_path):
     assert before == {p: p.read_bytes() for p in pile.rglob("*") if p.is_file()}
 
 
+def test_a_box_of_sources_is_read_in_every_place(tmp_path):
+    a, o, c = tmp_path / "a", tmp_path / "o", tmp_path / "c"
+    py(a, "gpl_thing", "License-Expression: GPL-3.0-only")
+    npm(o, "fine", {"license": "MIT"})
+    py(c, "listed", "License-Expression: AGPL-3.0-only")
+    py(c, "not_listed", "License-Expression: GPL-2.0-only")
+    (tmp_path / "l.txt").write_text(f"{c / 'listed-1.0.dist-info' / 'METADATA'}\n")
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"o={o}", "--from", f"l=@{tmp_path / 'l.txt'}",
+                    "--key", str(tmp_path / "k")], check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(box))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "a/gpl_thing-1.0.dist-info/METADATA:4" in got.stdout
+    assert "3 packages: 1 permissive, 2 strong copyleft." in got.stdout  # o's npm one
+    assert "l/METADATA:4" in got.stdout and "not_listed" not in got.stdout
+
+
 def test_a_bad_command_line_says_how_to_run_it(tmp_path):
     for argv in ([], ["--from"], ["--from", str(tmp_path), "stray"], ["--site", "--from", str(tmp_path)],
                  ["--from", str(tmp_path), "--box", str(tmp_path)]):  # fmt: skip

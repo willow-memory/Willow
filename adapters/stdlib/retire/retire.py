@@ -164,9 +164,7 @@ def stale(box: Path) -> tuple[dict[str, str] | None, str | None]:
         return None, "stale-answers isn't beside this add-on"
     try:
         code, entries = sa.check(box)
-    except (
-        ValueError
-    ) as e:  # a box that reads several places; stale-answers reads one folder
+    except ValueError as e:  # a box whose kernel.json it can't make sense of
         return None, str(e)
     if code == kernel.REFUSED:
         return None, "; ".join(e["refused"] for e in entries)

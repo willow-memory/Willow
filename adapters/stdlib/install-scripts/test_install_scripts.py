@@ -264,6 +264,29 @@ def test_a_box_is_scanned_from_its_pile(tmp_path):
     assert "node_modules/esbuild/package.json:5  postinstall" in got.stdout
 
 
+def test_a_box_of_sources_is_scanned_in_every_place_it_reads(tmp_path):
+    """A box laid with --from reads its files where they are kept: each
+    place's package.json in node_modules is checked, named by its source's
+    name and path; a list's own files only, even a single one."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    write(a, {"node_modules/esbuild/package.json": ESBUILD, "package.json": ALL_HOOKS})
+    write(b, {"node_modules/tool/package.json": ALL_HOOKS,
+              "node_modules/other/package.json": ESBUILD})  # fmt: skip
+    (tmp_path / "l.txt").write_text(f"{b / 'node_modules/tool/package.json'}\n")
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "key")],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(box))
+    assert got.returncode == 42, got.stderr
+    assert "4 install scripts in 2 packages" in got.stdout
+    assert re.search(
+        r"^  a/node_modules/esbuild/package\.json:5 +postinstall", got.stdout, re.M
+    )
+    assert re.search(r"^  b/package\.json:4 +preinstall", got.stdout, re.M)
+    assert "other" not in got.stdout
+
+
 def test_it_writes_nothing(tmp_path):
     write(tmp_path, {
         "node_modules/esbuild/package.json": ESBUILD,

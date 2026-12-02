@@ -1240,3 +1240,38 @@ def test_the_heads_up_rule_reads_what_another_table_holds_true(tmp_path):
     assert table.meets(box, [], "The old mill bridge stands again.") == [], (
         "with nothing handed in, it reads this table's own, which holds nothing yet"
     )
+
+
+@needs_stack
+def test_a_sheet_runs_its_steps_at_the_sittings_time(tmp_path):
+    """A step whose add-on takes `--now` is given the table's; one that names
+    its own time, one whose add-on takes none, and prose are left as written."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("willow_table_clock", SCRIPT)
+    table = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(table)
+    late = tmp_path / "late.py"  # the usage line runs on into an indented one
+    late.write_text('"""late.\n\n    python late.py --box DIR\n        [--now TS]\n\nmore --now\n"""\n')  # fmt: skip
+    told = tmp_path / "told.py"  # --now said outside a usage line is no usage
+    told.write_text('"""told.\n\n    python told.py --box DIR [--nowhere]\n\nIt takes no --now.\n"""\n')  # fmt: skip
+    st = table.stack_add_on()
+    assert st.takes_now(late) and not st.takes_now(told)
+    assert not st.takes_now(None) and not st.takes_now(tmp_path / "gone.py")
+    scripts = {"late": late, "told": told}
+    takes = lambda n: st.takes_now(scripts.get(n))  # noqa: E731
+    text = (
+        "# a sheet\n\n## what is due\n\n"
+        "Want 1: what is due.\n"
+        "- late -- --box {box}\n"
+        "- late -- --box {box} --now 2020-01-01T00:00:00Z\n"
+        "- told -- --box {box}\n"
+        "- late\n"
+        "- late -- --box {box}"
+    )
+    got = table.clocked(text, NOW[1], takes).splitlines()
+    assert got[:5] == text.splitlines()[:5], "prose is left as written"
+    assert got[5] == "- late -- --box {box} --now " + NOW[1]
+    assert got[6:9] == text.splitlines()[6:9], "its own time, no clock, no args"
+    assert got[9] == "- late -- --box {box} --now " + NOW[1], "the last line too"
+    assert table.clocked(text + "\n", NOW[1], takes).endswith(NOW[1] + "\n")

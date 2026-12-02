@@ -36,6 +36,7 @@ read (populated), and waits on you; 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -171,6 +172,42 @@ def check(folder: Path):
     return found, sorted(ranges), locked, unread
 
 
+def box_check(cfg: dict):
+    """check() of everything a box reads, as if it were one folder: its pile
+    folder and each source's folder as check() reads one, and a list's own
+    manifests and lockfiles, never another file in the folder they share. A
+    source's unread manifests are named under its name."""
+    found, ranges, locked, unread = [], set(), set(), []
+    places = [("", Path(cfg["pile"]))] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            places.append((f"{name}/", at))
+            continue
+        files = kernel.listed(at)
+        top = Path(os.path.commonpath([str(f.parent) for f in files])) if files else at
+        mine = [
+            f
+            for f in files
+            if f.is_file() and not SKIP & set(f.relative_to(top).parts[:-1])
+        ]
+        for f in (f for f in mine if f.name in MANIFESTS):
+            found.append(f)
+            got = declared(f)
+            if got is None:
+                unread.append(f"{name}/{f.relative_to(top).as_posix()}")
+            else:
+                ranges.update(got)
+        locked.update(advisories.norm(eco, n) for f in mine if f.name in advisories.LOCKS
+                      for eco, n, ver in advisories.locked(f) if "*" not in ver)  # fmt: skip
+    for prefix, root in places:
+        f, r, k, u = check(root)
+        found += f
+        ranges.update(r)
+        locked |= k
+        unread += [prefix + x for x in u]
+    return found, sorted(ranges), locked, unread
+
+
 def main(argv: list[str]) -> int:
     as_json = "--json" in argv
     argv = [a for a in argv if a != "--json"]
@@ -189,14 +226,14 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        got = box_check(kernel.config(box))  # every place the box reads
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
             print(f"refused: {folder} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
-
-    found, ranges, locked, unread = check(folder)
+        got = check(folder)
+    found, ranges, locked, unread = got
     if not found:
         said = "no package.json or requirements.txt in your folder"
         say(report(NAME, "empty", said, []), as_json)

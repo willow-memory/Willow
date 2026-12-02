@@ -3,10 +3,11 @@ section: Keeping track
 line: Dates written in your files in the next N days: appointments, renewals, deadlines.
 source: box
 added: 2026-10-23
-version: 0.1.2
+version: 0.1.4
 writes: nothing
 network: none
 role: page
+uses: renewals
 looks-for: pieces
 output: report
 -->
@@ -29,8 +30,10 @@ report add-on shares: the dates as groups, each row a place and its line.
 
 Soonest first, 14 days by default. A date is read the way the kernel reads one
 for "newest first": 2026-10-28, 20261028, and 28/10/2026 only when it can't be
-read the other way round. 11/03/2026 is never guessed, and a line with several
-dates counts by its latest. A line that is little more than its date (a
+read the other way round. 11/03/2026 is never guessed. A date written out
+with its month's name and day ("due by 31 July 2026", "July 31, 2026") is read
+as [renewals](../renewals/) reads one; "renews in July" names no day and is no
+date. A line with several dates counts by its latest. A line that is little more than its date (a
 calendar's start line) is shown with the next line that says something, even
 across the kernel's cut between two passages.
 
@@ -61,6 +64,10 @@ With [pieces](../pieces/) beside it, the folder is read a folder at a time,
 so a big one is never held in memory all at once; the dates are the same,
 since every one is found within its own file.
 
-**Uses:** the kernel's `chunks`, `newest`, `words`, `config` and `now`.
+A box that reads its files where they are kept (`init --from`) is read in
+each of those places, a folder's or a list's files, each place's under its
+name: `a/notes.md:1`.
+
+**Uses:** the kernel's `chunks`, `sources`, `list_chunks`, `newest`, `words`, `config` and `now`.
 
 **Never:** writes anything.

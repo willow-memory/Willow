@@ -119,6 +119,24 @@ def test_a_box_names_its_pile(tmp_path):
     assert got.returncode == 42 and "trip.md:2" in got.stdout
 
 
+def test_a_box_of_sources_is_read_in_every_place_it_reads(tmp_path):
+    a = folder(tmp_path / "a", {"trip.md": "# day\n### dinner\n"})
+    b = folder(tmp_path / "b", {"page.html": '<img src="x.png">\n',
+                                "skip.html": '<img src="y.png">\n'})  # fmt: skip
+    lst = tmp_path / "b.txt"
+    lst.write_text(f"{b / 'page.html'}\n")
+    box = tmp_path / "box"
+    made = run(str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+               "--from", f"b=@{lst}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    assert made.returncode == 0, made.stderr
+    got = check("--box", str(box))
+    assert got.returncode == 42 and "Traceback" not in got.stderr
+    lines = got.stdout.splitlines()
+    assert lines[0].startswith("a/trip.md:2") and "h1 to h3" in lines[0]
+    assert lines[1].startswith("b/page.html:1") and "image" in lines[1]
+    assert lines[-1] == "2 problems in 2 of 2 documents", "a list reads what it names"
+
+
 def test_a_bad_command_line_and_bad_places_are_refused(tmp_path):
     got = check()
     assert got.returncode == 2 and "a11y_check.py" in got.stderr

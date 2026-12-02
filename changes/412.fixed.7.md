@@ -1,0 +1,1 @@
+`renewals`: a table whose header names an expiry column (`expires`, `renewal date`), in a CSV, a TSV or a table csv-rows mirrored, has each row cited with that column's date; before, a staff register's rows never said the word and nothing was found (found by Osier's medical practice trial)

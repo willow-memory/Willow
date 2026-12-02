@@ -1,0 +1,1 @@
+`quotes`: a document in the box's own folder (a brief beside its evidence) is left out of the search for its own quotes, and it says so; before, every quote in a draft came back "as written", found in the draft itself (found by Osier's law firm trial)

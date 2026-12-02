@@ -39,6 +39,7 @@ import hashlib
 import io
 import json
 import mimetypes
+import os
 import re
 import sys
 import zipfile
@@ -62,14 +63,53 @@ def licence_id(value: str) -> str:
     )
 
 
+def in_folder(folder: Path) -> list[tuple[str, Path]]:
+    """(path, file) for each file under a folder, hidden ones left out."""
+    out = []
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder)
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            out.append((rel.as_posix(), p))
+    return out
+
+
+def box_files(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for every file the box searches, named as the kernel's
+    `pile_of_box` names its passages: the pile folder's by their path, then
+    each source's by its name, a slash and its path (a list's own files
+    only, named from the folder they share)."""
+    out = in_folder(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            part = in_folder(at)
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            part = sorted(
+                (f.relative_to(root).as_posix(), f)
+                for f in fs
+                if not any(x.startswith(".") for x in f.relative_to(root).parts)
+            )
+        else:
+            part = []
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
+
+
+def places(cfg: dict) -> list[Path]:
+    """Every folder the box's files are read from: its pile, each source
+    folder, and the folder of each file a list names."""
+    out = [Path(cfg["pile"])] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if cfg["sources"][name].startswith("@"):
+            out += sorted({f.parent for f in kernel.listed(at)})
+        else:
+            out.append(at)
+    return out
+
+
 def payload(box: Path) -> list[tuple[str, Path]]:
     """(the name in the crate, the file) for everything the crate holds."""
-    out: list[tuple[str, Path]] = []
-    pile = kernel.folder(kernel.config(box))
-    for p in sorted(pile.rglob("*")):
-        rel = p.relative_to(pile)
-        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
-            out.append((f"files/{rel.as_posix()}", p))
+    out = [(f"files/{rel}", p) for rel, p in box_files(kernel.config(box))]
     for name in KEEP:
         p = box / name
         if p.is_file():
@@ -147,7 +187,7 @@ def why_not(box: Path, to: Path) -> str | None:
     to = to.resolve()
     for inside, what in (
         (box.resolve(), "the box"),
-        (kernel.folder(cfg).resolve(), "your files"),
+        *((p.resolve(), "your files") for p in places(cfg)),
     ):
         if to == inside or inside in to.parents:
             return f"{to} is inside {what}; a snapshot inside what it copies isn't one"

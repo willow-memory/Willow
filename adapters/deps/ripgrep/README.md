@@ -3,7 +3,7 @@ section: Finding things
 line: Exact search through ripgrep, much faster on a big folder, its hits checked against the kernel's hashes.
 source: new
 added: 2026-10-30
-version: 0.1.1
+version: 0.1.2
 needs: the ripgrep program, from the ripgrep wheel on PyPI or your own rg; MIT or Unlicense
 floor: ripgrep 14.1.0
 writes: nothing
@@ -36,13 +36,18 @@ read as written, in a binary, a file not UTF-8 or too big, a web page's
 markup, or past where it cuts a long line, is counted, never shown as a
 passage.
 
+On a box laid with `init --from`, rg is run in each place the box reads (a
+list's own files only), and a hit is named by its source's name, a slash
+and its path, with the id of the passage the kernel serves from that box.
+
 **On willow's own repo** (10 MB, as a pile) "MAX_CHUNK" gives 33 hits in 28
 passages, the same 28 the kernel finds reading every file in Python, in 0.09
 seconds against 0.24; the gap grows with the folder.
 
 **The guard sees Python, not rg.** rg is a program, so its
 reads are its own. It is run with only `--json --fixed-strings
---no-ignore`, the text and the pile, and writes nothing.
+--no-ignore`, the text and the pile (or each place a box reads), and writes
+nothing.
 
 **Without rg** it refuses and names the install: exit 2, never a quiet skip.
 

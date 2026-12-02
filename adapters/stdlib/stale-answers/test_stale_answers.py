@@ -25,7 +25,11 @@ def stale(b: Path, *more: str) -> subprocess.CompletedProcess:
                           capture_output=True, text=True)  # fmt: skip
 
 
-def approved(tmp_path: Path, data: str = "Six hours.") -> tuple[Path, Path]:
+def approved(
+    tmp_path: Path, data: str = "Six hours.", where: tuple[str, ...] = ()
+) -> tuple[Path, Path]:
+    """A box with one approved answer, laid on the pile, or with `where`
+    (`--from a=PILE --from b=...`) reading it where it is kept."""
     pile = tmp_path / "pile"
     pile.mkdir()
     (pile / "garden.md").write_text(
@@ -33,12 +37,13 @@ def approved(tmp_path: Path, data: str = "Six hours.") -> tuple[Path, Path]:
     )
     (pile / "other.md").write_text("The shed is blue.\n")
     b = tmp_path / "box"
-    k("init", "--box", str(b), "--pile", str(pile), "--key", str(tmp_path / "k"), *NOW)
+    lay = [x.replace("PILE", str(pile)) for x in where] or ["--pile", str(pile)]
+    k("init", "--box", str(b), *lay, "--key", str(tmp_path / "k"), *NOW)
     got = json.loads(
         k("bite", "--box", str(b), *NOW, "how much sun do tomatoes want").stdout
     )
     row = {"path": "sun.md", "data": data, "cites": [got["served"][0]["id"]],
-           "claim": "garden.md"}  # fmt: skip
+           "claim": got["served"][0]["where"].split(":")[0]}  # fmt: skip
     (tmp_path / "rows.jsonl").write_text(json.dumps(row) + "\n")
     k("propose", "--box", str(b), "--file", str(tmp_path / "rows.jsonl"), *NOW)
     subj = "proposal:" + __import__("hashlib").sha256(
@@ -68,8 +73,8 @@ def test_every_id_asked_for_that_is_in_the_pile_is_found(tmp_path):
     (pile / "b.md").write_text("The shed is blue.\n")
     ids = {c["id"] for c in __import__("kernel").chunks(pile)}
     assert len(ids) == 2
-    assert st.present(pile, ids) == ids
-    assert st.present(pile, ids | {"0" * 64}) == ids
+    assert st.present({"pile": str(pile)}, ids) == ids
+    assert st.present({"pile": str(pile)}, ids | {"0" * 64}) == ids
 
 
 def test_it_reads_the_pile_a_folder_at_a_time_through_pieces_when_beside_it():
@@ -78,7 +83,7 @@ def test_it_reads_the_pile_a_folder_at_a_time_through_pieces_when_beside_it():
     beside = (HERE.parent / "pieces" / "pieces.py").is_file()
     pc = module().pieces()
     assert (pc is not None) == beside
-    assert pc is None or hasattr(pc, "passages")
+    assert pc is None or hasattr(pc, "box_passages")
 
 
 def test_an_approval_holds_while_its_cited_passage_is_there(tmp_path):
@@ -128,6 +133,34 @@ def test_a_changed_or_deleted_cited_passage_makes_it_stale(tmp_path):
         k("bite", "--box", str(b), *NOW, "how much sun do tomatoes want").stdout
     )
     assert again["state"] == "sealed"
+
+
+def test_a_box_of_sources_is_checked_where_each_place_is_kept(tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "shed.md").write_text("The shed is blue.\n")
+    b, pile = approved(tmp_path, where=("--from", "a=PILE", "--from", f"b={other}"))
+    got = stale(b)
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert got.stdout == "stale-answers: empty, 1 approved; 0 stale\n"
+    (other / "shed.md").write_text("The shed is green now.\n")  # not cited
+    assert stale(b).returncode == 0
+    (pile / "garden.md").write_text("Tomatoes want eight hours of sun.\n")
+    got = stale(b)
+    assert got.returncode == 42 and "  a/garden.md:1  cited " in got.stdout
+
+
+def test_a_place_the_box_reads_that_is_gone_is_refused_not_crashed_on(tmp_path):
+    b, _ = approved(tmp_path)
+    cfg = json.loads((b / "kernel.json").read_text())
+    cfg.pop("pile")
+    gone = tmp_path / "gone.txt"
+    cfg["sources"] = {"a": f"@{gone}"}
+    (b / "kernel.json").write_text(json.dumps(cfg))
+    got = stale(b)
+    assert got.returncode == 2 and "Traceback" not in got.stderr, got.stderr
+    assert got.stderr == f"refused: can't read {gone}: No such file or directory\n"
+    assert got.stdout == ""
 
 
 def test_it_reads_and_never_writes(tmp_path):

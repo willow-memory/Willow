@@ -70,7 +70,7 @@ def test_every_quote_holding_is_exit_zero_and_curly_marks_count(tmp_path):
 def test_short_and_repeated_quotations_are_left_out():
     text = '"three word bit" and "The council met on Tuesday" then "The council met on Tuesday"'
     assert quotes.quotations(text) == ["The council met on Tuesday"]
-    assert quotes.quotations('"across\na line break here"') == []
+    assert quotes.quotations('"across\n\na blank line here"') == []
 
 
 def test_a_document_with_no_quotations_says_so(tmp_path):
@@ -116,3 +116,34 @@ def test_a_long_quote_is_shortened_at_sixty_characters():
     exactly = "x" * 60
     assert quotes.short(exactly) == f'"{exactly}"'
     assert quotes.short(exactly + "y") == '"' + "x" * 59 + '…"'
+
+
+def test_a_quote_runs_on_across_a_line_break_but_not_a_blank_line():
+    brief = (
+        'The witness said "the access road was\n'
+        'never used by the tenant" and later that "the gate stood\n'
+        'open every single morning".\n\n'
+        'A stray " opens here and\n\nno quote closes "until four more words here".'
+    )
+    assert quotes.quotations(brief) == [
+        "the access road was never used by the tenant",
+        "the gate stood open every single morning",
+        "until four more words here",
+    ]
+
+
+def test_a_document_in_the_folder_is_not_searched_for_its_own_quotes(tmp_path):
+    b = box(tmp_path)
+    brief = tmp_path / "pile" / "brief.md"
+    brief.write_text('He said "The council met on Monday and approved the budget".\n')
+    r = run(b, brief)
+    assert r.stdout.startswith(
+        f"{brief} is in your folder; its own passages aren't searched"
+    )
+    assert "almost       policy.txt:4" in r.stdout
+    assert "brief.md:" not in r.stdout
+    assert r.returncode == 42
+    assert (
+        "aren't searched"
+        not in run(b, write(tmp_path, '"The council met on Tuesday"')).stdout
+    )

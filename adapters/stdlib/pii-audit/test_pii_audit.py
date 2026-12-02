@@ -57,6 +57,20 @@ def test_nhs_medicare_and_tfn_need_their_check_and_their_name():
     assert pa.kinds_of("2123456711", "Medicare card") == []
 
 
+def test_a_number_ending_a_sentence_is_read_and_a_decimal_is_not(tmp_path):
+    root = folder(tmp_path, {
+        "note.md": "Patient: Elena Voss. NHS number: 943 476 5919.\n",
+        "card.md": "Paid with 4242 4242 4242 4242. Thanks.\n",
+        "sum.md": "NHS budget 9434765919.5 million\n",  # a decimal: no one's number
+    })  # fmt: skip
+    got = run(str(HERE / "pii_audit.py"), "--from", str(root), "--json")
+    rows = {(r["where"].split(":")[0], g["name"]) for g in json.loads(got.stdout)["groups"]
+            for r in g["rows"]}  # fmt: skip
+    assert ("note.md", "an NHS number") in rows
+    assert ("card.md", "a card number") in rows
+    assert not any(w == "sum.md" for w, _ in rows)
+
+
 def test_a_run_passing_two_checks_says_both():
     line = "nhs and medicare both named here"
     hits = [r for r in range(2 * 10**9, 2 * 10**9 + 100000)
@@ -117,6 +131,17 @@ def test_plain_numbers_dates_and_phones_are_nobodys(tmp_path):
     got = run(str(HERE / "pii_audit.py"), "--from", str(root))
     assert got.returncode == 0
     assert "what has no checkable shape, this cannot see" in got.stdout
+
+
+def test_a_box_of_sources_is_read_where_each_is_kept(tmp_path):
+    a = folder(tmp_path / "x", {"n.md": f"card on file: {CARD}\n"})
+    b = folder(tmp_path / "y", {"m.md": f"and again: {CARD}\n"})
+    box = tmp_path / "box"
+    run(str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+        "--from", f"b={b}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    got = run(str(HERE / "pii_audit.py"), "--box", str(box))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "a/n.md:1" in got.stdout and "b/m.md:1" in got.stdout
 
 
 def test_a_box_names_its_pile_and_refusals(tmp_path):

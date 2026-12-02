@@ -634,6 +634,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Goes online: api.github.com, to read public repositories and their recent activity. *new* `no-install` `online` `compare` · near: contradictions,
   second-opinion, sheet-drift
 
+### In your terminal
+
+- <a id="indexed-bite"></a>[**indexed-bite**](adapters/stdlib/indexed-bite/) \
+  The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network. \
+  Uses batch-ask, index-cache. *new* `no-install` `offline` `index` `scan` · near: batch-ask, index-cache, latent
+
 ### What it makes for elsewhere
 
 - <a id="batch-ask"></a>[**batch-ask**](adapters/stdlib/batch-ask/) \
@@ -938,7 +944,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits. *new* `no-install` `offline` `due` `receipts` · near: home-upkeep, pets, subscriptions
 - <a id="coming-up"></a>[**coming-up**](adapters/stdlib/coming-up/) \
   Dates written in your files in the next N days: appointments, renewals, deadlines. \
-  *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, gaps
+  Uses renewals. *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, gaps
 - <a id="debts"></a>[**debts**](adapters/stdlib/debts/) \
   Who owes whom, from the IOUs in your notes and messages, each cited. \
   Uses amounts. *new* `no-install` `offline` `debts` `money` · near: amounts, todo, route

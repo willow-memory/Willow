@@ -583,14 +583,38 @@ def stack_add_on():
     return mod
 
 
-def run_sheet(box: Path, which: str, page: Path | None = None) -> tuple[Path, list[tuple[str, str, list]]] | None:  # fmt: skip
+def clocked(text: str, now: str, takes) -> str:
+    """The sheet's text with the table's time given to each step whose
+    add-on takes one (`--now`), unless the step names a time of its own: a
+    sitting held at a time runs its steps at that time, as the table's own
+    record does, never at whatever day the sheet happens to be run on.
+    `takes` says whether a step's add-on takes `--now`: the stack add-on's
+    reading of its usage lines, since the stack reads every add-on's script
+    and the table reads none."""
+    out = []
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\n")
+        name, sep, args = body.strip()[2:].partition(" -- ")
+        if (
+            body.strip().startswith("- ")
+            and sep
+            and "--now" not in args.split()
+            and takes(name.strip())
+        ):
+            line = body + " --now " + now + line[len(body) :]
+        out.append(line)
+    return "".join(out)
+
+
+def run_sheet(box: Path, which: str, page: Path | None = None, now: str | None = None) -> tuple[Path, list[tuple[str, str, list]]] | None:  # fmt: skip
     """Run the table's prep or end sheet through the stack add-on, each run
     kept in a folder of its own beside the box (prep/001, prep/002, and so
     on), as Die-Namic's open_table.py keeps them. (the run's folder, [(the
     want, or the step's name when none is written above it; what the step
     said; what it found, each line with where it is from)]), or None when
-    the table has no such sheet. It runs add-ons, each held to its own
-    card; this seals nothing."""
+    the table has no such sheet. `now`, the sitting's time, is handed to
+    each step that takes one (clocked). It runs add-ons, each held to its
+    own card; this seals nothing."""
     page = page or sheet(box, which)  # a page handed in is run as it is
     if page is None or not STACK.is_file():
         return None
@@ -605,7 +629,11 @@ def run_sheet(box: Path, which: str, page: Path | None = None) -> tuple[Path, li
     # folder that is there, never one it must make or one named with braces
     with tempfile.TemporaryDirectory() as hold:
         kept = Path(hold).joinpath(page.name)
-        kept.write_text(text.replace("{tmp}", str(to)), encoding="utf-8")
+        filled = text.replace("{tmp}", str(to))
+        if now:
+            st = stack_add_on()
+            filled = clocked(filled, now, lambda n: st.takes_now(st.resolve(n)))
+        kept.write_text(filled, encoding="utf-8")
         subprocess.run([sys.executable, str(STACK), "--box", str(box), "--stack", str(kept), "--to", str(to)],
                        capture_output=True, text=True, check=False)  # fmt: skip
     st = stack_add_on()
@@ -1254,7 +1282,7 @@ class Seat:
     def ran(self, which: str, lead: str, page: Path | None = None) -> bool:
         """The table's prep or end sheet, run now, and read back a want at a
         time: what was wanted, then what the step that answers it said."""
-        got = run_sheet(self.box, which, page)
+        got = run_sheet(self.box, which, page, self.now)
         if got is None:
             print("   " + self.w["no_sheet"])
             return False

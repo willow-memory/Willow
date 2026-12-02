@@ -136,6 +136,34 @@ def test_never_beside_the_key_nor_inside_what_it_backs_up(tmp_path):
     assert not (b / "bk").exists()
 
 
+def test_a_box_of_sources_is_backed_up_but_never_inside_a_place_it_reads(tmp_path):
+    places = {n: tmp_path / n for n in ("a", "b", "l")}
+    for n, at in places.items():
+        (at / "deep").mkdir(parents=True)
+        (at / "deep" / "n.txt").write_text(f"note {n}\n")
+    (tmp_path / "list.txt").write_text(f"{places['l'] / 'deep' / 'n.txt'}\n")
+    (tmp_path / "keys").mkdir()
+    b = tmp_path / "box"
+    assert k("init", "--box", str(b), "--from", f"a={places['a']}", "--from", f"b={places['b']}",
+             "--from", f"l=@{tmp_path / 'list.txt'}", "--key", str(tmp_path / "keys" / "key"),
+             *NOW).returncode == 0  # fmt: skip
+    for inside in (
+        places["a"] / "bk",
+        places["b"] / "deep",
+        places["l"] / "deep" / "bk",
+    ):
+        got = run("--box", str(b), "--to", str(inside), *NOW)
+        assert got.returncode == 2 and "inside your files" in got.stderr, (
+            inside,
+            got.stderr,
+        )
+        assert "Traceback" not in got.stderr
+    (tmp_path / "bk").mkdir()
+    got = run("--box", str(b), "--to", str(tmp_path / "bk"), *NOW)
+    assert got.returncode == 0, got.stderr
+    assert len(list((tmp_path / "bk").glob("willow-backup-*.zip"))) == 1
+
+
 def test_a_broken_record_isnt_copied_and_nothing_is_overwritten(tmp_path):
     b = life(tmp_path)
     assert run("--box", str(b), "--to", str(tmp_path / "usb"), *NOW).returncode == 0

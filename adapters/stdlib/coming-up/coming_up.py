@@ -2,7 +2,8 @@
 
     python adapters/stdlib/coming-up/coming_up.py --box DIR [--days N] [--now TS] [--json]
 
-Every line of your folder that holds a date between today and N days from
+Every line of your files (the box's folder, or each place it reads them
+where they are kept) that holds a date between today and N days from
 now (14 by default), soonest first: appointments, renewals, deadlines, the
 `next:` in a log, a calendar's events.
 
@@ -12,8 +13,10 @@ now (14 by default), soonest first: appointments, renewals, deadlines, the
 A line that is little more than its date (a calendar's start line) is shown
 with the next line of its passage that says something. A date is read the way the kernel reads one for "newest first" (its `newest`):
 2026-10-28, 20261028, and 28/10/2026 or 10.28.2026 only when it can't be read
-the other way round; 11/03/2026 is never guessed. A line with several dates
-counts by its latest.
+the other way round; 11/03/2026 is never guessed. A date written out with its
+month's name and day (`due by 31 July 2026`, `July 31, 2026`) is read as
+[renewals](../renewals/) reads one; a month with no day is no date. A line
+with several dates counts by its latest.
 
 A date that repeats comes up on each repeat in the window, not only its
 first: a calendar event with a rule (the calendar reader's `repeats:` line,
@@ -54,7 +57,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "renewals"))
 import kernel  # noqa: E402
+from renewals import prose_date  # noqa: E402
 
 
 NAME = "coming-up"
@@ -179,7 +184,7 @@ def dated_lines(pile: list[dict]):
     never past a blank line."""
     for path, rows in file_lines(pile).items():
         for k, (n, line) in enumerate(rows):
-            d = kernel.newest(line)
+            d = max(kernel.newest(line), prose_date(line))
             if not d:
                 continue
             try:
@@ -238,17 +243,36 @@ def pieces():
     return mod
 
 
-def coming_in(pile: Path, today: date, days: int) -> list[tuple]:
+def named(got: list[dict], name: str) -> list[dict]:
+    """A source's passages, each path put under its name, as the kernel's
+    `pile_of_box` names them; the pile folder's (name "") as they are."""
+    return [{**c, "path": f"{name}/{c['path']}"} for c in got] if name else got
+
+
+def coming_in(pile: Path, today: date, days: int, name: str = "") -> list[tuple]:
     """coming() of the whole pile, read a folder at a time when the pieces
     add-on is beside this one: a file's passages all come in one piece, and
     every date here is found within its file, so the dates are the same and
-    only those in the window are kept."""
+    only those in the window are kept. A source's paths are under its name."""
     pc = pieces()
     if pc is None:
-        return coming(kernel.chunks(pile), today, days)
+        return coming(named(kernel.chunks(pile), name), today, days)
     found: set[tuple] = set()
     for got in pc.folders(pile):
-        found.update(coming(got, today, days))
+        found.update(coming(named(got, name), today, days))
+    return sorted(found)
+
+
+def coming_in_box(cfg: dict, today: date, days: int) -> list[tuple]:
+    """coming() of everything the box reads: its pile folder, then each
+    source where it is kept, a folder's or a list's files, each source's
+    paths under its name."""
+    found = set(coming_in(Path(cfg["pile"]), today, days)) if "pile" in cfg else set()
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if cfg["sources"][name].startswith("@"):
+            found.update(coming(named(kernel.list_chunks(at), name), today, days))
+        else:
+            found.update(coming_in(at, today, days, name))
     return sorted(found)
 
 
@@ -270,7 +294,7 @@ def main(argv: list[str]) -> int:
         print("refused: not a kernel box; init first", file=sys.stderr)
         return kernel.REFUSED
     today = ymd((opts.get("--now") or kernel.now())[:10].replace("-", ""))
-    hits = coming_in(kernel.folder(kernel.config(box)), today, int(days))
+    hits = coming_in_box(kernel.config(box), today, int(days))
     end = today + timedelta(days=int(days))
     if not hits:
         say(

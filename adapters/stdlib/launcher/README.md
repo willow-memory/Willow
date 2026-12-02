@@ -3,7 +3,7 @@ section: Ways to use it
 line: Ask from Alfred, Raycast, KRunner or PowerToys Run, answers with file and line.
 source: new
 added: 2026-10-30
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: ways
@@ -14,7 +14,8 @@ Ask your folder from the box you already open with a keystroke.
 
 A launcher runs a command each time you type and shows what it prints. This
 prints the passages your folder holds for what you typed, ranked the kernel's way,
-each with its file and line.
+each with its file and line. A box that reads its files where they are kept
+(`init --from`) is read in every place, each file opened where it is.
 
     python adapters/stdlib/launcher/launcher.py --box DIR [--format alfred|lines] [--limit N] "your question"
 

@@ -122,6 +122,25 @@ def test_lookalikes_are_left(text):
     assert pv.scrub(text, found) == text and found == {}
 
 
+def test_an_nhs_number_is_withheld_as_one_not_as_a_phone():
+    found = {}
+    got = pv.scrub("Patient: Elena Voss. NHS number: 999 000 0018.", found)
+    assert got == "Patient: Elena Voss. NHS number: [withheld: nhs]."
+    assert found == {"nhs": 1}
+    for text in ("the NHS budget rose 12 percent", "ring NHS 111"):
+        assert pv.scrub(text, {}) == text, text
+
+
+def test_a_password_in_a_config_file_is_withheld_by_its_variable_name():
+    found = {}
+    got = pv.scrub("SERVICE_PORT=8443\nDB_PASSWORD=Tr1al-kestrel-pw-0001", found)
+    assert got == "SERVICE_PORT=8443\nDB_PASSWORD=[withheld: password]"
+    assert found == {"password": 1}
+    for text in ("DB_PASSWORD=${DB_PW}", "DB_PASSWORD_FILE=/run/secrets/db",
+                 "MYSQL_ROOT_PASSWORD=changeme", "the pass: was closed"):  # fmt: skip
+        assert pv.scrub(text, {}) == text, text
+
+
 def test_a_login_pair_withholds_the_password_and_keeps_who_it_is_for():
     found = {}
     got = pv.scrub("myGov: ana@example.org / Tide2024!", found)

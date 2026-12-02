@@ -3,7 +3,7 @@ section: Ways to use it
 line: Each answer as a link that opens the file at the line (RFC 5147 lines, browser text fragments).
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -39,6 +39,11 @@ FOLDER`, the folder the mirror was made from, the links go to the original:
 a line place at its lines (`walt/cases.md#line=2,5`), a named place such as
 `cell 4` to the file itself, and a web link to the original's path under
 `--base`. A mirror file with no map is linked as before.
+
+**A box that reads its files where they are kept** (`init --from`) links
+each file where it is, and a source that is a mirror is read with its own
+map. `--base` and `--from` each name where one folder came from, so such a
+box is refused with them, saying so.
 
 With no question it is each answer you approved, then a link for every passage
 it cites. With a question it is the passages your folder holds for it, ranked

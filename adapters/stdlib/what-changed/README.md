@@ -3,7 +3,7 @@ section: Trust and proof
 line: What's new, edited or deleted in your folder since the last check, as fingerprint rows.
 source: bot
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: record
 network: none
 role: page
@@ -26,6 +26,10 @@ A file is read a mebibyte at a time, so a big one is never held whole.
 
 - **The first check** lists every file and its fingerprint (any file not in a hidden folder; a PDF too).
 - **Each later check** keeps only what's new, edited or deleted since the one before.
+
+A box that reads its files where they are kept (`init --from`) is checked in
+every place, each file named as the kernel names it, a list's own files and
+no others.
 
 So what your folder held at any check can be rebuilt from the record alone,
 and the record grows by what changed, not by the size of the folder. The

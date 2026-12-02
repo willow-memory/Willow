@@ -103,15 +103,45 @@ NOT_NAMES = set(
 )
 
 
-def lines_of(folder: Path):
-    """(file, line number, line) for each line of each readable text file."""
+def in_folder(folder: Path) -> list[tuple[str, Path]]:
+    """(path, file) for each file under a folder, hidden ones left out."""
+    out = []
     for p in sorted(folder.rglob("*")):
         rel = p.relative_to(folder)
-        if (
-            not p.is_file()
-            or any(part.startswith(".") for part in rel.parts)
-            or p.stat().st_size > kernel.MAX_FILE
-        ):
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            out.append((rel.as_posix(), p))
+    return out
+
+
+def box_files(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for every file the box reads, named as the kernel's
+    `pile_of_box` names its passages: the pile folder's by their path, then
+    each source's by its name, a slash and its path (a list's own files
+    only, named from the folder they share)."""
+    out = in_folder(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            part = in_folder(at)
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            part = sorted(
+                (f.relative_to(root).as_posix(), f)
+                for f in fs
+                if not any(x.startswith(".") for x in f.relative_to(root).parts)
+            )
+        else:
+            part = []
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
+
+
+def lines_of(files: Path | list[tuple[str, Path]]):
+    """(file, line number, line) for each line of each readable text file,
+    in a folder or in each (name, file) of a box's."""
+    if isinstance(files, Path):
+        files = in_folder(files)
+    for rel, p in files:
+        if p.stat().st_size > kernel.MAX_FILE:
             continue
         try:
             raw = p.read_bytes()
@@ -121,7 +151,7 @@ def lines_of(folder: Path):
         except (OSError, UnicodeDecodeError):
             continue
         for n, line in enumerate(text.splitlines(), 1):
-            yield rel.as_posix(), n, line
+            yield rel, n, line
 
 
 def pairs(line: str, shapes: list) -> list[tuple[str, str, str]]:
@@ -146,9 +176,10 @@ def pairs(line: str, shapes: list) -> list[tuple[str, str, str]]:
     return out
 
 
-def mentions(folder: Path):
-    """((nickname, name), file, line) for each place a nickname sits beside a name."""
-    for file, n, line in lines_of(folder):
+def mentions(files: Path | list[tuple[str, Path]]):
+    """((nickname, name), file, line) for each place a nickname sits beside a
+    name, in a folder or in each (name, file) of a box's."""
+    for file, n, line in lines_of(files):
         for nick, name, _ in pairs(line, SHAPES):
             yield (nick, name), file, n
 
@@ -158,7 +189,7 @@ def titled(said: set[str], titles: set[str]) -> bool:
     return any(w in t for w in said for t in titles)
 
 
-def collect(folder: Path, long: dict | None = None):
+def collect(files: Path | list[tuple[str, Path]], long: dict | None = None):
     """{(nickname, name): (file, line, count)}, first mention kept, a pair
     whose words sit in a thing's title ("title: Mummy Mayhem") left out. With long, a
     dict, the nicknames of several words are put in it, {pair: (file, line)}
@@ -171,7 +202,7 @@ def collect(folder: Path, long: dict | None = None):
     plain: set[tuple[str, str]] = set()
     #: how much more often a word is written capitalized than lowercase
     lean: dict[str, int] = {}
-    for file, n, line in lines_of(folder):
+    for file, n, line in lines_of(files):
         t = TITLE.match(line)
         if t:
             titles.add(" ".join(t["t"].lower().split()))
@@ -253,15 +284,16 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        files = box_files(kernel.config(box))
     else:
         folder = Path(opts["--from"])
-    if not folder.is_dir():
-        print(f"refused: {folder} isn't a folder", file=sys.stderr)
-        return kernel.REFUSED
+        if not folder.is_dir():
+            print(f"refused: {folder} isn't a folder", file=sys.stderr)
+            return kernel.REFUSED
+        files = in_folder(folder)
     to = Path(opts["--to"])
     long: dict = {}
-    found = collect(folder, long)
+    found = collect(files, long)
     for (nick, name), (file, line) in sorted(long.items()):
         print(
             f"not written: {nick!r} for {name}, {file}:{line}: the words list"
