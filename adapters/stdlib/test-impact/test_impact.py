@@ -749,6 +749,16 @@ def test_rows_of_commands_alone_are_named_and_anything_else_is_not():
     )
     assert imp.rows_changed(CONTRACT_TEXT, "x = 1\n") is None
     assert imp.rows_changed(CONTRACT_TEXT, "def (:\n") is None
+    # COMMANDS written without its annotation is read the same; the line just
+    # above it, and just below, are the rest of the file
+    small = 'A = 1\nCOMMANDS = {\n    "a": ("a.py", []),\n}\nB = 2\n'
+    more = small.replace("}\n", '    "b": ("b.py", []),\n}\n', 1)
+    assert imp.rows_changed(small, more) == ["b"]
+    assert imp.rows_changed(small, small.replace("A = 1", "A = 2")) is None
+    assert imp.rows_changed(small, small.replace("B = 2", "B = 3")) is None
+    # a row that isn't named by a string is not a row the plan can narrow to
+    assert imp.commands_of(small.replace('"a"', "1")) is None
+    assert imp.commands_of(small.replace('"a"', "a")) is None
 
 
 def test_only_rows_narrows_to_their_add_ons_and_still_runs_what_reads_commands():
@@ -777,7 +787,12 @@ def test_the_plan_asks_git_for_the_contract_as_the_branch_left_it(plan_of, monke
     monkeypatch.setattr(imp, "git", git)
     monkeypatch.setattr(imp, "changed_by_git", lambda base, head: [imp.CONTRACT])
     got = plan_of("--base", "origin/main").stdout
+    assert ("merge-base", "origin/main", "HEAD") in asked, "no --head: the checkout"
     assert ("show", f"base0:{imp.CONTRACT}") in asked
     assert "only rows of COMMANDS: what-changed" in got
     assert "test_contract.py, whole" not in got
     assert "WILLOW_ONLY=what-changed pytest adapters/stdlib/ci/test_contract.py" in got
+    asked.clear()  # with --head, both sides are git's, the head's own
+    plan_of("--base", "origin/main", "--head", "topic")
+    assert ("merge-base", "origin/main", "topic") in asked
+    assert ("show", f"topic:{imp.CONTRACT}") in asked
