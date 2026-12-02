@@ -179,17 +179,37 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        repo = kernel.folder(kernel.config(box))
+        cfg = kernel.config(box)
+        if cfg.get("sources"):  # each place its own repo, a path named under it
+            return by_place(cfg, args)
+        repo = Path(cfg["pile"])
     else:
         repo = Path(opts["--from"])
         if not repo.is_dir():
             print(f"refused: {repo} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
-    where = locate(repo)
-    if where is None:
+    rules = read_rules(repo)
+    if rules is None:
         print("No CODEOWNERS file here (looked in .github/, the top, docs/, .gitlab/, "
               ".forgejo/ and .gitea/), so no file has an owner.")  # fmt: skip
         return kernel.ESCALATE
+    unowned = sum(not say_owners(raw, clean(raw), rules, "") for raw in args)
+    return summed(unowned, len(args))
+
+
+def clean(raw: str) -> str:
+    path = raw.replace("\\", "/").lstrip("/")
+    while path.startswith("./"):
+        path = path[2:]
+    return path
+
+
+def read_rules(repo: Path):
+    """(where, sections, dialect) of the repo's CODEOWNERS, its bad lines
+    noted; None when it has none."""
+    where = locate(repo)
+    if where is None:
+        return None
     dialect = "regex" if where.startswith((".forgejo/", ".gitea/")) else "glob"
     sections, bad = parse(
         (repo / where).read_text(encoding="utf-8", errors="replace"), dialect
@@ -199,26 +219,58 @@ def main(argv: list[str]) -> int:
             f"note: {where}:{n} isn't a pattern this reads, so it was skipped",
             file=sys.stderr,
         )
+    return where, sections, dialect
+
+
+def say_owners(raw: str, path: str, rules, prefix: str) -> bool:
+    """Print a path's matching rules, each cited at prefix + its file and
+    line; whether it has an owner."""
+    where, sections, dialect = rules
+    print(raw)
+    hits = owners_of(path, sections, dialect)
+    if not hits:
+        print("    no rule matches")
+    for n, pattern, owners, name in hits:
+        tag = f"  [{name}]" if name else ""
+        print(
+            f"    {prefix}{where}:{n}   {pattern}   {' '.join(owners) or '(no owners)'}{tag}"
+        )
+    return any(o for _, _, o, _ in hits)
+
+
+def by_place(cfg: dict, args: list[str]) -> int:
+    """A box that reads its files where they are kept (init --from): a path
+    NAME/... is its source's, matched in that repo's CODEOWNERS; any other
+    path is the pile folder's. A list's files have no repo of their own."""
+    cache: dict = {}
     unowned = 0
     for raw in args:
-        path = raw.replace("\\", "/").lstrip("/")
-        while path.startswith("./"):
-            path = path[2:]
-        print(raw)
-        hits = owners_of(path, sections, dialect)
-        if not any(o for _, _, o, _ in hits):
-            unowned += 1
-        if not hits:
-            print("    no rule matches")
-        for n, pattern, owners, name in hits:
-            tag = f"  [{name}]" if name else ""
-            print(
-                f"    {where}:{n}   {pattern}   {' '.join(owners) or '(no owners)'}{tag}"
+        path = clean(raw)
+        name, _, rest = path.partition("/")
+        at = cfg["sources"].get(name)
+        if at is not None and rest:
+            repo, path, prefix = (
+                (None if at.startswith("@") else Path(at)),
+                rest,
+                f"{name}/",
             )
+        else:
+            repo, prefix = (Path(cfg["pile"]) if "pile" in cfg else None), ""
+        if repo is not None and repo not in cache:
+            cache[repo] = read_rules(repo)
+        rules = cache.get(repo)
+        if rules is None:
+            print(raw)
+            print("    no CODEOWNERS file in its place, so it has no owner")
+            unowned += 1
+        elif not say_owners(raw, path, rules, prefix):
+            unowned += 1
+    return summed(unowned, len(args))
+
+
+def summed(unowned: int, n: int) -> int:
     if unowned:
-        print(
-            f"\n{unowned} of {len(args)} path{'s' if len(args) != 1 else ''} with no owner."
-        )
+        print(f"\n{unowned} of {n} path{'s' if n != 1 else ''} with no owner.")
         return kernel.ESCALATE
     return kernel.ALIVE
 
