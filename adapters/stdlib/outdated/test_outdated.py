@@ -229,3 +229,24 @@ def test_a_bad_target_is_refused(tmp_path):
             argv,
             got.stderr,
         )
+
+
+def sources_box(tmp_path: Path, *places: str) -> Path:
+    """A box laid with init --from on each NAME=WHERE given, no pile."""
+    b = tmp_path / "box"
+    got = subprocess.run(
+        [sys.executable, str(HERE.parents[2] / "kernel.py"), "init", "--box", str(b),
+         *(x for p in places for x in ("--from", p)), "--key", str(tmp_path / "k")],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b
+
+
+def test_a_box_of_sources_reads_the_lockfiles_of_every_place(tmp_path):
+    lock(tmp_path / "a", {"left-pad": "1.3.0"})
+    lock(tmp_path / "b", {"lodash": "4.17.21"})
+    b = sources_box(tmp_path, f"a={tmp_path / 'a'}", f"b={tmp_path / 'b'}")
+    got = run("--box", str(b), *NOW)
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert "left-pad 1.3.0" in got.stdout and "lodash 4.17.21" in got.stdout

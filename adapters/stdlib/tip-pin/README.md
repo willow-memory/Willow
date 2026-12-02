@@ -3,7 +3,7 @@ section: Trust and proof
 line: Where your record ends, written somewhere willow can't reach, so rows cut off the end or rewritten are caught where verify can't.
 source: new
 added: 2026-10-26
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -52,5 +52,6 @@ record that doesn't verify, or a folder that isn't a box).
 **Uses:** the kernel's `read`, `config` and its exit codes.
 
 **Never:** reads your key; changes the box or your folder; writes anywhere
-but FILE; writes FILE inside the box or your folder, over a file that's
-there, or in a folder that doesn't exist. FILE is readable only by you.
+but FILE; writes FILE inside the box or your folder (any place a box reads),
+over a file that's there, or in a folder that doesn't exist. FILE is
+readable only by you.

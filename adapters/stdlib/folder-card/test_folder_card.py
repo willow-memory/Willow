@@ -242,3 +242,29 @@ def test_a_log_lists_its_longest_gaps_and_every_gap_you_named(tmp_path):
     n.write_text(f"gap {first} to {first} short one\n")
     told = card(tmp_path, "--notes", str(n), name="t.md")
     assert told.count("  - GAP ") == 10 and "told: short one" in told
+
+
+def test_a_box_of_sources_has_a_card_for_every_place_it_reads(tmp_path):
+    """A box laid with --from reads its files where they are kept: the card
+    lists each place's files by its name and their path, a list's own only."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "diary.md").write_text("## 2026-01-05\nx\n")
+    (a / "photo.bin").write_bytes(b"\0\1\2")
+    (b / "listed.txt").write_text("2026-02-01 one\n")
+    (b / "unlisted.txt").write_text("2026-02-02 two\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'listed.txt'}\n")
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"), *NOW],
+                   capture_output=True, check=True)  # fmt: skip
+    got = run("--box", str(box), "--to", str(tmp_path / "card.md"))
+    assert got.returncode == 0, got.stderr
+    text = (tmp_path / "card.md").read_text()
+    assert text.startswith("# Card for a, b\n")
+    assert "## Files (3: 2 read, 1 not)" in text
+    assert "- `a/diary.md`: 16 bytes, one dated line, 2026-01-05" in text
+    assert "- `a/photo.bin`: 3 bytes, not read" in text
+    assert "- `b/listed.txt`: 15 bytes, one dated line, 2026-02-01" in text
+    assert "unlisted" not in text

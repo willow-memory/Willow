@@ -303,3 +303,29 @@ def test_a_bad_command_line_says_how_to_run_it(tmp_path):
                  ["--box", str(b), "--to", to, "--licence", "no spaces allowed"], ["--box", str(tmp_path), "--to", to]):  # fmt: skip
         assert run(*argv).returncode == 2, argv
     assert "ro_crate.py" in run().stderr
+
+
+def test_a_box_of_sources_packs_every_place_and_refuses_a_folder_inside_one(tmp_path):
+    """A box laid with --from reads its files where they are kept: the crate
+    holds each place's files under its source's name, a list's own only, and
+    a FOLDER inside any place it reads from is refused."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "garden.md").write_text("Tomatoes want sun.\n")
+    (b / "listed.txt").write_text("in\n")
+    (b / "unlisted.txt").write_text("out\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'listed.txt'}\n")
+    bx = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "keys" / "k"),
+                    "--now", "2026-10-24T00:00:00Z"], check=True, capture_output=True)  # fmt: skip
+    for bad in (a / "out", b / "out"):
+        got = run("--box", str(bx), "--to", str(bad), *NOW)
+        assert got.returncode == 2 and got.stderr.startswith("refused:"), bad
+        assert not bad.exists()
+    got = run("--box", str(bx), "--to", str(tmp_path / "out"), *NOW)
+    assert got.returncode == 0, got.stderr
+    names = zipfile.ZipFile(tmp_path / "out" / ZIP).namelist()
+    assert "files/a/garden.md" in names and "files/b/listed.txt" in names
+    assert not any("unlisted" in n for n in names)

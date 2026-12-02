@@ -338,3 +338,49 @@ def test_a_shorter_version_is_padded_with_zeros_to_compare():
     assert adv.cmp_plain("1.2", "1.2.0") == 0
     assert adv.cmp_plain("1.2.0", "1.2") == 0
     assert adv.cmp_plain("1.2.1", "1.2") == 1
+
+
+def sources_box(tmp_path: Path, *places: str) -> Path:
+    """A box laid with init --from on each NAME=WHERE given, no pile."""
+    b = tmp_path / "box"
+    got = subprocess.run(
+        [sys.executable, str(HERE.parents[2] / "kernel.py"), "init", "--box", str(b),
+         *(x for p in places for x in ("--from", p)), "--key", str(tmp_path / "k")],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b
+
+
+def test_a_box_of_sources_reads_the_lockfiles_of_every_place(tmp_path):
+    write(tmp_path / "a", {"requirements.txt": "flask==2.0.1\n"})
+    write(tmp_path / "b", {"sub/requirements.txt": "requests==2.19.1\n"})
+    # a list reads its own lockfile, never one beside it it doesn't name
+    write(
+        tmp_path / "c",
+        {"requirements.txt": "django==3.0.0\n", "x/requirements.txt": "rich==1.0.0\n"},
+    )
+    # and, as in a folder, not one under node_modules
+    write(tmp_path / "c", {"node_modules/requirements.txt": "left-pad==1.0.0\n"})
+    (tmp_path / "l.txt").write_text(
+        f"{tmp_path / 'c' / 'x' / 'requirements.txt'}\n"
+        f"{tmp_path / 'c' / 'node_modules' / 'requirements.txt'}\n"
+    )
+    b = sources_box(
+        tmp_path,
+        f"a={tmp_path / 'a'}",
+        f"b={tmp_path / 'b'}",
+        f"l=@{tmp_path / 'l.txt'}",
+    )
+    got = run("--box", str(b), "--json")
+    assert "Traceback" not in got.stderr and got.returncode in (0, 42), got.stderr
+    assert "3 locked dependencies" in json.loads(got.stdout)["said"]
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "advisories_box", HERE / "advisories.py"
+    )
+    adv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adv)
+    cfg = adv.kernel.config(b)
+    assert {n for _, n, _ in adv.box_dependencies(cfg)} == {"flask", "requests", "rich"}

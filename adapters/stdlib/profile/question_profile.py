@@ -4,7 +4,8 @@
 
 The kernel answers a question in two steps: read the folder and cut it into
 passages (`chunks`), then rank them (`rank`). This runs both on your folder
-under cProfile, the way a bite does, and says how long each took and which
+under cProfile, the way a bite does (a box that reads its files where they
+are kept, init --from, is read in each place), and says how long each took and which
 functions the time went to:
 
     kernel be6e99a1952d, release v0.1.0
@@ -106,11 +107,15 @@ def main(argv: list[str]) -> int:
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
             return kernel.REFUSED
-    pile_dir, question = kernel.folder(cfg), args[0]
-    pile, read_s = timed(lambda: kernel.chunks(pile_dir), int(repeat))
+    question = args[0]
+    try:  # everything the box reads, its pile folder and each source, as a bite reads it
+        pile, read_s = timed(lambda: kernel.pile_of_box(cfg), int(repeat))
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return kernel.REFUSED
     _, rank_s = timed(lambda: kernel.rank(pile, question, alias or {}), int(repeat))
     prof = cProfile.Profile()
-    prof.runcall(lambda: kernel.rank(kernel.chunks(pile_dir), question, alias or {}))
+    prof.runcall(lambda: kernel.rank(kernel.pile_of_box(cfg), question, alias or {}))
     files = len({c["path"] for c in pile})
     print(f"kernel {kernel.VERSION[:12]}, release {release()}")
     print(

@@ -3,7 +3,7 @@ section: Privacy and safety
 line: How old each locked dependency is, and which are yanked, deprecated or two years without a release, from a registry index you downloaded.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -28,7 +28,7 @@ registry index you downloaded, with no network of its own.
     without a release).
 
 It reads the lockfiles [advisories](../advisories/) reads (it uses that
-add-on's reader), so the dependencies are the same set: npm, PyPI and
+add-on's reader, a box's every place too), so the dependencies are the same set: npm, PyPI and
 crates.io. It pairs with advisories -- that one asks whether a dependency is
 *named by an advisory*; this one asks whether it is *old or abandoned*.
 

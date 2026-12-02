@@ -161,6 +161,56 @@ def test_an_empty_pile_says_so(tmp_path):
     assert got.returncode == 0 and "nothing in the pile" in got.stdout
 
 
+def sources(tmp_path: Path) -> tuple[Path, dict]:
+    """A box that reads the pile where it is kept, a second folder, and a
+    list of two files, with no pile of its own."""
+    p = pile(tmp_path)
+    other = tmp_path / "other" / "deep"
+    other.mkdir(parents=True)
+    (other / "n.txt").write_text("Other note.\n")
+    (tmp_path / "other" / "m.txt").write_text("Other top.\n")
+    lst = tmp_path / "list.txt"
+    lst.write_text(f"{p / 'a.txt'}\n{other / 'n.txt'}\n")
+    b = tmp_path / "box"
+    got = subprocess.run(
+        [sys.executable, str(KERNEL), "init", "--box", str(b), "--from", f"a={p}",
+         "--from", f"b={tmp_path / 'other'}", "--from", f"c=@{lst}",
+         "--key", str(tmp_path / "key")], capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b, kernel.config(b)
+
+
+def test_a_box_of_sources_is_the_kernels_passages_in_the_kernels_order(tmp_path):
+    b, cfg = sources(tmp_path)
+    want = kernel.pile_of_box(cfg)
+    assert list(pieces.box_passages(cfg)) == want
+    got = list(pieces.box_folders(cfg))
+    assert sum(got, []) == want and all(got)
+    assert {c["source"] for c in want} == {"a", "b", "c"}
+    # the list's two files are one piece; each folder's own files another
+    paths = [sorted({c["path"] for c in x}) for x in got]
+    assert paths[-1] == ["c/other/deep/n.txt", "c/pile/a.txt"]
+    assert sorted(paths[-3:-1]) == [["b/deep/n.txt"], ["b/m.txt"]]
+    run_ = run("--box", str(b))
+    assert run_.returncode == 0 and "Traceback" not in run_.stderr, run_.stderr
+    files = len({c["path"] for c in want})
+    assert run_.stdout.startswith(
+        f"pieces: {len(want)} passages from {files} files in {len(got)} pieces;"
+    )
+
+
+def test_a_box_whose_source_is_named_as_the_piles_top_is_refused(tmp_path):
+    p = pile(tmp_path)
+    cfg = {"pile": str(p), "sources": {"b": str(tmp_path)}}
+    try:
+        list(pieces.box_folders(cfg))
+    except ValueError as e:
+        assert "the source b" in str(e)
+    else:
+        raise AssertionError("a source named b beside the pile's b/ is refused")
+
+
 def test_a_bad_command_line_is_refused_and_names_the_script(tmp_path):
     for argv in (
         [],

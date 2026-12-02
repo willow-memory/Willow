@@ -141,6 +141,14 @@ def do_run(opts: dict, ts: str) -> int:
     rows, why = kart.box_rows(box)
     if why:
         return refuse(why)
+    try:
+        pile = kernel.folder(kernel.config(box)).resolve()
+    except ValueError:
+        return refuse(
+            "this box reads its files where they are kept, from several places "
+            "(init --from), and a job sees one folder, read-only at /pile; run "
+            "it on a box laid on a pile (init --pile)"
+        )
     subj = opts["--job"]
     seal = kernel.sealed(box, rows).get(subj)
     if seal is None:
@@ -186,7 +194,6 @@ def do_run(opts: dict, ts: str) -> int:
     why = share.new_file(to, "", 0o600, box)  # new, outside the box and folder
     if why:
         return refuse(why)
-    pile = kernel.folder(kernel.config(box)).resolve()
     if os.path.realpath(box).startswith(str(pile) + os.sep):
         return refuse("the box is inside the folder; a job would see it")
     result = execute(module, pile, script, fuel)

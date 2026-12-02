@@ -113,6 +113,25 @@ def test_lines_are_tab_separated_and_nothing_found_is_42(tmp_path):
     assert run("--box", str(b), "--format", "lines").returncode == 42
 
 
+def test_a_box_of_sources_is_read_where_each_place_is_kept(tmp_path):
+    _, pile = box(tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "beds.md").write_text("Tomatoes want sun in bed two as well.\n")
+    b = tmp_path / "srcbox"
+    got = subprocess.run(
+        [sys.executable, str(KERNEL), "init", "--box", str(b), "--from", f"a={pile}",
+         "--from", f"b={other}", "--key", str(tmp_path / "k2"), *NOW],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    got = run("--box", str(b), "--format", "lines", "how much sun do tomatoes want")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    rows = {ln.split("\t")[1]: ln.split("\t")[2] for ln in got.stdout.splitlines()}
+    assert rows["a/notes/garden.md:3"] == str((pile / "notes" / "garden.md").resolve())
+    assert rows["b/beds.md:1"] == str((other / "beds.md").resolve())
+
+
 def test_the_limit_caps_the_items_and_a_long_first_line_is_cut():
     assert (
         lc.short("a" * 100) == "a" * 100

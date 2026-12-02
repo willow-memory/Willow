@@ -3,7 +3,7 @@ section: Trust and proof
 line: Your willow (the files it reads, its record, your approved answers) as an RO-Crate research object that Zenodo and other archives can read.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -26,7 +26,7 @@ The zip holds:
 | In the zip | What |
 |---|---|
 | ro-crate-metadata.json | the description: every file with its SHA-256, size, kind and licence, and the crate's date |
-| files | your folder's files, as they are, hidden ones left out |
+| files | your folder's files, as they are, hidden ones left out; on a box laid with `init --from`, each place's under its source's name |
 | record.jsonl | the record, so the chain can be checked |
 | proposals and written | the suggestions handed in and the answers you approved |
 
@@ -40,8 +40,8 @@ such as CC-BY-4.0 or CC0-1.0, or a link. It is never guessed. Without one the
 crate says none, and so does the output, and a repository will ask you.
 
 Your key is not in it and this never reads it; neither is the box's settings
-file, which says where the key lives. A FOLDER inside the box or your files,
-or the key's own folder, is refused. The copy is checked before it is kept:
+file, which says where the key lives. A FOLDER inside the box or your files
+(any place a box of sources reads from), or the key's own folder, is refused. The copy is checked before it is kept:
 every file's bytes and hash match the description, or it is deleted and the
 run fails. The same box and `--now` give the same bytes, and a crate is never
 written over another.

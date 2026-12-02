@@ -3,7 +3,7 @@ section: Finding things
 line: Who owns this file: the CODEOWNERS rule that matches it, cited by line, on GitHub, GitLab and Forgejo alike.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: tools
@@ -38,6 +38,11 @@ regex that doesn't compile is noted and skipped.
 
 A path is only matched, never opened, so it need not exist, and a leading
 `./` or `/` is ignored.
+
+A box that reads its files where they are kept (init --from) names each
+file by its source's name, a slash and its path; that path is matched in
+the CODEOWNERS of its own place. A place read from a list has no repo, so
+its files have no owner.
 
 Exit codes, the kernel's: 0 every path has an owner; 42 a path has none (or
 there is no CODEOWNERS file), which waits on you; 2 refused.

@@ -3,8 +3,9 @@
     python adapters/stdlib/a11y-check/a11y_check.py --box DIR
     python adapters/stdlib/a11y-check/a11y_check.py --from FOLDER
 
-Every Markdown and HTML document of your folder, checked for what trips a
-screen reader, each problem with its file and line:
+Every Markdown and HTML document of your folder, or of every place a box
+reads, checked for what trips a screen reader, each problem with its file
+and line:
 
     notes/trip.md:12   image without a description: ![](beach.jpg)
     notes/trip.md:30   heading jumps from h1 to h3: ### Day two
@@ -33,6 +34,7 @@ problems; 42 problems found, or nothing there to check; 2 refused.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -95,23 +97,49 @@ def html_problems(text: str):
         yield text.count("\n", 0, at) + 1, problem
 
 
-def documents(folder: Path) -> list[Path]:
-    return sorted(
-        p
-        for p in folder.rglob("*")
-        if p.is_file()
+def is_document(p: Path, top: Path) -> bool:
+    return (
+        p.is_file()
         and p.suffix.lower() in KINDS
-        and not any(part.startswith(".") for part in p.relative_to(folder).parts)
+        and not any(part.startswith(".") for part in p.relative_to(top).parts)
     )
 
 
-def audit(folder: Path) -> tuple[list[tuple[str, int, str]], int]:
+def documents(folder: Path) -> list[tuple[str, Path]]:
+    """(name, file) for each document of a folder, named by its path there."""
+    found = sorted(p for p in folder.rglob("*") if is_document(p, folder))
+    return [(p.relative_to(folder).as_posix(), p) for p in found]
+
+
+def box_documents(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for each document a box reads, named as the kernel names
+    its passages: the pile folder's paths as they are, then each source's as
+    its name, a slash, and its path; a list's files from the folder they
+    share."""
+    out = documents(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if cfg["sources"][name].startswith("@"):
+            files = kernel.listed(at)
+            top = (
+                Path(os.path.commonpath([str(f.parent) for f in files]))
+                if files
+                else at.parent
+            )
+            found = sorted(
+                (f.relative_to(top), f) for f in files if is_document(f, top)
+            )
+            part = [(rel.as_posix(), f) for rel, f in found]
+        else:
+            part = documents(at)
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
+
+
+def audit(docs: list[tuple[str, Path]]) -> tuple[list[tuple[str, int, str]], int]:
     """((path, line, problem) in file order, documents checked)."""
-    docs = documents(folder)
     out = []
-    for p in docs:
+    for rel, p in docs:
         text = p.read_text(encoding="utf-8", errors="ignore")
-        rel = p.relative_to(folder).as_posix()
         if p.suffix.lower() in (".md", ".markdown"):
             found = list(md_problems(text.splitlines()))
             found += [
@@ -141,13 +169,14 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        docs = box_documents(kernel.config(box))
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
             print(f"refused: {folder} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
-    found, checked = audit(folder)
+        docs = documents(folder)
+    found, checked = audit(docs)
     if not checked:
         print("No documents (.md or .html) to check.")
         return kernel.ESCALATE

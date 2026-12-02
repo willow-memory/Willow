@@ -193,6 +193,46 @@ def test_a_plan_holds_until_a_cited_file_changes_or_goes(tmp_path):
     assert gone.returncode == 42 and gone.stdout.startswith("gone: notes/garden.md\n")
 
 
+def sources(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """A box that reads the garden notes and a second folder where they
+    are kept (init --from), with no pile of its own."""
+    _, pile = box(tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "beds.md").write_text("Tomatoes in bed two want sun too.\n")
+    b = tmp_path / "srcbox"
+    got = subprocess.run(
+        [sys.executable, str(KERNEL), "init", "--box", str(b), "--from", f"a={pile}",
+         "--from", f"b={other}", "--key", str(tmp_path / "k2"), *NOW],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b, pile, other
+
+
+def test_a_box_of_sources_is_planned_and_checked_where_each_place_is_kept(tmp_path):
+    b, pile, other = sources(tmp_path)
+    for inside in (pile / "p.json", other / "p.json"):
+        got = plan(b, inside)
+        assert got.returncode == 2 and "inside the box or its pile" in got.stderr
+        assert not inside.exists()
+    to = tmp_path / "plan.json"
+    got = plan(b, to)
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    paths = {p["path"] for p in json.loads(to.read_text())["passages"]}
+    assert paths == {"a/notes/garden.md", "b/beds.md"}
+    assert run("check", "--box", str(b), str(to)).stdout == "holds\n"
+    (other / "beds.md").write_text("Bed two is empty now.\n")
+    got = run("check", "--box", str(b), str(to))
+    assert got.returncode == 42 and got.stdout.startswith("changed: b/beds.md\n")
+    good = json.loads(to.read_text())
+    for out in ("b/../../srcbox/kernel.json", "c/x.md", "../x.md"):
+        doc = {**good, "passages": [{**good["passages"][0], "path": out}]}
+        (tmp_path / "x.json").write_text(json.dumps(doc))
+        got = run("check", "--box", str(b), str(tmp_path / "x.json"))
+        assert got.returncode == 2 and "points outside the pile" in got.stderr, out
+
+
 def test_a_plan_that_was_edited_or_is_not_one_is_refused(tmp_path):
     b, _ = box(tmp_path)
     to = tmp_path / "plan.json"
@@ -228,3 +268,27 @@ def test_it_changes_nothing_but_the_plan(tmp_path):
     after = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
     assert set(after) - set(before) == {to}
     assert all(after[p] == before[p] for p in before)
+
+
+def test_a_place_read_from_a_list_is_planned_and_checked_where_its_files_are(tmp_path):
+    """A source that is a list is read from the folder its files share: its
+    passages are planned as NAME/path, and a change to one is seen."""
+    _, pile = box(tmp_path)
+    (tmp_path / "l.txt").write_text(f"{pile / 'notes' / 'garden.md'}\n")
+    b = tmp_path / "listbox"
+    got = subprocess.run(
+        [sys.executable, str(KERNEL), "init", "--box", str(b), "--from",
+         f"l=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k2"), *NOW],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    to = tmp_path / "plan.json"
+    got = plan(b, to)
+    assert got.returncode == 0, got.stderr
+    assert {p["path"] for p in json.loads(to.read_text())["passages"]} == {
+        "l/garden.md"
+    }
+    assert run("check", "--box", str(b), str(to)).stdout == "holds\n"
+    (pile / "notes" / "garden.md").write_text("Tomatoes are gone.\n")
+    got = run("check", "--box", str(b), str(to))
+    assert got.returncode == 42 and got.stdout.startswith("changed: l/garden.md\n")

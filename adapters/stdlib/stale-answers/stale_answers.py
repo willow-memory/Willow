@@ -54,14 +54,15 @@ def pieces():
     return mod
 
 
-def present(pile: Path, ids: set[str]) -> set[str]:
-    """Which of these ids are passages of the pile now. With pieces beside,
-    the pile is read a folder at a time and only these ids are kept."""
+def present(cfg: dict, ids: set[str]) -> set[str]:
+    """Which of these ids are passages of the box now: its pile and each
+    source where it is kept. With pieces beside, it is read a folder at a
+    time and only these ids are kept."""
     if not ids:
         return set()
     pc = pieces()
     found = set()
-    for c in pc.passages(pile) if pc else kernel.chunks(pile):
+    for c in pc.box_passages(cfg) if pc else kernel.pile_of_box(cfg):
         if c["id"] in ids:
             found.add(c["id"])
             if len(found) == len(ids):
@@ -83,7 +84,7 @@ def check(box: Path) -> tuple[int, list[dict]]:
         for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"])
     ]  # fmt: skip
     cited = {c for _, _, prop, _, why in standing if why is None for c in prop["cites"]}
-    here = present(kernel.folder(kernel.config(box)), cited)
+    here = present(kernel.config(box), cited)
     out = []
     for subj, row, prop, _, why in standing:
         if (

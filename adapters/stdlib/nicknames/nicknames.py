@@ -77,15 +77,45 @@ NOT_NAMES = set(
 )
 
 
-def mentions(folder: Path):
-    """((nickname, name), file, line) for each place a nickname sits beside a name."""
+def in_folder(folder: Path) -> list[tuple[str, Path]]:
+    """(path, file) for each file under a folder, hidden ones left out."""
+    out = []
     for p in sorted(folder.rglob("*")):
         rel = p.relative_to(folder)
-        if (
-            not p.is_file()
-            or any(part.startswith(".") for part in rel.parts)
-            or p.stat().st_size > kernel.MAX_FILE
-        ):
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            out.append((rel.as_posix(), p))
+    return out
+
+
+def box_files(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for every file the box reads, named as the kernel's
+    `pile_of_box` names its passages: the pile folder's by their path, then
+    each source's by its name, a slash and its path (a list's own files
+    only, named from the folder they share)."""
+    out = in_folder(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            part = in_folder(at)
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            part = sorted(
+                (f.relative_to(root).as_posix(), f)
+                for f in fs
+                if not any(x.startswith(".") for x in f.relative_to(root).parts)
+            )
+        else:
+            part = []
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
+
+
+def mentions(files: Path | list[tuple[str, Path]]):
+    """((nickname, name), file, line) for each place a nickname sits beside a
+    name, in a folder or in each (name, file) of a box's."""
+    if isinstance(files, Path):
+        files = in_folder(files)
+    for rel, p in files:
+        if p.stat().st_size > kernel.MAX_FILE:
             continue
         try:
             raw = p.read_bytes()
@@ -102,13 +132,13 @@ def mentions(folder: Path):
                     if name in NOT_NAMES or name in KIN or (nick, name) in seen:
                         continue
                     seen.add((nick, name))
-                    yield (nick, name), rel.as_posix(), n
+                    yield (nick, name), rel, n
 
 
-def collect(folder: Path):
+def collect(files: list[tuple[str, Path]]):
     """{(nickname, name): (file, line, count)}, first mention kept."""
     found: dict[tuple[str, str], list] = {}
-    for key, file, line in mentions(folder):
+    for key, file, line in mentions(files):
         if key in found:
             found[key][2] += 1
         else:
@@ -168,14 +198,15 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        files = box_files(kernel.config(box))
     else:
         folder = Path(opts["--from"])
-    if not folder.is_dir():
-        print(f"refused: {folder} isn't a folder", file=sys.stderr)
-        return kernel.REFUSED
+        if not folder.is_dir():
+            print(f"refused: {folder} isn't a folder", file=sys.stderr)
+            return kernel.REFUSED
+        files = in_folder(folder)
     to = Path(opts["--to"])
-    found = collect(folder)
+    found = collect(files)
     if not found:
         print("No nickname found beside a name, so no words list was written.")
         return kernel.ESCALATE

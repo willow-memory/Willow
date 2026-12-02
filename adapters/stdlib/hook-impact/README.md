@@ -3,7 +3,7 @@ section: Assistants
 line: Before an edit, a hook hands the assistant every place in your files that names what it's about to change, by file and line.
 source: box
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 hands: the lines of your files that name a file before it is edited, to the assistant's model
@@ -51,9 +51,10 @@ that is what the count is for.
 `check` is the same look for a person: the places that name FILE, one to a
 line, and exit 42 when there are some.
 
-It reads the box's folder only, through the kernel's `chunks` and `config`
-(and [habits](../habits/)' `file_lines` to put a file's passages back
-together); it never reads the key and writes nothing, not even the row
+It reads the box's files only, through the kernel's `pile_of_box` and
+`config` (and [habits](../habits/)' `file_lines` to put a file's passages back
+together): its pile folder, and each place it reads where the files are kept
+(init --from), a source's files named by its name, a slash and the path; it never reads the key and writes nothing, not even the row
 `kernel.py out` appends. Exit codes: 0 allowed (or `check` found nothing); 42
 `check` found places; 2 refused (a bad command line, not a box). A hook should
 fail open here: a refusal prints its reason on standard error and adds

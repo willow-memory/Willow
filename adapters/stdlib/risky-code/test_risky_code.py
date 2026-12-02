@@ -156,6 +156,18 @@ def test_box_mode_reads_the_box_pile(tmp_path):
     )
 
 
+def test_a_box_of_sources_is_read_where_each_place_is_kept(tmp_path):
+    for name, code in (("a", "os.system(user_input)\n"), ("b", "eval(request.args)\n")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "v.py").write_text(code)
+    box = tmp_path / "box"
+    run(str(KERNEL), "init", "--box", str(box), "--from", f"a={tmp_path / 'a'}",
+        "--from", f"b={tmp_path / 'b'}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    got = run(str(RC), "--box", str(box))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "a/v.py:1" in got.stdout and "b/v.py:1" in got.stdout
+
+
 def test_a_bad_command_line_is_refused(tmp_path):
     (tmp_path / "f").mkdir()
     for argv in ([], ["--box"], ["--from", str(tmp_path / "missing")],
