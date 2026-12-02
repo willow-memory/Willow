@@ -958,22 +958,31 @@ def _run_at_once(todo: list, jobs: int) -> list[tuple[str, str, str | None]]:
     return [done[i] for i in range(len(todo))]
 
 
+def rows_main(rest: list[str]) -> int:
+    """`rows [--jobs N] [--to DIR]`."""
+    opts = dict(zip(rest[::2], rest[1::2]))
+    jobs_at, to_at = opts.get("--jobs", "1"), opts.get("--to")
+    if (len(rest) % 2 or set(opts) - {"--jobs", "--to"} or len(opts) * 2 != len(rest)
+            or not jobs_at.isdigit() or int(jobs_at) < 1
+            or (to_at is not None and not Path(to_at).is_dir())):  # fmt: skip
+        print(USAGE, file=sys.stderr)
+        return kernel.REFUSED
+    try:
+        to = Path(to_at) / RECORD.name if to_at else RECORD
+        return record_rows(int(jobs_at), to)
+    except Refused as why:
+        print(f"refused: {why}", file=sys.stderr)
+        return kernel.REFUSED
+
+
+#: the verbs that aren't a plan, by name
+OTHER_VERBS = {"rows": rows_main}
+
+
 def main(argv: list[str]) -> int:
     verb, rest = (argv[0], argv[1:]) if argv else ("", [])
-    if verb == "rows":
-        opts = dict(zip(rest[::2], rest[1::2]))
-        jobs_at, to_at = opts.get("--jobs", "1"), opts.get("--to")
-        if (len(rest) % 2 or set(opts) - {"--jobs", "--to"} or len(opts) * 2 != len(rest)
-                or not jobs_at.isdigit() or int(jobs_at) < 1
-                or (to_at is not None and not Path(to_at).is_dir())):  # fmt: skip
-            print(USAGE, file=sys.stderr)
-            return kernel.REFUSED
-        try:
-            to = Path(to_at) / RECORD.name if to_at else RECORD
-            return record_rows(int(jobs_at), to)
-        except Refused as why:
-            print(f"refused: {why}", file=sys.stderr)
-            return kernel.REFUSED
+    if verb in OTHER_VERBS:
+        return OTHER_VERBS[verb](rest)
     base = head = None
     narrow = False
     jobs = 1

@@ -28,6 +28,18 @@ def cli(*argv: str) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, cwd=ROOT)  # fmt: skip
 
 
+@pytest.fixture(autouse=True)
+def no_record(request, monkeypatch):
+    """A whole rows record is never made by these tests (it runs them): a
+    call that reaches it but for the one test of it fails, and at once."""
+    if request.node.name != "test_rows_runs_each_test_and_keeps_what_it_read":
+
+        def made(jobs, to):
+            raise AssertionError(f"a rows record was made ({jobs}, {to})")
+
+        monkeypatch.setattr(imp, "record_rows", made)
+
+
 @pytest.fixture
 def plan_of(capsys, monkeypatch):
     """`impact.py plan ...` run in this process, on this repo's graph (parsed
@@ -969,11 +981,8 @@ def test_rows_runs_each_test_and_keeps_what_it_read(tmp_path, monkeypatch, capsy
     assert imp.the_record(tmp_path / "rows.json") == got
 
 
-def test_rows_takes_only_a_number_of_jobs(capsys, monkeypatch):
-    def ran(jobs, to):  # a check let through: said here, not a whole record made
-        raise AssertionError(f"ran with {jobs}, {to}")
-
-    monkeypatch.setattr(imp, "record_rows", ran)
+def test_rows_takes_only_a_number_of_jobs(capsys):
+    # a check let through is said by no_record, not a whole record made
     for bad in (["rows", "--jobs"], ["rows", "--jobs", "0"], ["rows", "x"],
                 ["rows", "--jobs", "2", "x"], ["rows", "--jobs", "x"],
                 ["rows", "--to", "/nonesuch"], ["rows", "--now", "1"],
