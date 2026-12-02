@@ -721,3 +721,63 @@ def test_a_wide_run_says_it_was_everything_and_a_failure_is_2(capsys, monkeypatc
     assert imp.main(["run", "kernel.py"]) == 2
     out = capsys.readouterr().out
     assert "kernel.py is imported by" in out and "That was every gate of ci.py" in out
+
+
+# ── #407: a change to test_contract.py that is only rows of COMMANDS ─────────
+CONTRACT_TEXT = (ROOT / imp.CONTRACT).read_text(encoding="utf-8")
+ROW = '    "what-changed": ("what_changed.py", ["--box", "{box}", *NOW]),\n'
+
+
+def test_rows_of_commands_alone_are_named_and_anything_else_is_not():
+    assert ROW in CONTRACT_TEXT, "the row these cases edit"
+    without = CONTRACT_TEXT.replace(ROW, "", 1)
+    assert imp.rows_changed(without, CONTRACT_TEXT) == ["what-changed"]  # added
+    assert imp.rows_changed(CONTRACT_TEXT, without) == ["what-changed"]  # taken out
+    changed = CONTRACT_TEXT.replace(ROW, ROW.replace("*NOW]", '*NOW, "--json"]'), 1)
+    assert imp.rows_changed(CONTRACT_TEXT, changed) == ["what-changed"]
+    # a row only reflowed is the same row: nothing to narrow to
+    reflowed = CONTRACT_TEXT.replace(ROW, ROW.replace('", [', '",\n        ['), 1)
+    assert imp.rows_changed(CONTRACT_TEXT, reflowed) == []
+    # a change outside COMMANDS, or to a ** of rows made in code, is the contract's
+    outside = CONTRACT_TEXT.replace("def on_sources(", "def on_sources_(", 1)
+    assert outside != CONTRACT_TEXT and imp.rows_changed(CONTRACT_TEXT, outside) is None
+    spread = CONTRACT_TEXT.replace('f"words_{c}.py"', 'f"words-{c}.py"', 1)
+    assert (
+        CONTRACT_TEXT.count('f"words_{c}.py"') == 1
+        and spread != CONTRACT_TEXT
+        and imp.rows_changed(CONTRACT_TEXT, spread) is None
+    )
+    assert imp.rows_changed(CONTRACT_TEXT, "x = 1\n") is None
+    assert imp.rows_changed(CONTRACT_TEXT, "def (:\n") is None
+
+
+def test_only_rows_narrows_to_their_add_ons_and_still_runs_what_reads_commands():
+    g = imp.Graph(imp.repo_pythons())
+    plan = imp.place([imp.CONTRACT], g, ["what-changed", "van" + "ished"])
+    assert not plan.contract_whole and plan.narrow == ["what-changed"]
+    assert "add-on van" + "ished (removed)" in plan.why[imp.CONTRACT]
+    # not read as a change to the ci add-on: its own tests aren't run for a row
+    assert "adapters/stdlib/ci/test_main_run.py" not in plan.own
+    # the forge's steps are each add-on's own command line, read from COMMANDS
+    assert (
+        "deps:forge" in plan.gates and "adapters/stdlib/ci/test_commands.py" in plan.own
+    )
+    whole = imp.place([imp.CONTRACT], g)
+    assert whole.contract_whole and "ci" in whole.narrow
+
+
+def test_the_plan_asks_git_for_the_contract_as_the_branch_left_it(plan_of, monkeypatch):
+    without = CONTRACT_TEXT.replace(ROW, "", 1)
+    asked = []
+
+    def git(*argv):
+        asked.append(argv)
+        return "base0\n" if argv[0] == "merge-base" else without
+
+    monkeypatch.setattr(imp, "git", git)
+    monkeypatch.setattr(imp, "changed_by_git", lambda base, head: [imp.CONTRACT])
+    got = plan_of("--base", "origin/main").stdout
+    assert ("show", f"base0:{imp.CONTRACT}") in asked
+    assert "only rows of COMMANDS: what-changed" in got
+    assert "test_contract.py, whole" not in got
+    assert "WILLOW_ONLY=what-changed pytest adapters/stdlib/ci/test_contract.py" in got

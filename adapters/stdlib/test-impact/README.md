@@ -3,7 +3,7 @@ section: For maintainers
 line: Only the tests a change can reach run first, from the import graph; the full suite still runs after.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: repo
@@ -56,7 +56,7 @@ can't show:
 | Change | Also runs |
 |---|---|
 | an add-on's folder | its tests; `../ci/test_contract.py` narrowed to it (`WILLOW_ONLY`); its mutants when its code changed; ruff on its changed Python files |
-| `../ci/test_contract.py` | the whole of it |
+| `../ci/test_contract.py` | the whole of it; when only rows of its `COMMANDS` changed, as adding an add-on does, it narrowed to the add-ons those rows name, and what reads `COMMANDS` (the forge) |
 | anything at all | `test_docs.py` (FILES.md, README counts, generated lists, the law's citations); `test_docs_fires.py` too when a docs test changed |
 | `constitution/` | its tests and the coverage report |
 | `vectors/` | its tests and every port |

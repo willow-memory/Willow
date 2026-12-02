@@ -37,7 +37,10 @@ How a path is placed:
       add-on folder            its tests; test_contract.py narrowed to it
                                (WILLOW_ONLY=name); its mutants when its code
                                changed; ruff on its changed .py files
-      test_contract.py         the whole of it
+      test_contract.py         the whole of it; when only rows of its
+                               COMMANDS changed (an add-on added, as each
+                               new one is), narrowed to the add-ons those
+                               rows name, as their own folders are
       any change at all        test_docs.py (FILES.md, README counts, the
                                generated lists, the law's citations);
                                test_docs_fires.py too when a docs test changed
@@ -153,6 +156,69 @@ def changed_by_git(base: str, head: str | None) -> list[str]:
     if not head:
         out |= set(git("ls-files", "--others", "--exclude-standard", "-z").split("\0"))
     return sorted(n for n in out if n)
+
+
+def commands_of(text: str) -> tuple[str, dict] | None:
+    """(the file with its COMMANDS' rows left out, {add-on: its row as
+    parsed}) for test_contract.py's text, or None when it has no COMMANDS
+    written out as a dict. A `**` of rows made in code stays with the rest
+    of the file, so a change to it is a change to the contract."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    for node in tree.body:
+        target = node.target if isinstance(node, ast.AnnAssign) else (
+            node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None
+        )  # fmt: skip
+        if isinstance(target, ast.Name) and target.id == "COMMANDS" and node.value:
+            if not isinstance(node.value, ast.Dict):
+                return None
+            rows, spread = {}, []
+            for k, v in zip(node.value.keys, node.value.values):
+                if k is None:  # a ** of rows made in code: kept with the rest
+                    spread.append(ast.dump(v))
+                elif isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    # each row as its parse, so a row only reflowed is the same
+                    rows[k.value] = ast.dump(v)
+                else:
+                    return None
+            lines = text.splitlines()
+            rest = (
+                lines[: node.lineno - 1]
+                + ["COMMANDS", *spread]
+                + lines[node.end_lineno :]
+            )
+            return "\n".join(rest), rows
+    return None
+
+
+def contract_rows(base: str, head: str | None) -> list[str] | None:
+    """The add-ons whose rows of test_contract.py's COMMANDS were added,
+    changed or taken out since `base` (where this branch left it), when
+    those rows are all of what changed in it; None when anything else in
+    it changed, or either side can't be read so."""
+    start = git("merge-base", base, head or "HEAD").strip()
+    try:
+        old = git("show", f"{start}:{CONTRACT}")
+        new = (
+            git("show", f"{head}:{CONTRACT}")
+            if head
+            else (ROOT / CONTRACT).read_text(encoding="utf-8")
+        )
+    except (Refused, OSError):
+        return None
+    return rows_changed(old, new)
+
+
+def rows_changed(old: str, new: str) -> list[str] | None:
+    """The add-ons whose COMMANDS rows differ between two texts of
+    test_contract.py, when nothing else in it does; else None."""
+    was, now = commands_of(old), commands_of(new)
+    if was is None or now is None or was[0] != now[0]:
+        return None
+    a, b = was[1], now[1]
+    return sorted(n for n in a.keys() | b.keys() if a.get(n) != b.get(n))
 
 
 def by_hand(arg: str) -> str:
@@ -378,7 +444,9 @@ class Plan:
 TEODORA_WORDS = "demo/teodora/test_words.py"
 
 
-def place(changed: list[str], graph: Graph) -> Plan:
+def place(changed: list[str], graph: Graph, rows: list[str] | None = None) -> Plan:
+    """The plan for these paths. `rows`, when given, says the change to
+    test_contract.py is only rows of its COMMANDS, for these add-ons."""
     plan = Plan(changed)
     stdlib_dirs = {
         p.name for p in (ROOT / "adapters" / "stdlib").iterdir() if p.is_dir()
@@ -400,6 +468,21 @@ def place(changed: list[str], graph: Graph) -> Plan:
         ):  # fmt: skip
             plan.widen.append(f"couldn't place {p}")
             plan.say(p, "couldn't place it")
+            continue
+        if p == CONTRACT and rows is not None:
+            # a row is how the contract runs one add-on: its narrowed run
+            # holds that row, and the checks of COMMANDS as a whole (#407)
+            plan.say(
+                p,
+                "only rows of COMMANDS: "
+                + (", ".join(rows) or "none in what they run"),
+            )
+            for n in rows:
+                if n not in stdlib_dirs:
+                    plan.say(p, f"add-on {n} (removed)")
+                elif n not in plan.narrow:
+                    plan.narrow.append(n)
+            seeds |= graph.seeds_for(p)  # what reads COMMANDS (the forge) still runs
             continue
         if p == CONTRACT:
             plan.contract_whole = True
@@ -764,7 +847,8 @@ def main(argv: list[str]) -> int:
         changed = set(by_hand(p) for p in paths)
         if base:
             changed |= set(changed_by_git(base, head))
-        plan = place(sorted(changed), Graph(repo_pythons())) if changed else None
+        rows = contract_rows(base, head) if base and CONTRACT in changed else None
+        plan = place(sorted(changed), Graph(repo_pythons()), rows) if changed else None
     except Refused as why:
         print(f"refused: {why}", file=sys.stderr)
         return kernel.REFUSED
