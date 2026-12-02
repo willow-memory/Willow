@@ -25,7 +25,7 @@ Every quotation in a document, checked against your files at once.
 [quote-check](../quote-check/) and [misquote](../misquote/) take one quote
 at a time. A report, an article, or a catalog's notes hold dozens. This finds
 every quotation in FILE (the words between straight or curly double
-quotation marks, on one line, four words or more, each counted once) and
+quotation marks, within a paragraph (a quote may run on across a line break, never across a blank line), four words or more, each counted once) and
 gives each one verdict:
 
 - **as written**: quote-check finds it, verbatim or the same words in the

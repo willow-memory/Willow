@@ -4,7 +4,7 @@
 
 quote-check takes one quote; a report, an article or a catalog's notes hold
 dozens. This finds each quotation in FILE (words between straight "..." or
-curly quotation marks, on one line, of at least four words) and checks it
+curly quotation marks, within a paragraph, of at least four words) and checks it
 against the folder the box is pointed at:
 
     as written   policy.txt:1      "We don't show you personalized ads"
@@ -41,7 +41,8 @@ import quote_check  # noqa: E402
 
 USAGE = "usage: quotes.py --box DIR --in FILE"
 MIN_WORDS = 4
-QUOTED = re.compile(r'"([^"\n]+)"|“([^”\n]+)”')
+#: a quotation may run on across a line break, never across a blank line
+QUOTED = re.compile(r'"((?:[^"\n]|\n(?![ \t]*\n))+)"|“((?:[^”\n]|\n(?![ \t]*\n))+)”')
 
 
 def quotations(text: str) -> list[str]:
