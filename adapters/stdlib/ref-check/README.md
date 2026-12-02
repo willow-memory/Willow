@@ -3,7 +3,7 @@ section: Trust and proof
 line: Every reference in your files checked: each link to another file, and each quoted line, still there and still saying it.
 source: bot
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -36,6 +36,12 @@ These aren't checked:
 - A link to the web, an e-mail address, or a place in the same page isn't a file of yours.
 - A link that leads out of your folder is counted, never followed.
 - A `file:line` that names no file in your folder may name one somewhere else entirely.
+
+On a box laid with `init --from`, each place it reads is checked as a folder
+of its own: a reference is followed from inside its place, and is named by
+its source's name, a slash and its path. A place read from a list has its
+listed files read; a file beside them that the list leaves out is still
+there, but its lines aren't counted.
 
 **Where it comes from:** [willow-bot's xref](https://github.com/willow-memory/willow-bot/blob/main/one-script/onescript/ref_check.py) (its link and `file:line`
 patterns), for one person's folder rather than a set of repositories. It
