@@ -32,7 +32,8 @@ only, and put back after; kernel.py is never changed. It writes nothing:
 not the record, not the kernel. Seals are read through the kernel, never the
 key. Exit codes, the kernel's: 0 swept; 42 no question in FILE has a sealed
 answer still in the folder; 2 refused (a bad command line, not a box, a
-broken record, or a FILE that can't be read).
+broken record, a source named as the top of the pile, or a FILE that can't
+be read).
 """
 
 from __future__ import annotations
@@ -64,25 +65,26 @@ def overlaps(a: tuple[str, int, int], b: tuple[str, int, int]) -> bool:
     return a[0] == b[0] and a[1] <= b[2] and b[1] <= a[2]
 
 
-def at_size(folder: Path, size: int) -> list[dict]:
-    """The folder's passages as the kernel reads them with `MAX_CHUNK` = size,
-    the kernel's own value put back after."""
+def at_size(cfg: dict, size: int) -> list[dict]:
+    """Everything the box reads, its pile folder and each source, as the
+    kernel reads it with `MAX_CHUNK` = size, the kernel's own value put back
+    after."""
     was = kernel.MAX_CHUNK
     kernel.MAX_CHUNK = size
     try:
-        return kernel.chunks(folder)
+        return kernel.pile_of_box(cfg)
     finally:
         kernel.MAX_CHUNK = was
 
 
 def sweep(
-    folder: Path, asked: list[tuple[str, list]], sizes: list[int], alias: dict
+    cfg: dict, asked: list[tuple[str, list]], sizes: list[int], alias: dict
 ) -> dict[int, dict[str, tuple[int, int]]]:
     """{size: {rank: (answers found, lines read)}} over the questions, each
     with its answers' spans."""
     out = {}
     for size in sizes:
-        pile = at_size(folder, size)
+        pile = at_size(cfg, size)
         ranker = pile_rank.Ranker(pile)
         got = {"kernel": [0, 0], "pile-rank": [0, 0]}
         for q, spans in asked:
@@ -150,9 +152,13 @@ def main(argv: list[str]) -> int:
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
             return kernel.REFUSED
-    folder = kernel.folder(cfg)
+    try:
+        here = kernel.pile_of_box(cfg)
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return kernel.REFUSED
     marked = pile_gold.gold(box, rows)
-    where = {c["id"]: span(c) for c in kernel.chunks(folder)}
+    where = {c["id"]: span(c) for c in here}
     asked = []
     for _, q in qs:
         spans = sorted(
@@ -164,7 +170,7 @@ def main(argv: list[str]) -> int:
         print(f"nothing to sweep: none of {len(qs)} questions has a sealed answer "
               "still in the folder")  # fmt: skip
         return kernel.ESCALATE
-    table = sweep(folder, asked, sizes, alias)
+    table = sweep(cfg, asked, sizes, alias)
     of = sum(len(s) for _, s in asked)
     print(f"{len(asked)} questions, {of} approved passages, top {pile_gold.AT}")
     print(f"{'size':>5}  {'kernel':<20}pile-rank")

@@ -3,7 +3,7 @@ section: Finding things
 line: Finds the passage length that suits your folder, by asking your answered questions at several lengths and naming the one finding the most.
 source: bot
 added: 2026-10-28
-version: 0.1.2
+version: 0.1.3
 writes: nothing
 network: none
 role: tools
@@ -51,7 +51,8 @@ kernel's size is the kernel's change to make, by a person, not an add-on's.
 ## What it reads and writes
 
 It reads the box's record, its proposals and its folder, and your words list
-if the box has one. Seals are read through the kernel's `sealed` and
+if the box has one. A box that reads your files where they are kept (`init
+--from`) is read in each of those places, as the kernel reads it. Seals are read through the kernel's `sealed` and
 `standing`, which check them against your key; it never reads the key. It
 writes nothing and reaches no network. Exit codes, the kernel's: `0` swept;
 `42` no question in FILE has a sealed answer still in the folder; `2`
