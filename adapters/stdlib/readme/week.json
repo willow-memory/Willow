@@ -1,5 +1,5 @@
 {
- "week": "2026-W48",
+ "week": "2026-W49",
  "worked": {
   "a11y-check": {
    "near": [
@@ -179,9 +179,9 @@
   },
   "approved-only": {
    "near": [
+    "retire",
     "stack",
-    "decisions",
-    "folder-card"
+    "decisions"
    ],
    "topics": []
   },
@@ -239,12 +239,12 @@
   "assistant-scores": {
    "near": [
     "retire",
-    "forecast-ask",
-    "forecasts"
+    "seals-waiting",
+    "forecast-ask"
    ],
    "topics": [
-    "aside",
-    "score"
+    "scored",
+    "aside"
    ]
   },
   "attendance": {
@@ -385,8 +385,8 @@
     "persona-card"
    ],
    "topics": [
-    "open",
-    "hash"
+    "dice",
+    "open"
    ]
   },
   "bluesky": {
@@ -464,10 +464,11 @@
    "near": [
     "many-boxes",
     "thesis",
-    "handover"
+    "index-cache"
    ],
    "topics": [
-    "waiting"
+    "waiting",
+    "open"
    ]
   },
   "braille": {
@@ -476,7 +477,9 @@
     "annotations",
     "rss-out"
    ],
-   "topics": []
+   "topics": [
+    "character"
+   ]
   },
   "browse": {
    "near": [
@@ -501,8 +504,8 @@
   "budget": {
    "near": [
     "mood",
-    "baby-log",
-    "reading-log"
+    "reading-log",
+    "baby-log"
    ],
    "topics": [
     "month",
@@ -602,6 +605,17 @@
    "topics": [
     "due",
     "car"
+   ]
+  },
+  "carry-sheet": {
+   "near": [
+    "coming-up",
+    "abbreviations",
+    "table"
+   ],
+   "topics": [
+    "night",
+    "down"
    ]
   },
   "cassettes": {
@@ -706,7 +720,7 @@
    "near": [
     "ci-memo",
     "ci",
-    "package-contents"
+    "index-cache"
    ],
    "topics": [
     "install",
@@ -851,8 +865,8 @@
   },
   "codeowners": {
    "near": [
-    "many-boxes",
     "gitlab",
+    "many-boxes",
     "play-checkers"
    ],
    "topics": [
@@ -1079,11 +1093,11 @@
   "daily-word": {
    "near": [
     "play-quiz",
-    "random-passage",
-    "stack-row"
+    "game-canon",
+    "random-passage"
    ],
    "topics": [
-    "daily"
+    "game"
    ]
   },
   "datasette": {
@@ -1172,11 +1186,11 @@
    "near": [
     "play-fight",
     "play-dice",
-    "play-dice5e"
+    "play-fight5e"
    ],
    "topics": [
-    "dice",
-    "roll"
+    "roll",
+    "dice"
    ]
   },
   "dictate": {
@@ -1301,7 +1315,7 @@
    ],
    "topics": [
     "latex",
-    "equation"
+    "sources"
    ]
   },
   "evernote": {
@@ -1312,6 +1326,16 @@
    ],
    "topics": [
     "tags"
+   ]
+  },
+  "exhaustion": {
+   "near": [
+    "digest",
+    "play-fight5e",
+    "repo-kinds"
+   ],
+   "topics": [
+    "roll"
    ]
   },
   "export-answers": {
@@ -1452,7 +1476,7 @@
     "assistant-scores"
    ],
    "topics": [
-    "score",
+    "scored",
     "down"
    ]
   },
@@ -1464,7 +1488,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "forecast-crowd": {
@@ -1475,7 +1499,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "forecasts": {
@@ -1526,7 +1550,7 @@
    "near": [
     "ro-crate",
     "merkle",
-    "chain-check"
+    "transcript-redact"
    ],
    "topics": [
     "known",
@@ -1563,7 +1587,7 @@
    ],
    "topics": [
     "command",
-    "test"
+    "fuzz"
    ]
   },
   "fuzzy-dates": {
@@ -1577,12 +1601,23 @@
   "game-baselines": {
    "near": [
     "play-liars-dice",
-    "table",
-    "hit-kinds"
+    "hit-kinds",
+    "weakest-link"
+   ],
+   "topics": [
+    "count",
+    "measured"
+   ]
+  },
+  "game-canon": {
+   "near": [
+    "game-master",
+    "story-ideas",
+    "daily-word"
    ],
    "topics": [
     "game",
-    "count"
+    "table"
    ]
   },
   "game-master": {
@@ -1661,8 +1696,8 @@
   "git-history": {
    "near": [
     "clauses",
-    "location-history",
-    "discord"
+    "discord",
+    "linkedin"
    ],
    "topics": [
     "history",
@@ -1929,7 +1964,7 @@
    "near": [
     "digest",
     "sort-ask",
-    "hook-start"
+    "seals-waiting"
    ],
    "topics": [
     "waiting",
@@ -2130,7 +2165,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "hosts": {
@@ -2171,8 +2206,8 @@
     "model-exam"
    ],
    "topics": [
-    "people",
-    "trust"
+    "trust",
+    "people"
    ]
   },
   "in-process": {
@@ -2188,8 +2223,8 @@
   },
   "in-toto": {
    "near": [
-    "annotations",
     "ro-crate",
+    "annotations",
     "prov"
    ],
    "topics": [
@@ -2210,12 +2245,12 @@
   "ink-story": {
    "near": [
     "oracle-text",
-    "play-tarot",
-    "timeline"
+    "story-ideas",
+    "game-canon"
    ],
    "topics": [
     "seeded",
-    "branch"
+    "choice"
    ]
   },
   "install-scripts": {
@@ -2393,8 +2428,8 @@
     "rst"
    ],
    "topics": [
-    "value",
-    "key"
+    "key",
+    "value"
    ]
   },
   "jupyter": {
@@ -2548,7 +2583,7 @@
    "near": [
     "my-lessons",
     "make-it-so",
-    "test-impact"
+    "lessons"
    ],
    "topics": [
     "lesson",
@@ -2593,6 +2628,16 @@
    "topics": [
     "transcript",
     "agent"
+   ]
+  },
+  "lines-veils": {
+   "near": [
+    "backup",
+    "pile-store",
+    "skim"
+   ],
+   "topics": [
+    "screen"
    ]
   },
   "linkedin": {
@@ -2714,13 +2759,13 @@
   },
   "lore": {
    "near": [
-    "mutants",
     "next-question",
-    "llms-txt"
+    "mutants",
+    "story-ideas"
    ],
    "topics": [
     "fact",
-    "world"
+    "story"
    ]
   },
   "losc": {
@@ -2800,8 +2845,8 @@
     "play-checkers"
    ],
    "topics": [
-    "score",
-    "forecast"
+    "forecast",
+    "settle"
    ]
   },
   "mastodon": {
@@ -2904,11 +2949,13 @@
   },
   "memoir": {
    "near": [
+    "story-ideas",
     "play-quiz",
-    "run-answer",
-    "why-not"
+    "run-answer"
    ],
-   "topics": []
+   "topics": [
+    "story"
+   ]
   },
   "memory-import": {
    "near": [
@@ -3052,8 +3099,8 @@
   },
   "model-drift": {
    "near": [
-    "model-card",
     "same-way",
+    "model-card",
     "model-exam"
    ],
    "topics": []
@@ -3065,7 +3112,7 @@
     "night-batch"
    ],
    "topics": [
-    "score"
+    "scored"
    ]
   },
   "model-fit": {
@@ -3126,11 +3173,11 @@
    "near": [
     "abbreviations",
     "chats",
-    "coming-up"
+    "subscriptions"
    ],
    "topics": [
-    "month",
-    "form"
+    "form",
+    "month"
    ]
   },
   "mood": {
@@ -3256,7 +3303,7 @@
    "near": [
     "pile-build",
     "forecast-ask",
-    "capture"
+    "pile-sweep"
    ],
    "topics": [
     "fact",
@@ -3285,11 +3332,11 @@
    "near": [
     "first-run",
     "play-hearts",
-    "play-crazy-eights"
+    "carry-sheet"
    ],
    "topics": [
     "rules",
-    "step"
+    "night"
    ]
   },
   "ninety-percent": {
@@ -3361,7 +3408,7 @@
    "near": [
     "similar",
     "redential",
-    "ways-live"
+    "restack"
    ],
    "topics": [
     "merge",
@@ -3435,8 +3482,8 @@
   "on-this-day": {
    "near": [
     "coming-up",
-    "sentences",
-    "random-passage"
+    "retire",
+    "sentences"
    ],
    "topics": []
   },
@@ -3500,8 +3547,8 @@
     "ink-story"
    ],
    "topics": [
-    "seeded",
-    "branch"
+    "branch",
+    "replayed"
    ]
   },
   "orders": {
@@ -3605,8 +3652,8 @@
   "parallel-read": {
    "near": [
     "fast-tests",
-    "index-cache",
-    "test-shards"
+    "test-shards",
+    "index-cache"
    ],
    "topics": [
     "core",
@@ -3650,9 +3697,7 @@
     "tip-pin",
     "approved-only"
    ],
-   "topics": [
-    "hash"
-   ]
+   "topics": []
   },
   "pets": {
    "near": [
@@ -3725,7 +3770,7 @@
    "near": [
     "asked-again",
     "pile-store",
-    "pile-sweep"
+    "retire"
    ],
    "topics": [
     "search"
@@ -3818,7 +3863,7 @@
    ],
    "topics": [
     "dice",
-    "rules"
+    "throw"
    ]
   },
   "play-bureau": {
@@ -3853,12 +3898,12 @@
   "play-crazy-eights": {
    "near": [
     "play-hearts",
-    "play-liars-dice",
-    "play-tarot"
+    "play-dominoes",
+    "play-liars-dice"
    ],
    "topics": [
     "rules",
-    "draw"
+    "tip"
    ]
   },
   "play-dice": {
@@ -3883,11 +3928,22 @@
     "roll"
    ]
   },
+  "play-dominoes": {
+   "near": [
+    "play-crazy-eights",
+    "play-hearts",
+    "play-backgammon"
+   ],
+   "topics": [
+    "tip",
+    "draw"
+   ]
+  },
   "play-fight": {
    "near": [
+    "play-fight5e",
     "dice-tower",
-    "ripgrep",
-    "play-dice"
+    "ripgrep"
    ],
    "topics": [
     "dice",
@@ -3896,13 +3952,13 @@
   },
   "play-fight5e": {
    "near": [
-    "play-dice5e",
-    "play-dice",
-    "play-tarot"
+    "play-fight",
+    "dice-tower",
+    "play-dice5e"
    ],
    "topics": [
     "roll",
-    "replayable"
+    "dice"
    ]
   },
   "play-hanoi": {
@@ -3919,12 +3975,12 @@
   "play-hearts": {
    "near": [
     "play-crazy-eights",
-    "play-liars-dice",
-    "play-backgammon"
+    "play-dominoes",
+    "play-liars-dice"
    ],
    "topics": [
     "rules",
-    "seeded"
+    "tip"
    ]
   },
   "play-horoscope": {
@@ -3942,29 +3998,29 @@
    "near": [
     "play-backgammon",
     "play-hearts",
-    "play-crazy-eights"
+    "play-yacht"
    ],
    "topics": [
-    "dice",
-    "throw"
+    "throw",
+    "dice"
    ]
   },
   "play-life": {
    "near": [
     "play-catgrid",
     "play-hearts",
-    "game-master"
+    "play-checkers"
    ],
    "topics": [
-    "seeded",
-    "game"
+    "game",
+    "seeded"
    ]
   },
   "play-lunatic": {
    "near": [
     "play-hearts",
-    "play-dice5e",
-    "typos"
+    "typos",
+    "play-dice5e"
    ],
    "topics": [
     "moon",
@@ -3974,12 +4030,12 @@
   "play-mastermind": {
    "near": [
     "play-quiz",
-    "blind-deal",
-    "assistant-scores"
+    "play-yacht",
+    "blind-deal"
    ],
    "topics": [
-    "open",
-    "secret"
+    "scored",
+    "open"
    ]
   },
   "play-nim": {
@@ -4009,7 +4065,9 @@
     "play-backgammon",
     "play-checkers"
    ],
-   "topics": []
+   "topics": [
+    "scored"
+   ]
   },
   "play-reversi": {
    "near": [
@@ -4025,7 +4083,7 @@
    "near": [
     "play-catgrid",
     "hook-replay",
-    "table"
+    "play-checkers"
    ],
    "topics": [
     "replayed",
@@ -4041,6 +4099,17 @@
    "topics": [
     "seeded",
     "draw"
+   ]
+  },
+  "play-yacht": {
+   "near": [
+    "play-liars-dice",
+    "play-backgammon",
+    "play-dominoes"
+   ],
+   "topics": [
+    "dice",
+    "throw"
    ]
   },
   "pocket": {
@@ -4242,7 +4311,7 @@
    "near": [
     "handover",
     "stack-share",
-    "stack-row"
+    "table"
    ],
    "topics": [
     "stack",
@@ -4297,11 +4366,11 @@
    "near": [
     "scrub",
     "a11y-check",
-    "code-first"
+    "carry-sheet"
    ],
    "topics": [
-    "screen",
-    "phone"
+    "carry",
+    "screen"
    ]
   },
   "quake-bets": {
@@ -4359,13 +4428,11 @@
   },
   "random-passage": {
    "near": [
+    "story-ideas",
     "on-this-day",
-    "approved-only",
-    "daily-word"
+    "retire"
    ],
-   "topics": [
-    "replayed"
-   ]
+   "topics": []
   },
   "reading-level": {
    "near": [
@@ -4565,7 +4632,7 @@
    "near": [
     "copy-in",
     "hook-pin",
-    "snapshot"
+    "index-cache"
    ],
    "topics": [
     "sha",
@@ -4630,9 +4697,7 @@
     "repo-digest",
     "gather"
    ],
-   "topics": [
-    "build"
-   ]
+   "topics": []
   },
   "report": {
    "near": [
@@ -4703,7 +4768,7 @@
    "near": [
     "assistant-scores",
     "stale-answers",
-    "kept-clash"
+    "approved-only"
    ],
    "topics": [
     "aside"
@@ -4838,11 +4903,11 @@
   "rules": {
    "near": [
     "session-seal",
-    "approved-only",
-    "game-master"
+    "seals-waiting",
+    "approved-only"
    ],
    "topics": [
-    "game"
+    "waiting"
    ]
   },
   "run-answer": {
@@ -4980,6 +5045,14 @@
     "taken"
    ]
   },
+  "seals-waiting": {
+   "near": [
+    "session-seal",
+    "assistant-scores",
+    "forecast-ask"
+   ],
+   "topics": []
+  },
   "second-opinion": {
    "near": [
     "assistant-scores",
@@ -5028,7 +5101,7 @@
    "near": [
     "model-sentence",
     "sentences",
-    "connect"
+    "code-comments"
    ],
    "topics": [
     "sentence",
@@ -5039,7 +5112,7 @@
    "near": [
     "readings",
     "privacy",
-    "sentence-check"
+    "retire"
    ],
    "topics": [
     "sentence"
@@ -5081,8 +5154,8 @@
   "session-seal": {
    "near": [
     "rules",
-    "abbreviations",
-    "stack-row"
+    "seals-waiting",
+    "abbreviations"
    ],
    "topics": [
     "end"
@@ -5399,9 +5472,9 @@
   },
   "stale-answers": {
    "near": [
+    "retire",
     "test-impact",
-    "asked-again",
-    "export-answers"
+    "asked-again"
    ],
    "topics": []
   },
@@ -5418,8 +5491,8 @@
   },
   "star-system": {
    "near": [
-    "wasm",
     "kart",
+    "wasm",
     "wasi-python"
    ],
    "topics": []
@@ -5459,8 +5532,8 @@
   "steam": {
    "near": [
     "game-baselines",
-    "game-master",
-    "play-life"
+    "play-life",
+    "game-master"
    ],
    "topics": [
     "game",
@@ -5488,6 +5561,17 @@
     "left"
    ]
   },
+  "story-ideas": {
+   "near": [
+    "game-master",
+    "game-canon",
+    "random-passage"
+   ],
+   "topics": [
+    "game",
+    "seeded"
+   ]
+  },
   "strava": {
    "near": [
     "takeout",
@@ -5500,7 +5584,7 @@
    "near": [
     "kids",
     "ci-why",
-    "export-answers"
+    "gradebook"
    ],
    "topics": [
     "student",
@@ -5576,13 +5660,13 @@
   },
   "table": {
    "near": [
-    "game-baselines",
-    "play-checkers",
-    "play-catgrid"
+    "game-master",
+    "play-dominoes",
+    "play-checkers"
    ],
    "topics": [
     "game",
-    "seat"
+    "table"
    ]
   },
   "takeout": {
@@ -5643,12 +5727,12 @@
   "test-impact": {
    "near": [
     "against",
-    "stale-answers",
-    "ci-memo"
+    "ci-memo",
+    "stale-answers"
    ],
    "topics": [
-    "test",
-    "suite"
+    "suite",
+    "reach"
    ]
   },
   "test-shards": {
@@ -5688,7 +5772,7 @@
    ],
    "topics": [
     "zip",
-    "held"
+    "copy"
    ]
   },
   "tic-tac-toe": {
@@ -5710,7 +5794,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "tiktok-studio": {
@@ -5848,8 +5932,8 @@
     "jeles"
    ],
    "topics": [
-    "screen",
-    "full"
+    "full",
+    "screen"
    ]
   },
   "turns": {
@@ -5875,7 +5959,7 @@
    "near": [
     "outdated",
     "advisories",
-    "claim-check"
+    "unpinned"
    ],
    "topics": [
     "dependency",
@@ -5960,8 +6044,8 @@
   },
   "vocab": {
    "near": [
-    "oracle-text",
     "apple-notes",
+    "oracle-text",
     "equations"
    ],
    "topics": []
@@ -6069,7 +6153,7 @@
    ],
    "topics": [
     "snapshot",
-    "saved"
+    "window"
    ]
   },
   "ways-live": {
@@ -6084,7 +6168,7 @@
    "near": [
     "stale-answers",
     "export-answers",
-    "jetbrains"
+    "retire"
    ],
    "topics": [
     "link"
@@ -6098,7 +6182,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "web-pages": {
@@ -6127,7 +6211,7 @@
    "near": [
     "model-shelf",
     "weights-pin",
-    "model-card"
+    "model-fit"
    ],
    "topics": [
     "weights",
@@ -6242,7 +6326,7 @@
     "stack-share"
    ],
    "topics": [
-    "stack",
+    "true",
     "several"
    ]
   },
@@ -6413,7 +6497,7 @@
    ],
    "topics": [
     "common",
-    "segmenter"
+    "small"
    ]
   },
   "world-ids": {
@@ -6434,8 +6518,8 @@
     "cursor-chats"
    ],
    "topics": [
-    "sqlite",
-    "copy"
+    "copy",
+    "sqlite"
    ]
   },
   "x-archive": {

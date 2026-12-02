@@ -809,6 +809,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "opencode": ("opencode.py", ["--box", "{box}"]),
     "oracle-text": ("oracle_text.py", ["--seed", "demo"]),
     "outdated": ("outdated.py", ["--box", "{box}"]),
+    "outside-addresses": ("outside_addresses.py", ["--box", "{box}"]),
     "package-contents": ("package_contents.py", ["--box", "{box}"]),
     "pair-drift": ("pair_drift.py", ["--box", "{box}"]),
     "parallel-read": ("parallel_read.py", ["--reader", "notes", "--from", "{pile}", "--to", "{tmp}/pm"]),
@@ -840,6 +841,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "play-odds": ("play_odds.py", ["2d6"]),
     "play-quiz": ("play_quiz.py", ["--box", "{box}", "ask", *NOW]),
     "play-tarot": ("play_tarot.py", ["--box", "{box}", "draw", *NOW]),
+    "play-ten-thousand": ("play_ten_thousand.py", ["--box", "{box}", "new"]),
     "policy-watch": ("policy_watch.py", ["--url", "http://127.0.0.1:9/terms", "--to", "{tmp}/w"]),
     # the steps it would run, read and listed: nothing of the repo's touched
     "pr-ready": ("pr_ready.py", ["steps"]),
