@@ -632,6 +632,22 @@ def is_box(box: Path) -> str | None:
     return None
 
 
+def pointed(box: Path) -> str | None:
+    """Why the steps can't be written for `box`, or None: a box that reads
+    its files where they are kept (`init --from`, CONST-VI-9) has no one
+    folder to fill a step's `{pile}` with, and the Forge never picks one of
+    its sources for the person."""
+    try:
+        kernel.folder(kernel.config(box))
+    except ValueError:
+        return (
+            f"{box} reads its files where they are kept (init --from), and a step's"
+            " command line names one folder; ask the Forge with a box laid on a pile"
+            " (init --pile) for now"
+        )
+    return None
+
+
 def on_record(box: Path, rec) -> tuple[dict, dict]:
     """What the person sealed, through the kernel: ({decision_type: {chose,
     word, row, subject}}, {bite_key: {row, subject, text}}). The first
@@ -1635,6 +1651,9 @@ def main(argv: list[str]) -> int:
     box = Path(a.box)
     why = is_box(box)
     if why:
+        print("refused:", why, file=sys.stderr)
+        return kernel.REFUSED
+    if a.verb != "scores" and (why := pointed(box)):
         print("refused:", why, file=sys.stderr)
         return kernel.REFUSED
     got = forge()
