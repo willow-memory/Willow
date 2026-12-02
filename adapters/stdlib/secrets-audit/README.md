@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Finds passwords, keys and card numbers sitting in plain files, by file and line, never showing the value.
 source: bot
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -46,7 +46,9 @@ in every file and aren't secrets.
 **Where the shapes come from:** the [privacy](../privacy/) add-on's checks
 ([willow-bot's scrub](https://github.com/willow-memory/willow-bot/blob/main/one-script/onescript/scrub.py), rebuilt there), and willow-bot's own typed-password
 rule. A file is read the way the kernel reads it, so what's listed is what
-an answer could have shown. If the privacy add-on was deleted, it says so
+an answer could have shown. A box that reads its files where they are kept
+(`init --from`) is read in every place, each file named `NAME/` and its
+path, as the kernel names it. If the privacy add-on was deleted, it says so
 and looks for typed passwords alone.
 
 Exit codes, the kernel's: 0 nothing found (empty); 42 something found, which

@@ -1024,7 +1024,7 @@ CRASH_ON_SOURCES = frozenset({
     "folder-card", "hook-impact", "install-scripts", "instruction-files",
     "invoices", "launcher", "licenses", "make-it-so", "nicknames", "outdated",
     "package-contents", "pieces", "pile-sweep", "profile",
-    "ref-check", "risky-code", "ro-crate", "secrets-audit", "stale-answers",
+    "ref-check", "risky-code", "ro-crate", "stale-answers",
     "timeline", "tip-pin", "typosquat", "unpinned", "what-changed", "world-ids",
 })  # fmt: skip
 
