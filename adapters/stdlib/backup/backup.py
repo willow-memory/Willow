@@ -52,6 +52,18 @@ def files(box: Path) -> list[Path]:
     return out
 
 
+def places(cfg: dict) -> list[Path]:
+    """Every place the box reads: its pile folder, each source's folder,
+    and the folder each list's files share."""
+    out = [Path(cfg["pile"])] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.append(at)
+        elif files := kernel.listed(at):
+            out.append(Path(os.path.commonpath([str(f.parent) for f in files])))
+    return out
+
+
 def why_not(box: Path, to: Path) -> str | None:
     """Why FOLDER can't hold the backup, or None."""
     cfg = kernel.config(box)
@@ -59,7 +71,7 @@ def why_not(box: Path, to: Path) -> str | None:
     key_dir = Path(cfg["key"]).resolve().parent
     for inside, what in (
         (box.resolve(), "the box"),
-        (kernel.folder(cfg).resolve(), "your files"),
+        *((p.resolve(), "your files") for p in places(cfg)),
     ):
         if to == inside or inside in to.parents:
             return f"{to} is inside {what}; a backup inside what it backs up isn't one"

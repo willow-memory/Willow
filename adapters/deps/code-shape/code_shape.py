@@ -60,12 +60,18 @@ def program(name: str) -> str | None:
     return str(here) if here.is_file() else shutil.which(name)
 
 
-def matches(sg: str, pile: Path, pattern: str, lang: str) -> list[tuple[str, int, str]]:
-    """[(path relative to the pile, first line number, that line)], sorted."""
+def matches(
+    sg: str, pile: Path, pattern: str, lang: str, files: list[str] | None = None
+) -> list[tuple[str, int, str]]:
+    """[(path relative to the pile, first line number, that line)], sorted:
+    in every file under the pile, or only in `files`, paths relative to it."""
     argv = [sg, "run", "--pattern", pattern, "--lang", lang, "--json=stream"]
     for kind in NO_IGNORE:
         argv += ["--no-ignore", kind]
-    got = subprocess.run(argv + ["."], cwd=pile, capture_output=True)
+    where = ["."] if files is None else [f"./{f}" for f in files]
+    if not where:
+        return []
+    got = subprocess.run(argv + where, cwd=pile, capture_output=True)
     if got.returncode not in (0, 1):  # 1 is "nothing found"
         raise RuntimeError(
             got.stderr.decode("utf-8", "replace").strip() or "ast-grep failed"
@@ -106,6 +112,23 @@ def holder(chunks: list[dict], line: int, said: str) -> dict | None:
     return None
 
 
+def places(cfg: dict) -> list[tuple[str, Path, list[str] | None]]:
+    """(name, folder, files or None for all) for every place the box reads:
+    its pile folder, named as it is, then each source by its name and a
+    slash, as the kernel's `pile_of_box` names them; a list's own files only,
+    from the folder they share."""
+    out = [("", Path(cfg["pile"]).resolve(), None)] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.append((f"{name}/", at.resolve(), None))
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            out.append(
+                (f"{name}/", root, sorted(f.relative_to(root).as_posix() for f in fs))
+            )
+    return out
+
+
 def main(argv: list[str]) -> int:
     opts: dict[str, str] = {}
     args: list[str] = []
@@ -134,23 +157,29 @@ def main(argv: list[str]) -> int:
     if breaks:
         print("refused:", *breaks, sep="\n  ", file=sys.stderr)
         return kernel.REFUSED
-    pile = kernel.folder(kernel.config(box)).resolve()
-    try:
-        found = matches(sg, pile, args[0], opts["--lang"])
-    except RuntimeError as exc:
-        print(f"refused: {' '.join(str(exc).split())[:300]}", file=sys.stderr)
-        return kernel.REFUSED
-    found = [m for m in found if not any(p.startswith(".") for p in m[0].split("/"))]
-    chunks = passages(pile, {p for p, *_ in found})
-    shown, outside, ids = 0, 0, set()
-    for path, line, said in found:
-        c = holder(chunks.get(path, []), line, said)
-        if c is None:
-            outside += 1
-            continue
-        shown += 1
-        ids.add(c["id"])
-        print(f"{path}:{line}  {c['id'][:12]}  {' '.join(said.split())}")
+    shown, outside, ids, rows = 0, 0, set(), []
+    for name, pile, files in places(kernel.config(box)):
+        try:
+            found = matches(sg, pile, args[0], opts["--lang"], files)
+        except RuntimeError as exc:
+            print(f"refused: {' '.join(str(exc).split())[:300]}", file=sys.stderr)
+            return kernel.REFUSED
+        found = [
+            m for m in found if not any(p.startswith(".") for p in m[0].split("/"))
+        ]
+        chunks = passages(pile, {p for p, *_ in found})
+        for path, line, said in found:
+            c = holder(chunks.get(path, []), line, said)
+            if c is None:
+                outside += 1
+                continue
+            shown += 1
+            ids.add(c["id"])
+            rows.append(
+                f"{name}{path}:{line}  {c['id'][:12]}  {' '.join(said.split())}"
+            )
+    for row in rows:
+        print(row)
     tail = (
         f"; {outside} not as the kernel reads {'it' if outside == 1 else 'them'}"
         if outside

@@ -157,7 +157,7 @@ Seeded dice rolls as rows: every roll replayable and checkable.
 
 *Drawn for 2026-W49: SHA-256 of "willow add-on of the week 2026-W49", modulo the 398 built add-ons in name order.*
 
-[Every add-on, 398 built of 626, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 398 built of 625, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 

@@ -3,7 +3,7 @@ section: Ways to use it
 line: A job someone sent you as a Python script, run on CPython for WebAssembly over your folder read-only: one runtime, the same answer anywhere.
 source: new
 added: 2026-11-04
-version: 0.1.2
+version: 0.1.3
 needs: wasi-python; Apache-2.0
 floor: wasi-python 0.1.0a5; the rule names its first release, 0.1.0a3, which installs without wasmtime, so run() refuses until wasi-python[run] is asked for; 0.1.0a5 is the first that brings it
 writes: record, to
@@ -74,6 +74,11 @@ folder that holds anything else. wasi-python also
 unpacks its library and keeps lock files in the temporary folder, under
 names of its own; `run` points it at one scratch folder of its own, made by
 `tempfile` and removed when it ends, so nothing is left in /tmp.
+
+**Limit:** a script sees one folder, at /pile. A box laid with `init --from`
+reads its files where they are kept, from several places, so `run` refuses
+it in a line (exit 2) before anything is written; run jobs on a box laid
+on a pile (`init --pile`).
 
 **What it can't do.** It can't tell you a script is harmless, only that it
 reached nothing but your folder; read what it printed before you seal it.

@@ -106,3 +106,35 @@ def test_without_ast_grep_it_refuses_and_names_the_install(box, tmp_path):
                           "--lang", "python", "x"], capture_output=True, text=True,
                          env={"PATH": str(lone), "PYTHONPATH": ":".join(sys.path)})  # fmt: skip
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_a_box_of_sources_is_searched_in_every_place_it_reads(tmp_path):
+    """A box laid with --from reads its files where they are kept: each
+    match is named by its source's name and path, with the id of the passage
+    the kernel serves from that box; a file its list leaves out is not read."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "one.py").write_text("requests.get(url)\n")
+    (b / "two.py").write_text("x = requests.get(base)\n")
+    (b / "unlisted.py").write_text("requests.get(hidden)\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'two.py'}\n")
+    bx = tmp_path / "box"
+    got = subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(bx), "--from",
+                          f"a={a}", "--from", f"b=@{tmp_path / 'l.txt'}", "--key",
+                          str(tmp_path / "key"), *NOW], capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    sys.path.insert(0, str(HERE.parents[2]))
+    import kernel
+
+    by = {
+        f"{c['path']}:{c['line']}": c["id"]
+        for c in kernel.pile_of_box(kernel.config(bx))
+    }
+    got = run("--box", str(bx), "--lang", "python", "requests.get($$$)")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.splitlines() == [
+        f"a/one.py:1  {by['a/one.py:1'][:12]}  requests.get(url)",
+        f"b/two.py:1  {by['b/two.py:1'][:12]}  x = requests.get(base)",
+        "2 matches in 2 passages",
+    ]

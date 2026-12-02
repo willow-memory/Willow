@@ -85,12 +85,24 @@ def compare(rows: list[dict], pin: dict) -> tuple[int, str]:
     return kernel.ALIVE, f"holds       {n} rows pinned; the box has {m}{added}"
 
 
+def places(cfg: dict) -> list[Path]:
+    """Every place the box reads: its pile folder, each source's folder,
+    and the folder each list's files share."""
+    out = [Path(cfg["pile"])] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.append(at)
+        elif files := kernel.listed(at):
+            out.append(Path(os.path.commonpath([str(f.parent) for f in files])))
+    return out
+
+
 def do_pin(box: Path, to: Path) -> int:
     rows, why = chain(box)
     if why:
         return refuse(why)
     for name, root in (
-        ("your folder", kernel.folder(kernel.config(box))),
+        *(("your folder", p) for p in places(kernel.config(box))),
         ("the box", box),
     ):
         if to.resolve().is_relative_to(root.resolve()):

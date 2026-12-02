@@ -197,3 +197,27 @@ def test_not_yet_due_is_soonest_first_and_an_unread_date_last(tmp_path):
         ln.split()[2] for ln in got.stdout.splitlines() if ln.startswith("not due")
     ]
     assert heads == ["INV-0008", "INV-0007", "INV-0009"]
+
+
+def test_a_box_of_sources_reads_every_place_it_keeps(tmp_path):
+    """A box laid with --from reads its files where they are kept: a ledger in
+    one place and the bank in a list are both read, each cited by its source's
+    name and path; a file the list leaves out is not read."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "ledger.csv").write_text(LEDGER)
+    (b / "bank.csv").write_text(BANK)
+    (b / "other.csv").write_text("Invoice,Amount\nINV-0099,1.00\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'bank.csv'}\n")
+    bx = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"),
+                    "--now", NOW], check=True, capture_output=True)  # fmt: skip
+    got = ask(bx)
+    assert got.returncode == 0, got.stderr
+    assert "a/ledger.csv:2" in got.stdout
+    assert "b/bank.csv  2026-09-02" in got.stdout
+    assert "INV-0099" not in got.stdout
+    pile = ask(box(tmp_path / "p", {"ledger.csv": LEDGER, "bank.csv": BANK}))
+    assert got.stdout.splitlines()[-1] == pile.stdout.splitlines()[-1]

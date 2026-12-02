@@ -389,7 +389,9 @@ def test_without_stale_answers_it_is_said_and_propose_stale_is_refused(tmp_path)
 def test_a_box_stale_answers_cant_read_is_said_not_crashed_on(tmp_path):
     b, _, sun, _ = approved(tmp_path)
     cfg = json.loads((b / "kernel.json").read_text())
-    cfg["sources"] = {"a": cfg.pop("pile")}
+    # it reads a box of sources now; one whose list of files is gone, it can't
+    cfg.pop("pile")
+    cfg["sources"] = {"a": "@" + str(tmp_path / "gone.txt")}
     (b / "kernel.json").write_text(json.dumps(cfg))
     said = retire(b)
     assert said.returncode == 0 and "stale answers not looked for: " in said.stdout

@@ -1,0 +1,1 @@
+`code-shape`, `ripgrep`, `kart`, `wasm`, `wasi-python` and `share`: a box laid with `init --from` is searched in every place it reads (`code-shape`, `ripgrep`), refused in a line where a job sees one folder (`kart`, `wasm`, `wasi-python`), and kept out of by every file `share` writes, never a traceback; fixes bug #408

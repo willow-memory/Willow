@@ -19,12 +19,12 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **398 of 626 built** · 563 need no install · 63 need one
+`█████████████░░░░░░░` **398 of 625 built** · 562 need no install · 63 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
 | Reading more kinds of files | 99 | 43 | 132 | 10 |
-| Finding things | 40 | 21 | 51 | 10 |
+| Finding things | 40 | 20 | 50 | 10 |
 | Your own words | 22 | 8 | 27 | 3 |
 | Keeping track | 46 | 19 | 63 | 2 |
 | Trust and proof | 38 | 33 | 62 | 9 |
@@ -373,7 +373,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `comments` `xml` · near: mediawiki, linkedin, day-one
 - <a id="json-paths"></a>[**json-paths**](adapters/stdlib/json-paths/) \
   Any JSON or JSON Lines file as plain lines, one passage per record, each value beside its key. \
-  *new* `no-install` `offline` `value` `key` · near: org, csv-rows, rst
+  *new* `no-install` `offline` `key` `value` · near: org, csv-rows, rst
 - <a id="jupyter"></a>[**jupyter**](adapters/stdlib/jupyter/) \
   Jupyter notebooks: Markdown cells, code and text outputs as passages, cited by cell. \
   *new* `no-install` `offline` `markdown` `notebook` · near: code-comments, markdown, evernote
@@ -635,7 +635,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 - <a id="indexed-bite"></a>[**indexed-bite**](adapters/stdlib/indexed-bite/) \
   The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network. \
-  Uses batch-ask, index-cache. *new* `no-install` `offline` `index` `scan` · near: hook-errors, index-cache, batch-ask
+  Uses batch-ask, index-cache. *new* `no-install` `offline` `index` `scan` · near: batch-ask, index-cache, latent
 
 ### What it makes for elsewhere
 
@@ -766,7 +766,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `index` `scan` · near: batch-ask, by-index, index-cache
 - <a id="by-index"></a>**by-index** (idea) \
   claim-check, all and first-mention asked of scan's index, so a folder too big to hold in memory is still checked passage by passage. \
-  Uses batch-ask. *new* `no-install` `offline` `index` `mention` · near: batch-ask, claim-check, first-mention
+  Uses batch-ask. *new* `no-install` `offline` `index` `mention` · near: batch-ask, claim-check, index-cache
 - <a id="code-first"></a>**code-first** (idea) \
   Questions code can answer exactly (counts, dates, ids) answered by code before any model, with a wrong answer counted as a defect. \
   *bot* `no-install` `offline` · near: model-exam, sigmap, install-scripts
@@ -1080,7 +1080,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *box* `no-install` `offline` · near: jeles, hook-compact, ask-later
 - <a id="forecast-ask"></a>[**forecast-ask**](adapters/stdlib/forecast-ask/) \
   Write down what a question will come to before you ask it, and grade it after; the record counts how often it was right. \
-  *bot* `no-install` `offline` `score` `down` · near: forecasts, pile-gold, assistant-scores
+  *bot* `no-install` `offline` `scored` `down` · near: forecasts, pile-gold, assistant-scores
 - <a id="forecasts"></a>[**forecasts**](adapters/stdlib/forecasts/) \
   Write a prediction before the outcome, settle it later with your seal, see your Brier score. \
   *bot* `no-install` `offline` `forecast` `brier` · near: forecast-ask, market-calls, weather-bet
@@ -1119,7 +1119,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 - <a id="forecast-crowd"></a>**forecast-crowd** (idea) \
   You against the crowd: a prediction market's question copied into your ledger, your probability beside theirs, both scored. \
-  Goes online: the market's public API, to read the question and its resolution. *new* `no-install` `online` `forecast` `score` · near: forecasts, tides,
+  Goes online: the market's public API, to read the question and its resolution. *new* `no-install` `online` `forecast` `scored` · near: forecasts, tides,
   market-calls
 - <a id="mirror-sweep"></a>**mirror-sweep** (idea) \
   When a file is deleted, the copies of it that readers made are found and removed, so your folder stops answering from what is gone. \
@@ -1154,6 +1154,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="licenses"></a>[**licenses**](adapters/stdlib/licenses/) \
   The licence of every installed dependency, read from its own metadata on this machine: which are copyleft, and which file says so. \
   *new* `no-install` `offline` `dependency` · near: lending, on-this-day, browse
+- <a id="outside-addresses"></a>[**outside-addresses**](adapters/stdlib/outside-addresses/) \
+  Every outside address your pages load, link to or name, by file and line: what a page reaches for when someone opens it. \
+  *new* `no-install` `offline` `link` · near: ref-check, jetbrains, secrets-audit
 - <a id="pair-drift"></a>[**pair-drift**](adapters/stdlib/pair-drift/) \
   Figures a summary says that its full text doesn't: a draft and its packet side by side, ranges and billions read as written. \
   *new* `no-install` `offline` `ranges` `drift` `writing` · near: contradictions, sheet-drift, connect
@@ -1557,7 +1560,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="assistant-scores"></a>[**assistant-scores**](adapters/stdlib/assistant-scores/) \
   How often each assistant's suggestions were sealed or set aside, from the record. \
-  Uses openai-compatible. *new* `no-install` `offline` `score` `aside` · near: retire, seals-waiting, forecast-ask
+  Uses openai-compatible. *new* `no-install` `offline` `scored` `aside` · near: retire, seals-waiting, forecast-ask
 - <a id="connect"></a>[**connect**](adapters/stdlib/connect/) \
   What a model on this machine says connects two passages of yours, in a few sentences, each number and name it gives checked against them. \
   Uses model-sentence. Reaches this machine only. *new* `no-install` `this-machine` `sentence` `numbers` · near: model-sentence, contradictions, duplicates
@@ -1566,11 +1569,11 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses weights-card. *new* `no-install` `offline` `hash` `weights` · near: weights-card, local-model, weights-pin
 - <a id="model-drift"></a>[**model-drift**](adapters/stdlib/model-drift/) \
   Your frozen questions asked again of a model now and then, flagging when its answers change while its name and card stay the same. \
-  Uses openai-compatible. Goes online: the endpoint you configure, to ask your questions again. *new* `no-install` `online` · near: model-card, same-way,
+  Uses openai-compatible. Goes online: the endpoint you configure, to ask your questions again. *new* `no-install` `online` · near: same-way, model-card,
   model-exam
 - <a id="model-exam"></a>[**model-exam**](adapters/stdlib/model-exam/) \
   Any model scored against the answers you sealed, your own questions as its exam, before you trust its suggestions. \
-  Uses openai-compatible. Goes online: the endpoint you configure, to ask your sealed questions. *new* `no-install` `online` `score` · near: same-way,
+  Uses openai-compatible. Goes online: the endpoint you configure, to ask your sealed questions. *new* `no-install` `online` `scored` · near: same-way,
   model-drift, night-batch
 - <a id="model-fit"></a>[**model-fit**](adapters/stdlib/model-fit/) \
   Whether this machine's GPU, NPU or Apple silicon can run a local model, and about how fast, before you download one. \
@@ -1872,7 +1875,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   mcp-sampling, browse
 - <a id="qr"></a>**qr** (idea) \
   An answer as a QR code on screen, to carry it to your phone without the network. \
-  *new* `no-install` `offline` `carry` `network` · near: indexed-bite, scrub, a11y-check
+  *new* `no-install` `offline` `carry` `screen` · near: scrub, a11y-check, carry-sheet
 - <a id="speak"></a>**speak** (idea) \
   Reads answers aloud. \
   Needs pyttsx3; MPL-2.0. *new* `needs-install` `offline` · near: willow-box, aider, debts
@@ -2048,7 +2051,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses play-tarot. *new* `no-install` `offline` `branch` `replayed` · near: hook-replay, restack, ink-story
 - <a id="play-backgammon"></a>[**play-backgammon**](adapters/stdlib/play-backgammon/) \
   Backgammon on the record, every throw dice's own row: the rules held whole, gammons and backgammons scored. \
-  Uses play-dice. *new* `no-install` `offline` `dice` `rules` · near: play-liars-dice, play-checkers, play-dice
+  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-liars-dice, play-checkers, play-dice
 - <a id="play-bureau"></a>[**play-bureau**](adapters/stdlib/play-bureau/) \
   bureau, the Bureaucracy homage at UTETY, on the record: the deadlock proved, every visit a row, and Gerald's napkin the only way out. \
   *new* `no-install` `offline` · near: play-hearts, play-backgammon, play-crazy-eights
@@ -2061,18 +2064,18 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="play-crazy-eights"></a>[**play-crazy-eights**](adapters/stdlib/play-crazy-eights/) \
   Crazy Eights on the record, hands open and the deck seeded by the record's tip: every card, draw and pass held to the rules. \
   *new* `no-install` `offline` `rules` `tip` · near: play-hearts, play-dominoes, play-liars-dice
-
-#### Tools you run yourself, p to t
-
 - <a id="play-dice"></a>[**play-dice**](adapters/stdlib/play-dice/) \
   Seeded dice rolls as rows: every roll replayable and checkable. \
   *bot* `no-install` `offline` `dice` `roll` · near: play-dice5e, play-liars-dice, play-backgammon
+
+#### Tools you run yourself, p to t
+
 - <a id="play-dice5e"></a>[**play-dice5e**](adapters/stdlib/play-dice5e/) \
   Full tabletop dice notation (4d6kh3, advantage), rolled on the record and checkable like dice. \
   Uses play-dice. *bot* `no-install` `offline` `dice` `roll` · near: play-dice, play-backgammon, play-liars-dice
 - <a id="play-dominoes"></a>[**play-dominoes**](adapters/stdlib/play-dominoes/) \
   All Fives dominoes on the record, shuffled by the record's tip: the first double a spinner, every multiple of five scored, to 250. \
-  *new* `no-install` `offline` `tip` `draw` · near: play-hearts, play-crazy-eights, play-backgammon
+  *new* `no-install` `offline` `tip` `draw` · near: play-crazy-eights, play-hearts, play-backgammon
 - <a id="play-fight"></a>[**play-fight**](adapters/deps/play-fight/) \
   A fight blow by blow on dice dropped in the tower, every blow a row, played again from the record to check it. \
   Needs dndwright, which brings pydantic and PyYAML; MIT. Uses dice-tower. From: dep of [sligara7/dndwright](https://github.com/sligara7/dndwright), MIT;
@@ -2092,7 +2095,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *bot* `no-install` `offline` `daily` `key` · near: daily-word, play-checkers, play-bureau
 - <a id="play-liars-dice"></a>[**play-liars-dice**](adapters/stdlib/play-liars-dice/) \
   Liar's Dice on the record, every cup dice's own throw: the bids, the wild ones and every call counted as the dice give. \
-  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-backgammon, play-hearts, play-crazy-eights
+  Uses play-dice. *new* `no-install` `offline` `throw` `dice` · near: play-backgammon, play-hearts, play-yacht
 - <a id="play-life"></a>[**play-life**](adapters/stdlib/play-life/) \
   Conway's Game of Life as rows: a fully deterministic world on the record. \
   *bot* `no-install` `offline` `game` `seeded` · near: play-catgrid, play-hearts, play-checkers
@@ -2101,10 +2104,13 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *bot* `no-install` `offline` `dice` `roll` · near: play-dice, game-master, play-liars-dice
 - <a id="play-quiz"></a>[**play-quiz**](adapters/stdlib/play-quiz/) \
   A quiz from your own files: a passage with a word missing, and you fill it in. \
-  *new* `no-install` `offline` `score` · near: play-life, play-backgammon, play-checkers
+  *new* `no-install` `offline` `scored` · near: play-life, play-backgammon, play-checkers
 - <a id="play-tarot"></a>[**play-tarot**](adapters/stdlib/play-tarot/) \
   A seeded tarot draw on the record, replayable by anyone with the seed. \
   *new* `no-install` `offline` `seeded` `draw` · near: play-hearts, play-crazy-eights, play-checkers
+- <a id="play-ten-thousand"></a>[**play-ten-thousand**](adapters/stdlib/play-ten-thousand/) \
+  10,000 on the record, five dice and your luck: set aside what scores, throw again or keep, and lose the turn on a throw of nothing. \
+  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-backgammon, play-liars-dice, play-dominoes
 - <a id="story-ideas"></a>[**story-ideas**](adapters/stdlib/story-ideas/) \
   Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open. \
   Uses game-master, oracle-text, random-passage. *box* `no-install` `offline` `game` `seeded` · near: game-master, game-canon, random-passage
@@ -2123,16 +2129,16 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   forecast-beacon
 - <a id="blind-deal"></a>**blind-deal** (idea) \
   Cards or dice only one seat can read: each seat's share sealed to it, its hash on the record, opened when the hand ends and checked. \
-  Uses play-dice. *new* `no-install` `offline` `open` `hash` · near: play-hearts, dice-tower, persona-card
+  Uses play-dice. *new* `no-install` `offline` `dice` `open` · near: play-hearts, dice-tower, persona-card
 - <a id="chess-puzzle"></a>**chess-puzzle** (idea) \
   A Lichess puzzle a day, drawn by a seed: predict whether you'll solve it, then solve it. \
   Goes online: lichess.org, to read the puzzle. *new* `no-install` `online` `drawn` `chess` · near: forecast-ask, daily-word, art-of-the-day
 - <a id="connect-four"></a>**connect-four** (idea) \
   Connect Four as rows on the record, held to the solved result: the first player wins. \
-  *new* `no-install` `offline` `held` `connect` · near: connect, schema-check, cloudevents
+  *new* `no-install` `offline` `result` `held` · near: connect, schema-check, cloudevents
 - <a id="forecast-beacon"></a>**forecast-beacon** (idea) \
   Twelve yes-or-no questions about random data, forecast now and answered by a beacon round later, with your Brier score. \
-  Goes online: api.drand.sh, to read a beacon round's randomness. *bot* `no-install` `online` `forecast` `score` · near: forecasts, horoscope-grades, tides
+  Goes online: api.drand.sh, to read a beacon round's randomness. *bot* `no-install` `online` `forecast` `scored` · near: forecasts, horoscope-grades, tides
 - <a id="front-page"></a>**front-page** (idea) \
   Which new posts will make the Hacker News front page? Wager, and let its search settle it. \
   Goes online: hn.algolia.com, to read the front page. *new* `no-install` `online` `settle` `front` · near: spurious, readme, quake-bets
@@ -2141,7 +2147,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Goes online: gutenberg.org, each book fetched once. *new* `no-install` `online` `book` `domain` · near: todays-place, art-of-the-day, scripture
 - <a id="horoscope-grades"></a>**horoscope-grades** (idea) \
   Every horoscope logged as a forecast and settled against the day, so the stars get a Brier score. \
-  *new* `no-install` `offline` `forecast` `score` · near: forecasts, weather-bet, forecast-beacon
+  *new* `no-install` `offline` `forecast` `scored` · near: forecasts, weather-bet, forecast-beacon
 - <a id="ink-story"></a>**ink-story** (idea) \
   A branching ink story where every choice made for you comes from a seed on the record. \
   Needs inkjs; MIT. *new* `needs-install` `offline` `seeded` `choice` · near: oracle-text, story-ideas, game-canon
@@ -2165,10 +2171,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `move` `tower` · near: play-fight, play-reversi, tic-tac-toe
 - <a id="play-lunatic"></a>**play-lunatic** (idea) \
   The moon's real phase sets how far typos are forgiven: everything at full moon, nothing at new. \
-  Needs Skyfield; MIT. *new* `needs-install` `offline` `moon` `typos` · near: play-hearts, play-dice5e, typos
+  Needs Skyfield; MIT. *new* `needs-install` `offline` `moon` `typos` · near: play-hearts, typos, play-dice5e
 - <a id="play-mastermind"></a>**play-mastermind** (idea) \
   Mastermind with the secret's hash at the open: each guess and score on the record. \
-  *new* `no-install` `offline` `open` `score` · near: play-quiz, blind-deal, assistant-scores
+  *new* `no-install` `offline` `scored` `open` · near: play-quiz, play-yacht, blind-deal
 - <a id="play-nim"></a>**play-nim** (idea) \
   Nim as rows: the heaps and each take, a position lost exactly when the heaps' XOR is 0. \
   *new* `no-install` `offline` `position` · near: tic-tac-toe, play-catgrid, play-odds
@@ -2196,7 +2202,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `move` `draw` · near: play-reversi, play-nim, play-checkers
 - <a id="tides"></a>**tides** (idea) \
   Tide predictions as a control: if your Brier score on tides isn't near zero, the forecasting plumbing is broken. \
-  Goes online: NOAA's tides API, to read predictions and what happened. *new* `no-install` `online` `forecast` `score` · near: forecasts, forecast-beacon,
+  Goes online: NOAA's tides API, to read predictions and what happened. *new* `no-install` `online` `forecast` `scored` · near: forecasts, forecast-beacon,
   horoscope-grades
 - <a id="todays-place"></a>**todays-place** (idea) \
   One place a day drawn from Natural Earth's public-domain list, for the day's questions and bets. \
@@ -2206,7 +2212,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses dice-tower, play-odds, flashcards, forecasts. *new* `no-install` `offline` `tower` `die` · near: dice-tower, email-ask, play-fight
 - <a id="weather-bet"></a>**weather-bet** (idea) \
   Wager on rain tomorrow before you look, against Open-Meteo's own forecast, and see whose Brier score wins. \
-  Goes online: api.open-meteo.com, to read the forecast and the outcome. *new* `no-install` `online` `forecast` `score` · near: forecasts, horoscope-grades,
+  Goes online: api.open-meteo.com, to read the forecast and the outcome. *new* `no-install` `online` `forecast` `scored` · near: forecasts, horoscope-grades,
   ci-bets
 
 ## For maintainers
@@ -2243,7 +2249,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Goes online: upload.pypi.org, to publish a release a maintainer tags. *new* `no-install` `online` `vectors` `port` · near: port-npm, port-nuget, port-maven
 - <a id="repo-index"></a>**repo-index** (idea) \
   This repository as its own deterministic box: its cards, docs and code as dated passages, the same each build, so willow can answer of it. \
-  *new* `no-install` `offline` `index` `repositories` · near: indexed-bite, repo-pile, issue-answer
+  *new* `no-install` `offline` `repositories` `docs` · near: repo-pile, issue-answer, latent
 
 ### Tools you run yourself
 
@@ -2285,7 +2291,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `pull` `request` · near: ci-baseline, red-on-main, roll-for-merge
 - <a id="code-stats"></a>**code-stats** (idea) \
   Lines, code and complexity per language, per release, as rows the list can answer from. \
-  Needs the scc program; MIT. *new* `needs-install` `offline` `release` `language` · near: profile, bench, plain-language
+  Needs the scc program; MIT. *new* `needs-install` `offline` `release` `stats` · near: profile, bench, plain-language
 - <a id="contribute"></a>**contribute** (idea) \
   For anyone on GitHub, what they can do next in the projects they work on: open pull requests, reviews asked of them, issues assigned. \
   Goes online: GitHub, through gh, with your own login. *bot* `no-install` `online` `pull` `request` · near: upstream-desk, github-archive, quote-review

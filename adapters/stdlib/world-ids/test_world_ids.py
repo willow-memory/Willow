@@ -108,3 +108,30 @@ def test_two_paths_in_a_real_box_are_refused_not_one_of_them_named(tmp_path):
     got = run(str(HERE / "world_ids.py"), "--box", str(b), "a.md", "b.md")
     assert got.returncode == 2 and "world_ids.py" in got.stderr
     assert got.stdout == ""
+
+
+def test_a_box_of_sources_names_the_files_in_every_place(tmp_path):
+    """A box laid with --from reads its files where they are kept: each
+    place's files are named by its source's name and path, a list's own
+    only, and one of them with its passages."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "hello.txt").write_text("hello\n")
+    (b / "listed.txt").write_text("Tomatoes want sun.\n")
+    (b / "unlisted.txt").write_text("out\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'listed.txt'}\n")
+    bx = tmp_path / "box"
+    run(str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+        "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    got = run(str(HERE / "world_ids.py"), "--box", str(bx))
+    assert got.returncode == 0, got.stderr
+    lines = got.stdout.splitlines()
+    assert lines[0:2] == [
+        "a/hello.txt",
+        "  swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a",
+    ]
+    assert lines[3] == "b/listed.txt" and lines[-1] == "2 files named"
+    one = run(str(HERE / "world_ids.py"), "--box", str(bx), "a/hello.txt")
+    assert one.returncode == 0, one.stderr
+    assert one.stdout.splitlines()[3:5] == ["a/hello.txt:1", f"  {ids.swhid(b'hello')}"]

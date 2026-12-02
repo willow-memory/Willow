@@ -139,10 +139,10 @@ PATTERNS = {
 RULES = {cls: [re.compile(p, re.I) for p in pats] for cls, pats in PATTERNS.items()}
 
 
-def scan(pile: Path) -> dict:
+def scan(pile: list[dict]) -> dict:
     """{class: [(path, line, text)]} for every matching line, in file order."""
     out: dict = {cls: [] for cls in RULES}
-    for c in kernel.chunks(pile):
+    for c in pile:
         for i, line in enumerate(c["text"].splitlines()):
             for cls, regs in RULES.items():
                 if any(r.search(line) for r in regs):
@@ -185,12 +185,17 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        pile = kernel.folder(kernel.config(box))
-    else:
-        pile = Path(argv[1])
-        if not pile.is_dir():
-            print(f"refused: {pile} isn't a folder", file=sys.stderr)
+        try:  # everything the box reads, its pile and each source where it is kept
+            pile = kernel.pile_of_box(kernel.config(box))
+        except ValueError as e:  # a source named as a file at the pile's top
+            print(f"refused: {e}", file=sys.stderr)
             return kernel.REFUSED
+    else:
+        folder = Path(argv[1])
+        if not folder.is_dir():
+            print(f"refused: {folder} isn't a folder", file=sys.stderr)
+            return kernel.REFUSED
+        pile = kernel.chunks(folder)
 
     found = scan(pile)
     if not found:

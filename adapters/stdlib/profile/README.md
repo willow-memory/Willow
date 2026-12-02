@@ -3,7 +3,7 @@ section: For maintainers
 line: Where a question's time goes, function by function, from cProfile, per release.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: tools
@@ -14,7 +14,9 @@ Where a question's time goes.
 
 The kernel answers a question in two steps: read the folder and cut it into
 passages, then rank them. This runs both on your folder under cProfile and
-says how long each took and which functions the time went to.
+says how long each took and which functions the time went to. A box that
+reads your files where they are kept (`init --from`) is read in each of
+those places, as a bite reads it.
 
     python adapters/stdlib/profile/question_profile.py --box DIR [--top N] [--repeat N] "your question"
 
@@ -49,6 +51,6 @@ kernel's reading and ranking, not an add-on's own work, and not the model.
 
 Exit codes, the kernel's: 0 profiled; 2 refused.
 
-**Uses:** the kernel's `chunks`, `rank` and `VERSION`.
+**Uses:** the kernel's `pile_of_box`, `rank` and `VERSION`.
 
 **Never:** writes anything, or prints the question.

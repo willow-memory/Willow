@@ -243,7 +243,7 @@
     "forecast-ask"
    ],
    "topics": [
-    "score",
+    "scored",
     "aside"
    ]
   },
@@ -385,8 +385,8 @@
     "persona-card"
    ],
    "topics": [
-    "open",
-    "hash"
+    "dice",
+    "open"
    ]
   },
   "bluesky": {
@@ -538,7 +538,7 @@
    "near": [
     "batch-ask",
     "claim-check",
-    "first-mention"
+    "index-cache"
    ],
    "topics": [
     "index",
@@ -849,7 +849,7 @@
    ],
    "topics": [
     "release",
-    "language"
+    "stats"
    ]
   },
   "codebase-memory": {
@@ -924,8 +924,8 @@
     "cloudevents"
    ],
    "topics": [
-    "held",
-    "connect"
+    "result",
+    "held"
    ]
   },
   "consent-register": {
@@ -1476,7 +1476,7 @@
     "assistant-scores"
    ],
    "topics": [
-    "score",
+    "scored",
     "down"
    ]
   },
@@ -1488,7 +1488,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "forecast-crowd": {
@@ -1499,7 +1499,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "forecasts": {
@@ -2165,7 +2165,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "hosts": {
@@ -2239,17 +2239,6 @@
     "parallel-read"
    ],
    "topics": [
-    "scan"
-   ]
-  },
-  "indexed-bite": {
-   "near": [
-    "hook-errors",
-    "index-cache",
-    "batch-ask"
-   ],
-   "topics": [
-    "index",
     "scan"
    ]
   },
@@ -2439,8 +2428,8 @@
     "rst"
    ],
    "topics": [
-    "value",
-    "key"
+    "key",
+    "value"
    ]
   },
   "jupyter": {
@@ -3110,8 +3099,8 @@
   },
   "model-drift": {
    "near": [
-    "model-card",
     "same-way",
+    "model-card",
     "model-exam"
    ],
    "topics": []
@@ -3123,7 +3112,7 @@
     "night-batch"
    ],
    "topics": [
-    "score"
+    "scored"
    ]
   },
   "model-fit": {
@@ -3874,7 +3863,7 @@
    ],
    "topics": [
     "dice",
-    "rules"
+    "throw"
    ]
   },
   "play-bureau": {
@@ -3941,8 +3930,8 @@
   },
   "play-dominoes": {
    "near": [
-    "play-hearts",
     "play-crazy-eights",
+    "play-hearts",
     "play-backgammon"
    ],
    "topics": [
@@ -4009,11 +3998,11 @@
    "near": [
     "play-backgammon",
     "play-hearts",
-    "play-crazy-eights"
+    "play-yacht"
    ],
    "topics": [
-    "dice",
-    "throw"
+    "throw",
+    "dice"
    ]
   },
   "play-life": {
@@ -4030,8 +4019,8 @@
   "play-lunatic": {
    "near": [
     "play-hearts",
-    "play-dice5e",
-    "typos"
+    "typos",
+    "play-dice5e"
    ],
    "topics": [
     "moon",
@@ -4041,12 +4030,12 @@
   "play-mastermind": {
    "near": [
     "play-quiz",
-    "blind-deal",
-    "assistant-scores"
+    "play-yacht",
+    "blind-deal"
    ],
    "topics": [
-    "open",
-    "score"
+    "scored",
+    "open"
    ]
   },
   "play-nim": {
@@ -4077,7 +4066,7 @@
     "play-checkers"
    ],
    "topics": [
-    "score"
+    "scored"
    ]
   },
   "play-reversi": {
@@ -4110,6 +4099,17 @@
    "topics": [
     "seeded",
     "draw"
+   ]
+  },
+  "play-yacht": {
+   "near": [
+    "play-liars-dice",
+    "play-backgammon",
+    "play-dominoes"
+   ],
+   "topics": [
+    "dice",
+    "throw"
    ]
   },
   "pocket": {
@@ -4364,13 +4364,13 @@
   },
   "qr": {
    "near": [
-    "indexed-bite",
     "scrub",
-    "a11y-check"
+    "a11y-check",
+    "carry-sheet"
    ],
    "topics": [
     "carry",
-    "network"
+    "screen"
    ]
   },
   "quake-bets": {
@@ -4660,13 +4660,13 @@
   },
   "repo-index": {
    "near": [
-    "indexed-bite",
     "repo-pile",
-    "issue-answer"
+    "issue-answer",
+    "latent"
    ],
    "topics": [
-    "index",
-    "repositories"
+    "repositories",
+    "docs"
    ]
   },
   "repo-kinds": {
@@ -5794,7 +5794,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "tiktok-studio": {
@@ -6182,7 +6182,7 @@
    ],
    "topics": [
     "forecast",
-    "score"
+    "scored"
    ]
   },
   "web-pages": {

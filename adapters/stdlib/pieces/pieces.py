@@ -14,6 +14,8 @@ folder is read only when the last one is done with.
 
     folders(pile)       each folder's passages, a list at a time
     passages(pile)      the same, one passage at a time
+    box_folders(cfg)    everything a box reads, its sources too, as folders()
+    box_passages(cfg)   the same, one passage at a time
     of_file(pile, rel)  one file's passages, and nothing else read
 
 The command line reads the box's pile that way and says how much it held,
@@ -108,6 +110,36 @@ def passages(pile: Path):
         yield from got
 
 
+def box_folders(cfg: dict):
+    """kernel.pile_of_box(cfg), a folder's own files at a time: the pile
+    folder's pieces, then each source's in name order, its paths under its
+    name as the kernel names them; a list's files are one piece. ValueError
+    when a source has the name of a file or folder at the top of the pile,
+    as the kernel's."""
+    tops = set()
+    if "pile" in cfg:
+        for got in folders(Path(cfg["pile"])):
+            tops.update(Path(c["path"]).parts[0] for c in got)
+            yield got
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if name in tops:
+            raise ValueError(
+                f"the source {name} has the name of a file or folder at the top of the pile"
+            )
+        is_list = cfg["sources"][name].startswith("@")
+        for got in [kernel.list_chunks(at)] if is_list else folders(at):
+            if got:
+                yield [
+                    {**c, "path": f"{name}/{c['path']}", "source": name} for c in got
+                ]
+
+
+def box_passages(cfg: dict):
+    """kernel.pile_of_box(cfg), one passage at a time."""
+    for got in box_folders(cfg):
+        yield from got
+
+
 def of_file(pile: Path, rel: str) -> list[dict]:
     """The passages of the one file at rel under the pile, and nothing else
     read; [] for a file that isn't there or that the kernel leaves out."""
@@ -138,12 +170,16 @@ def main(argv: list[str]) -> int:
         print("refused: not a kernel box; init first", file=sys.stderr)
         return kernel.REFUSED
     n, files, most, where, k = 0, set(), 0, "", 0
-    for got in folders(kernel.folder(kernel.config(box))):
-        k += 1
-        n += len(got)
-        files.update(c["path"] for c in got)
-        if len(got) > most:
-            most, where = len(got), str(Path(got[0]["path"]).parent)
+    try:
+        for got in box_folders(kernel.config(box)):
+            k += 1
+            n += len(got)
+            files.update(c["path"] for c in got)
+            if len(got) > most:
+                most, where = len(got), str(Path(got[0]["path"]).parent)
+    except ValueError as e:  # a source named as a file at the pile's top
+        print(f"refused: {e}", file=sys.stderr)
+        return kernel.REFUSED
     if not n:
         print(f"{NAME}: nothing in the pile the kernel reads")
         return kernel.ALIVE

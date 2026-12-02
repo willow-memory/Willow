@@ -3,7 +3,7 @@ section: Ways to use it
 line: A job someone sent you as WebAssembly, run by Wasmtime over your folder read-only: the same bytes, so the same answer, on every machine.
 source: new
 added: 2026-11-04
-version: 0.1.1
+version: 0.1.2
 needs: wasmtime; Apache-2.0 WITH LLVM-exception
 floor: wasmtime 48.0.0; the rule names 0.21.0 from 2020, and before 48.0.0 a folder is opened read-only only through permission objects this code doesn't use, and output can't be caught without a file
 writes: record, to
@@ -58,6 +58,11 @@ output's SHA-256, the engine and its version, `tools` (the module's or the
 runtime's SHA-256) and the fuel it used; never the output. What it printed
 goes to FILE, new, outside the box and your folder. A job that failed or ran
 out of fuel, or whose output broke `--shape numbers`, proposes nothing.
+
+**Limit:** a job sees one folder, at /pile. A box laid with `init --from`
+reads its files where they are kept, from several places, so `run` refuses
+it in a line (exit 2) before anything is written; run jobs on a box laid
+on a pile (`init --pile`).
 
 **What it can't do.** It can't tell you a job is harmless, only that it
 reached nothing but your folder; read what it printed before you seal it.

@@ -119,6 +119,17 @@ def test_plain_numbers_dates_and_phones_are_nobodys(tmp_path):
     assert "what has no checkable shape, this cannot see" in got.stdout
 
 
+def test_a_box_of_sources_is_read_where_each_is_kept(tmp_path):
+    a = folder(tmp_path / "x", {"n.md": f"card on file: {CARD}\n"})
+    b = folder(tmp_path / "y", {"m.md": f"and again: {CARD}\n"})
+    box = tmp_path / "box"
+    run(str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+        "--from", f"b={b}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    got = run(str(HERE / "pii_audit.py"), "--box", str(box))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "a/n.md:1" in got.stdout and "b/m.md:1" in got.stdout
+
+
 def test_a_box_names_its_pile_and_refusals(tmp_path):
     pile = folder(tmp_path, {"n.md": f"card on file: {CARD}\n"})
     b = tmp_path / "box"

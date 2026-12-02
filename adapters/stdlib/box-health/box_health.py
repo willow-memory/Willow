@@ -44,6 +44,7 @@ you); 2 refused (a chain that doesn't hold, a bad command line).
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from datetime import date
@@ -99,25 +100,48 @@ def reader_for(ext: str) -> str | None:
     return None
 
 
-def too_large(pile: Path) -> int:
+def files_in(folder: Path) -> list[Path]:
+    """A folder's files the bite looks at: every one not hidden or under a
+    hidden folder."""
+    return [
+        p
+        for p in sorted(folder.rglob("*"))
+        if p.is_file()
+        and not any(part.startswith(".") for part in p.relative_to(folder).parts)
+    ]
+
+
+def box_files(cfg: dict) -> list[Path]:
+    """Every file the box's bite looks at: its pile folder's, then each
+    source's where it is kept, a list's own files only, named from the folder
+    they share, as the kernel reads them."""
+    out = files_in(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out += files_in(at)
+            continue
+        files = kernel.listed(at)
+        if files:
+            root = Path(os.path.commonpath([str(f.parent) for f in files]))
+            out += [
+                f
+                for f in sorted(files)
+                if f.is_file()
+                and not any(x.startswith(".") for x in f.relative_to(root).parts)
+            ]
+    return out
+
+
+def too_large(files: list[Path]) -> int:
     """How many files the bite skips for size alone: over `kernel.MAX_FILE`.
     A reader's mirror that big is cut, not converted again."""
-    return sum(
-        1
-        for p in pile.rglob("*")
-        if p.is_file()
-        and not any(part.startswith(".") for part in p.relative_to(pile).parts)
-        and p.stat().st_size > kernel.MAX_FILE
-    )
+    return sum(1 for p in files if p.stat().st_size > kernel.MAX_FILE)
 
 
-def unreadable(pile: Path) -> dict[str, int]:
+def unreadable(files: list[Path]) -> dict[str, int]:
     """Files the bite can't read, by extension: not text, too large, not UTF-8."""
     out: dict[str, int] = {}
-    for p in sorted(pile.rglob("*")):
-        rel = p.relative_to(pile)
-        if not p.is_file() or any(part.startswith(".") for part in rel.parts):
-            continue
+    for p in files:
         try:
             if p.stat().st_size > kernel.MAX_FILE:
                 bad = True
@@ -192,14 +216,15 @@ def health(box: Path, today: date) -> tuple[str, list[str], list[str]]:
             f"{len(waiting)} suggestion{'s' if len(waiting) != 1 else ''} waiting for you"
         )
     cfg = kernel.config(box)
-    skipped = unreadable(kernel.folder(cfg))
+    files = box_files(cfg)
+    skipped = unreadable(files)
     if skipped:
         parts = []
         for ext, n in sorted(skipped.items(), key=lambda x: (-x[1], x[0])):
             r = reader_for(ext)
             parts.append(f"{n} {ext}" + (f", read by {r}" if r else ""))
         total = sum(skipped.values())
-        big = too_large(kernel.folder(cfg))
+        big = too_large(files)
         needs.append(
             f"{total} file{'s' if total != 1 else ''} can't be read ({'; '.join(parts)})"
             + (f", {big} of them over {kernel.MAX_FILE // 1_000_000} MB" if big else "")
@@ -247,13 +272,13 @@ def box_report(box: Path, state: str, fine: list[str], needs: list[str]) -> dict
     for each thing that is fine; a box that is ok is `empty`, saying so."""
     if not needs:
         return report(NAME, "empty", f"nothing needs you; {'; '.join(fine)}", [])
-    skipped = unreadable(kernel.folder(kernel.config(box)))
-    pile = kernel.folder(kernel.config(box))
+    files = box_files(kernel.config(box))
+    skipped = unreadable(files)
     unread = [
         (ext, f"{n} file{'s' if n != 1 else ''}" + (f", read by {r}" if (r := reader_for(ext)) else ""))
         for ext, n in sorted(skipped.items(), key=lambda x: (-x[1], x[0]))
     ]  # fmt: skip
-    if skipped and (big := too_large(pile)):
+    if skipped and (big := too_large(files)):
         unread.append((f"over {kernel.MAX_FILE // 1_000_000} MB", f"{big} of them"))
     asks = [(place(x), x) for x in needs if place(x) != "files"]
     ok = [(place(x), x) for x in fine]

@@ -1016,6 +1016,10 @@ willow/
 │   │   │   ├── licenses.py   the licence of every installed Python and npm package, and which are copyleft, by file and line
 │   │   │   ├── test_licenses.py
 │   │   │   └── README.md
+│   │   ├── outside-addresses/
+│   │   │   ├── outside_addresses.py Every outside address your pages load, link to or name, by file and line: what a page reaches for when someone opens it
+│   │   │   ├── test_outside_addresses.py
+│   │   │   └── README.md     its card
 │   │   ├── pair-drift/
 │   │   │   ├── pair_drift.py   figures a summary says that its full text does not
 │   │   │   ├── test_pair_drift.py
@@ -1044,6 +1048,11 @@ willow/
 │   │   │   ├── what_changed.py what's new, edited or gone in your folder since the last check
 │   │   │   ├── test_what_changed.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from world-ids/
+
+```
 │   │   ├── world-ids/
 │   │   │   ├── world_ids.py  each file and passage by the names the rest of the world uses
 │   │   │   ├── test_world_ids.py
@@ -1743,6 +1752,10 @@ willow/
 │   │   │   ├── play_tarot.py a seeded tarot draw on the record, replayable by anyone with it
 │   │   │   ├── test_play_tarot.py
 │   │   │   └── README.md     its card
+│   │   ├── play-ten-thousand/
+│   │   │   ├── play_ten_thousand.py 10,000 played on the record, five dice, every throw dice's own row
+│   │   │   ├── test_play_ten_thousand.py
+│   │   │   └── README.md     its card
 │   │   ├── story-ideas/
 │   │   │   ├── story_ideas.py story ideas between sessions, dealt from a game box's own words
 │   │   │   ├── test_story_ideas.py
@@ -1917,15 +1930,18 @@ willow/
 │   │   │   ├── skim.py       a made list held to how a person reads it: a heading a screen, a line a look, a name to jump to
 │   │   │   ├── test_skim.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from test-impact/
+
+```
 │   │   ├── test-impact/
 │   │   │   ├── impact.py     which of this repo's checks a change can reach, closest first, in ci's gate names
+│   │   │   ├── rows/
+│   │   │   │   └── sitecustomize.py test-impact's rows record: which rows of COMMANDS a test reads
+│   │   │   ├── rows.json
 │   │   │   ├── test_impact.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from ways-live/
-
-```
 │   │   └── ways-live/
 │   │       ├── ways_live.py  each way-in add-on run through the real program it's for
 │   │       ├── test_ways_live.py
@@ -1970,17 +1986,17 @@ willow/
 │   │   │   ├── requirements-floor.txt  llama-cpp-python at its floor, also tested
 │   │   │   ├── test_in_process.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from kart/
+
+```
 │   │   ├── kart/
 │   │   │   ├── kart.py       a job someone sent you, run in Kartikeya's sandbox over your folder read-only, once you seal it
 │   │   │   ├── requirements.txt  kartikeya, pinned
 │   │   │   ├── requirements-floor.txt  kartikeya at its floor, also tested
 │   │   │   ├── test_kart.py  the sandbox probed from inside, the seals at both doors, and the Johnson folders
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from latent/
-
-```
 │   │   ├── latent/
 │   │   │   ├── latent.py     ranks a scan index by meaning (TF-IDF + SVD), offline
 │   │   │   ├── requirements.txt  numpy, pinned
@@ -2029,17 +2045,17 @@ willow/
 │   │   │   ├── requirements-floor.txt  python-gnupg at its floor, also tested
 │   │   │   ├── test_pgp.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from photos/
+
+```
 │   │   ├── photos/
 │   │   │   ├── photos.py     when and where each photo was taken, from its EXIF
 │   │   │   ├── requirements.txt  Pillow, pinned
 │   │   │   ├── requirements-floor.txt  Pillow at its floor, also tested
 │   │   │   ├── test_photos.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from play-fight/
-
-```
 │   │   ├── play-fight/
 │   │   │   ├── play_fight.py a fight blow by blow, on dice dropped in the tower, played again from the record to check it. Python 3.10+ (dndwright's)
 │   │   │   ├── requirements-floor.txt
@@ -2086,17 +2102,17 @@ willow/
 │   │   │   ├── secure_sum.py a total of everyone's counts, in which no one's own count is
 │   │   │   ├── test_secure_sum.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from sheets/
+
+```
 │   │   ├── sheets/
 │   │   │   ├── sheets.py     spreadsheets as shown: number formats, formulas and notes kept
 │   │   │   ├── requirements.txt  openpyxl, pinned
 │   │   │   ├── requirements-floor.txt  openpyxl at its floor, also tested
 │   │   │   ├── test_sheets.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from star-system/
-
-```
 │   │   ├── star-system/
 │   │   │   ├── star_system.py  a friend's star-system sim (science_bitch) run deterministically, as cited passages
 │   │   │   ├── requirements.txt  numpy, pinned
@@ -2140,6 +2156,11 @@ willow/
 │   │   │   ├── wasi_py.py    a job someone sent you, as a Python script, run on wasi-python's
 │   │   │   ├── test_wasi_py.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from wasm/
+
+```
 │   │   └── wasm/
 │   │       ├── requirements-floor.txt
 │   │       ├── requirements.txt

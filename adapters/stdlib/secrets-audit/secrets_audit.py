@@ -128,10 +128,10 @@ def kinds_in(line: str, pv, listed: bool = False) -> list[str]:
     return got
 
 
-def audit(pile: Path, pv) -> list[tuple[str, int, str]]:
-    """(path, line, kind) for every secret in the pile, in file order."""
+def audit(pile: list[dict], pv) -> list[tuple[str, int, str]]:
+    """(path, line, kind) for every secret in the passages, in file order."""
     out = []
-    for c in kernel.chunks(pile):
+    for c in pile:
         listed = pv is not None and pv.password_list(c["path"])
         for i, line in enumerate(c["text"].splitlines()):
             for kind in kinds_in(line, pv, listed):
@@ -156,17 +156,22 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        pile = kernel.folder(kernel.config(box))
-    else:
-        pile = Path(opts["--from"])
-        if not pile.is_dir():
-            print(f"refused: {pile} isn't a folder", file=sys.stderr)
+        try:  # everything the box reads, its pile and each source where it is kept
+            pile = kernel.pile_of_box(kernel.config(box))
+        except ValueError as e:  # a source named as a file at the pile's top
+            print(f"refused: {e}", file=sys.stderr)
             return kernel.REFUSED
+    else:
+        folder = Path(opts["--from"])
+        if not folder.is_dir():
+            print(f"refused: {folder} isn't a folder", file=sys.stderr)
+            return kernel.REFUSED
+        pile = kernel.chunks(folder)
     pv = privacy()
     if pv is None:
         print("note: the privacy add-on isn't here, so only typed passwords are looked for",
               file=sys.stderr)  # fmt: skip
-    files = len({c["path"] for c in kernel.chunks(pile)})
+    files = len({c["path"] for c in pile})
     if not files:
         say(report(NAME, "unreachable", "nothing there to check", []), as_json)
         return kernel.ESCALATE

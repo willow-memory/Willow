@@ -810,6 +810,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "opencode": ("opencode.py", ["--box", "{box}"]),
     "oracle-text": ("oracle_text.py", ["--seed", "demo"]),
     "outdated": ("outdated.py", ["--box", "{box}"]),
+    "outside-addresses": ("outside_addresses.py", ["--box", "{box}"]),
     "package-contents": ("package_contents.py", ["--box", "{box}"]),
     "pair-drift": ("pair_drift.py", ["--box", "{box}"]),
     "parallel-read": ("parallel_read.py", ["--reader", "notes", "--from", "{pile}", "--to", "{tmp}/pm"]),
@@ -841,6 +842,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "play-odds": ("play_odds.py", ["2d6"]),
     "play-quiz": ("play_quiz.py", ["--box", "{box}", "ask", *NOW]),
     "play-tarot": ("play_tarot.py", ["--box", "{box}", "draw", *NOW]),
+    "play-ten-thousand": ("play_ten_thousand.py", ["--box", "{box}", "new"]),
     "policy-watch": ("policy_watch.py", ["--url", "http://127.0.0.1:9/terms", "--to", "{tmp}/w"]),
     # the steps it would run, read and listed: nothing of the repo's touched
     "pr-ready": ("pr_ready.py", ["steps"]),
@@ -1009,23 +1011,12 @@ def test_a_bad_command_line_is_refused_and_says_how_to_run_it(name, tmp_path):
     )
 
 
-#: the add-ons a person runs on a box whose code reads one folder through
-#: kernel.folder, which refuses a box of sources (VI.9) with a ValueError
-ON_ONE_FOLDER = sorted(
+#: the add-ons a person runs on a box: each may be given a box of sources
+#: (VI.9), which kernel.folder refuses with a ValueError
+ON_A_BOX = sorted(
     n for n, (script, argv) in COMMANDS.items()
     if "{box}" in argv and (STDLIB / n / script).is_file()
-    and "kernel.folder(" in (STDLIB / n / script).read_text(encoding="utf-8")
 )  # fmt: skip
-#: bug #383: each of these lets kernel.folder's refusal out as a traceback
-CRASH_ON_SOURCES = frozenset({
-    "a11y-check", "advisories", "agents-md-check", "backup", "box-health",
-    "codeowners", "coming-up", "connect", "deep-links", "digest", "fixity",
-    "folder-card", "hook-impact", "install-scripts", "instruction-files",
-    "invoices", "launcher", "licenses", "make-it-so", "nicknames", "outdated",
-    "package-contents", "pieces", "pii-audit", "pile-sweep", "profile",
-    "ref-check", "risky-code", "ro-crate", "secrets-audit", "stale-answers",
-    "timeline", "tip-pin", "typosquat", "unpinned", "what-changed", "world-ids",
-})  # fmt: skip
 
 
 def on_sources(name: str, tmp_path: Path) -> subprocess.CompletedProcess:
@@ -1049,33 +1040,11 @@ def on_sources(name: str, tmp_path: Path) -> subprocess.CompletedProcess:
     return run(STDLIB / name / script_name, *(a.format(**fill) for a in argv))
 
 
-def test_every_add_on_known_to_crash_on_sources_reads_one_folder():
-    """A name on bug #383's list is one this test file checks: an add-on
-    that stops calling kernel.folder leaves the list with its fix."""
-    assert CRASH_ON_SOURCES <= set(ON_ONE_FOLDER)
-
-
-@pytest.mark.parametrize(
-    "name", only(n for n in ON_ONE_FOLDER if n not in CRASH_ON_SOURCES)
-)
-def test_an_add_on_that_reads_one_folder_refuses_a_box_of_sources_or_reads_it(
-    name, tmp_path
-):
-    """VI.9: a box may read its files where they are kept. An add-on that
-    walks one folder refuses such a box in the kernel's own words (2), or
-    reads every place; it never lets the kernel's ValueError out."""
-    got = on_sources(name, tmp_path)
-    assert "Traceback" not in got.stderr and got.returncode in (0, 2, 42), got.stderr[
-        -400:
-    ]
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug #383: an add-on that reads one folder crashes with a traceback on a box of sources (--from), where kernel.folder refuses it",
-)
-@pytest.mark.parametrize("name", only(CRASH_ON_SOURCES))
-def test_an_add_on_known_to_crash_on_sources_refuses_it_or_reads_it(name, tmp_path):
+@pytest.mark.parametrize("name", only(ON_A_BOX))
+def test_an_add_on_run_on_a_box_refuses_a_box_of_sources_or_reads_it(name, tmp_path):
+    """VI.9: a box may read its files where they are kept. An add-on run on
+    a box refuses such a box in the kernel's own words (2), or reads every
+    place; it never lets the kernel's ValueError out (bug #383)."""
     got = on_sources(name, tmp_path)
     assert "Traceback" not in got.stderr and got.returncode in (0, 2, 42), got.stderr[
         -400:
@@ -1469,3 +1438,16 @@ def test_every_suggestion_keeps_the_suggestions_contract(name, tmp_path):
     assert c and c["url"] == url and c["who"] == "m", said
     assert list(c["settings"])[:2] == ["temperature", "seed"], said
     assert said == OC.claim(c["who"], c["where"], list(c["settings"].items()), c["did"])
+
+
+#: test-impact's rows record (`impact.py rows`): with WILLOW_ROWS_NOTED naming
+#: its noting dict, every read of COMMANDS from here on, by these tests or by
+#: any reader of them (the forge), says which rows it was. Last, so the tables
+#: this file builds from COMMANDS as it loads are not counted as reads.
+if os.environ.get("WILLOW_ROWS_NOTED"):
+    _spec = importlib.util.spec_from_file_location(
+        "willow_rows_noted", os.environ["WILLOW_ROWS_NOTED"]
+    )
+    _noted = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_noted)
+    COMMANDS = _noted.Noted(COMMANDS)

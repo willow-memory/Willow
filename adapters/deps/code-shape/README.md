@@ -3,7 +3,7 @@ section: Finding things
 line: Search code by its shape, not its words: every call of a kind, whatever it's named.
 source: new
 added: 2026-10-30
-version: 0.1.1
+version: 0.1.2
 needs: the ast-grep program, from ast-grep-cli on PyPI or your own ast-grep; MIT
 floor: ast-grep-cli 0.14.1
 writes: nothing
@@ -38,6 +38,10 @@ match is shown as its first line, with the id of the kernel's passage that
 holds that line, the one the kernel would serve and cite. Hidden files and
 folders are skipped and `.gitignore` is not obeyed, as the kernel does; a
 match the kernel doesn't read as written is counted, never shown.
+
+On a box laid with `init --from`, ast-grep is run in each place the box
+reads (a list's own files only), and a match is named by its source's name,
+a slash and its path.
 
 On willow's repo `kernel.rank($$$)` gives 18 matches in 17 passages, the
 same at the pins and at the floor.

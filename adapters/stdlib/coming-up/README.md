@@ -3,7 +3,7 @@ section: Keeping track
 line: Dates written in your files in the next N days: appointments, renewals, deadlines.
 source: box
 added: 2026-10-23
-version: 0.1.2
+version: 0.1.3
 writes: nothing
 network: none
 role: page
@@ -61,6 +61,10 @@ With [pieces](../pieces/) beside it, the folder is read a folder at a time,
 so a big one is never held in memory all at once; the dates are the same,
 since every one is found within its own file.
 
-**Uses:** the kernel's `chunks`, `newest`, `words`, `config` and `now`.
+A box that reads its files where they are kept (`init --from`) is read in
+each of those places, a folder's or a list's files, each place's under its
+name: `a/notes.md:1`.
+
+**Uses:** the kernel's `chunks`, `sources`, `list_chunks`, `newest`, `words`, `config` and `now`.
 
 **Never:** writes anything.

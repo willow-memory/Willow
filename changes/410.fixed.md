@@ -1,0 +1,1 @@
+`hook-ask-first` 0.1.1: a stack's `--from` and `--to` written without a root are read from the stack's own folder, so a box held its sources only when the session happened to be in that folder; and a file in a git worktree is held as the same file in the repository's main checkout
