@@ -350,3 +350,41 @@ def test_its_own_answers_are_never_prompts(tmp_path):
     assert doc["groups"][2]["rows"] == [
         {"where": "other/moab.txt:1", "what": "Moab Rally in the red rock canyons"}
     ]
+
+
+def test_a_long_answer_is_quoted_short_and_whole_in_its_file(tmp_path):
+    folder, qs = setup(tmp_path)
+    said = "word " * 100
+    run(
+        "answer",
+        "--to",
+        str(folder),
+        "--questions",
+        str(qs),
+        "--now",
+        "2026-12-02",
+        "--text",
+        said,
+    )
+    doc, _ = ask(folder, qs, "--now", "2026-12-09")
+    quoted = doc["groups"][1]["rows"][0]["what"]
+    assert len(quoted) == 200 and quoted == ("word " * 40)[:199].rstrip() + "…"
+    short = "word " * 39 + "word!"  # exactly 200 characters, quoted as it is
+    assert len(short) == 200
+    folder2 = tmp_path / "two"
+    folder2.mkdir()
+    run(
+        "answer",
+        "--to",
+        str(folder2),
+        "--questions",
+        str(qs),
+        "--now",
+        "2026-12-02",
+        "--text",
+        short,
+    )
+    doc, _ = ask(folder2, qs, "--now", "2026-12-09")
+    assert doc["groups"][1]["rows"][0]["what"] == short
+    kept = (folder / "2026-12-02-what-rally-was-your-first-one.md").read_text()
+    assert kept.endswith(said.strip() + "\n")
