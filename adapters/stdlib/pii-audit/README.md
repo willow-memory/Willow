@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Personal data sitting in your files (ID numbers, health details, card numbers), listed by file and line.
 source: new
 added: 2026-10-27
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -60,7 +60,9 @@ this one's.
 
 It only reads, through the kernel's own `chunks`, so what the kernel
 searches is exactly what is audited, and the same folder gives the same
-bytes. Exit codes, the kernel's, as the audits use them: 0 nothing found
+bytes. A box that reads its files where they are kept (`init --from`) is
+audited in every place it reads, each file named as the kernel names it,
+`NAME/` and its path. Exit codes, the kernel's, as the audits use them: 0 nothing found
 (empty); 42 personal numbers found (populated), or nothing there to check
 (unreachable); 2 refused.
 
