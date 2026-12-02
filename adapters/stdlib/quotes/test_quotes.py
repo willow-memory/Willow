@@ -130,3 +130,20 @@ def test_a_quote_runs_on_across_a_line_break_but_not_a_blank_line():
         "the gate stood open every single morning",
         "until four more words here",
     ]
+
+
+def test_a_document_in_the_folder_is_not_searched_for_its_own_quotes(tmp_path):
+    b = box(tmp_path)
+    brief = tmp_path / "pile" / "brief.md"
+    brief.write_text('He said "The council met on Monday and approved the budget".\n')
+    r = run(b, brief)
+    assert r.stdout.startswith(
+        f"{brief} is in your folder; its own passages aren't searched"
+    )
+    assert "almost       policy.txt:4" in r.stdout
+    assert "brief.md:" not in r.stdout
+    assert r.returncode == 42
+    assert (
+        "aren't searched"
+        not in run(b, write(tmp_path, '"The council met on Tuesday"')).stdout
+    )

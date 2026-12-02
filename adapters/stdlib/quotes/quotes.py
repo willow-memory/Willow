@@ -21,6 +21,10 @@ quote's words in order, with what the quote adds, drops or changes. "not
 there" means no passage holds even half of it. The place given is the line
 the passage starts on.
 
+When FILE is itself in the folder (a draft beside its evidence), its own
+passages are left out of the search, and it says so: a quote is never found
+in the document making it.
+
 It only reads. Exit codes, the kernel's: 0 every quote is there as written
 (or FILE holds no quotes); 42 one isn't; 2 refused.
 """
@@ -67,6 +71,12 @@ def check(pile: list[dict], quote: str) -> tuple[str, str, int, list]:
     return "almost", f"{c['path']}:{c['line']}", kept, diffs
 
 
+def without(cfg: dict, pile: list[dict], doc: Path) -> list[dict]:
+    """The pile without the passages read from `doc` itself."""
+    me = doc.resolve()
+    return [c for c in pile if kernel.place(cfg, c["path"]).resolve() != me]
+
+
 def short(quote: str, n: int = 60) -> str:
     return f'"{quote}"' if len(quote) <= n else f'"{quote[: n - 1]}…"'
 
@@ -89,7 +99,11 @@ def main(argv: list[str]) -> int:
     if not quotes:
         print(f"no quotations of {MIN_WORDS} words or more in {doc}")
         return kernel.ALIVE
-    pile = kernel.pile_of_box(kernel.config(box))
+    cfg = kernel.config(box)
+    whole = kernel.pile_of_box(cfg)
+    pile = without(cfg, whole, doc)
+    if len(pile) < len(whole):
+        print(f"{doc} is in your folder; its own passages aren't searched\n")
     tally = {"as written": 0, "almost": 0, "not there": 0}
     for q in quotes:
         verdict, place, kept, diffs = check(pile, q)

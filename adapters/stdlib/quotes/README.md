@@ -34,7 +34,9 @@ gives each one verdict:
   order, and the lines under it say what the quote adds, drops or changes;
 - **not there**: no passage holds even half of it.
 
-FILE can be anywhere; only the box's folder is searched.
+FILE can be anywhere; only the box's folder is searched. When FILE is in
+that folder (a brief kept beside its evidence), its own passages are left
+out, and it says so: a quote is never found in the document making it.
 
 **What it was built for:** the Almanac's catalog entries record what each
 source page said, in quotation marks, when a curator checked it. Fetch the
@@ -45,6 +47,6 @@ this on the entry: every quote that has drifted or was never there shows up.
 one isn't; 2 refused (no box, or FILE isn't readable UTF-8 text).
 
 **Uses:** quote-check's `find`, misquote's `closest` and `tokens`, and the
-kernel's `chunks`, `words` and `config`.
+kernel's `chunks`, `words`, `config` and `place`.
 
 **Never:** writes anything, or goes online.
