@@ -152,3 +152,23 @@ def test_the_shortest_of_the_repeats_is_the_one_reported(monkeypatch):
     clock2 = iter([0.0, 1.0, 5.0, 8.0])  # 1 then 3: the first stays
     monkeypatch.setattr(qp.time, "perf_counter", lambda: next(clock2))
     assert qp.timed(lambda: None, 2)[1] == 1.0
+
+
+def test_a_box_of_sources_is_read_in_every_place_it_reads(tmp_path):
+    """A box laid on its files where they are kept (init --from) is read in
+    each place, as a bite reads it, never a traceback."""
+    places = {"a": tmp_path / "a", "b": tmp_path / "b"}
+    for at in places.values():
+        at.mkdir()
+    (places["a"] / "garden.txt").write_text("Tomatoes want six hours of sun.\n")
+    (places["b"] / "notes.md").write_text("The tomatoes in bed 2 want more sun.\n")
+    b = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(b),
+                    *(x for n, at in places.items() for x in ("--from", f"{n}={at}")),
+                    "--key", str(tmp_path / "k"), *NOW],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(b), "--top", "50", "how much sun do tomatoes want")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    lines = got.stdout.splitlines()
+    assert lines[1] == "folder: 2 passages from 2 files; the question has 6 words"
+    assert any(line.endswith(" pile_of_box") for line in lines[6:]), lines

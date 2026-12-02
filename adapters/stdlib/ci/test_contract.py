@@ -1023,7 +1023,7 @@ CRASH_ON_SOURCES = frozenset({
     "codeowners", "fixity",
     "folder-card", "install-scripts", "instruction-files",
     "invoices", "licenses", "nicknames", "outdated",
-    "package-contents", "profile",
+    "package-contents",
     "ref-check", "ro-crate", "timeline", "tip-pin", "typosquat", "unpinned", "what-changed", "world-ids",
 })  # fmt: skip
 
