@@ -7,6 +7,7 @@ import re
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -836,6 +837,7 @@ def test_the_inputs_are_what_the_test_reaches_but_the_contract(tmp_path, monkeyp
     graph = SimpleNamespace(needs={"t/test_x.py": {"t/x.py", imp.CONTRACT},
                                    "t/x.py": {"t/y.py"}, imp.CONTRACT: {"far.py"}})  # fmt: skip
     first = imp.inputs_of(graph, "t/test_x.py")
+    assert len(first) == 16 and int(first, 16) >= 0
     tmp_path.joinpath(imp.CONTRACT).write_text("rows\n")
     tmp_path.joinpath("far.py").write_text("beyond the contract\n")
     assert imp.inputs_of(graph, "t/test_x.py") == first, "the contract is the rows'"
@@ -894,14 +896,15 @@ CLEAN = {k: v for k, v in os.environ.items() if not k.startswith("WILLOW_ROWS_")
 
 def noted(tmp_path, code: str, extra_path: str = "") -> list[str]:
     """What a process running `code` under the noter says it read."""
-    log = tmp_path / "rows.log"
-    log.unlink(missing_ok=True)
+    log = tmp_path / "rows"
+    shutil.rmtree(log, ignore_errors=True)
+    log.mkdir()
     path = os.pathsep.join(p for p in (str(imp.NOTER.parent), extra_path) if p)
     env = {**CLEAN, **NOTER_ENV, "PYTHONPATH": path, "WILLOW_ROWS_LOG": str(log)}
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
                          capture_output=True, text=True)  # fmt: skip
     assert got.returncode == 0, got.stderr
-    return log.read_text().split() if log.is_file() else []
+    return [r for f in sorted(log.iterdir()) for r in f.read_text().split()]
 
 
 LOAD = (
@@ -924,12 +927,13 @@ def test_the_noter_says_each_row_read_and_reading_it_whole(tmp_path):
     text = f"open({str(ROOT / imp.CONTRACT)!r}).read()"
     assert noted(tmp_path, text) == ["*"], "its text, any row of it"
     assert noted(tmp_path, "open('README.md').read()") == []
-    log = tmp_path / "rows.log"
+    log = tmp_path / "unasked"
+    log.mkdir()
     got = subprocess.run([sys.executable, "-c", LOAD + "C['todo']"], cwd=ROOT,
                          env={**CLEAN, "PYTHONPATH": str(imp.NOTER.parent),
                               "WILLOW_ROWS_LOG": str(log)},
                          capture_output=True, text=True)  # fmt: skip
-    assert got.returncode == 0 and not log.exists(), "unasked, it notes nothing"
+    assert got.returncode == 0 and not any(log.iterdir()), "unasked, it notes nothing"
 
 
 def test_the_noter_loads_the_sitecustomize_it_hides(tmp_path):
@@ -947,15 +951,20 @@ def test_rows_runs_each_test_and_keeps_what_it_read(tmp_path, monkeypatch, capsy
     reads.write_text(LOAD.replace("C = c.COMMANDS", "") + "def test_it():\n    assert c.COMMANDS['todo']\n")  # fmt: skip
     fails = tmp_path / "test_fails.py"
     fails.write_text("def test_it():\n    assert False\n")
-    monkeypatch.setattr(imp, "contract_users", lambda graph: [str(reads), str(fails)])
+    empty = tmp_path / "test_empty.py"  # pytest collects nothing: exit 5, no failure
+    empty.write_text("X = 1\n")
+    users = [str(reads), str(fails), str(empty)]
+    monkeypatch.setattr(imp, "contract_users", lambda graph: users)
     to = ["rows", "--to", str(tmp_path), "--jobs", "2"]
     monkeypatch.setattr(sys, "argv", ["impact.py", *to])  # where the guard reads --to
     assert imp.main(to) == imp.kernel.ESCALATE
     out = capsys.readouterr().out
     assert f"{fails}: failed (exit 1); left out, so it always runs" in out
     got = imp.the_record(tmp_path / "rows.json")
-    assert list(got) == [str(reads)] and got[str(reads)]["rows"] == ["todo"]
-    monkeypatch.setattr(imp, "contract_users", lambda graph: [str(reads)])
+    assert sorted(got) == [str(empty), str(reads)] and got[str(empty)]["rows"] == []
+    assert got[str(reads)]["rows"] == ["todo"]
+    assert (tmp_path / "rows.json").read_text().startswith('{\n "tests": {\n  "')
+    users.remove(str(fails))
     assert imp.main(["rows", "--to", str(tmp_path)]) == imp.kernel.ALIVE
     assert imp.the_record(tmp_path / "rows.json") == got
 

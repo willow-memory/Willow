@@ -2,10 +2,11 @@
 
 `impact.py rows` runs each test file that comes to test_contract.py with this
 folder on PYTHONPATH, so every process the test starts loads this, and with
-WILLOW_ROWS_LOG naming a file. It does nothing without that.
+WILLOW_ROWS_LOG naming a folder. It does nothing without that.
 
 Two ways a test reads the contract, and each is written to the log, one
-line a row:
+line a row (each process its own file in that folder, made with tempfile,
+so ci's guard counts it as the process's own scratch, as it is):
 
     through COMMANDS     test_contract.py hands its COMMANDS to `Noted`
                          (its last lines, with WILLOW_ROWS_NOTED naming this
@@ -29,12 +30,14 @@ from __future__ import annotations
 import importlib.util  # before the hook: from inside one, importlib kept no .util
 import os
 import sys
+import tempfile
 
 LOG = os.environ.get("WILLOW_ROWS_LOG", "")
 CONTRACT = "adapters/stdlib/ci/test_contract.py"
 #: the frames that open a .py to import it, not to read its text
 IMPORTING = ("<frozen importlib", os.path.join("_pytest", "assertion", "rewrite.py"))
 seen: set[str] = set()
+mine: list[int] = []  # this process's own file in the log folder, once made
 
 
 def note(name: str) -> None:
@@ -43,8 +46,9 @@ def note(name: str) -> None:
     if not LOG or name in seen:
         return
     seen.add(name)
-    with open(LOG, "a", encoding="utf-8") as f:
-        f.write(name + "\n")
+    if not mine:
+        mine.append(tempfile.mkstemp(prefix="rows-", dir=LOG)[0])
+    os.write(mine[0], (name + "\n").encode("utf-8"))
 
 
 class Noted(dict):

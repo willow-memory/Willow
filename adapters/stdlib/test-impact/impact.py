@@ -264,14 +264,14 @@ def contract_users(graph) -> list[str]:
 def inputs_of(graph, test: str) -> str:
     """A hash of the .py files `test` reaches by import, all but the
     contract: while it holds, the test asks COMMANDS what it asked before."""
-    seen, todo = {test}, [test]
+    seen, todo = {test, CONTRACT}, [test]  # the contract met, never walked
     while todo:
         for d in graph.needs.get(todo.pop(), ()):
-            if d != CONTRACT and d not in seen:
+            if d not in seen:
                 seen.add(d)
                 todo.append(d)
     h = hashlib.sha256()
-    for f in sorted(seen):
+    for f in sorted(seen - {CONTRACT}):
         at = ROOT / f
         h.update(
             f.encode() + b"\0" + (at.read_bytes() if at.is_file() else b"") + b"\0"
@@ -313,34 +313,33 @@ def said_rows(read: list[str]) -> str:
     )
 
 
-def record_rows(jobs: int = 1, to: Path = RECORD) -> int:
+def record_rows(jobs: int, to: Path) -> int:
     """Run each test that comes to the contract with the noter loaded, and
     write what each read to `to` (rows.json)."""
     graph = Graph(repo_pythons())
 
     def one(test: str) -> tuple[str, int, list[str]]:
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "rows.log"
+        with tempfile.TemporaryDirectory() as log:
             env = dict(os.environ)
             env["PYTHONPATH"] = os.pathsep.join(
                 p for p in (str(NOTER.parent), env.get("PYTHONPATH", "")) if p
             )
-            env.update(WILLOW_ROWS_LOG=str(log), WILLOW_ROWS_NOTED=str(NOTER),
+            env.update(WILLOW_ROWS_LOG=log, WILLOW_ROWS_NOTED=str(NOTER),
                        PYTHONDONTWRITEBYTECODE="1")  # fmt: skip
             got = subprocess.run(
                 [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test],
                 cwd=ROOT, env=env, capture_output=True, text=True,
             )  # fmt: skip
-            read = log.read_text(encoding="utf-8").split() if log.is_file() else []
-            return test, got.returncode, sorted(set(read))
+            read = {r for f in Path(log).iterdir()
+                    for r in f.read_text(encoding="utf-8").split()}  # fmt: skip
+            return test, got.returncode, sorted(read)
 
     users = contract_users(graph)
     print(f"the rows record: {len(users)} test files come to {CONTRACT}")
-    tests, failed = {}, 0
+    tests = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         for test, code, read in pool.map(one, users):
             if code not in (0, 5):  # 5: pytest collected nothing
-                failed += 1
                 print(f"  {test}: failed (exit {code}); left out, so it always runs")
                 continue
             tests[test] = {"inputs": inputs_of(graph, test), "rows": read}
@@ -348,7 +347,7 @@ def record_rows(jobs: int = 1, to: Path = RECORD) -> int:
     to.write_text(json.dumps({"tests": tests}, indent=1, sort_keys=True) + "\n",
                       encoding="utf-8")  # fmt: skip
     print(f"written: {os.path.relpath(to, ROOT)}")
-    return kernel.ESCALATE if failed else kernel.ALIVE
+    return kernel.ALIVE if len(tests) == len(users) else kernel.ESCALATE
 
 
 def by_hand(arg: str) -> str:
