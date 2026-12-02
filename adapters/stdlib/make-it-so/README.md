@@ -3,7 +3,7 @@ section: Ways to use it
 line: Write down what you want done and the passages it rests on; it checks they still hold, and never does it for you.
 source: new
 added: 2026-10-30
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -37,13 +37,16 @@ so a plan made on Monday is not run on Thursday's files by accident.
 
 The plan is written once, readable only by you, never over a file that exists and
 never inside the box or its pile; its folder must already exist. A question's words
-are looked up in the box's words list when it has one.
+are looked up in the box's words list when it has one. A box that reads its files
+where they are kept (`init --from`) is read in every place, and the plan is never
+written inside any of them; `check` reads each cited file where it is kept.
 
 **Exit codes:** 0 planned, or the plan holds; 42 no passage holds the question (no
 order is written), or the plan no longer holds; 2 refused (a bad command line, not
 a box, a plan that exists or won't read).
 
-**Uses:** the kernel's `rank`, `chunks`, `config`, `read_words` and `now`.
+**Uses:** the kernel's `rank`, `pile_of_box`, `place`, `listed`, `config`,
+`read_words` and `now`.
 
 **Never:** runs the command, or anything else; writes a seal or approves; writes
 the box or its pile; reads the key; changes an original.
