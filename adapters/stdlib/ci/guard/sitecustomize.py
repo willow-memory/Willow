@@ -446,3 +446,15 @@ def hook(event: str, args: tuple) -> None:
 
 if LOG:
     sys.addaudithook(hook)
+
+#: test-impact's rows record (`impact.py rows`) names its noter here while it
+#: is made. Python loads one sitecustomize, and when a test runs a gate under
+#: the guard this one is first, so it loads the noter too, unless the noter
+#: came first and loaded this one.
+_NOTED = os.environ.get("WILLOW_ROWS_NOTED", "")
+if _NOTED and not getattr(sys.modules.get("sitecustomize"), "ROWS_NOTER", False):
+    _spec = importlib.util.spec_from_file_location("sitecustomize_rows", _NOTED)
+    _rows = importlib.util.module_from_spec(_spec)
+    sys.modules["sitecustomize_rows"] = _rows
+    _spec.loader.exec_module(_rows)
+    _rows.start()

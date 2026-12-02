@@ -42,7 +42,8 @@ why, never read for its cites, and counted:
 
 **Exit codes:** 0 every approval holds, or there are none (empty); 42 one has
 gone stale or broken and waits on you (populated); 2 refused (a record that
-doesn't verify).
+doesn't verify, or a place the box reads from that isn't there now, such as
+a source's list of files that is gone).
 
 A box that reads its files where they are kept (`init --from`) is looked
 through in every place it reads, as the kernel reads it to answer.

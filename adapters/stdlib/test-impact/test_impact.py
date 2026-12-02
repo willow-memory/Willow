@@ -883,21 +883,35 @@ def test_the_record_skips_the_tests_that_read_none_of_the_rows():
     record = {t: {"inputs": imp.inputs_of(g, t), "rows": []} for t in users}
     record[reads]["rows"] = ["what-changed"]
     plan = imp.place([imp.CONTRACT], g, ["what-changed"], False, record)
-    assert reads in plan.own and plan.strip_reached
+    assert reads in plan.own
+    assert not plan.strip_reached and "tests:strip" not in plan.gates, (
+        "a row is none of GitHub's files: the strip test's second run is left out"
+    )
     assert "adapters/stdlib/ci/test_commands.py" not in plan.own
     assert "deps:forge" not in plan.gates, "the forge's tests read none of it"
     said = plan.why[imp.CONTRACT]
     assert f"{reads}: reads what-changed" in said
     assert f"{len(users) - 1} of the {len(users)} tests that read COMMANDS" in said[-1]
-    # none read it: none run, and the strip test with them
+    # the github add-on's own row: the strip test removes that add-on
+    plan = imp.place([imp.CONTRACT], g, ["github"], False, record)
+    assert "tests:strip" in plan.gates and not plan.strip_reached
+    plan = imp.place([imp.CONTRACT], g, ["what-changed", "github"], False, record)
+    assert "tests:strip" in plan.gates
+    # none read it: none run
     record[reads]["rows"] = ["todo"]
     plan = imp.place([imp.CONTRACT], g, ["what-changed"], False, record)
     assert not plan.own - {"adapters/stdlib/what-changed/test_what_changed.py"}
     assert not plan.strip_reached and plan.narrow == ["what-changed"]
+    assert not any("can't vouch" in w for w in plan.why[imp.CONTRACT])
     # an entry whose code changed, or a row added for a test that lists them
     record[reads] = {"inputs": "stale", "rows": []}
     record["adapters/stdlib/ci/test_commands.py"]["rows"] = ["?"]
+    del record["adapters/stdlib/ci/test_order.py"]
     plan = imp.place([imp.CONTRACT], g, ["what-changed"], True, record)
+    assert plan.why[imp.CONTRACT][-1] == (
+        "2 of them the rows record can't vouch for, so they run:"
+        " python adapters/stdlib/test-impact/impact.py rows --jobs 4 makes it again"
+    ), "the stale and the missing, not the one that reads which rows there are"
     assert {reads, "adapters/stdlib/ci/test_commands.py"} <= plan.own
 
 
@@ -946,6 +960,28 @@ def test_the_noter_says_each_row_read_and_reading_it_whole(tmp_path):
                               "WILLOW_ROWS_LOG": str(log)},
                          capture_output=True, text=True)  # fmt: skip
     assert got.returncode == 0 and not any(log.iterdir()), "unasked, it notes nothing"
+
+
+def test_the_guard_first_on_the_path_loads_the_noter(tmp_path):
+    """A test that runs a gate under ci's guard puts the guard first: its
+    processes still note what they read, and once, not twice."""
+    log = tmp_path / "rows"
+    log.mkdir()
+    guard = ROOT / "adapters" / "stdlib" / "ci" / "guard"
+    text = f"open({str(ROOT / imp.CONTRACT)!r}).read()"
+    for first in (guard, imp.NOTER.parent):
+        path = os.pathsep.join(map(str, (first, guard, imp.NOTER.parent)))
+        env = {**CLEAN, **NOTER_ENV, "PYTHONPATH": path, "WILLOW_ROWS_LOG": str(log)}
+        got = subprocess.run([sys.executable, "-c", text], cwd=ROOT, env=env,
+                             capture_output=True, text=True)  # fmt: skip
+        assert got.returncode == 0, got.stderr
+        files = list(log.iterdir())
+        assert [f.read_text() for f in files] == ["*\n"], first
+        files[0].unlink()
+    env = {**CLEAN, "PYTHONPATH": str(guard), "WILLOW_ROWS_LOG": str(log)}
+    got = subprocess.run([sys.executable, "-c", text], cwd=ROOT, env=env,
+                         capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0 and not any(log.iterdir()), "unasked, nothing"
 
 
 def test_the_noter_loads_the_sitecustomize_it_hides(tmp_path):

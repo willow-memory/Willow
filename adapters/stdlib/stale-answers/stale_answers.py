@@ -23,7 +23,7 @@ sources do; this is how a person finds out the ground moved under one.
 Exit codes, the kernel's: 0 every approval holds, or there are none (empty);
 42 an approval's cited passage has changed or gone, or its proposal file is
 broken, and waits on you (populated); 2 refused (a record that doesn't
-verify).
+verify, or a place the box reads from that isn't there now).
 
 It only reads: the record, the approved suggestions, your folder. It writes
 nothing, and it doesn't take an approval back; that stays the person's.
@@ -84,7 +84,10 @@ def check(box: Path) -> tuple[int, list[dict]]:
         for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"])
     ]  # fmt: skip
     cited = {c for _, _, prop, _, why in standing if why is None for c in prop["cites"]}
-    here = present(kernel.config(box), cited)
+    try:
+        here = present(kernel.config(box), cited)
+    except OSError as e:  # a place the box reads from that isn't there now
+        return kernel.REFUSED, [{"refused": f"can't read {e.filename}: {e.strerror}"}]
     out = []
     for subj, row, prop, _, why in standing:
         if (

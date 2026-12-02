@@ -3,7 +3,7 @@ section: For maintainers
 line: Only the tests a change can reach run first, from the import graph; the full suite still runs after.
 source: new
 added: 2026-10-24
-version: 0.1.3
+version: 0.2.0
 writes: to, adapters/stdlib/test-impact/rows.json
 network: none
 role: repo
@@ -81,15 +81,19 @@ when it read one of those rows, or every row (`*`: `COMMANDS` taken whole,
 or the file read as text), or which rows there are (`?`) when a row was
 added or taken out; and when the record doesn't know it, or its hash is no
 longer its files' (its code changed, so what it reads may have). The rest
-are skipped, and the plan says how many.
+are skipped, and the plan says how many. So is the strip test's second run
+of the ones that do run, in a copy without GitHub's files: a row is none of
+those files. A row of the github add-on, the one the strip test removes,
+runs the strip test whole.
 
     python adapters/stdlib/test-impact/impact.py rows [--jobs N] [--to DIR]
 
 runs each of them, every process it starts noting what it reads of
 `COMMANDS` ([rows/sitecustomize.py](rows/sitecustomize.py)), and writes
 `rows.json` (into DIR with `--to`); a test that fails is left out, so it
-always runs. A stale record only runs more, never less: run `rows` again to
-make it current. What it can't see: a process a test starts with
+always runs. A stale record only runs more, never less, and a plan that
+meets stale or missing entries says how many, with the command that makes
+the record again. What it can't see: a process a test starts with
 `PYTHONPATH` emptied, and a reader that takes its rows from somewhere other
 than `COMMANDS` or the file's text.
 
