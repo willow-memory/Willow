@@ -156,6 +156,37 @@ def test_every_sets_the_gap_and_zero_asks_now(tmp_path):
     assert code == 42 and doc["said"].startswith("question 2 of 3")
 
 
+def test_the_list_sets_its_own_pace_and_every_still_wins_for_one_ask(tmp_path):
+    folder, qs = setup(tmp_path)
+    qs.write_text("every: 3 days\n" + QS)
+    run("answer", "--to", str(folder), "--questions", str(qs),
+        "--now", "2026-12-02", "--text", "Gotham.")  # fmt: skip
+    doc, code = ask(folder, qs, "--now", "2026-12-04")
+    assert code == 0 and doc["said"].startswith(
+        "the next question comes on 2026-12-05, 3 days after the last"
+    )
+    doc, code = ask(folder, qs, "--now", "2026-12-05")
+    assert code == 42 and doc["said"] == (
+        "question 2 of 3: What do you remember about the ride there?"
+    ), "the pace line is not a question"
+    doc, code = ask(folder, qs, "--now", "2026-12-02", "--every", "0")
+    assert code == 42
+    qs.write_text("Every: 0\n" + QS)
+    doc, code = ask(folder, qs, "--now", "2026-12-02")
+    assert code == 42, "0 asks whenever you ask"
+
+
+def test_a_pace_that_isnt_whole_days_or_is_set_twice_is_refused(tmp_path):
+    folder, qs = setup(tmp_path)
+    for head, why in (("every: a week\n", "whole number of days"),
+                      ("every: 3\nevery: 5\n", "set twice")):  # fmt: skip
+        qs.write_text(head + QS)
+        for verb in (["ask"], ["answer", "--text", "x"], ["skip"]):
+            got = run(verb[0], "--to", str(folder), "--questions", str(qs), *verb[1:])
+            assert got.returncode == 2 and why in got.stderr, (head, verb)
+    assert not list(folder.iterdir())
+
+
 def test_a_skip_is_kept_and_its_follow_up_never_asked(tmp_path):
     folder, qs = setup(tmp_path)
     got = run(

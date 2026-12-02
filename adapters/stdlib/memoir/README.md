@@ -33,9 +33,16 @@ Your words are kept as you gave them, trimmed of blank lines at either end.
 FOLDER is yours: lay a box over it, or name it as one of a box's sources,
 and what you said is asked like any other file, dated by its name.
 
-**A question a week.** Once a question is kept, the next comes seven days
-later; until then `ask` says when. `--every DAYS` sets the gap, and
-`--every 0` asks the next one now, for a sitting of several.
+**A question a week, or your own pace.** Once a question is kept, the next
+comes seven days later; until then `ask` says when. A line in your list
+sets your own pace, and it stays set, since the list is yours:
+
+    every: 3 days
+
+`every: 1` is a question a day, `every: 30` one a month, `every: 0` the
+next one whenever you ask. `--every DAYS` sets the gap for one ask, over
+the list's, and `--every 0` asks the next one now, for a sitting of
+several.
 
 **The questions.** With no list, it asks its own about a life, from the
 start. `--questions FILE` gives your own, one a line, `#` lines and blank
@@ -69,7 +76,7 @@ gives it as one JSON object. States and exit codes: `populated` (42) a
 question waits on you; `empty` (0) every question is kept, or the next one
 isn't due yet, and it says when. `answer` and `skip` print the file they
 kept (0). 2 refused: no such folder, an unreadable list, a `then:` that
-follows nothing, a question asked twice, an empty answer, a file already
+follows nothing, an `every:` that isn't a whole number of days or is set twice, a question asked twice, an empty answer, a file already
 there.
 
 **Uses:** the kernel's `config`, `read_words`, `pile_of_box`, `chunks`,

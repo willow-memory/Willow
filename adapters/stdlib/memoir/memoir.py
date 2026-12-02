@@ -5,8 +5,9 @@ and kept, so your story is in your files. Python 3.9+.
     python adapters/stdlib/memoir/memoir.py answer --to FOLDER [--questions FILE] (--text TEXT | --file FILE) [--now TS]
     python adapters/stdlib/memoir/memoir.py skip   --to FOLDER [--questions FILE] [--now TS]
 
-`ask` gives the next question no file in FOLDER answers, once a week (or
-every DAYS days; 0 asks now). `answer` keeps your words for it as a file of
+`ask` gives the next question no file in FOLDER answers, once a week, or
+at the pace your list sets (a line `every: DAYS`), or every DAYS days for
+this ask (0 asks now). `answer` keeps your words for it as a file of
 its own in FOLDER, named for the day: `# the question`, the day, and what
 you said, as you said it. `skip` keeps that you passed it by, so it isn't
 asked again. FOLDER is yours, and a box can read it like any other folder.
@@ -47,6 +48,7 @@ EVERY = 7  # days between questions, by default: a question a week
 PROMPTS = 3  # passages of the box shown under a follow-up, at most
 QUOTE = 200  # characters of your earlier answer quoted, at most
 THEN = "then:"
+PACE = "every:"
 
 #: the questions when no list is given: a life, from the start, each
 #: follow-up asked only after the one it follows is answered
@@ -101,7 +103,7 @@ def questions(text: str) -> tuple[list[tuple[str, int | None]], str | None]:
     lead = None
     for n, line in enumerate(text.splitlines(), 1):
         s = line.strip()
-        if not s or s.startswith("#"):
+        if not s or s.startswith("#") or s.lower().startswith(PACE):
             continue
         follows = s.lower().startswith(THEN)
         q = s[len(THEN) :].strip() if follows else s
@@ -117,6 +119,24 @@ def questions(text: str) -> tuple[list[tuple[str, int | None]], str | None]:
     if not out:
         return [], "no questions in the list"
     return out, None
+
+
+def pace(text: str) -> tuple[int | None, str | None]:
+    """The days between questions the list sets, by its line `every: DAYS`
+    (`every: 3`, `every: 14 days`), or None when it sets none; or why it
+    can't be read."""
+    found: int | None = None
+    for n, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if not s.lower().startswith(PACE):
+            continue
+        m = re.fullmatch(r"(\d+)(?:\s+days?)?", s[len(PACE) :].strip(), re.I)
+        if not m:
+            return None, f"questions line {n}: {PACE} is a whole number of days"
+        if found is not None:
+            return None, f"questions line {n}: the pace is set twice"
+        found = int(m[1])
+    return found, None
 
 
 def kept(folder: Path) -> dict[str, dict]:
@@ -304,6 +324,8 @@ def main(argv: list[str]) -> int:
             )
             return kernel.REFUSED
     qs, why = questions(text)
+    if why is None:
+        set_pace, why = pace(text)
     if why is not None:
         print(f"refused: {why}", file=sys.stderr)
         return kernel.REFUSED
@@ -315,7 +337,7 @@ def main(argv: list[str]) -> int:
         )
         return kernel.REFUSED
     if cmd == "ask":
-        every = EVERY
+        every = EVERY if set_pace is None else set_pace
         if "--every" in opts:
             if not opts["--every"].isdigit():
                 print("refused: --every is a whole number of days", file=sys.stderr)
