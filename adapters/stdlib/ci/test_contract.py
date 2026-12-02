@@ -1019,11 +1019,11 @@ ON_ONE_FOLDER = sorted(
 )  # fmt: skip
 #: bug #383: each of these lets kernel.folder's refusal out as a traceback
 CRASH_ON_SOURCES = frozenset({
-    "agents-md-check", "backup", "box-health",
+    "agents-md-check", "box-health",
     "codeowners", "fixity",
     "folder-card", "install-scripts", "instruction-files",
     "invoices", "licenses", "nicknames",     "package-contents",
-    "ref-check", "ro-crate", "tip-pin", "what-changed", "world-ids",
+    "ref-check", "ro-crate", "what-changed", "world-ids",
 })  # fmt: skip
 
 
