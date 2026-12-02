@@ -30,7 +30,8 @@ kernel's) and withholds, in every passage and approved answer it prints:
                             xAI and model-provider API keys; a JWT; a Discord
                             bot token
     password                one typed after its label (`password: hunter2`,
-                            `pw = widgets1998`, `pw Wendouree#14`), the second
+                            `pw = widgets1998`, `pw Wendouree#14`, a config's
+                            `DB_PASSWORD=Tr1al-pw-01`), the second
                             half of a login pair (`ana@example.org / Tide2024!`,
                             `HomeNet / x7Kp9q2z`), and, in a file whose name
                             says it's a list of them (passwords.txt, logins.md),
@@ -191,11 +192,14 @@ NOT_A_HOST = re.compile(r"^(?:127\.|0\.0\.0\.0$|255\.255\.255\.255$)")
 #: no space; so a word of prose, "lose!!" included, never is one
 SECRET = r"(?=[^\s/,;()]*[A-Za-z])(?=[^\s/,;()]*\d)[^\s/,;()]{6,}"
 _LABEL = r"(?:password|passwd|passphrase|passcode|pwd|pw)"
+#: the end of a variable's name in a config or .env file: `DB_PASSWORD`,
+#: `MYSQL_ROOT_PASSWORD`, `SMTP_PASS`; `pass` only this way, never on its own
+_ENV_LABEL = r"(?:[A-Za-z0-9]+_)+(?:password|passwd|passphrase|passcode|pass|pwd|pw)"
 _SOURCE = r'(?:""|"?(?:None|null|NULL)"?(?![\w-])|"?env:|\$)'
 #: willow-bot's onescript/scrub.py typed_password: a label, a : or =, a value;
 #: never a comparison, a label alone, or a value that names a source
 TYPED = re.compile(
-    rf"(?i)(?P<label>(?<![\w$])\$?{_LABEL}\b['\"]?\s*(?<![=!<>])[:=](?!=)\s*)"
+    rf"(?i)(?P<label>(?<![\w$])\$?(?:{_ENV_LABEL}|{_LABEL})\b['\"]?\s*(?<![=!<>])[:=](?!=)\s*)"
     rf"(?!{_SOURCE})(?P<pw>\"[^\"\n]+\"|'[^'\n]+'|[^\s\"',;)}}\]]+)"
 )
 #: the label, a space, the value: `pw Wendouree#14`
