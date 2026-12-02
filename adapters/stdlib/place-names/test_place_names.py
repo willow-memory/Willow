@@ -134,3 +134,13 @@ def test_nowhere_escalates(tmp_path):
     assert got.returncode == 42 and "written the way a place is" in got.stdout
     doc = json.loads(run("--box", str(b), "--json").stdout)
     assert (doc["state"], doc["groups"]) == ("empty", [])
+
+
+def test_places_mentioned_as_often_come_in_order_of_name(tmp_path):
+    b = box(tmp_path, {"a.md": "moved to Tucson\nmoved to Boise\nHeld in Austin\n"})
+    got = run("--box", str(b))
+    assert [ln.split()[1] for ln in got.stdout.splitlines()[:3]] == [
+        "Austin",
+        "Boise",
+        "Tucson",
+    ]
