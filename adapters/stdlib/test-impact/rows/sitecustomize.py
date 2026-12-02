@@ -22,7 +22,8 @@ doesn't see into; `rows` says what it found, and a row it didn't see is a
 row the plan can't skip by.
 
 Python loads only the first sitecustomize on the path, so this one loads the
-next one after it (ci's guard, when a test runs a gate under it).
+next one after it; and ci's guard, first on the path when a test runs a
+gate under it, loads this one (`start`) while WILLOW_ROWS_NOTED is set.
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ import sys
 import tempfile
 
 LOG = os.environ.get("WILLOW_ROWS_LOG", "")
+#: how the guard knows this process already has it
+ROWS_NOTER = True
 CONTRACT = "adapters/stdlib/ci/test_contract.py"
 #: the frames that open a .py to import it, not to read its text
 IMPORTING = ("<frozen importlib", os.path.join("_pytest", "assertion", "rewrite.py"))
@@ -138,7 +141,12 @@ def next_one() -> None:
             return
 
 
-if LOG and __name__ == "sitecustomize":
-    sys.addaudithook(hook)
+def start() -> None:
+    """The hook, in this process, while a record is being made."""
+    if LOG:
+        sys.addaudithook(hook)
+
+
 if __name__ == "sitecustomize":
+    start()
     next_one()

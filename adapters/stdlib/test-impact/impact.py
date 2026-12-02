@@ -291,13 +291,18 @@ def the_record(path: Path = RECORD) -> dict:
     return got if isinstance(got, dict) else {}
 
 
+#: why a test runs when the record can't say what it reads
+UNKNOWN = ("not in the rows record", "its code changed since the rows record")
+REMAKE = "python adapters/stdlib/test-impact/impact.py rows --jobs 4"
+
+
 def needs_rows(entry, inputs: str, rows: list[str], keys: bool) -> str | None:
     """Why a test that comes to the contract runs for a change of these
     rows (`keys`: one was added or taken out), or None: it read none."""
     if not isinstance(entry, dict) or not isinstance(entry.get("rows"), list):
-        return "not in the rows record"
+        return UNKNOWN[0]
     if entry.get("inputs") != inputs:
-        return "its code changed since the rows record"
+        return UNKNOWN[1]
     read = set(entry["rows"])
     if "*" in read:
         return "reads every row"
@@ -625,13 +630,18 @@ def place(
                     plan.narrow.append(n)
             # of what reads COMMANDS, the tests that read these rows (#407)
             users = contract_users(graph)
+            stale = 0
             for t in users:
                 why = needs_rows((record or {}).get(t), inputs_of(graph, t), rows, keys)
                 if why:
                     kept.add(t)
                     plan.say(p, f"{t}: {why}")
+                    stale += why in UNKNOWN
             plan.say(p, f"{len(users) - len(kept)} of the {len(users)} tests that"
                         " read COMMANDS read none of these rows (rows.json)")  # fmt: skip
+            if stale:  # each runs, so it is only slower: said, so it is made again
+                plan.say(p, f"{stale} of them the rows record can't vouch for, so"
+                            f" they run: {REMAKE} makes it again")  # fmt: skip
             # the strip test runs these again in a copy without GitHub's
             # files, which no row is: but the github add-on's own row
             if "github" in rows:

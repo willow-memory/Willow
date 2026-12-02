@@ -91,8 +91,9 @@ runs the strip test whole.
 runs each of them, every process it starts noting what it reads of
 `COMMANDS` ([rows/sitecustomize.py](rows/sitecustomize.py)), and writes
 `rows.json` (into DIR with `--to`); a test that fails is left out, so it
-always runs. A stale record only runs more, never less: run `rows` again to
-make it current. What it can't see: a process a test starts with
+always runs. A stale record only runs more, never less, and a plan that
+meets stale or missing entries says how many, with the command that makes
+the record again. What it can't see: a process a test starts with
 `PYTHONPATH` emptied, and a reader that takes its rows from somewhere other
 than `COMMANDS` or the file's text.
 
