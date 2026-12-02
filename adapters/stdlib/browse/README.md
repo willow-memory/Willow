@@ -8,7 +8,7 @@ writes: record
 network: loopback
 role: ways
 tags: everyday
-looks-for: batch-ask, boxes-here, digest, fair-merge, index-cache, model-sentence, pieces, projects, run-answer, stack, why-not, words-de, words-es, words-fr, words-pt
+looks-for: batch-ask, boxes-here, digest, fair-merge, index-cache, indexed-bite, model-sentence, pieces, projects, run-answer, stack, why-not, words-de, words-es, words-fr, words-pt
 -->
 # browse
 
@@ -200,11 +200,12 @@ Approving stays a plain form.
 
 **An index, if you keep one.** With `--index INDEX`, an index of your
 folder that [index-cache](../index-cache/) keeps current, a question is
-answered from the index instead of by reading every file again. The answer
-is the kernel's own, passage for passage, and the ask is on your record the
-same way. When the index isn't current (a file changed since it was built),
-or the [batch-ask](../batch-ask/) or index-cache add-on isn't here, the kernel reads
-the folder as before.
+answered from the index instead of by reading every file again, by
+[indexed-bite](../indexed-bite/). The answer is the kernel's own, passage
+for passage, and the ask is on your record the same way. When the index
+isn't current (a file the box reads changed since it was built), or
+indexed-bite, [batch-ask](../batch-ask/) or index-cache isn't here, the
+kernel reads the folder as before.
 
 A passage is shown when it holds half your question's words, so it can
 answer and still lack the thing you asked about. With an index and the

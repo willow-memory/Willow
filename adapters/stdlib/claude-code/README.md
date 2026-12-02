@@ -9,7 +9,7 @@ network: none
 hands: the passages served for each prompt, to Claude Code's model
 role: ways
 uses: mcp-lite
-looks-for: batch-ask, index-cache
+looks-for: batch-ask, index-cache, indexed-bite
 -->
 # claude-code
 
@@ -48,6 +48,9 @@ asked; the kernel reads the folder, as without one. A box laid from several
 places (`init --from`) is indexed whole, its pile and every source, by
 `index-cache --box`, and answered from that index the same way.
 
+The bite from the index is [indexed-bite](../indexed-bite/)'s; without
+it, or without batch-ask and index-cache, the kernel reads the folder.
+
 **The same bite, for another program:**
 
     python adapters/stdlib/claude-code/hook.py bite --box DIR [--index INDEX [--keep]] "question"
@@ -57,7 +60,9 @@ prints what `kernel.py bite` prints, the same JSON and the same exit code
 from the index while it is current, else by the kernel reading the folder. With
 `--keep`, the index is brought current first, in the same program
 (index-cache's own check, a rebuild only when a file the box reads moved),
-so a caller asks once where it ran index-cache and then this.
+so a caller asks once where it ran index-cache and then this. A program
+that must run with no assistant calls indexed-bite itself, the same bite
+with the same command line but for the word `bite`.
 Only the kernel's `look` hints, printed for a person, aren't given from an
 index.
 

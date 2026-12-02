@@ -756,6 +756,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "hours": ("hours.py", ["--box", "{box}"]),
     "in-toto": ("in_toto.py", ["--box", "{box}", "--to", "{tmp}/in-toto.jsonl"]),
     "index-cache": ("index_cache.py", ["--from", "{pile}", "--to", "{tmp}/ix"]),
+    "indexed-bite": ("indexed_bite.py", ["--box", "{box}", "tomatoes"]),
     "install-scripts": ("install_scripts.py", ["--box", "{box}"]),
     "instruction-files": ("instruction_files.py", ["--box", "{box}"]),
     "invoices": ("invoices.py", ["--box", "{box}", "--id", "INV-\\d+"]),
