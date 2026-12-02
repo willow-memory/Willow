@@ -117,12 +117,13 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        deps = advisories.box_dependencies(kernel.config(box))  # every place it reads
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
             print(f"refused: {folder} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
+        deps = advisories.dependencies(folder)
     top = None
     if "--top" in opts:
         path = Path(opts["--top"])
@@ -135,7 +136,6 @@ def main(argv: list[str]) -> int:
             print(f"refused: {path}: {e}", file=sys.stderr)
             return kernel.REFUSED
 
-    deps = advisories.dependencies(folder)
     if not deps:
         print("No lockfiles found in your folder.")
         return kernel.ALIVE

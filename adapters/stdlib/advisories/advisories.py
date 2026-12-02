@@ -44,6 +44,7 @@ compared, and waits on you (populated); 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -208,6 +209,28 @@ def dependencies(folder: Path):
     return sorted(out)
 
 
+def box_dependencies(cfg: dict):
+    """Every (ecosystem, name, version) locked in a box's places,
+    de-duplicated: its pile folder and each source's folder, read as
+    `dependencies` reads one, and a list's own lockfiles, never another file
+    in the folder its files share."""
+    out = set(dependencies(Path(cfg["pile"]))) if "pile" in cfg else set()
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.update(dependencies(at))
+            continue
+        files = kernel.listed(at)
+        top = Path(os.path.commonpath([str(f.parent) for f in files])) if files else at
+        for f in files:
+            if (
+                f.name in LOCKS
+                and f.is_file()
+                and not SKIP & set(f.relative_to(top).parts[:-1])
+            ):
+                out.update(locked(f))
+    return sorted(out)
+
+
 def since(doc: dict) -> str:
     return (doc.get("published") or doc.get("modified") or "")[:10]
 
@@ -218,7 +241,11 @@ def cve(doc: dict) -> str:
 
 def audit(folder: Path, db):
     """(named, unsure): each a list of (eco, name, version, [hit dicts])."""
-    deps = dependencies(folder)
+    return audit_deps(dependencies(folder), db)
+
+
+def audit_deps(deps: list, db):
+    """audit's (deps, named, unsure) for dependencies already read."""
     if db is None:
         return deps, None, None
     idx = index(db)
@@ -296,12 +323,13 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        deps = box_dependencies(kernel.config(box))  # every place the box reads
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
             print(f"refused: {folder} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
+        deps = dependencies(folder)
     db = None
     if "--db" in opts:
         db = Path(opts["--db"])
@@ -309,7 +337,7 @@ def main(argv: list[str]) -> int:
             print(f"refused: {db} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
 
-    deps, named, unsure = audit(folder, db)
+    deps, named, unsure = audit_deps(deps, db)
     if not deps:
         say(report(NAME, "empty", "no locked dependency in your folder's lockfiles", []),
             as_json)  # fmt: skip

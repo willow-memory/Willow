@@ -193,3 +193,26 @@ def test_an_adjacent_swap_is_flagged(tmp_path):
     assert got.returncode == 42, got.stdout + got.stderr
     assert "reqeusts -> looks like requests" in got.stdout
     assert "lodahs -> looks like lodash" in got.stdout and "2 of 2" in got.stdout
+
+
+def sources_box(tmp_path: Path, *places: str) -> Path:
+    """A box laid with init --from on each NAME=WHERE given, no pile."""
+    b = tmp_path / "box"
+    got = subprocess.run(
+        [sys.executable, str(HERE.parents[2] / "kernel.py"), "init", "--box", str(b),
+         *(x for p in places for x in ("--from", p)), "--key", str(tmp_path / "k")],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b
+
+
+def test_a_box_of_sources_reads_the_lockfiles_of_every_place(tmp_path):
+    write(tmp_path / "a", {"requirements.txt": "flask==2.0.1\n"})
+    write(tmp_path / "b", {"requirements.txt": "reqeusts==2.19.1\n"})
+    top = tmp_path / "top.txt"
+    top.write_text("requests\nflask\n", encoding="utf-8")
+    b = sources_box(tmp_path, f"a={tmp_path / 'a'}", f"b={tmp_path / 'b'}")
+    got = run("--box", str(b), "--top", str(top))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "reqeusts" in got.stdout

@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Dependency names a letter off from a popular one (reqeusts, lodahs), checked against a list of top packages you downloaded.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -25,8 +25,8 @@ downloaded, with no network of its own.
 
 Two things it reads:
 
-- **Your lockfiles**, found in the folder (the box's pile, or any folder with
-  `--from`): package-lock.json (npm), requirements.txt (the name==version pins,
+- **Your lockfiles**, found in the folder (the box's pile and each place it
+  reads where it is kept, or any folder with `--from`): package-lock.json (npm), requirements.txt (the name==version pins,
   PyPI), poetry.lock (PyPI) and Cargo.lock (crates.io). It uses the same reader
   as [advisories](../advisories/), so the dependencies are the same set. A
   lockfile inside a node_modules, vendor or .git folder is skipped.

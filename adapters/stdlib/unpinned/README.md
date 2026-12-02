@@ -3,7 +3,7 @@ section: For maintainers
 line: Version ranges in package.json, pyproject.toml or Cargo.toml that no lockfile holds.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -27,7 +27,9 @@ else. Offline and read-only.
 
 It prints [a report](../ci/README.md#the-report-contract): a line saying what
 it found, then the ranges, each row its ecosystem and then the package and
-its range. `--json` gives the same report as one JSON object.
+its range. `--json` gives the same report as one JSON object. A box that
+reads its files where they are kept (`init --from`) is checked in every place
+as one folder, a list's own manifests and lockfiles and no others.
 
 **What this first version reads.** Two manifests only: the package.json file
 (its dependencies and devDependencies) and the requirements.txt file. The
