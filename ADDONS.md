@@ -805,6 +805,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="accents"></a>[**accents**](adapters/stdlib/accents/) \
   A word typed without its accent read as your files write it, and the words-list lines that make it last. \
   *new* `no-install` `offline` · near: abbreviations, stems, synonyms
+- <a id="memoir"></a>[**memoir**](adapters/stdlib/memoir/) \
+  A question a week about your life, answered in your own words and kept, so your story is in your files. \
+  *new* `no-install` `offline` `story` · near: story-ideas, play-quiz, run-answer
 - <a id="nicknames"></a>[**nicknames**](adapters/stdlib/nicknames/) \
   The names you call people, mapped to who they are, so 'Mum' finds Margaret. \
   *new* `no-install` `offline` · near: starter-words, abbreviations, notes
@@ -826,12 +829,12 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="words-cy"></a>[**words-cy**](adapters/stdlib/words-cy/) \
   Welsh common words ("a", "y", "yn"). \
   *new* `no-install` `offline` `common` `welsh` · near: words-it, words-es, words-pl
-- <a id="words-de"></a>[**words-de**](adapters/stdlib/words-de/) \
-  German common words, so questions aren't matched on "der" and "und". \
-  *new* `no-install` `offline` `common` `german` · near: words-nl, words-pl, words-it
 
 #### What words it knows, w to w
 
+- <a id="words-de"></a>[**words-de**](adapters/stdlib/words-de/) \
+  German common words, so questions aren't matched on "der" and "und". \
+  *new* `no-install` `offline` `common` `german` · near: words-nl, words-pl, words-it
 - <a id="words-es"></a>[**words-es**](adapters/stdlib/words-es/) \
   Spanish common words ("el", "y"). \
   *new* `no-install` `offline` `common` `spanish` · near: words-it, words-pt, words-cy
@@ -865,9 +868,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 #### What words it knows: ideas, not built yet
 
-- <a id="memoir"></a>**memoir** (idea) \
-  A question a week about your life, answered in your own words and kept, so your story is in your files. \
-  *new* `no-install` `offline` `story` · near: story-ideas, play-quiz, run-answer
 - <a id="tatoeba"></a>**tatoeba** (idea) \
   A question in one language finds the same idea in another, through Tatoeba's sentence pairs, downloaded once. \
   *new* `no-install` `offline` `pairs` `language` · near: why-not, stems, latent

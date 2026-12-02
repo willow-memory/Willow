@@ -697,6 +697,10 @@ willow/
 │   │   │   ├── accents.py    a word typed without its accent, read as the files write it; words-list lines
 │   │   │   ├── test_accents.py
 │   │   │   └── README.md
+│   │   ├── memoir/
+│   │   │   ├── memoir.py     A question a week about your life, answered in your own words and kept, so your story is in your files
+│   │   │   ├── test_memoir.py
+│   │   │   └── README.md     its card
 │   │   ├── nicknames/
 │   │   │   ├── nicknames.py   the names you call people, found beside a family word in your files, as a words list
 │   │   │   ├── test_nicknames.py
@@ -739,15 +743,15 @@ willow/
 │   │   │   ├── words_it.py   a question in Italian, its common words out, then the kernel's bite
 │   │   │   ├── test_words_it.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from words-nl/
+
+```
 │   │   ├── words-nl/
 │   │   │   ├── words_nl.py   a question in Dutch, its common words out, then the kernel's bite
 │   │   │   ├── test_words_nl.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from words-pl/
-
-```
 │   │   ├── words-pl/
 │   │   │   ├── words_pl.py   Polish questions without Polish's common words, then the kernel's own bite
 │   │   │   ├── test_words_pl.py

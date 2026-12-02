@@ -778,6 +778,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "market-calls": ("market_calls.py", ["score", "--box", "{box}"]),
     "mcp-lite": ("server.py", ["--box", "{box}"]),
     "mcp-sampling": ("mcp_sampling.py", ["--box", "{box}"]),
+    "memoir": ("memoir.py", ["ask", "--to", "{tmp}", "--box", "{box}", *NOW]),
     "merkle": ("merkle.py", ["root", "--box", "{box}"]),
     "mileage": ("mileage.py", ["--box", "{box}"]),
     "milestones": ("milestones.py", ["--box", "{box}", "--born", "2020-01-01"]),
