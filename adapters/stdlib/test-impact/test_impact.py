@@ -883,13 +883,21 @@ def test_the_record_skips_the_tests_that_read_none_of_the_rows():
     record = {t: {"inputs": imp.inputs_of(g, t), "rows": []} for t in users}
     record[reads]["rows"] = ["what-changed"]
     plan = imp.place([imp.CONTRACT], g, ["what-changed"], False, record)
-    assert reads in plan.own and plan.strip_reached
+    assert reads in plan.own
+    assert not plan.strip_reached and "tests:strip" not in plan.gates, (
+        "a row is none of GitHub's files: the strip test's second run is left out"
+    )
     assert "adapters/stdlib/ci/test_commands.py" not in plan.own
     assert "deps:forge" not in plan.gates, "the forge's tests read none of it"
     said = plan.why[imp.CONTRACT]
     assert f"{reads}: reads what-changed" in said
     assert f"{len(users) - 1} of the {len(users)} tests that read COMMANDS" in said[-1]
-    # none read it: none run, and the strip test with them
+    # the github add-on's own row: the strip test removes that add-on
+    plan = imp.place([imp.CONTRACT], g, ["github"], False, record)
+    assert "tests:strip" in plan.gates and not plan.strip_reached
+    plan = imp.place([imp.CONTRACT], g, ["what-changed", "github"], False, record)
+    assert "tests:strip" in plan.gates
+    # none read it: none run
     record[reads]["rows"] = ["todo"]
     plan = imp.place([imp.CONTRACT], g, ["what-changed"], False, record)
     assert not plan.own - {"adapters/stdlib/what-changed/test_what_changed.py"}

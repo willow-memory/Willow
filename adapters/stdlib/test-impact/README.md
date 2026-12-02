@@ -81,7 +81,10 @@ when it read one of those rows, or every row (`*`: `COMMANDS` taken whole,
 or the file read as text), or which rows there are (`?`) when a row was
 added or taken out; and when the record doesn't know it, or its hash is no
 longer its files' (its code changed, so what it reads may have). The rest
-are skipped, and the plan says how many.
+are skipped, and the plan says how many. So is the strip test's second run
+of the ones that do run, in a copy without GitHub's files: a row is none of
+those files. A row of the github add-on, the one the strip test removes,
+runs the strip test whole.
 
     python adapters/stdlib/test-impact/impact.py rows [--jobs N] [--to DIR]
 

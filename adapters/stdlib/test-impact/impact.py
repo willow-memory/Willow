@@ -71,7 +71,9 @@ it read one of those rows, or every row (`*`: COMMANDS taken whole, or the
 file read as text), or which rows there are (`?`) when a row was added or
 taken out; and when the record doesn't know it, or the hash is no longer
 its files' (its code changed since: what it reads may have too). The rest
-read none of what changed, and are skipped. `rows` runs each of them, every
+read none of what changed, and are skipped, as is the strip test's second
+run of them (a row is none of GitHub's files; the github add-on's own row
+runs it whole). `rows` runs each of them, every
 process it starts noting what it reads (rows/sitecustomize.py), and writes
 what it saw (to DIR/rows.json with `--to`); a test that fails is left
 out, so it always runs. A record
@@ -123,7 +125,8 @@ CONTRACT = "adapters/stdlib/ci/test_contract.py"
 #: what each test that comes to the contract read of COMMANDS, and the noter
 RECORD = HERE / "rows.json"
 NOTER = HERE / "rows" / "sitecustomize.py"
-#: runs the reached tests again in a copy; it is kept when any of them is
+#: runs the reached tests again in a copy without GitHub's files; a change
+#: that is only rows of COMMANDS leaves it out, as no row is one of those
 STRIP = "test_strip.py"
 #: at most how many steps the add-on test files a change reaches are cut into
 PARTS = 4
@@ -629,8 +632,14 @@ def place(
                     plan.say(p, f"{t}: {why}")
             plan.say(p, f"{len(users) - len(kept)} of the {len(users)} tests that"
                         " read COMMANDS read none of these rows (rows.json)")  # fmt: skip
-            if kept and STRIP in graph.reach({CONTRACT}):
-                kept.add(STRIP)
+            # the strip test runs these again in a copy without GitHub's
+            # files, which no row is: but the github add-on's own row
+            if "github" in rows:
+                plan.gate(
+                    "tests:strip",
+                    p,
+                    "the github add-on's row: the strip test removes it",
+                )
             continue
         if p == CONTRACT:
             plan.contract_whole = True
