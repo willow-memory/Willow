@@ -745,6 +745,9 @@ def place(
             dep = deps_of(t)
             plan.gate(f"deps:{dep}", t, "reached by import")
             plan.gate(f"deps:{dep}@floor", t, "reached by import")
+        elif named := [g for g, target, _ in ci.demo_tests() if t == target]:
+            for name in named:  # a demo's test straight in demo/: demo:novelty
+                plan.gate(name, t, "reached by import")
         else:
             plan.widen.append(f"couldn't place the test {t}")
     for p in changed:

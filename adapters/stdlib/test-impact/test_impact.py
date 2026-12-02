@@ -332,6 +332,13 @@ def test_a_demo_folders_tests_are_the_gate_that_runs_them(plan_of):
         assert set(imp.demo_gates(rel, rel.split("/")[1])) <= have, rel
 
 
+def test_a_demo_test_straight_in_demo_is_the_gate_that_runs_it(plan_of):
+    """demo/test_novelty.py reads readme's groups.py; a change there runs
+    demo:novelty, not every gate."""
+    got = plan_of("adapters/stdlib/readme/groups.py").stdout
+    assert "demo:novelty:" in got and "couldn't place" not in got, got
+
+
 def test_every_gate_a_plan_names_is_a_gate_ci_has(plan_of):
     have = {g for _, g, _ in ci.gates()}
     for path in ("vectors/gen.py", "demo/php2shell/README.md", "constitution/coverage.py",
