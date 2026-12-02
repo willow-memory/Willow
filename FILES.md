@@ -1747,10 +1747,19 @@ willow/
 │   │   │   ├── play_ten_thousand.py 10,000 played on the record, five dice, every throw dice's own row
 │   │   │   ├── test_play_ten_thousand.py
 │   │   │   └── README.md     its card
+│   │   ├── score-sheet/
+│   │   │   ├── score_sheet.py A game's score kept the paper way, a line a turn, on a card the table wrote in its own folder and sealed: it knows no game
+│   │   │   ├── test_score_sheet.py
+│   │   │   └── README.md     its card
 │   │   ├── story-ideas/
 │   │   │   ├── story_ideas.py story ideas between sessions, dealt from a game box's own words
 │   │   │   ├── test_story_ideas.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from table/
+
+```
 │   │   ├── table/
 │   │   │   ├── table.py      one way to sit at any table on the record
 │   │   │   ├── test_table.py

@@ -879,6 +879,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     # the question is the passage itself, an echo: nothing is asked, the port never reached
     "same-way": ("same_way.py", ["--box", "{box}", "--url", "http://127.0.0.1:9/v1",
                  "--model", "m", "--questions", "{pile}/garden.md"]),
+    "score-sheet": ("score_sheet.py", ["--box", "{box}", "check"]),
     "scrub": ("scrub.py", ["--from", "{pile}/photo.png", "--to", "{tmp}/clean.png"]),
     "seals-waiting": ("seals_waiting.py", ["--box", "{box}"]),
     "secrets-audit": ("secrets_audit.py", ["--box", "{box}"]),

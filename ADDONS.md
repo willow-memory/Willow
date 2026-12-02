@@ -2105,6 +2105,9 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="play-ten-thousand"></a>[**play-ten-thousand**](adapters/stdlib/play-ten-thousand/) \
   10,000 on the record, five dice and your luck: set aside what scores, throw again or keep, and lose the turn on a throw of nothing. \
   Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-backgammon, play-liars-dice, play-dominoes
+- <a id="score-sheet"></a>[**score-sheet**](adapters/stdlib/score-sheet/) \
+  A game's score kept the paper way, a line a turn, on a card the table wrote in its own folder and sealed: it knows no game. \
+  Uses rules. *new* `no-install` `offline` `score` · near: play-dominoes, play-hearts, play-backgammon
 - <a id="story-ideas"></a>[**story-ideas**](adapters/stdlib/story-ideas/) \
   Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open. \
   Uses game-master, oracle-text, random-passage. *box* `no-install` `offline` `game` `seeded` · near: game-master, game-canon, random-passage
