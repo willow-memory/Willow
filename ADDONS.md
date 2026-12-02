@@ -268,7 +268,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `address` `unpacking` · near: joplin, web-pages, webarchive
 - <a id="web-pages"></a>[**web-pages**](adapters/stdlib/web-pages/) \
   Saved web pages, .html and .mhtml, as their readable text, with the address they came from. \
-  Uses clauses. *new* `no-install` `offline` `address` `readable` · near: webarchive, snapshot, pdf
+  Uses clauses, json-paths. *new* `no-install` `offline` `address` `readable` · near: webarchive, snapshot, pdf
 - <a id="webarchive"></a>[**webarchive**](adapters/stdlib/webarchive/) \
   Pages Safari saved as .webarchive, as their readable text with the address they came from, and their frames' text after them. \
   Uses web-pages. *new* `no-install` `offline` `address` `readable` · near: web-pages, snapshot, photos

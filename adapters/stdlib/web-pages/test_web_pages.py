@@ -245,3 +245,81 @@ def test_body_only_is_a_flag_of_mirror_and_nothing_else_is(tmp_path):
         got = run("mirror", "--from", str(src), "--to", str(tmp_path / "c"), extra)
         assert got.returncode == 2 and not (tmp_path / "c").exists()
     assert run("--body-only").returncode == 2
+
+
+DATA_PAGE = """<html><body><p>Rallies</p>
+<script>window._RALLY_DATA=[{"n":"Camp Scoot","y":2003,"d":"Organized by Sweetpea."},
+{"n":"Rides of March","y":1989,"d":"Co-organized by Pharaohs."}];
+var empty = [];
+var loose = {id: 7, title: 'not JSON'};
+if (x == [1]) {}
+</script>
+<script type="application/ld+json" id="org">{"@type": "Organization", "name": "NASA"}</script>
+<script type="application/json">[]</script>
+<script src="app.js">{"ignored": true}</script>
+</body></html>"""
+
+
+def test_data_a_page_keeps_in_its_scripts_is_written_beside_it(tmp_path):
+    src = tmp_path / "site"
+    src.mkdir()
+    (src / "rally.html").write_text(DATA_PAGE)
+    got = run("mirror", "--from", str(src), "--to", str(tmp_path / "m"), "--data")
+    assert got.returncode == 0, got.stderr
+    assert "2 of the pages' data" in got.stdout
+    m = tmp_path / "m"
+    assert sorted(p.name for p in m.iterdir()) == [
+        "rally.html.org.txt",
+        "rally.html.txt",
+        "rally.html.window._RALLY_DATA.txt",
+    ]
+    rallies = (m / "rally.html.window._RALLY_DATA.txt").read_text()
+    assert rallies.startswith("data: window._RALLY_DATA, in the page's scripts\n\n")
+    passages = rallies.split("\n\n")
+    assert any(
+        "Camp Scoot" in p and "Sweetpea" in p and "Rides" not in p for p in passages
+    )
+    assert "Organization" in (m / "rally.html.org.txt").read_text()
+    assert "not JSON" not in rallies  # nothing is run, and loose JS is left
+    # the page's own text is as before
+    plain = tmp_path / "plain"
+    run("mirror", "--from", str(src), "--to", str(plain))
+    assert (plain / "rally.html.txt").read_bytes() == (
+        m / "rally.html.txt"
+    ).read_bytes()
+    assert sorted(p.name for p in plain.iterdir()) == ["rally.html.txt"]
+
+
+def test_what_isnt_data_is_left(tmp_path):
+    got = web_pages.script_data(
+        "<script>var a = []; var b = {}; let c = {x: 1}; d == [1]; e = 5; f = 'x';</script>"
+        '<script type="application/json">not json</script>'
+        '<script src="x.js">var g = [1];</script>'
+    )
+    assert got == []
+    got = web_pages.script_data(
+        '<script>const ROWS = [1, 2]\nlet MAP = {"a": [3]};</script>'
+    )
+    assert got == [("ROWS", "[1, 2]"), ("MAP", '{"a": [3]}')]
+
+
+def test_data_and_body_only_together_and_twice_refused(tmp_path):
+    src = tmp_path / "site"
+    src.mkdir()
+    (src / "rally.html").write_text(DATA_PAGE)
+    got = run(
+        "mirror",
+        "--from",
+        str(src),
+        "--to",
+        str(tmp_path / "m"),
+        "--body-only",
+        "--data",
+    )
+    assert got.returncode == 0 and (tmp_path / "m" / "rally.html.org.txt").is_file()
+    got = run(
+        "mirror", "--from", str(src), "--to", str(tmp_path / "n"), "--data", "--data"
+    )
+    assert got.returncode == 2
+    got = run("mirror", "--from", str(src), "--to", str(tmp_path / "n"), "--json")
+    assert got.returncode == 2
