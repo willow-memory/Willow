@@ -631,7 +631,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Goes online: api.github.com, to read public repositories and their recent activity. *new* `no-install` `online` `compare` · near: contradictions,
   second-opinion, sheet-drift
 
-### Other ways in
+### In your terminal
 
 - <a id="indexed-bite"></a>[**indexed-bite**](adapters/stdlib/indexed-bite/) \
   The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network. \

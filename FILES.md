@@ -560,7 +560,7 @@ willow/
 │   │   │   └── README.md
 ```
 
-### adapters/stdlib/: Finding things: Other ways in
+### adapters/stdlib/: Finding things: In your terminal
 
 ```
 │   │   ├── indexed-bite/

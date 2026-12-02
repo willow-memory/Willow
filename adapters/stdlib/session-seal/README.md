@@ -4,7 +4,7 @@ line: One seal at the end of a session, over everything asked and approved in it
 source: bot
 added: 2026-10-24
 version: 0.4.0
-looks-for: claude-code, index-cache
+looks-for: index-cache, indexed-bite
 writes: record
 network: none
 role: tools
@@ -60,7 +60,7 @@ lands in the next session, where it belongs: it is something you did then.
 **A big folder:** the bite reads every file, so on tens of thousands a
 close waits half a minute. Name an index of the folder that
 [index-cache](../index-cache/) keeps current, and the bite is answered from
-it by [claude-code](../claude-code/)'s indexed bite, the same row on the
+it by [indexed-bite](../indexed-bite/), the same row on the
 record, in seconds:
 
     python adapters/stdlib/session-seal/session_seal.py --box DIR --index INDEX

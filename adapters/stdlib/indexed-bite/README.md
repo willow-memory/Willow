@@ -43,8 +43,8 @@ to read, aren't given from an index.
 
 gives what the command line prints and its exit code; `indexed(box,
 question, index)` gives the document, or None when the index can't answer
-as the kernel would. [claude-code](../claude-code/) and
-[browse](../browse/) ask through it.
+as the kernel would. [claude-code](../claude-code/),
+[browse](../browse/) and [session-seal](../session-seal/) ask through it.
 
 **Why its own add-on:** a regulated or air-gapped install that runs with no
 model, no assistant and no network can take this and nothing more than
