@@ -1549,6 +1549,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="plain-language"></a>**plain-language** (idea) \
   An approved answer rewritten in plain language by a model, the rewrite held until you seal it. \
   *new* `no-install` `offline` `held` · near: translate, hook-tiers, memory-import
+- <a id="ratatosk"></a>**ratatosk** (idea) \
+  Suggestions through ratatosk's one-script turn: the served passages sized to the model's own context, on a ladder of local models. \
+  Needs willow-ratatosk; Apache-2.0. Reaches this machine only. From: dep of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk), Apache-2.0.
+  *new* `needs-install` `this-machine` `local` `served` · near: llm-cli, local-model, browser-model
 - <a id="second-opinion"></a>**second-opinion** (idea) \
   Two assistants' suggestions for the same question side by side, each waiting for its own seal. \
   *new* `no-install` `offline` `assistant` `waiting` · near: assistant-scores, contradictions, kept-clash
