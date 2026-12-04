@@ -798,6 +798,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     # a closed port on this machine: no model is asked, the say is unreachable, 42
     "model-sentence": ("model_sentence.py", ["--boxes", "adapters/stdlib/sentence-check/example-boxes.json", "--host", "127.0.0.1:9"]),
     "model-shelf": ("model_shelf.py", ["list", "--home", "{tmp}"]),
+    "model-window": ("model_window.py", ["window", "--url", "http://127.0.0.1:9/", "--model", "tomatoes"]),
     "mood": ("mood.py", ["--box", "{box}"]),
     "new-kinds": ("new_kinds.py", ["--from", "{pile}"]),
     "nicknames": ("nicknames.py", ["--box", "{box}", "--to", "{tmp}/nicknames.txt"]),

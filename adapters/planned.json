@@ -1642,19 +1642,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "ratatosk",
-  "kind": "deps",
-  "section": "Assistants",
-  "line": "Suggestions through ratatosk's one-script turn: the served passages sized to the model's own context, on a ladder of local models.",
-  "source": "new",
-  "needs": "willow-ratatosk; Apache-2.0",
-  "writes": "record",
-  "network": "loopback",
-  "role": "suggests",
-  "from": "dep, https://github.com/willow-memory/ratatosk, Apache-2.0",
-  "version": "0.0.1"
- },
- {
   "name": "real-sky",
   "kind": "deps",
   "section": "Play",

@@ -1327,6 +1327,12 @@ willow/
 │   │   │   ├── model_shelf.py  every model on this machine, from each runtime's own folder, with its quantization and hash
 │   │   │   ├── test_model_shelf.py
 │   │   │   └── README.md
+│   │   ├── model-window/
+│   │   │   ├── LICENSE-ratatosk
+│   │   │   ├── model_window.py The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut
+│   │   │   ├── NOTICE
+│   │   │   ├── test_model_window.py
+│   │   │   └── README.md     its card
 │   │   ├── same-way/
 │   │   │   ├── same_way.py  a local model asked each question several times, and how often its answer flips
 │   │   │   ├── test_same_way.py

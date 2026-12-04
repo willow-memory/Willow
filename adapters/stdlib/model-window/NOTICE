@@ -1,0 +1,13 @@
+model-window takes code from one Apache-2.0 project; its licence is beside this
+file, LICENSE-ratatosk.
+
+ratatosk (https://github.com/willow-memory/ratatosk), Copyright 2026 Sean
+Campbell: from ratatosk/onescript.py, the deliberately high count of a
+text's tokens (est_tokens: ASCII at three characters a token, every other
+character at a token per UTF-8 byte), the overhead counted for each message,
+the share of the window held back for the answer (answer_reserve), and the
+asking of a running server for its window (probe_ctx: Ollama's /api/show
+num_ctx, llama.cpp's /props n_ctx). Changed here: Ollama's /api/ps is asked
+first, for the window a loaded model runs with; a server that won't say is
+said so, never guessed; and the whole chat is weighed, as any asker sends it,
+not ratatosk's one served document.

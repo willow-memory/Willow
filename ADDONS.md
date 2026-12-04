@@ -1549,10 +1549,6 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="plain-language"></a>**plain-language** (idea) \
   An approved answer rewritten in plain language by a model, the rewrite held until you seal it. \
   *new* `no-install` `offline` `held` · near: translate, hook-tiers, memory-import
-- <a id="ratatosk"></a>**ratatosk** (idea) \
-  Suggestions through ratatosk's one-script turn: the served passages sized to the model's own context, on a ladder of local models. \
-  Needs willow-ratatosk; Apache-2.0. Reaches this machine only. From: dep of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk), Apache-2.0.
-  *new* `needs-install` `this-machine` `local` `served` · near: llm-cli, local-model, browser-model
 - <a id="second-opinion"></a>**second-opinion** (idea) \
   Two assistants' suggestions for the same question side by side, each waiting for its own seal. \
   *new* `no-install` `offline` `assistant` `waiting` · near: assistant-scores, contradictions, kept-clash
@@ -1589,6 +1585,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="model-shelf"></a>[**model-shelf**](adapters/stdlib/model-shelf/) \
   Every model already on this machine (Ollama, LM Studio, Jan, GPT4All, the Hugging Face cache): its runtime, size, quantization and hash. \
   Uses weights-card. *new* `no-install` `offline` `jan` `ollama` · near: model-quantized, weights-card, model-fit
+- <a id="model-window"></a>[**model-window**](adapters/stdlib/model-window/) \
+  The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut. \
+  Reaches this machine only. From: code of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk), Apache-2.0. *new* `no-install` `this-machine`
+  `fit` `local` · near: local-model, model-fit, schema-check
 - <a id="same-way"></a>[**same-way**](adapters/stdlib/same-way/) \
   A local model asked each of your box's questions three times, and how often its answer flips: one that answers the same way can be built on. \
   Uses openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `local` · near: model-exam, model-drift, night-batch
