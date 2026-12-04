@@ -1,0 +1,1 @@
+`kernel`: `append` reads the record once a process, not at every row: the bytes this process already read whole and found holding are compared by their SHA-256, and only the rows after them are read and checked. A row changed, a torn tail or another process's row is caught as before. On a record of 6,196 rows (17.8 MB), an append after a read took 223 ms; now 15 ms.
