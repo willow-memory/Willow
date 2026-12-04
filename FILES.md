@@ -1355,9 +1355,14 @@ willow/
 │   │   │   └── README.md
 ```
 
-#### adapters/stdlib/, from weights-card/
+#### adapters/stdlib/, from suspects/
 
 ```
+│   │   ├── suspects/
+│   │   │   ├── suspects.py   Where a bug most likely is: the functions your failing tests ran and your passing tests mostly didn't, ranked, before anyone reads the code
+│   │   │   ├── suspects_trace.py the pytest plugin suspects.py runs the tests with
+│   │   │   ├── test_suspects.py
+│   │   │   └── README.md     its card
 │   │   ├── weights-card/
 │   │   │   ├── weights_card.py  a model card from a GGUF or safetensors file's own header, with the file's SHA-256
 │   │   │   ├── test_weights_card.py

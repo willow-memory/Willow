@@ -1603,6 +1603,9 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="same-way"></a>[**same-way**](adapters/stdlib/same-way/) \
   A local model asked each of your box's questions three times, and how often its answer flips: one that answers the same way can be built on. \
   Uses openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `local` · near: model-exam, model-drift, night-batch
+- <a id="suspects"></a>[**suspects**](adapters/stdlib/suspects/) \
+  Where a bug most likely is: the functions your failing tests ran and your passing tests mostly didn't, ranked, before anyone reads the code. \
+  *new* `no-install` `offline` `function` `test` · near: hook-sequence, by-function, mutants
 - <a id="weights-card"></a>[**weights-card**](adapters/stdlib/weights-card/) \
   A model card filled in from the weights file's own GGUF or safetensors header: architecture, quantization, context length, licence. \
   *new* `no-install` `offline` `weights` `quantization` · near: model-shelf, weights-pin, model-fit

@@ -912,6 +912,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "starter-words": ("starter.py", ["copy", "--to", "{tmp}/words.txt"]),
     "story-ideas": ("story_ideas.py", ["--box", "{box}", "--worlds", "{pile}", "--pile", "{pile}", "--seed", "tomatoes"]),
     "subscriptions": ("subscriptions.py", ["--box", "{box}"]),
+    "suspects": ("suspects.py", ["--repo", "{pile}", "garden.md"]),
     "syllabus": ("syllabus.py", ["--box", "{box}"]),
     "symptoms": ("symptoms.py", ["--box", "{box}", "tomatoes"]),
     "synonyms": ("synonyms.py", ["--box", "{box}", "--data", "{pile}", "tomatoes"]),
