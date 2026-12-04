@@ -131,20 +131,76 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# What this process has read whole and found holding, by the record's path:
+# how many bytes, their SHA-256 (and the hash object, to go on from), how
+# many rows, and the last row's hash. In
+# this process's memory only, never on disk: `append` reads the record again
+# under its lock, and while the file still starts with exactly those bytes
+# (the record only grows), only the rows after them need reading and checking.
+CHECKED: dict[str, tuple] = {}
+
+
 def read(path: Path) -> tuple[list[dict], list[str]]:
     """(rows, breaks). Every break is said; an empty list means the chain holds."""
     if not path.exists():
         return [], []
-    data = path.read_bytes().decode("utf-8")
+    raw = path.read_bytes()
+    data = raw.decode("utf-8")
     if data and not data.endswith("\n"):
         # append-only; repairing it is a person's act, never this code's (CONST-0-5)
         return [], ["torn tail: the last line is unterminated; a human looks first"]
-    rows, breaks, prev = [], [], GENESIS
+    rows, breaks = _chained(data, 0, GENESIS)
+    if not breaks:
+        last = rows[-1]["hash"] if rows else GENESIS
+        seen = hashlib.sha256(raw)
+        CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, len(rows), last)
+    return rows, breaks
+
+
+def tail(path: Path) -> tuple[int, str, list[str]]:
+    """(how many rows, the last row's hash, breaks): what `append` needs,
+    with every byte of the record held to what was checked. The bytes this
+    process already read whole and found holding are only compared, by
+    their SHA-256; the rows after them are read and checked as `read` does.
+    Anything else, and the whole record is read again."""
+    kept = CHECKED.get(str(path))
+    raw = path.read_bytes() if path.exists() else b""
+    if kept is not None and len(raw) >= kept[0] and raw.endswith(b"\n"):
+        size, sha, _, n, last = kept
+        seen = hashlib.sha256(raw[:size])
+        if seen.hexdigest() == sha:
+            rows, breaks = _chained(raw[size:].decode("utf-8"), n, last)
+            if not breaks:
+                n, last = n + len(rows), rows[-1]["hash"] if rows else last
+                seen.update(raw[size:])
+                CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, n, last)
+                return n, last, []
+    rows, breaks = read(path)
+    return len(rows), rows[-1]["hash"] if rows else GENESIS, breaks
+
+
+def _wrote(path: Path, line: bytes, row: dict) -> None:
+    """The row `append` just wrote, under its lock, after a `tail` that held:
+    what this process has checked now ends with it."""
+    kept = CHECKED.get(str(path))
+    if kept is None or kept[3] != row["n"] or kept[4] != row["prev"]:
+        return
+    seen = kept[2].copy()
+    seen.update(line)
+    n = row["n"] + 1
+    CHECKED[str(path)] = (kept[0] + len(line), seen.hexdigest(), seen, n, row["hash"])
+
+
+def _chained(data: str, n: int, prev: str) -> tuple[list[dict], list[str]]:
+    """The rows in `data`, the first of them row `n` after `prev`, each held
+    to the one before it, and every break said."""
+    rows: list[dict] = []
+    breaks: list[str] = []
     # "\n" only: canon keeps a raw U+2028,
     # U+2029 or U+0085 in a string (a file name in a served `where`), and
     # str.splitlines() would cut the row there and brick the box
     lines = data.split("\n")[:-1] if data else []
-    for i, line in enumerate(lines):
+    for i, line in enumerate(lines, n):
         try:
             row = json.loads(line)
         except ValueError:
@@ -155,8 +211,8 @@ def read(path: Path) -> tuple[list[dict], list[str]]:
         body = {k: v for k, v in row.items() if k != "hash"}
         if row["prev"] != prev or h256(canon(body)) != row["hash"]:
             breaks.append(f"row {row['n']}: chain broken")
-        if isinstance(row["n"], bool) or row["n"] != len(rows):
-            breaks.append(f"row {row['n']!r}: out of place, it is row {len(rows)}")
+        if isinstance(row["n"], bool) or row["n"] != n + len(rows):
+            breaks.append(f"row {row['n']!r}: out of place, it is row {n + len(rows)}")
         rows.append(row)
         prev = row["hash"]
     return rows, breaks
@@ -167,19 +223,20 @@ def append(box: Path, ts: str, kind: str, who: str = "kernel", **fields) -> dict
     path = box / "record.jsonl"
     with path.open("a+", encoding="utf-8", newline="") as f:
         lock(f)
-        rows, breaks = read(path)  # the true tail, read under the lock
+        n, last, breaks = tail(path)  # the true tail, read under the lock
         if breaks:
             raise RuntimeError("; ".join(breaks))
         # only the person ratifies (CONST-0-2)
         sealed = kind == "seal" and who == "human"
-        row = {"n": len(rows), "kind": kind, "who": who, "family": "kernel"}
+        row = {"n": n, "kind": kind, "who": who, "family": "kernel"}
         row.update(standing="sealed" if sealed else "unattested", version=VERSION)
         row.update(ts=ts, where=fields.pop("where", None), **fields)
-        row["prev"] = rows[-1]["hash"] if rows else GENESIS
+        row["prev"] = last
         row["hash"] = h256(canon(row))
         f.write(canon(row) + "\n")
         f.flush()
         os.fsync(f.fileno())
+        _wrote(path, (canon(row) + "\n").encode("utf-8"), row)
     if row["n"] == 0 and hasattr(os, "O_DIRECTORY"):  # the new name survives a crash
         d = os.open(box, os.O_DIRECTORY)
         try:

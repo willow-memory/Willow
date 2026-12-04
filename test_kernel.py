@@ -1558,3 +1558,66 @@ def test_a_box_that_names_no_key_is_no_box_to_read_seals_from(tmp_path):
     (tmp_path / "kernel.json").write_text("{}")
     with pytest.raises(KeyError):
         k.sealed(tmp_path, [])
+
+
+# ── append reads the record once a process: only what came after is checked ─
+def a_record(tmp_path: Path, rows: int = 5) -> Path:
+    box = tmp_path / "box"
+    box.mkdir()
+    for i in range(rows):
+        k.append(box, f"2026-12-03T00:00:{i:02d}Z", "note", said=f"row {i}")
+    return box
+
+
+def test_append_after_a_read_chains_as_a_whole_read_would(tmp_path):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    for i in range(3):
+        row = k.append(box, "2026-12-03T00:01:00Z", "note", said=f"more {i}")
+        assert row["n"] == 5 + i
+    k.CHECKED.clear()
+    rows, breaks = k.read(path)
+    assert breaks == [] and len(rows) == 8
+    assert [r["n"] for r in rows] == list(range(8))
+
+
+def test_a_row_another_process_added_is_checked_and_chained_on(tmp_path):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    code = (
+        "import importlib.util,sys;"
+        "s=importlib.util.spec_from_file_location('k',sys.argv[1]);"
+        "k=importlib.util.module_from_spec(s);s.loader.exec_module(k);"
+        "from pathlib import Path;"
+        "k.append(Path(sys.argv[2]),'2026-12-03T00:02:00Z','note',said='theirs')"
+    )
+    subprocess.run([sys.executable, "-c", code, str(HERE), str(box)], check=True)
+    row = k.append(box, "2026-12-03T00:03:00Z", "note", said="mine")
+    rows, breaks = k.read(path)
+    assert breaks == [] and row["n"] == 6 and rows[5]["said"] == "theirs"
+
+
+@pytest.mark.parametrize("how", ["same length", "longer", "shorter"])
+def test_a_row_changed_after_it_was_read_is_still_caught(tmp_path, how):
+    """The bytes a process already checked are held to what it checked: an
+    earlier row edited since, whatever it did to the file's length, and
+    append refuses as it always has."""
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    said = {"same length": "row X", "longer": "row 1, and more", "shorter": "r"}[how]
+    path.write_text(path.read_text().replace('"said":"row 1"', f'"said":"{said}"'))
+    with pytest.raises(RuntimeError, match="chain broken"):
+        k.append(box, "2026-12-03T00:04:00Z", "note", said="after")
+
+
+def test_a_torn_tail_since_the_read_is_still_refused(tmp_path):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    with path.open("a", encoding="utf-8") as f:
+        f.write('{"n": 5, "kind": "no')
+    with pytest.raises(RuntimeError, match="torn tail"):
+        k.append(box, "2026-12-03T00:05:00Z", "note", said="after")
