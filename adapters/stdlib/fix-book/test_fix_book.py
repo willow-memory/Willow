@@ -266,6 +266,7 @@ def test_if_not_and_its_undoing(box, tmp_path):
     got = [g["code"] for g in candidates(
         tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True))]  # fmt: skip
     assert code.replace("if not x", "if x") in got, "the word and its space taken out"
+    assert "if not not x" not in "".join(got), "not where a not is already"
     back = code.replace("if not x", "if x")
     got = [g["code"] for g in candidates(
         tried(box, tmp_path, "E   AssertionError\n", back, "--json", starter=True))]  # fmt: skip

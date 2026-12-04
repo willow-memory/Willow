@@ -220,6 +220,8 @@ def fits(p: dict, tok: tuple, missing: str | None) -> bool:
         return tok[0] == tokenize.NEWLINE
     if part == "number":
         return tok[0] == tokenize.NUMBER and number(tok[1]) is not None
+    if part == "isnt":  # anything but this: `if` and then not already `not`
+        return tok[1] != p["text"]
     return tok[1] == p["text"]
 
 
