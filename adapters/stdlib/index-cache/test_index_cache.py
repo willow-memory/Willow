@@ -432,3 +432,20 @@ def test_the_walk_takes_what_os_walk_took(tmp_path, monkeypatch):
         os.path.join("a", "b", "deep.md"),
         "top.md",
     ]
+
+
+def test_a_manifest_is_parsed_again_when_a_byte_of_it_moved(tmp_path, monkeypatch):
+    """head_of keeps its last parse only while the manifest's bytes are the
+    same: one rewritten, even to the same length, is read again."""
+    in_process(monkeypatch)
+    import index_cache as ic
+
+    folder, index = a_folder(tmp_path)
+    assert ic.main(["--from", str(folder), "--to", str(index)]) == 0
+    first = ic.head_of(index)
+    assert ic.head_of(index) is first  # the same bytes: the same parse
+    path = index / ic.CACHE
+    text = path.read_text()
+    path.write_text(text.replace('"since":', '"sinc_":', 1))
+    again = ic.head_of(index)
+    assert again is not first and "sinc_" in again and "since" not in again

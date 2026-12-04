@@ -567,6 +567,10 @@ willow/
 ### adapters/stdlib/: Finding things: In your terminal
 
 ```
+│   │   ├── bite-serve/
+│   │   │   ├── bite_serve.py the kernel's bite, from one process that keeps a box's
+│   │   │   ├── test_bite_serve.py
+│   │   │   └── README.md     its card
 │   │   ├── indexed-bite/
 │   │   │   ├── indexed_bite.py the kernel's bite answered from scan's kept index
 │   │   │   ├── test_indexed_bite.py
