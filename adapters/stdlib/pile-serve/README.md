@@ -35,8 +35,12 @@ when the folder is read; a question goes to the kernel's own rank over the
 passages holding half its words, and every copy of their texts, so it
 answers exactly as the whole pass would, passage for passage and in order
 (a test holds it to that over every demo). On a folder of 272,864 passages
-the whole pass took 14 s a question; this takes 0.35 to 1 s for `ask`,
-most of it the look at the folder's files before each answer. A question
+the whole pass took 14 s a question; this takes 0.09 to 0.13 s for `ask`
+on most questions, and about 0.7 s on one whose words are common. The
+look at the folder's files before each answer reads each folder's entries
+with `os.scandir` (29 ms for 12,839 files, where `rglob` took 308 ms); a
+tree holding a symlinked folder is looked at by `rglob`, as the kernel
+walks it, since whether `rglob` follows one differs between Pythons. A question
 with a word holding a digit (a serial's tail) is still asked of every
 passage, since only the whole pass finds a word ending in it.
 

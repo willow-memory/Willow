@@ -174,6 +174,25 @@ def test_pile_ranks_counts_wait_for_a_question_that_wants_them(short):
     assert held._ranker is None and held.reads == 2
 
 
+def test_the_quick_look_sees_the_files_the_kernel_reads(short):
+    """The scandir look finds what the rglob look finds, as the kernel walks:
+    nested folders, hidden ones left out, a symlinked file followed. A tree
+    with a symlinked folder is looked at the rglob way."""
+    folder = a_folder(short)
+    (folder / "a" / "b").mkdir(parents=True)
+    (folder / "a" / "b" / "deep.md").write_text("deep\n")
+    (folder / ".hidden").mkdir()
+    (folder / ".hidden" / "no.md").write_text("no\n")
+    (folder / "a" / ".no.md").write_text("no\n")
+    (folder / "link.md").symlink_to(folder / "garden.md")
+    got = psv.looks(folder)
+    assert got == psv._globbed(folder)
+    assert "a/b/deep.md" in [r for r, *_ in got] and "link.md" in [r for r, *_ in got]
+    (folder / "elsewhere").symlink_to(folder / "a")
+    assert psv.looks(folder) == psv._globbed(folder)
+    assert psv.looks(short / "gone") == ()
+
+
 def test_an_edit_is_seen_on_the_next_question(short):
     folder, sock = a_folder(short), short / "s"
     p = start(folder, sock)
