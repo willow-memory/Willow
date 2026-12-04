@@ -573,6 +573,15 @@ willow/
 │   │   │   └── README.md     its card
 ```
 
+### adapters/stdlib/: Finding things: Other ways in
+
+```
+│   │   ├── bite-serve/
+│   │   │   ├── bite_serve.py the kernel's bite, from one process that keeps a box's
+│   │   │   ├── test_bite_serve.py
+│   │   │   └── README.md     its card
+```
+
 ### adapters/stdlib/: Finding things: What it makes for elsewhere
 
 ```

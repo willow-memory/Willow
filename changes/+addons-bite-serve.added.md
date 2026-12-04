@@ -1,0 +1,1 @@
+bite-serve: one process keeps a box's record checked and its index found, and answers the kernel's bite on a Unix socket as indexed-bite answers it, the same row on the record: on a 17.9 MB record a bite took 0.79 s in a program of its own and 0.24 to 0.44 s asked of the server.

@@ -672,6 +672,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "batch-ask": ("scan.py", ["index", "--from", "{pile}", "--to", "{tmp}/index"]),
     "batch-glance": ("batch_glance.py", ["--of", "adapters/stdlib/batch-glance/example-scanned.jsonl", "--questions", "adapters/stdlib/batch-glance/example-questions.txt"]),
     "bench": ("bench.py", ["run", "--sizes", "20,40"]),
+    "bite-serve": ("bite_serve.py", ["serve", "--box", "{box}", "--index", "{tmp}/ix", "--to", "{tmp}/s", "--for", "0"]),
     "bot-venv": ("bot_venv.py", ["--venv", "{pile}"]),
     "box-health": ("box_health.py", ["--box", "{box}", *NOW]),
     "boxes-here": ("boxes_here.py", ["--in", "{box}/.."]),

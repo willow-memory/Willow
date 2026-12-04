@@ -229,11 +229,26 @@ def box_manifest(cfg: dict, known: dict | None = None) -> dict[str, str]:
     return hashed(box_files(cfg), known)[0]
 
 
+# The manifest last parsed for each index in this process, by its bytes: a
+# run asks for it up to four times, and a process that lives (bite-serve) at
+# every bite; parsing a large folder's (4 MB) took 15 ms each time. Parsed
+# again whenever a byte differs. Read only, by every caller here.
+HEADS: dict[str, tuple[bytes, dict]] = {}
+
+
 def head_of(index: Path) -> dict | None:
     """The manifest file a past run wrote for `index`, when it is this kind
     and this kernel.py's; else None."""
     try:
-        head = json.loads((index / CACHE).read_text(encoding="utf-8"))
+        raw = (index / CACHE).read_bytes()
+        was = HEADS.get(str(index))
+        if was is not None and was[0] == raw:
+            head = was[1]
+        else:
+            head = json.loads(raw.decode("utf-8"))
+            if not isinstance(head, dict):
+                return None
+            HEADS[str(index)] = (raw, head)
     except (OSError, ValueError):
         return None
     if head.get("format") != FORMAT or head.get("kernel") != kernel.VERSION:

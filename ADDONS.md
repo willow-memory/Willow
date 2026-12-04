@@ -640,6 +640,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network. \
   Uses batch-ask, index-cache. *new* `no-install` `offline` `index` `scan` · near: batch-ask, index-cache, latent
 
+### Other ways in
+
+- <a id="bite-serve"></a>[**bite-serve**](adapters/stdlib/bite-serve/) \
+  Keeps one box's record checked in one background process, so the kernel's bite answers without reading it all again. \
+  Uses indexed-bite, index-cache, batch-ask. *new* `no-install` `offline` `background` `process` · near: pile-serve, batch-ask, bench
+
 ### What it makes for elsewhere
 
 - <a id="batch-ask"></a>[**batch-ask**](adapters/stdlib/batch-ask/) \
