@@ -306,6 +306,15 @@ def test_what_the_command_line_refuses(argv):
     assert got.returncode == 2 and "fix_book.py" in got.stderr
 
 
+def test_the_flags_come_anywhere(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    f = files(tmp_path, f=UNITS_FAILS, c=UNITS)
+    got = run("try", "--no-starter", "--json", "--box", box, "--failure", f["f"],
+              "--code", f["c"])  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    assert json.loads(got.stdout) == [{"row": 1, "code": UNITS_FIXED}]
+
+
 def test_a_folder_that_isn_t_a_box_is_refused(tmp_path):
     f = files(tmp_path, f=UNITS_FAILS, c=UNITS)
     got = run("try", "--box", tmp_path, "--failure", f["f"], "--code", f["c"])
