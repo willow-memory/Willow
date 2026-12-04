@@ -552,3 +552,17 @@ def test_room_holds_the_answers_share_to_the_token():
     assert lm.room("u", "m", chat, ctx=exact) is None
     assert lm.room("u", "m", chat, ctx=exact - 1).startswith("too small for this chat")
     assert lm.room("u", "m", chat, ctx=8192) is None
+
+
+def test_checked_goes_to_every_model_on_the_ladder(box, server):
+    server.fail["qwen3:8b"] = 503
+    server.reply = json.dumps(
+        {"answer": "Lard, not butter, and anise seed.", "cites": [1]}
+    )
+    got = ladder_run(box, "--url", server.url, "--model", "qwen3:8b", "--model", "gemma3:4b",
+                     "--checked")  # fmt: skip
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert [s["response_format"]["type"] for s in server.sent] == ["json_schema"] * 2
+    assert got.stdout.splitlines()[1] == "Lard, not butter, and anise seed. [1]"
+    assert claims(box)[-1].endswith("held to them by sentence-check")
+    assert "gemma3:4b" in claims(box)[-1]

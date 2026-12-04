@@ -2,8 +2,8 @@
 answer from the passages your folder served, and the kernel holds it for your seal.
 
     python adapters/stdlib/openai-compatible/openai_compatible.py ask --box DIR \\
-        --url URL --model NAME [--system FILE] [--reasoning EFFORT] [--now TS]
-        "your question"
+        --url URL --model NAME [--system FILE] [--reasoning EFFORT] [--checked]
+        [--now TS] "your question"
 
 First the kernel bites: the question goes on the record and the passages that
 hold it are served. When none are, the model is never asked: nothing in your
@@ -26,15 +26,26 @@ an answer with no passage under it isn't one. The suggestion then waits for
 your seal; this add-on never seals, never reads your key, and sends the model
 nothing but the passages this bite served and your question.
 
+`--checked` asks for the reply in a shape, an answer and the numbers of the
+passages it cites, at least one (`response_format`: OpenAI's json_schema,
+or llama.cpp's own form when the server refuses that one by name), and holds
+the answer to the passages it cites by sentence-check's own checks: every
+word and number in it must be in a passage it cites. One that adds to them,
+or cites a passage that doesn't hold what it says, is printed, struck, and
+proposed to no one. A server that ignores the shape is read as a reply with
+brackets, and held the same way.
+
 An API key, when the endpoint wants one, is read from OPENAI_API_KEY.
 
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42 nothing
-served, the endpoint unreachable, or a reply citing nothing; 2 refused.
+served, the endpoint unreachable, a reply citing nothing, or one struck; 2
+refused.
 """
 
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -48,9 +59,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import kernel  # noqa: E402
 
+_sc_spec = importlib.util.spec_from_file_location(
+    "willow_sentence_check_for_oc",
+    Path(__file__).resolve().parent.parent / "sentence-check" / "sentence_check.py",
+)
+sc = importlib.util.module_from_spec(_sc_spec)
+_sc_spec.loader.exec_module(sc)
+
 USAGE = (
     "usage: openai_compatible.py ask --box DIR --url URL --model NAME"
-    " [--system FILE] [--reasoning none|low|medium|high] [--now TS]"
+    " [--system FILE] [--reasoning none|low|medium|high] [--checked] [--now TS]"
     ' "your question"'
 )
 RULE = (
@@ -85,7 +103,11 @@ def parse(argv: list[str]) -> tuple[dict, str] | None:
         return None
     opts, words, it = {}, [], iter(argv[1:])
     for a in it:
-        if a in OPTS:
+        if a == "--checked":
+            if a in opts:
+                return None
+            opts[a] = "yes"
+        elif a in OPTS:
             if a in opts:
                 return None
             opts[a] = next(it, "")
@@ -153,16 +175,64 @@ def cited(reply: str, served: list[dict]) -> list[str]:
     return out
 
 
+def shape(n: int) -> dict:
+    """The JSON a `--checked` reply is asked for: an answer, and the numbers
+    of the passages (1 to N) it cites, at least one."""
+    return {
+        "type": "object",
+        "properties": {
+            "answer": {"type": "string"},
+            "cites": {"type": "array", "items": {"type": "integer", "enum": list(range(1, n + 1))},
+                      "minItems": 1},
+        },
+        "required": ["answer", "cites"],
+        "additionalProperties": False,
+    }  # fmt: skip
+
+
+def formats(n: int) -> list[dict]:
+    """`response_format` for a shaped reply, in the order tried: OpenAI's
+    json_schema (llama.cpp's server, Ollama, vLLM, LM Studio), then
+    llama.cpp's own form (llama-cpp-python's server takes only that)."""
+    return [
+        {"type": "json_schema", "json_schema": {"name": "cited_answer", "strict": True,
+                                                "schema": shape(n)}},
+        {"type": "json_object", "schema": shape(n)},
+    ]  # fmt: skip
+
+
 def ask_model(
-    url: str, model: str, chat: list[dict], reasoning: str = "", *, seed: int = SEED
+    url: str,
+    model: str,
+    chat: list[dict],
+    reasoning: str = "",
+    *,
+    seed: int = SEED,
+    shaped: int = 0,
 ) -> str:
     """The reply's text from URL's /chat/completions, at temperature 0 and
     `seed` (this add-on's own unless another's is given: sort-ask's). With
     `reasoning`, the request asks for that `reasoning_effort`; without, it
-    names none."""
+    names none. With `shaped` (the passages served), the reply is asked for
+    in `shape`, each of `formats` in turn while the server refuses
+    `response_format` by name."""
+    if shaped:
+        for i, fmt in enumerate(formats(shaped)):
+            try:
+                return _ask_model(url, model, chat, reasoning, seed, fmt)
+            except urllib.error.HTTPError as e:
+                said = e.read().decode("utf-8", "replace")
+                if i + 1 == len(formats(shaped)) or "response_format" not in said:
+                    raise
+    return _ask_model(url, model, chat, reasoning, seed, None)
+
+
+def _ask_model(url, model, chat, reasoning, seed, fmt) -> str:
     body = {"model": model, "messages": chat, "temperature": 0, "seed": seed}
     if reasoning:
         body["reasoning_effort"] = reasoning
+    if fmt is not None:
+        body["response_format"] = fmt
     headers = {"Content-Type": "application/json"}
     if os.environ.get("OPENAI_API_KEY"):
         headers["Authorization"] = f"Bearer {os.environ['OPENAI_API_KEY']}"
@@ -174,6 +244,52 @@ def ask_model(
     with urllib.request.urlopen(req, timeout=900) as r:
         doc = json.loads(r.read().decode("utf-8"))
     return doc["choices"][0]["message"]["content"]
+
+
+def read_shaped(reply: str, served: list[dict]) -> tuple[str, list[int]]:
+    """(the answer as it is proposed, the numbers it cites): a shaped reply's
+    answer with its cites written after it as [n]; any other reply as it is,
+    with the numbers its brackets name. A number no passage has is no cite."""
+    try:
+        doc = json.loads(reply)
+    except ValueError:
+        doc = None
+    if (
+        isinstance(doc, dict)
+        and isinstance(doc.get("answer"), str)
+        and isinstance(doc.get("cites"), list)
+    ):
+        nums = list(
+            dict.fromkeys(
+                n
+                for n in doc["cites"]
+                if isinstance(n, int)
+                and not isinstance(n, bool)
+                and 1 <= n <= len(served)
+            )
+        )
+        text = doc["answer"].strip()
+        return (f"{text} " + "".join(f"[{n}]" for n in nums)).strip(), nums
+    ids = cited(reply, served)
+    return reply.strip(), [next(i for i, s in enumerate(served, 1) if s["id"] == c) for c in ids]  # fmt: skip
+
+
+def struck(
+    answer: str, nums: list[int], served: list[dict], question: str
+) -> list[str]:
+    """What sentence-check finds the answer adds to the passages it cites
+    (the question's own words aside, when it quotes them): nothing when it
+    holds."""
+    boxes = [{"id": str(n), "text": served[n - 1]["text"]} for n in nums]
+    out = [f"[{t}] was never served" for t in sc.unserved(answer, boxes)]
+    lacks = sc.lacking(answer, boxes, question)
+    if lacks == ["(no word)"]:
+        out.append("it says nothing but its cites")
+    elif lacks:
+        out.append(
+            f"{', '.join(lacks)} {'is' if len(lacks) == 1 else 'are'} in no passage it cites"
+        )
+    return out  # fmt: skip
 
 
 def slug(question: str) -> str:
@@ -194,11 +310,12 @@ class NotAsked(Exception):
 
 
 def ask(opts: dict, question: str, asker=None) -> int:
-    """The bite, the model's reply and the suggestion. `asker(chat)`, when
-    given, asks in this add-on's place and returns (reply, url, model): the
-    endpoint and model that answered, which the suggestion then names
-    (local-model's ladder), or raises NotAsked to say why no model was sent
-    the chat. Without one, URL's MODEL is asked."""
+    """The bite, the model's reply and the suggestion. `asker(chat, send)`,
+    when given, chooses whom to ask in this add-on's place: `send(url, model)`
+    asks one, as this add-on would (its reasoning and shape), and the asker
+    returns (reply, url, model), the endpoint and model that answered, which
+    the suggestion then names (local-model's ladder), or raises NotAsked to
+    say why no model was sent the chat. Without one, URL's MODEL is asked."""
     now = ["--now", opts["--now"]] if opts.get("--now") else []
     voice = ""
     if opts.get("--system"):
@@ -222,26 +339,42 @@ def ask(opts: dict, question: str, asker=None) -> int:
         return kernel.ESCALATE
     try:
         chat = messages(question, served, voice)
-        # the reasoning is passed only when asked for, so a call without
-        # --reasoning is the call it always was, down to ask_model's arguments
+        # the reasoning and the shape are passed only when asked for, so a
+        # call without them is the call it always was, down to its arguments
+        more = {"shaped": len(served)} if opts.get("--checked") else {}
+
+        def send(u: str, m: str) -> str:
+            if opts.get("--reasoning"):
+                return ask_model(u, m, chat, opts["--reasoning"], **more)
+            return ask_model(u, m, chat, **more)
+
         url, model = opts["--url"], opts["--model"]
         if asker is not None:
-            reply, url, model = asker(chat)
-        elif opts.get("--reasoning"):
-            reply = ask_model(url, model, chat, opts["--reasoning"])
+            reply, url, model = asker(chat, send)
         else:
-            reply = ask_model(url, model, chat)
+            reply = send(url, model)
     except NotAsked as e:
         print(e)
         return kernel.ESCALATE
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         print(f"unreachable: {opts['--url']} ({e.__class__.__name__})")
         return kernel.ESCALATE
+    checked = bool(opts.get("--checked"))
+    if checked:
+        reply, nums = read_shaped(reply, served)
+        cites = [served[n - 1]["id"] for n in nums]
+    else:
+        cites = cited(reply, served)
     print(reply.strip())
-    cites = cited(reply, served)
     if not cites:
         print("cited no passage; proposed to no one")
         return kernel.ESCALATE
+    if checked:
+        why = struck(reply, nums, served, question)
+        if why:
+            print(f"struck: {'; '.join(why)}; proposed to no one")
+            return kernel.ESCALATE
+    did = f"answered from {len(cites)} of the {len(served)} passages served"
     row = {
         "path": f"answers/{slug(question)}.md",
         "data": reply.strip() + "\n",
@@ -250,7 +383,7 @@ def ask(opts: dict, question: str, asker=None) -> int:
             model,
             f"at {url}",
             settings(SEED, opts.get("--reasoning", ""), voice),
-            f"answered from {len(cites)} of the {len(served)} passages served",
+            did + (", held to them by sentence-check" if checked else ""),
         ),
     }
     with tempfile.TemporaryDirectory() as tmp:

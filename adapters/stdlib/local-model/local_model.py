@@ -157,23 +157,18 @@ def room(url: str, model: str, chat: list[dict], ctx: int | None = None) -> str 
             f"{held} of them kept for the answer)")  # fmt: skip
 
 
-def ladder(rungs: list[tuple[str, str]], reasoning: str = "", ctx: int | None = None):
+def ladder(rungs: list[tuple[str, str]], ctx: int | None = None):
     """An asker for openai-compatible's ask: each (url, model) in turn, the
     next asked only when one fails in a way that passes, or when the chat
     won't fit its window, in which case it is never sent the chat."""
 
-    def one(url: str, model: str, chat: list[dict]) -> tuple[str, str, str]:
-        if reasoning:
-            return oc.ask_model(url, model, chat, reasoning), url, model
-        return oc.ask_model(url, model, chat), url, model
-
-    def asker(chat: list[dict]) -> tuple[str, str, str]:
+    def asker(chat: list[dict], send) -> tuple[str, str, str]:
         for i, (url, model) in enumerate(rungs):
             after = rungs[i + 1][1] if i + 1 < len(rungs) else None
             why = room(url, model, chat, ctx)
             if why is None:
                 try:
-                    return one(url, model, chat)
+                    return send(url, model), url, model
                 except Exception as e:  # noqa: BLE001 - sorted by passing(), the rest raised
                     why = passing(e)
                     if why is None or after is None:
@@ -279,7 +274,7 @@ def main(argv: list[str]) -> int:
         ["ask", *rest, "--url", rungs[0][0], "--model", rungs[0][1]]
     )
     window = int(ctx[0]) if ctx else None
-    return oc.ask(opts, question, ladder(rungs, opts.get("--reasoning", ""), window))
+    return oc.ask(opts, question, ladder(rungs, window))
 
 
 if __name__ == "__main__":

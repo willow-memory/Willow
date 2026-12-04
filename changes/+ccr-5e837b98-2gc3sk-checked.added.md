@@ -1,0 +1,1 @@
+`openai-compatible` and `local-model`: `--checked` asks for the reply as an answer and the passages it cites, and holds the answer to them by sentence-check's checks: an answer that adds a word or cites the wrong passage is struck and proposed to no one

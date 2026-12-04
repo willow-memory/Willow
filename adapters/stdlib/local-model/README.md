@@ -78,6 +78,7 @@ not asked: gemma3:4b at http://127.0.0.1:11434/v1 is too small for this chat (ab
 `--ctx N` says the window instead. A server that won't say its window
 (llama-cpp-python's, say) is said so on stderr, and asked without weighing.
 
+`--checked` (an answer held to the passages it cites, or struck),
 `--system FILE` (a voice before the rule) and `--reasoning
 none|low|medium|high` (how much a thinking model thinks first) go to
 openai-compatible's ask as they are, and mean what its card says. The
