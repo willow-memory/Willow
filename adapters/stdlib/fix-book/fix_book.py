@@ -3,7 +3,7 @@ tried again on the next failure of that shape before any model is asked.
 Python 3.9+.
 
     python adapters/stdlib/fix-book/fix_book.py keep --box DIR --failure FILE --before FILE --after FILE [--where PATH] [--now TS]
-    python adapters/stdlib/fix-book/fix_book.py try  --box DIR --failure FILE --code FILE [--uses FILE] [--json]
+    python adapters/stdlib/fix-book/fix_book.py try  --box DIR --failure FILE --code FILE [--uses FILE] [--json] [--no-starter]
 
 `keep` writes a `fix` row: the kind of failure (KeyError, an assert, ...)
 and the change from the code before to the code after, as edits to its
@@ -18,6 +18,11 @@ replays each on the code given: where every edit of a fix finds its tokens,
 the code with them changed is a candidate. `--uses` is code the function
 reads, for the names near a missing one. Each candidate is said with the
 row it came from, or with `--json` printed as a list of {"row", "code"}.
+Then, unless `--no-starter`, the starter shapes on any kind of failure:
+the one-token fixes human-written fixes in popular Python projects made
+most often (starter.json says whose, under what licence, and how they were
+counted), at most twelve candidates of them. They are never on the record;
+one you allow is kept like any other.
 Nothing here runs the code: a candidate is a suggestion, and whoever asked
 tests it and asks you.
 
@@ -47,6 +52,8 @@ WHO = "fix-book"
 FIX = "fix"
 AROUND = 1  # tokens kept on each side of an edit
 MOST = 5  # candidates from one row
+STARTERS = 12  # candidates from the starter shapes, all told
+STARTER = Path(__file__).resolve().with_name("starter.json")
 SKIP = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT,
         tokenize.ENDMARKER, tokenize.ENCODING}  # fmt: skip
 VALUE_OPTS = ("--box", "--failure", "--before", "--after", "--where", "--now",
@@ -279,6 +286,8 @@ def replayed(row: dict, failure: str, code: str, uses: str = "") -> list[str]:
                 break
             if olds:
                 a, b = olds[0][2], olds[-1][3]
+                if not new and text[a - 1 : a] == " " and text[b : b + 1] == " ":
+                    b += 1  # a word taken out takes one space with it
             else:  # an insertion goes where the next token starts
                 a = b = toks[i][2] if i < len(toks) else len(text)
                 if re.search(r"\w$", new) and re.match(r"\w", text[a:]):
@@ -308,7 +317,7 @@ def parse(argv: list[str]) -> dict | None:
         if a in VALUE_OPTS and i + 1 < len(argv) and a not in o:
             o[a] = argv[i + 1]
             i += 2
-        elif a == "--json" and a not in o:
+        elif a in ("--json", "--no-starter") and a not in o:
             o[a] = True
             i += 1
         else:
@@ -321,6 +330,17 @@ def text(path: str) -> str:
         return Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
         raise ValueError(f"{path} can't be read ({e.__class__.__name__})") from e
+
+
+def starters() -> list[dict]:
+    """The starter shapes: fixes most people make, most made first."""
+    try:
+        doc = json.loads(STARTER.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise RuntimeError(
+            f"the starter shapes can't be read ({e.__class__.__name__})"
+        ) from e
+    return sorted(doc["shapes"], key=lambda s: -s["count"])
 
 
 def fixes(box: Path) -> list[dict]:
@@ -360,11 +380,25 @@ def tried(box: Path, o: dict) -> int:
             for c in replayed(row["shape"], failure, code, uses):
                 if c not in [g["code"] for g in got]:
                     got.append({"row": row["n"], "code": c})
+        if "--no-starter" not in o:
+            first = len(got)
+            for st in starters():
+                for c in replayed(st["shape"], failure, code, uses):
+                    if (
+                        c not in [g["code"] for g in got]
+                        and len(got) - first < STARTERS
+                    ):
+                        got.append({"row": None, "starter": st["said"],
+                                    "count": st["count"], "code": c})  # fmt: skip
     if "--json" in o:
         print(json.dumps(got, ensure_ascii=False))
     else:
         for g in got:
-            print(f"from row {g['row']}:\n{g['code']}")
+            if g["row"] is None:
+                print(f"from the starter shapes, {g['starter']} "
+                      f"({g['count']} human fixes):\n{g['code']}")  # fmt: skip
+            else:
+                print(f"from row {g['row']}:\n{g['code']}")
         if not got:
             print(f"no kept fix fits this {kind or 'failure'}")
     return kernel.ALIVE if got else kernel.ESCALATE
@@ -378,7 +412,9 @@ def main(argv: list[str]) -> int:
         "--box", "--failure", "--code")  # fmt: skip
     if o is None or any(k not in o for k in need):
         return usage()
-    if argv[0] == "keep" and ("--code" in o or "--uses" in o or "--json" in o):
+    if argv[0] == "keep" and any(
+        k in o for k in ("--code", "--uses", "--json", "--no-starter")
+    ):
         return usage()
     if argv[0] == "try" and any(
         k in o for k in ("--before", "--after", "--where", "--now")

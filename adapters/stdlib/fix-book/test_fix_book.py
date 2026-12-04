@@ -65,9 +65,13 @@ def keep(box, tmp_path, failure, before, after, *more) -> subprocess.CompletedPr
                "--after", f["ka"], *more, *NOW)  # fmt: skip
 
 
-def tried(box, tmp_path, failure, code, *more) -> subprocess.CompletedProcess:
+def tried(
+    box, tmp_path, failure, code, *more, starter=False
+) -> subprocess.CompletedProcess:
+    """`try`, by default on the kept rows alone."""
     f = files(tmp_path, tf=failure, tc=code)
-    return run("try", "--box", box, "--failure", f["tf"], "--code", f["tc"], *more)
+    return run("try", "--box", box, "--failure", f["tf"], "--code", f["tc"], *more,
+               *([] if starter else ["--no-starter"]))  # fmt: skip
 
 
 def candidates(got: subprocess.CompletedProcess) -> list[dict]:
@@ -224,6 +228,63 @@ def test_a_name_the_failure_says_is_missing(box, tmp_path):
     assert [g["code"] for g in got] == [code.replace("lenght", "len")]
 
 
+# ── the starter shapes ──────────────────────────────────────────────────────
+def test_the_starter_shapes_are_few_counted_and_say_whose(tmp_path):
+    doc = json.loads((HERE / "starter.json").read_text(encoding="utf-8"))
+    assert "PySStuBs" in doc["source"] and "CC BY 4.0" in doc["licence"]
+    counts = [s["count"] for s in doc["shapes"]]
+    assert len(counts) <= 20 and min(counts) >= 15, "only what most people run into"
+    assert fb.starters()[0]["said"] == "True to False", "most made first"
+
+
+def test_a_starter_shape_fits_any_kind_of_failure_with_an_empty_book(box, tmp_path):
+    code = "def ready(x):\n    return x > 0 and True\n"
+    got = candidates(tried(box, tmp_path, "E   assert True == False\n", code, "--json",
+                           starter=True))  # fmt: skip
+    assert got[0] == {"row": None, "starter": "True to False", "count": 534,
+                      "code": code.replace("and True", "and False")}  # fmt: skip
+    assert {g["starter"] for g in got} >= {"True to False", "and to or", "0 to 1"}
+    assert records(box) == [], "never on the record"
+
+
+def test_a_kept_fix_comes_before_the_starter_shapes(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    got = candidates(tried(box, tmp_path, UNITS_FAILS, UNITS, "--json", starter=True))
+    assert got[0]["row"] == 1 and all(g["row"] is None for g in got[1:])
+
+
+def test_the_starter_shapes_give_at_most_twelve(box, tmp_path):
+    code = "def f():\n    return [" + ", ".join(["1", "0", "True", "None"] * 6) + "]\n"
+    got = candidates(
+        tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True)
+    )
+    assert len(got) == 12
+
+
+def test_if_not_and_its_undoing(box, tmp_path):
+    code = "def f(x):\n    if not x:\n        return 1\n    return 2\n"
+    got = [g["code"] for g in candidates(
+        tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True))]  # fmt: skip
+    assert code.replace("if not x", "if x") in got, "the word and its space taken out"
+    back = code.replace("if not x", "if x")
+    got = [g["code"] for g in candidates(
+        tried(box, tmp_path, "E   AssertionError\n", back, "--json", starter=True))]  # fmt: skip
+    assert back.replace("if x", "if not x") in got
+
+
+def test_the_words_name_a_starter_shape(box, tmp_path):
+    code = "def f(a, b):\n    return a / b\n"
+    got = tried(box, tmp_path, "E   assert 2.5 == 2\n", code, starter=True)
+    assert "from the starter shapes, / to // (169 human fixes):\n" in got.stdout
+    assert "return a // b" in got.stdout
+
+
+def test_starter_shapes_that_can_t_be_read_are_refused(box, tmp_path, monkeypatch):
+    monkeypatch.setattr(fb, "STARTER", tmp_path / "nowhere.json")
+    with pytest.raises(RuntimeError, match="can't be read"):
+        fb.starters()
+
+
 # ── the command line, and the box ───────────────────────────────────────────
 def test_a_bad_command_line_is_refused_and_names_the_script():
     got = run()
@@ -236,6 +297,7 @@ def test_a_bad_command_line_is_refused_and_names_the_script():
     ["keep", "--box", "b", "--failure", "f", "--before", "x", "--after", "y", "--json"],
     ["try", "--box", "b", "--failure", "f", "--code", "c", "--now", "t"],
     ["try", "--box", "b", "--box", "c", "--failure", "f", "--code", "c"],
+    ["keep", "--box", "b", "--failure", "f", "--before", "x", "--after", "y", "--no-starter"],
     ["mend", "--box", "b"],
 ])  # fmt: skip
 def test_what_the_command_line_refuses(argv):

@@ -3,7 +3,7 @@ section: Assistants
 line: Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked.
 source: new
 added: 2026-12-04
-version: 0.1.0
+version: 0.2.0
 writes: record
 network: none
 role: suggests
@@ -19,7 +19,7 @@ is asked.
 python adapters/stdlib/fix-book/fix_book.py keep --box DIR --failure <failure>.txt \
     --before <function before>.py --after <function after>.py [--where <path>]
 python adapters/stdlib/fix-book/fix_book.py try --box DIR --failure <failure>.txt \
-    --code <function>.py [--uses <what it reads>.py] [--json]
+    --code <function>.py [--uses <what it reads>.py] [--json] [--no-starter]
 
 fix row 7 kept: a AssertionError, 1 edit
 it stands unattested; only your seal approves anything
@@ -49,6 +49,22 @@ where all its edits fit; a fix of one edit gives a candidate for each place
 it fits, at most five. Nothing here runs the code. A candidate is a
 suggestion: whoever asked compiles it, tests it, and shows it to you, and a
 failing test ends it the same as any other answer.
+
+**The starter shapes: what most people run into.** A box with no kept fix
+isn't empty-handed. After your own fixes, `try` replays the eighteen fixes
+human-written fixes in popular Python projects made most often, on any kind
+of failure, at most twelve candidates of them: `True` to `False` (534 human
+fixes), `0` to `1` and the rest of the off-by-ones, `/` to `//` (169), `if`
+to `if not` and back, `False` to `None`, `and` to `or`. They were counted,
+not copied, from [PySStuBs](https://doi.org/10.5281/zenodo.4589607) (Kamienski,
+Palechor, Bezemer and Hindle, MSR 2021; CC BY 4.0): 73,013 single-statement
+fixes from 1,000 projects' commits before January 2021, so written by people,
+for Python 3.9 and before. A shape made at least 15 times, of operators,
+keywords and constants only, is one; a fix that swaps one of a project's own
+names for another is that project's, and isn't. The file beside the code,
+starter.json, holds them with their counts, the source and how they were
+counted. They are never on your record; one you allow is kept like any other.
+`--no-starter` leaves them out.
 
 **What it never does.** It never decides. Each row stands unattested; only
 you approve, with `kernel.py seal`. It reads no key, and writes nothing but
