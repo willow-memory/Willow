@@ -8,6 +8,9 @@
   "assistant-scores": {
     "37337c7fbb46": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
   },
+  "bite-serve": {
+    "05b0ba4ad080": "How many bytes each read of a request takes: the read goes on until the line ends or the cap, so 4096 and 4097 read the same request."
+  },
   "coming-up": {
     "059bb44076f5": "The kernel's dates are exactly eight characters, so d[6:9] is d[6:8]."
   },
