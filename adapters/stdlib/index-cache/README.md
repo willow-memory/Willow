@@ -3,7 +3,7 @@ section: Finding things
 line: Keeps scan's index between runs and rebuilds it only when a file in your folder actually changed.
 source: new
 added: 2026-10-26
-version: 0.2.0
+version: 0.2.1
 writes: to
 network: none
 role: makes
