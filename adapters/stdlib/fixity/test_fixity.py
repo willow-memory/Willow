@@ -139,3 +139,38 @@ def test_a_bad_command_line_says_how_to_run_it(tmp_path):
         got = run(*argv)
         assert got.returncode == 2 and "fixity.py" in got.stderr
     assert "not a kernel box" in run("--box", str(tmp_path)).stderr
+
+
+def sources(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
+    """A box laid with init --from on two folders and a list of one file,
+    beside a file the list doesn't name, no pile of its own."""
+    a, o, c = tmp_path / "a", tmp_path / "o", tmp_path / "c"
+    for at in (a, o, c):
+        at.mkdir()
+    (a / "notes.txt").write_text("Tuesday.\n")
+    (o / "log.txt").write_text("Pills at 8.\n")
+    (c / "listed.txt").write_text("On the list.\n")
+    (c / "unlisted.txt").write_text("Not on it.\n")
+    (tmp_path / "l.txt").write_text(f"{c / 'listed.txt'}\n")
+    b = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(b), "--from", f"a={a}",
+                    "--from", f"o={o}", "--from", f"l=@{tmp_path / 'l.txt'}",
+                    "--key", str(tmp_path / "k"), "--now", "2026-10-20T09:12:00Z"],
+                   check=True, capture_output=True)  # fmt: skip
+    return a, o, c, b
+
+
+def test_a_box_of_sources_is_checked_in_every_place(tmp_path):
+    a, o, c, b = sources(tmp_path)
+    got = run("--box", str(b), "--now", "2026-10-20T09:12:00Z")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert sorted(rows(b)[-1]["files"]) == ["a/notes.txt", "l/listed.txt", "o/log.txt"]
+    (a / "notes.txt").unlink()
+    (o / "bank.txt").write_text("Statement.\n")
+    (c / "unlisted.txt").write_text("Changed, but not on the list.\n")
+    got = run("--box", str(b), "--now", "2026-10-21T00:00:00Z")
+    assert got.returncode == 42
+    assert (
+        "  gone     a/notes.txt" in got.stdout and "  new      o/bank.txt" in got.stdout
+    )
+    assert "unlisted" not in got.stdout

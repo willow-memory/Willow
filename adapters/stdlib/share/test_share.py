@@ -1046,3 +1046,30 @@ def test_what_isnt_an_ed25519_pem_key_is_none(text):
 def test_pem_takes_only_a_key():
     with pytest.raises(ValueError):
         ed25519.pem(b"\x00" * 31)
+
+
+def test_a_new_file_is_never_written_in_any_place_a_box_of_sources_reads(
+    tmp_path, monkeypatch
+):
+    """A box laid with --from reads its files where they are kept: a file
+    in any of its places, or beside a file its list names, is refused, not
+    a traceback; one outside them all is written."""
+    import share
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "g.md").write_text("Tomatoes want sun.\n")
+    (b / "n.md").write_text("x\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'n.md'}\n")
+    bx = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"), *NOW],
+                   check=True, capture_output=True)  # fmt: skip
+    for bad in (a / "x", b / "x", bx / "x"):
+        assert "this never writes there" in share.new_file(bad, "t", 0o600, bx)
+        assert not bad.exists()
+    # written as a run writes it, at the --to it was given (its card's `to`)
+    monkeypatch.setattr(sys, "argv", ["share.py", "--to", str(tmp_path / "ok")])
+    assert share.new_file(tmp_path / "ok", "t", 0o600, bx) is None
+    assert (tmp_path / "ok").read_text() == "t"

@@ -1,0 +1,1 @@
+`coming-up`: a date written out with its month's name ("due by 31 July 2026", "July 31, 2026") comes up, read as renewals reads one, which its card now `uses`; before, a deadline in an attendance note was skipped silently (found by Osier's law firm trial)

@@ -180,3 +180,30 @@ def test_a_bad_command_line_says_how_to_run_it(tmp_path):
         got = run(*argv)
         assert got.returncode == 2 and "codeowners.py" in got.stderr
     assert run("--box", str(tmp_path), "x").returncode == 2
+
+
+def test_a_box_of_sources_matches_each_path_in_its_own_places_codeowners(tmp_path):
+    a = repo(tmp_path / "a", ".github/CODEOWNERS", "*.js @a-js\n")
+    b = repo(tmp_path / "b", "CODEOWNERS", "*.js @b-js\n")
+    c = tmp_path / "c"
+    c.mkdir()
+    (c / "x.js").write_text("")
+    (tmp_path / "l.txt").write_text(f"{c / 'x.js'}\n")
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"b={b}", "--from", f"l=@{tmp_path / 'l.txt'}",
+                    "--key", str(tmp_path / "k")], check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(box), "a/web/app.js", "b/app.js", "l/x.js", "app.js")
+    assert "Traceback" not in got.stderr and got.returncode == 42, got.stderr
+    assert got.stdout.splitlines() == [
+        "a/web/app.js",
+        "    a/.github/CODEOWNERS:1   *.js   @a-js",
+        "b/app.js",
+        "    b/CODEOWNERS:1   *.js   @b-js",
+        "l/x.js",
+        "    no CODEOWNERS file in its place, so it has no owner",
+        "app.js",
+        "    no CODEOWNERS file in its place, so it has no owner",
+        "",
+        "2 of 4 paths with no owner.",
+    ]

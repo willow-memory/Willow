@@ -3,7 +3,7 @@ section: Trust and proof
 line: The licence of every installed dependency, read from its own metadata on this machine: which are copyleft, and which file says so.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -29,7 +29,9 @@ Two kinds of installed package are read, at any depth: a Python package from
 its metadata (the `License-Expression` line, else its `License ::`
 classifiers, else its `License` line), and an npm package from the `license`
 in its package.json, inside a node_modules folder. `--site` reads the
-site-packages of the Python that runs it. Each licence lands in one class:
+site-packages of the Python that runs it. A box that reads its files where
+they are kept (`init --from`) is read in every place, each file named as the
+kernel names it, a list's own files and no others. Each licence lands in one class:
 
 | Class | Examples |
 |---|---|

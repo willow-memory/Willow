@@ -237,6 +237,30 @@ def test_a_box_is_read_through_its_pile(tmp_path):
     assert got.returncode == 42 and "evil.pth:1" in got.stdout
 
 
+def test_a_box_of_sources_reads_the_packages_in_every_place(tmp_path):
+    """A box laid with --from reads its files where they are kept: each
+    place's packages are checked; a list's own files only."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    wheel(a / "evil.whl", {"evil.pth": "import os\n"})
+    wheel(b / "ok-1.0-py3-none-any.whl", {"ok/__init__.py": ""})
+    wheel(b / "unlisted-1.0-py3-none-any.whl", {"x.pth": "import os\n"})
+    (tmp_path / "l.txt").write_text(f"{b / 'ok-1.0-py3-none-any.whl'}\n")
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"),
+                    "--now", "2026-10-29T00:00:00Z"], check=True, capture_output=True)  # fmt: skip
+    code, doc = report("--box", str(box))
+    assert code == 42
+    assert doc["said"].startswith("1 of 2 packages would run code on install")
+    assert rows(doc, "evil.whl runs on install")
+    assert rows(doc, "ok-1.0-py3-none-any.whl: wheel, 1 file") == [
+        ("ok/__init__.py", "0 B")
+    ]
+    assert "unlisted" not in json.dumps(doc)
+
+
 def test_nothing_is_unpacked_or_written(tmp_path):
     pile = tmp_path / "pile"
     pile.mkdir()

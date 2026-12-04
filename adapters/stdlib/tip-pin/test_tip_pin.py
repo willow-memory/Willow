@@ -248,3 +248,22 @@ def test_it_reads_no_key_and_writes_nothing_in_the_box(tmp_path):
     out = pinned(tmp_path, b)
     tip("check", "--box", str(b), "--pin", str(out))
     assert before == {p: p.read_bytes() for p in b.rglob("*") if p.is_file()}
+
+
+def test_a_box_of_sources_is_pinned_but_never_inside_a_place_it_reads(tmp_path):
+    a, o = tmp_path / "a", tmp_path / "o"
+    for at in (a, o):
+        at.mkdir()
+        (at / "n.md").write_text("Tomatoes want six hours of sun.\n")
+    key = tmp_path / "key"
+    key.write_text("ab" * 32)
+    key.chmod(0o600)
+    b = tmp_path / "box"
+    assert k("init", "--box", str(b), "--from", f"a={a}", "--from", f"o={o}",
+             "--key", str(key), *NOW).returncode == 0  # fmt: skip
+    for inside in (a / "pin.json", o / "pin.json"):
+        got = tip("pin", "--box", str(b), "--to", str(inside))
+        assert got.returncode == 2 and "never writes there" in got.stderr, got.stderr
+        assert not inside.exists()
+    got = tip("pin", "--box", str(b), "--to", str(tmp_path / "pin.json"))
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr

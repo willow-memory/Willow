@@ -159,3 +159,38 @@ def test_hidden_folders_and_binary_files_are_left_out_as_the_kernel_leaves_them(
     (pile / "blob.md").write_bytes(b"[gone](nowhere.md)\n\0binary")
     (pile / "real.md").write_text("[gone](nowhere.md)\n")
     assert [b[0] for b in xr.check(pile)["broken"]] == ["real.md:1"]
+
+
+def test_a_box_of_sources_checks_each_place_from_inside_it(tmp_path):
+    """A box laid with --from reads its files where they are kept: each
+    place's references are checked from inside that place, named by its
+    source's name and path; a list's own files are read, and a file beside
+    them that it leaves out is still there."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    (a / "trips").mkdir(parents=True)
+    b.mkdir()
+    (a / "trips" / "2018.md").write_text("Lisbon.\n")
+    (a / "index.md").write_text(
+        "[ok](trips/2018.md) [gone](trips/2019.md) [b](../b/x.md)\n"
+    )
+    (b / "notes.txt").write_text(
+        "See log.txt:2 and log.txt:9.\n[beside](unlisted.md)\n"
+    )
+    (b / "log.txt").write_text("one\ntwo\nthree\n")
+    (b / "unlisted.md").write_text("[gone](nowhere.md)\n")
+    (tmp_path / "l.txt").write_text(f"{b / 'notes.txt'}\n{b / 'log.txt'}\n")
+    bx = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(bx), "--from", f"a={a}",
+                    "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k")],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(bx), "--json")
+    assert got.returncode == 42, got.stderr
+    doc = json.loads(got.stdout)
+    assert doc["said"] == (
+        "5 references checked, 2 don't hold; 1 leading out of your folder, not checked"
+    )
+    rows = [(r["where"], r["what"]) for g in doc["groups"] for r in g["rows"]]
+    assert rows == [
+        ("a/index.md:1", "trips/2019.md: not there"),
+        ("b/notes.txt:1", "log.txt:9: past the end (3 lines)"),
+    ]

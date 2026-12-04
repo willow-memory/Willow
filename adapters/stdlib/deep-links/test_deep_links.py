@@ -292,3 +292,46 @@ def test_a_mirror_without_a_map_is_linked_as_before_and_a_bad_from_is_refused(tm
     for bad in (["--from", str(tmp_path / "none")], ["--from", ""]):
         assert run("--box", str(b), *bad, "sun").returncode == 2, bad
     assert dl.place_of({"path": "notes/g.md.txt", "line": 1}, mirror, {}) is None
+
+
+def test_a_box_of_sources_links_each_file_where_it_is_kept(tmp_path):
+    folder, mirror, _ = mirrored(tmp_path, {"1": "line 1", "3": "line 3"})
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "beds.md").write_text("Tomatoes in bed two want sun for hours.\n")
+    b = tmp_path / "srcbox"
+    assert k("init", "--box", str(b), "--from", f"m={mirror}", "--from", f"o={other}",
+             "--key", str(tmp_path / "k2"), *NOW).returncode == 0  # fmt: skip
+    got = run("--box", str(b), "how many hours of sun do tomatoes want")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    mapped = "m/notes/g.md.txt:3 (notes/g.md, line 3)"  # the source's own map
+    assert (
+        f"  {mapped}   {(mirror / 'notes/g.md.txt').resolve().as_uri()}#line=2,4"
+        in got.stdout
+    )
+    assert (
+        f"  o/beds.md:1   {(other / 'beds.md').resolve().as_uri()}#line=0,1"
+        in got.stdout
+    )
+    for one in (["--base", "https://x.org/n"], ["--from", str(folder)]):
+        got = run("--box", str(b), *one, "how many hours of sun do tomatoes want")
+        assert (
+            got.returncode == 2
+            and got.stderr.startswith("refused: ")
+            and not got.stdout
+        )
+
+
+def test_show_without_maps_reads_a_mirrors_map_and_gives_what_the_cli_gives(tmp_path):
+    """`show` called on its own, with no maps to share, still reads the
+    mirror's map and links the line, as a run of the command does."""
+    folder, mirror, b = mirrored(tmp_path, {"1": "line 1", "3": "line 3"})
+    cfg = kernel.config(b)
+    c = next(
+        c
+        for c in kernel.pile_of_box(cfg)
+        if c["path"] == "notes/g.md.txt" and c["line"] == 3
+    )
+    got = dl.show(c, cfg, None)
+    assert got[0].startswith("  notes/g.md.txt:3 (notes/g.md, line 3)   ")
+    assert got == dl.show(c, cfg, None, None, {})

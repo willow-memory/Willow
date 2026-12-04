@@ -3,7 +3,7 @@ section: Assistants
 line: A sentence in, the add-ons it means out: a plan with its forks, for the Forge's checkpoint to settle and the person to seal before it runs.
 source: new
 added: 2026-11-03
-version: 0.6.0
+version: 0.6.1
 needs: forge-play; Apache-2.0
 floor: forge-play 0.13.0; the rule names 0.1.0, its first release, but a fork left for later, several picks, blind forks and their confidence are the Forge's from 0.13.0 (willow_record, forks)
 writes: record, to
@@ -307,11 +307,20 @@ Exit codes, the report's: 0 steps found and nothing waits on you, a stack
 sealed for these words, nothing named (`empty`), or `scores`; 42 a fork waits on you
 or your seal is waited on (`populated`), or forge-play missing or older than
 0.10 (`unreachable`, said in the report); 2 refused (a bad command line, a
-folder that isn't a box or whose record doesn't verify, a fork left
+folder that isn't a box or whose record doesn't verify, a box laid with
+`init --from` (below), a fork left
 unsettled or settled with an option not on offer, a stack sealed for these
 words already, a card beside this script that won't read).
 
 **Needs:** forge-play 0.10 or newer, which needs Python 3.11 or newer.
+
+**Limit:** a box that reads its files where they are kept (`kernel.py init
+--from NAME=FOLDER` or `NAME=@LIST`, CONST-VI-9) is refused by `suggest`,
+`propose`, `next` and `build`, with exit 2 and the reason: a step's command
+line fills `{pile}` with one folder, and such a box has several places, none
+of them the Forge's to pick. Ask with a box laid on a pile (`init --pile`)
+until a step can name a box's sources; `scores` reads only the record and
+runs on either.
 
 **Uses:** the kernel's `bite` and `propose`, so every question and every
 suggestion is a row; its `sealed` and `standing`, so a seal is believed only

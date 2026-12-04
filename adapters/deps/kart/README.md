@@ -3,7 +3,7 @@ section: Ways to use it
 line: A job someone sent you, run in a sandbox over your own folder only once you seal it, its result yours to seal before it goes back.
 source: new
 added: 2026-11-03
-version: 0.1.5
+version: 0.1.6
 needs: kartikeya, and the bwrap program (bubblewrap), run not linked; Apache-2.0, LGPL-2.0-or-later
 programs: bwrap
 floor: kartikeya 0.0.1
@@ -122,6 +122,13 @@ didn't hold. What it printed stays in FILE, on your machine. A job written
 to bring back your files (`cat {pile}/*`), your file names, or a count with
 a word beside it proposes nothing. That is federated analytics' rule, kept
 by the person whose folder it is.
+
+**Limit:** a job sees one folder, mounted read-only as `{pile}`. A box laid
+with `init --from` reads its files where they are kept, from several
+places, so `policy`, `try`, `queue`, `work` and `run` refuse it in a line
+(exit 2) before anything is written; run jobs on a box laid on a pile
+(`init --pile`). `take`, `write`, `status`, `gather` and `shell` work on
+either.
 
 **Gathering.** `gather` takes the results the people you asked sent back:
 each a package that held and that your record received, one kart result of

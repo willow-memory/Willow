@@ -71,7 +71,8 @@ reads as one too, and the evidence line shows why.
 FILE is the kernel's words list: keep it outside the box, readable only by
 you. It is written once, that way, never over a file that exists, and only
 after the kernel has read it. Your files are only read, hidden folders and
-binary files left out.
+binary files left out. On a box laid with `init --from`, every place it reads
+is read, and a mention is cited by its source's name, a slash and its path.
 
 Exit codes, the kernel's: 0 written; 42 no nickname found, nothing written;
 2 refused.

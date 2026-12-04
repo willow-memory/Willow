@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import re
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -112,18 +113,47 @@ def total(recs: list[dict]) -> str:
     return " + ".join(f"{c}{v:,.2f}" for c, v in sorted(by.items())) or "0.00"
 
 
-def texts(pile: Path) -> list[tuple[str, list[str]]]:
-    """(relative path, lines) for each readable text file, hidden ones left out."""
+def in_folder(folder: Path) -> list[tuple[str, Path]]:
+    """(relative path, file) for each file under a folder, hidden ones left out."""
     out = []
-    for p in sorted(pile.rglob("*")):
-        rel = p.relative_to(pile)
-        if not p.is_file() or any(part.startswith(".") for part in rel.parts):
-            continue
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder)
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            out.append((rel.as_posix(), p))
+    return out
+
+
+def box_files(cfg: dict) -> list[tuple[str, Path]]:
+    """(name, file) for every file the box reads, named as the kernel's
+    `pile_of_box` names its passages: the pile folder's by their path, then
+    each source's by its name, a slash and its path (a list's own files
+    only, named from the folder they share)."""
+    out = in_folder(Path(cfg["pile"])) if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            part = in_folder(at)
+        elif fs := [f for f in kernel.listed(at) if f.is_file()]:
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            part = sorted(
+                (f.relative_to(root).as_posix(), f)
+                for f in fs
+                if not any(x.startswith(".") for x in f.relative_to(root).parts)
+            )
+        else:
+            part = []
+        out += [(f"{name}/{rel}", p) for rel, p in part]
+    return out
+
+
+def texts(files: list[tuple[str, Path]]) -> list[tuple[str, list[str]]]:
+    """(name, lines) for each readable text file among (name, file)."""
+    out = []
+    for rel, p in files:
         try:
             raw = p.read_bytes()
             if b"\0" in raw[: kernel.SNIFF]:
                 continue
-            out.append((rel.as_posix(), raw.decode("utf-8-sig").splitlines()))
+            out.append((rel, raw.decode("utf-8-sig").splitlines()))
         except (OSError, UnicodeDecodeError):
             continue
     return out
@@ -299,7 +329,7 @@ def main(argv: list[str]) -> int:
         )
         return kernel.REFUSED
     now = day(opts.get("--now", "")) or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    files = texts(kernel.folder(kernel.config(box)))
+    files = texts(box_files(kernel.config(box)))
     found = ledgers(files, pattern)
     from_files(files, pattern, found)
     mentions(files, pattern, found)

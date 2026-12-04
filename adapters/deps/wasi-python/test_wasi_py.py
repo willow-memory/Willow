@@ -301,3 +301,28 @@ def test_warm_refuses_a_folder_that_isnt_a_cache(tmp_path):
     open_.chmod(0o777)
     got = run(PY, "warm", "--to", open_)
     assert got.returncode == 2 and "written by others" in got.stderr
+
+
+def test_a_box_of_sources_is_refused_in_a_line_and_nothing_written(tmp_path):
+    """A box laid with --from reads its files where they are kept, from
+    several places, and a job sees one folder at /pile: run refuses it in a
+    line (2), never a traceback, and writes nothing, its record included."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "g.md").write_text("Tomatoes want sun.\n")
+    (b / "n.md").write_text("Beds two and three.\n")
+    box = tmp_path / "box"
+    assert run(KERNEL, "init", "--box", box, "--from", f"a={a}", "--from", f"b={b}",
+               "--key", tmp_path / "key", *NOW).returncode == 0  # fmt: skip
+    record = (box / "record.jsonl").read_bytes()
+    out = tmp_path / "out.txt"
+    got = run(
+        PY, "run", "--box", box, "--job", "proposal:" + "0" * 64, "--to", out, *NOW
+    )
+    assert got.returncode == 2, got.stderr
+    assert got.stderr.startswith(
+        "refused: this box reads its files where they are kept"
+    )
+    assert "Traceback" not in got.stderr and got.stdout == ""
+    assert not out.exists() and (box / "record.jsonl").read_bytes() == record

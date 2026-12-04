@@ -287,3 +287,30 @@ def test_nothing_to_check_is_empty_in_json_and_exits_0(tmp_path):
         "said": "every declared dependency is an exact version; no ranges to check",
         "groups": [],
     }
+
+
+def sources_box(tmp_path: Path, *places: str) -> Path:
+    """A box laid with init --from on each NAME=WHERE given, no pile."""
+    b = tmp_path / "box"
+    got = subprocess.run(
+        [sys.executable, str(HERE.parents[2] / "kernel.py"), "init", "--box", str(b),
+         *(x for p in places for x in ("--from", p)), "--key", str(tmp_path / "k")],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b
+
+
+def test_a_box_of_sources_is_checked_in_every_place(tmp_path):
+    write(
+        tmp_path / "a",
+        {"package.json": json.dumps({"dependencies": {"lodash": "^4.17.0"}})},
+    )
+    lock(tmp_path / "a", {"lodash": "4.17.21"})
+    write(tmp_path / "b", {"package.json": json.dumps({"dependencies": {"chalk": "^5.0.0"}}),
+                           "broken/package.json": "{not json"})  # fmt: skip
+    b = sources_box(tmp_path, f"a={tmp_path / 'a'}", f"b={tmp_path / 'b'}")
+    got = run("--box", str(b))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "npm chalk ^5.0.0" in rows(got) and "lodash" not in got.stdout
+    assert "b/broken/package.json" in got.stdout

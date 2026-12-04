@@ -36,6 +36,7 @@ doesn't (populated), and waits on you; 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 import sys
@@ -84,9 +85,10 @@ def say(doc: dict, as_json: bool) -> None:
     print(json.dumps(doc, ensure_ascii=False) if as_json else report_text(doc))
 
 
-def text_files(pile: Path):
-    """(relative path, lines) for each text file, as the kernel reads them."""
-    for p in sorted(pile.rglob("*")):
+def text_files(pile: Path, listed: list[Path] | None = None):
+    """(relative path, lines) for each text file, as the kernel reads them:
+    every one under the folder, or only those a list names, from there."""
+    for p in sorted(pile.rglob("*") if listed is None else listed):
         rel = p.relative_to(pile)
         if not p.is_file() or any(part.startswith(".") for part in rel.parts):
             continue
@@ -114,15 +116,21 @@ def inside(rel: str) -> bool:
     return not (rel == ".." or rel.startswith("../") or rel.startswith("/"))
 
 
-def check(pile: Path) -> dict:
-    """{"broken": [(where, kind, what, why)], "held": n, "outside": n}."""
-    files = dict(text_files(pile))
-    every = {p.relative_to(pile).as_posix() for p in pile.rglob("*") if p.is_file()}
+def check(pile: Path, listed: list[Path] | None = None, name: str = "") -> dict:
+    """{"broken": [(where, kind, what, why)], "held": n, "outside": n}, for
+    the files of a folder, or those a list names (each reference followed
+    from the folder they share, and a file there whether listed or not);
+    each place named after `name/` when it is a box's source."""
+    files = dict(text_files(pile, listed))
+    if listed is None:
+        every = {p.relative_to(pile).as_posix() for p in pile.rglob("*") if p.is_file()}
+    else:
+        every = {p.relative_to(pile).as_posix() for p in listed if p.is_file()}
     out = {"broken": [], "held": 0, "outside": 0}
     for rel, lines in files.items():
         here = posixpath.dirname(rel)
         for n, kind, target, want in references(rel, lines):
-            where = f"{rel}:{n}"
+            where = f"{name}/{rel}:{n}" if name else f"{rel}:{n}"
             if kind == "link":
                 if NOT_A_FILE.match(target):
                     continue
@@ -131,12 +139,20 @@ def check(pile: Path) -> dict:
                 )
                 if not inside(path):
                     out["outside"] += 1
-                elif path in every or (pile / path).is_dir():
+                elif (
+                    path in every
+                    or (pile / path).is_dir()
+                    or (listed is not None and (pile / path).is_file())
+                ):
                     out["held"] += 1
                 else:
                     out["broken"].append((where, kind, target, "not there"))
                 continue
             near = posixpath.normpath(posixpath.join(here, target))
+            if listed is not None:  # a file there, listed or not
+                every |= {
+                    t for t in (near, target) if inside(t) and (pile / t).is_file()
+                }
             found = near if near in every else target if target in every else None
             if found is None:
                 continue  # may name a file somewhere else entirely
@@ -147,6 +163,29 @@ def check(pile: Path) -> dict:
                 )
             else:
                 out["held"] += 1
+    return out
+
+
+def check_box(cfg: dict) -> dict:
+    """`check` for every place the box reads: its pile folder, then each
+    source in name order, each place's references followed inside it."""
+    out = (
+        check(Path(cfg["pile"]))
+        if "pile" in cfg
+        else {"broken": [], "held": 0, "outside": 0}
+    )
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if cfg["sources"][name].startswith("@"):
+            fs = kernel.listed(at)
+            if not fs:
+                continue
+            root = Path(os.path.commonpath([str(f.parent) for f in fs]))
+            got = check(root, fs, name)
+        else:
+            got = check(at, None, name)
+        out["broken"] += got["broken"]
+        out["held"] += got["held"]
+        out["outside"] += got["outside"]
     return out
 
 
@@ -167,13 +206,13 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        pile = kernel.folder(kernel.config(box))
+        got = check_box(kernel.config(box))
     else:
         pile = Path(opts["--from"])
         if not pile.is_dir():
             print(f"refused: {pile} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
-    got = check(pile)
+        got = check(pile)
     broken = got["broken"]
     total = got["held"] + len(broken)
     outside = (

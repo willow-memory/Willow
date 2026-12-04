@@ -274,3 +274,55 @@ def test_how_to_ask_names_the_projects_own_ask_script(tmp_path):
     (w["p"] / "ask.py").write_text("")
     got = hook(w["boxes"], read(w["p"] / "sources" / "docs" / "rules.md"))
     assert f'python {w["p"] / "ask.py"} "your question"' in got.stderr
+
+
+def test_a_stack_naming_its_folders_from_its_own_folder_holds_them_anywhere(
+    tmp_path,
+):
+    w = project(tmp_path)
+    p = w["p"]
+    # the stack as a person writes one to run from its folder: no roots
+    (p / "stack.md").write_text(
+        "# a stack\n\n## in\n- markdown -- mirror --from sources/docs --to pile/docs\n"
+    )
+    doc = p / "sources" / "docs" / "rules.md"
+    # the session is somewhere else entirely, by Bash and by Read
+    got = hook(w["boxes"], bash(f"cat {doc}", cwd=str(tmp_path)))
+    assert got.returncode == 2 and f"blocked: ask first  {doc}" in got.stderr
+    assert hook(w["boxes"], read(doc, session="s2")).returncode == 2
+
+
+def git(*args: str, at: Path) -> None:
+    subprocess.run(["git", *args], cwd=at, check=True, capture_output=True,
+                   env={"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+                        "HOME": str(at), "PATH": "/usr/bin:/bin"})  # fmt: skip
+
+
+def test_a_file_in_a_worktree_is_held_as_the_same_file_in_the_main_checkout(
+    tmp_path,
+):
+    w = project(tmp_path)
+    p = w["p"]
+    repo = p / "sources" / "docs"
+    git("init", "-q", at=repo)
+    git("add", ".", at=repo)
+    git("commit", "-q", "-m", "rules", at=repo)
+    side = tmp_path / "side"
+    git("worktree", "add", "-q", str(side), at=repo)
+    got = hook(w["boxes"], read(side / "rules.md"))
+    assert (
+        got.returncode == 2 and f"blocked: ask first  {side / 'rules.md'}" in got.stderr
+    )
+    assert f"the box at {w['box']} holds it" in got.stderr
+    ask(w["box"], "must division be exact")
+    assert hook(w["boxes"], read(side / "rules.md")).returncode == 0
+    # a worktree of a repository no box holds is nobody's
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "free.txt").write_text("nobody holds this\n")
+    git("init", "-q", at=other)
+    git("add", ".", at=other)
+    git("commit", "-q", "-m", "free", at=other)
+    git("worktree", "add", "-q", str(tmp_path / "other-side"), at=other)
+    assert hook(w["boxes"], read(tmp_path / "other-side" / "free.txt")).returncode == 0

@@ -71,10 +71,40 @@ def parse(argv: list[str], flags: tuple[str, ...]) -> tuple[dict, list[str]] | N
     return opts, args
 
 
-def pile_of(box: Path) -> Path | str:
+def pile_of(box: Path) -> dict | str:
+    """The box's settings, or why it can't be used."""
     if not (box / "kernel.json").exists():
         return "not a kernel box; init first"
-    return kernel.folder(kernel.config(box)).resolve()
+    return kernel.config(box)
+
+
+def source_root(cfg: dict, name: str) -> Path | None:
+    """Where a source is read: its folder, or the folder a list's files
+    share (as the kernel's `place` puts them); None for an empty list."""
+    at = cfg["sources"][name]
+    if not at.startswith("@"):
+        return Path(at).resolve()
+    files = kernel.listed(Path(at[1:]))
+    return Path(os.path.commonpath([str(f.parent) for f in files])) if files else None
+
+
+def root_of(cfg: dict, rel: str) -> Path | None:
+    """The place a passage's path is read from: its source's when it is
+    named NAME/..., else the pile folder; None when the box has no such
+    place."""
+    name, _, rest = rel.partition("/")
+    if name in cfg.get("sources", {}) and rest:
+        return source_root(cfg, name)
+    return Path(cfg["pile"]).resolve() if "pile" in cfg else None
+
+
+def roots(cfg: dict) -> list[Path]:
+    """Every place the box reads: the pile folder, then each source's."""
+    out = [Path(cfg["pile"]).resolve()] if "pile" in cfg else []
+    for name in sorted(cfg.get("sources", {})):
+        if (r := source_root(cfg, name)) is not None:
+            out.append(r)
+    return out
 
 
 def plan(argv: list[str]) -> int:
@@ -96,23 +126,26 @@ def plan(argv: list[str]) -> int:
     ):
         return refuse(USAGE)
     box = Path(opts["--box"])
-    pile = pile_of(box)
-    if isinstance(pile, str):
-        return refuse(pile)
+    cfg = pile_of(box)
+    if isinstance(cfg, str):
+        return refuse(cfg)
     to = Path(opts["--to"]).resolve()
-    if inside(to, box.resolve()) or inside(to, pile):
+    if inside(to, box.resolve()) or any(inside(to, r) for r in roots(cfg)):
         return refuse("PLAN must not be inside the box or its pile")
     if not to.parent.is_dir():
         return refuse(f"no such folder: {to.parent}")
     if to.exists():
         return refuse(f"{opts['--to']} exists; it is never written over")
-    cfg = kernel.config(box)
     alias: dict = {}
     if "words" in cfg:
         alias, _, why = kernel.read_words(Path(cfg["words"]), box)
         if why is not None:
             return refuse(why)
-    found = kernel.rank(kernel.chunks(pile), args[0].strip(), alias or {})[: int(limit)]
+    try:  # everything the box reads, its pile and each source where it is kept
+        pile = kernel.pile_of_box(cfg)
+    except ValueError as e:  # a source named as a file at the pile's top
+        return refuse(str(e))
+    found = kernel.rank(pile, args[0].strip(), alias or {})[: int(limit)]
     if not found:
         print("no passage holds that; no order was written")
         return kernel.ESCALATE
@@ -121,7 +154,7 @@ def plan(argv: list[str]) -> int:
             "path": p["path"],
             "line": p["line"],
             "id": p["id"],
-            "file_sha256": h256((pile / p["path"]).read_bytes()),
+            "file_sha256": h256(kernel.place(cfg, p["path"]).read_bytes()),
         }
         for p in found
     ]
@@ -155,9 +188,9 @@ def check(argv: list[str]) -> int:
     opts, args = got
     if not opts.get("--box") or len(args) != 1 or args[0].startswith("--"):
         return refuse(USAGE)
-    pile = pile_of(Path(opts["--box"]))
-    if isinstance(pile, str):
-        return refuse(pile)
+    cfg = pile_of(Path(opts["--box"]))
+    if isinstance(cfg, str):
+        return refuse(cfg)
     try:
         order = json.loads(Path(args[0]).read_text(encoding="utf-8"))
         command, passages = order["command"], order["passages"]
@@ -172,8 +205,9 @@ def check(argv: list[str]) -> int:
         return refuse(f"{args[0]} is not a plan this wrote, or has been edited")
     stale = 0
     for rel, sha in sorted(paths.items()):
-        path = (pile / rel).resolve()
-        if not inside(path, pile):
+        root = root_of(cfg, rel)
+        path = kernel.place(cfg, rel).resolve() if root else None
+        if path is None or not inside(path, root):
             return refuse(f"{rel} points outside the pile")
         try:
             now = h256(path.read_bytes())

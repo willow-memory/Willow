@@ -28,6 +28,7 @@ changed since the last; 2 refused (a record that doesn't verify).
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -37,10 +38,10 @@ import kernel  # noqa: E402
 KIND = "changed"
 
 
-def fingerprints(pile: Path) -> dict[str, str]:
+def fingerprints(pile: Path, files=None) -> dict[str, str]:
     """{path: SHA-256} for every file not under a hidden folder."""
     out = {}
-    for p in sorted(pile.rglob("*")):
+    for p in sorted(pile.rglob("*") if files is None else files):
         rel = p.relative_to(pile)
         if not p.is_file() or any(part.startswith(".") for part in rel.parts):
             continue
@@ -52,6 +53,23 @@ def fingerprints(pile: Path) -> dict[str, str]:
         except OSError:
             continue
         out[rel.as_posix()] = h.hexdigest()
+    return out
+
+
+def box_fingerprints(cfg: dict) -> dict:
+    """fingerprints() of every place a box reads: its pile folder's paths as
+    they are, each source's under its name, as the kernel names them, and a
+    list's own files from the folder they share, never another file there."""
+    out = fingerprints(Path(cfg["pile"])) if "pile" in cfg else {}
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            got = fingerprints(at)
+        elif files := kernel.listed(at):
+            top = Path(os.path.commonpath([str(f.parent) for f in files]))
+            got = fingerprints(top, files)
+        else:
+            got = {}
+        out.update({f"{name}/{rel}": v for rel, v in got.items()})
     return out
 
 
@@ -102,7 +120,7 @@ def main(argv: list[str]) -> int:
         )
         return kernel.REFUSED
     ts = opts.get("--now") or kernel.now()
-    now = fingerprints(kernel.folder(kernel.config(box)))
+    now = box_fingerprints(kernel.config(box))  # every place the box reads
     before, when = last_state(rows)
     if before is None:
         kernel.append(box, ts, KIND, who=KIND, first=True, files=now)

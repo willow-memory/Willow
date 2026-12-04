@@ -225,3 +225,16 @@ def test_a_clean_repo_is_empty_in_json_and_exits_0(tmp_path):
         "said": "everything named in 1 instruction file is there",
         "groups": [],
     }
+
+
+def test_a_box_of_sources_checks_each_place_as_a_root_of_its_own(tmp_path):
+    a = repo(tmp_path / "a", {"AGENTS.md": "Run `src/x.py`.\n", "src/x.py": ""})
+    b = repo(tmp_path / "b", {"AGENTS.md": "Run `src/x.py`.\n"})  # a's, not b's
+    box = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--from", f"a={a}",
+                    "--from", f"b={b}", "--key", str(tmp_path / "k")],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(box))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert lines(got) == ["b/AGENTS.md:1 src/x.py: no such file"]
+    assert "in 2 instruction files" in got.stdout

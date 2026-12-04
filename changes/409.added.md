@@ -1,0 +1,1 @@
+`indexed-bite`: the kernel's bite answered from scan's kept index, the same passages, exit code and record row as `kernel.py bite`, as a command line and a function, with no model, no assistant and no network; claude-code and browse ask through it instead of keeping copies of their own

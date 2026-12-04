@@ -33,6 +33,11 @@ PV = sa.privacy()
     ("SSN 078-05-1120", ["ssn"]),
     ("netbank: client 61847720  pw Wendouree#14", ["password"]),
     ("myGov: ana@example.org / Tide2024!", ["password"]),
+    ("DB_PASSWORD=Tr1al-kestrel-pw-0001", ["password"]),  # a config's .env line
+    ("export SMTP_PASS=hunter22x", ["password"]),
+    ("DB_PASSWORD=${DB_PW}", []),  # names where it comes from
+    ("DB_PASSWORD_FILE=/run/secrets/db", []),
+    ("the pass: was closed for snow", []),  # pass only as a name's end
     ("password: changeme", []),
     ("password:", []),
     ("if ($p == $password) { ok(); }", []),
@@ -122,6 +127,21 @@ def test_a_box_audits_its_own_files_and_writes_nothing(tmp_path):
     got = run("--box", str(b))
     assert got.returncode == 42 and "wifi.txt:2" in got.stdout
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_a_box_of_sources_is_audited_where_each_place_is_kept(tmp_path):
+    pile = make(tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "vpn.txt").write_text("vpn password: correcthorse\n")
+    b = tmp_path / "box"
+    subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(b), "--from", f"a={pile}",
+                    "--from", f"b={other}", "--key", str(tmp_path / "k")],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run("--box", str(b))
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    assert "a/wifi.txt:2" in got.stdout and "b/vpn.txt:1" in got.stdout
+    assert "correcthorse" not in got.stdout
 
 
 def test_nothing_found_is_empty_and_exits_0(tmp_path):

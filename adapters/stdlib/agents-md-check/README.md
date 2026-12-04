@@ -3,7 +3,7 @@ section: For maintainers
 line: Commands and paths named in AGENTS.md, CLAUDE.md, GEMINI.md or copilot-instructions.md that no longer exist in the repo.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -50,6 +50,11 @@ repo: URLs, absolute and `~` paths, a path holding `<`, `{`, `*`, `$` or
 `...`, and a path whose first part is a CAPITALISED placeholder such as `DIR`
 or `VENV`. A bare name with no slash counts as a file only when it ends in a
 known file extension, so `sys.argv` is not one.
+
+A box that reads its files where they are kept (`init --from`) is checked in
+every place, each one the top of its own repo, as a source of several
+repositories is: a file is named as the kernel names it, and a list's own
+instruction files are checked against the folder they share.
 
 What it lists is a lead, not proof: a file a build makes, or one the command
 itself creates, shows up here too.

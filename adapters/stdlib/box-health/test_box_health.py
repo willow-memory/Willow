@@ -334,3 +334,30 @@ def test_a_suggestion_passed_twice_in_an_older_record_waits_once(tmp_path):
     got = run("--box", str(b), *NOW)
     assert "1 suggestion waiting for you" in got.stdout
     assert "0 approved, 1 waiting" in got.stdout
+
+
+def test_a_box_of_sources_counts_the_unreadable_files_in_every_place(tmp_path):
+    """A box laid with --from reads its files where they are kept: the files
+    it can't read are counted in each place, a list's own files only."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    (a / ".hid").mkdir(parents=True)
+    b.mkdir()
+    (a / "notes.txt").write_text("Tomatoes want sun.\n")
+    (a / "photo.png").write_bytes(b"\x89PNG\0\0")
+    (a / ".hid" / "skip.png").write_bytes(b"\0")
+    (b / "listed.pdf").write_bytes(b"%PDF\0")
+    (b / "unlisted.pdf").write_bytes(b"%PDF\0")
+    (b / ".h").mkdir()
+    (b / ".h" / "hidden.pdf").write_bytes(b"%PDF\0")
+    (tmp_path / "l.txt").write_text(f"{b / 'listed.pdf'}\n{b / '.h' / 'hidden.pdf'}\n")
+    bx = tmp_path / "box"
+    laid = k("init", "--box", str(bx), "--from", f"a={a}",
+             "--from", f"b=@{tmp_path / 'l.txt'}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    assert laid.returncode == 0, laid.stderr
+    got = run("--box", str(bx), *NOW)
+    assert "Traceback" not in got.stderr
+    lines = got.stdout.splitlines()
+    assert lines[0].endswith("2 files can't be read")
+    pdf = ", read by pdf" if bh.reader_for(".pdf") else ""  # alone, no pdf
+    assert "  .pdf       1 file" + pdf in lines
+    assert "  .png       1 file" in lines

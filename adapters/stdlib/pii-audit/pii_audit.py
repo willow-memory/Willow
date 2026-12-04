@@ -52,8 +52,9 @@ import kernel  # noqa: E402
 
 NAME = "pii-audit"
 
-#: digit runs with optional group separators, 8 to 23 characters about
-RUN = re.compile(r"(?<![\d.\w-])\d(?:[\d -]{6,21})\d(?![\d.\w-])")
+#: digit runs with optional group separators, 8 to 23 characters about; a
+#: full stop after one ends a sentence, unless a digit follows it (a decimal)
+RUN = re.compile(r"(?<![\d.\w-])\d(?:[\d -]{6,21})\d(?![\d\w-])(?!\.\d)")
 #: a written calendar date, year first: a group no card, NHS or tax number has
 DATE = re.compile(
     r"(?<!\d)(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)"
@@ -191,13 +192,17 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        try:  # everything the box reads, its pile and each source where it is kept
+            pile = kernel.pile_of_box(kernel.config(box))
+        except ValueError as e:  # a source named as a file at the pile's top
+            print(f"refused: {e}", file=sys.stderr)
+            return kernel.REFUSED
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
             print(f"refused: {folder} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
-    pile = kernel.chunks(folder)
+        pile = kernel.chunks(folder)
     files = len({c["path"] for c in pile})
     if not files:
         say(report(NAME, "unreachable", "nothing there to check", []), as_json)

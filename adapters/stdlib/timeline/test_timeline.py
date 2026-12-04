@@ -227,6 +227,29 @@ def test_a_file_inside_the_folder_or_the_box_is_refused(tmp_path):
     assert snapshot(tmp_path) == before, "a refusal writes nothing"
 
 
+def test_a_box_of_sources_is_read_and_guarded_in_every_place(tmp_path):
+    a, o, lst = tmp_path / "a", tmp_path / "o", tmp_path / "l"
+    for at in (a, o, lst / "deep"):
+        at.mkdir(parents=True)
+    (a / "log.md").write_text("2026-03-01 mould found in the bathroom\n")
+    (o / "notes.md").write_text("2026-04-02 the mould came back\n")
+    (lst / "deep" / "x.md").write_text("2026-05-03 mould again, landlord told\n")
+    (tmp_path / "list.txt").write_text(f"{lst / 'deep' / 'x.md'}\n")
+    b = tmp_path / "box"
+    run(str(KERNEL), "init", "--box", str(b), "--from", f"a={a}", "--from", f"o={o}",
+        "--from", f"l=@{tmp_path / 'list.txt'}", "--key", str(tmp_path / "k"), *NOW)  # fmt: skip
+    before = snapshot(tmp_path)
+    for inside in (a / "t.md", o / "t.md", lst / "deep" / "t.md"):
+        got = timeline(b, inside, "mould")
+        assert got.returncode == 2 and "never writes there" in got.stderr, inside
+    assert snapshot(tmp_path) == before, "a refusal writes nothing"
+    to = tmp_path / "t.md"
+    got = timeline(b, to, "mould")
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    page = to.read_text()
+    assert all(w in page for w in ("a/log.md:1", "o/notes.md:1", "l/x.md:1"))
+
+
 def test_it_never_overwrites(tmp_path):
     b = box(tmp_path, TENANCY)
     to = tmp_path / "t.txt"

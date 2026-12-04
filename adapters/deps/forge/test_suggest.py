@@ -171,6 +171,38 @@ def test_a_record_that_does_not_verify_is_refused(box):
         assert got.returncode == 2 and "doesn't verify" in got.stderr
 
 
+def test_a_box_that_reads_its_files_where_they_are_kept_is_refused_not_a_traceback(
+    tmp_path,
+):
+    """A box laid with `init --from` has no one folder for a step's {pile}:
+    every verb that writes steps refuses it, saying why; scores still runs."""
+    for name in ("fa", "fb"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "note.md").write_text(f"# {name}\n")
+    box = tmp_path / "box"
+    got = k(
+        "init", "--box", str(box), "--from", f"a={tmp_path / 'fa'}",
+        "--from", f"b={tmp_path / 'fb'}", "--key", str(tmp_path / "k.key"),
+    )  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    for verb, *more in (
+        ("suggest",),
+        ("propose",),
+        ("next", "--stacks", str(tmp_path)),
+        ("build", "--to", str(tmp_path / "built")),
+    ):
+        got = run(verb, EMAIL, "--box", str(box), *more)
+        assert got.returncode == 2, (verb, got.stderr)
+        assert "Traceback" not in got.stderr
+        assert (
+            got.stderr.startswith("refused: ") and "where they are kept" in got.stderr
+        )
+        assert "init --pile" in got.stderr
+    assert not (tmp_path / "built").exists()
+    if suggest.forge() is not None:
+        assert run("scores", "--box", str(box)).returncode == 0
+
+
 def test_a_card_that_will_not_read_is_refused_not_a_traceback(box, monkeypatch):
     card_box = pytest.importorskip("forge.card_box")
     card_table = pytest.importorskip("forge.card_table")

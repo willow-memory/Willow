@@ -1,0 +1,1 @@
+`pii-audit`: a number that ends a sentence ("NHS number: 943 476 5919.") is read; before, any full stop after a run passed it over, so a patient's NHS number written as a sentence was missed (found by Osier's medical practice trial); a decimal (9434765919.5) is still no one's

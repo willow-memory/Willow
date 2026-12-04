@@ -134,9 +134,8 @@ def look(index: Path, eco: str, name: str, ver: str, now: datetime) -> dict:
             "latest_date": last, "flags": flags, "stale": stale}  # fmt: skip
 
 
-def report(folder: Path, index, now: datetime):
+def report(deps: list, index, now: datetime):
     """(exit code, deps, one line of findings per dep)."""
-    deps = advisories.dependencies(folder)
     if index is None or not deps:
         return kernel.ALIVE, deps, None
     rows, flagged = [], 0
@@ -179,12 +178,14 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        folder = kernel.folder(kernel.config(box))
+        cfg = kernel.config(box)
+        deps = advisories.box_dependencies(cfg)  # every place the box reads
     else:
         folder = Path(opts["--from"])
         if not folder.is_dir():
             print(f"refused: {folder} isn't a folder", file=sys.stderr)
             return kernel.REFUSED
+        deps = advisories.dependencies(folder)
     index = None
     if "--index" in opts:
         index = Path(opts["--index"])
@@ -202,7 +203,7 @@ def main(argv: list[str]) -> int:
     else:
         now = datetime.now(timezone.utc)
 
-    code, deps, body = report(folder, index, now)
+    code, deps, body = report(deps, index, now)
     if not deps:
         print("No lockfiles found in your folder.")
         return kernel.ALIVE

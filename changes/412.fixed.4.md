@@ -1,0 +1,1 @@
+`privacy`, and `secrets-audit` with it: a password in a config or .env file, by its variable's name (`DB_PASSWORD=…`, `SMTP_PASS=…`), is withheld and listed; before, a label had to stand alone, so a closed site's database password was served whole in an answer about its port (found by Osier's closed site trial)

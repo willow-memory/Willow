@@ -147,6 +147,18 @@ def refuse(why: str) -> int:
     return kernel.REFUSED
 
 
+def places(cfg: dict) -> list[Path]:
+    """Every place the box reads: its pile folder, each source's folder,
+    and the folder each list's files share."""
+    out = [Path(cfg["pile"])] if "pile" in cfg else []
+    for name, at in sorted(kernel.sources(cfg).items()):
+        if not cfg["sources"][name].startswith("@"):
+            out.append(at)
+        elif files := kernel.listed(at):
+            out.append(Path(os.path.commonpath([str(f.parent) for f in files])))
+    return out
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -163,8 +175,7 @@ def main(argv: list[str]) -> int:
     if not (box / "kernel.json").exists():
         return refuse("not a kernel box; init first")
     cfg = kernel.config(box)
-    pile = kernel.folder(cfg)
-    for name, root in (("your folder", pile), ("the box", box)):
+    for name, root in [*(("your folder", p) for p in places(cfg)), ("the box", box)]:
         if to.resolve().is_relative_to(root.resolve()):
             return refuse(f"FILE is inside {name}; this never writes there")
     if to.exists():
@@ -177,7 +188,10 @@ def main(argv: list[str]) -> int:
     if not set(kernel.words(args[0])) - kernel.FUNCTION:
         print(f'"{args[0]}" is only common words, held by everything; say more.')
         return kernel.ESCALATE
-    chunks = kernel.chunks(pile)
+    try:  # everything the box reads, its pile and each source where it is kept
+        chunks = kernel.pile_of_box(cfg)
+    except ValueError as e:  # a source named as a file at the pile's top
+        return refuse(str(e))
     every = "--every" in opts
     found = lines(chunks, held(chunks, args[0], alias, every))
     if not found:
