@@ -188,7 +188,11 @@ def kernel_says(argv: list[str]) -> tuple[int, str]:
     return code, got.getvalue()
 
 
-def ask(opts: dict, question: str) -> int:
+def ask(opts: dict, question: str, asker=None) -> int:
+    """The bite, the model's reply and the suggestion. `asker(chat)`, when
+    given, asks in this add-on's place and returns (reply, url, model): the
+    endpoint and model that answered, which the suggestion then names
+    (local-model's ladder). Without one, URL's MODEL is asked."""
     now = ["--now", opts["--now"]] if opts.get("--now") else []
     voice = ""
     if opts.get("--system"):
@@ -214,10 +218,13 @@ def ask(opts: dict, question: str) -> int:
         chat = messages(question, served, voice)
         # the reasoning is passed only when asked for, so a call without
         # --reasoning is the call it always was, down to ask_model's arguments
-        if opts.get("--reasoning"):
-            reply = ask_model(opts["--url"], opts["--model"], chat, opts["--reasoning"])
+        url, model = opts["--url"], opts["--model"]
+        if asker is not None:
+            reply, url, model = asker(chat)
+        elif opts.get("--reasoning"):
+            reply = ask_model(url, model, chat, opts["--reasoning"])
         else:
-            reply = ask_model(opts["--url"], opts["--model"], chat)
+            reply = ask_model(url, model, chat)
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         print(f"unreachable: {opts['--url']} ({e.__class__.__name__})")
         return kernel.ESCALATE
@@ -231,8 +238,8 @@ def ask(opts: dict, question: str) -> int:
         "data": reply.strip() + "\n",
         "cites": cites,
         "claim": claim(
-            opts["--model"],
-            f"at {opts['--url']}",
+            model,
+            f"at {url}",
             settings(SEED, opts.get("--reasoning", ""), voice),
             f"answered from {len(cites)} of the {len(served)} passages served",
         ),

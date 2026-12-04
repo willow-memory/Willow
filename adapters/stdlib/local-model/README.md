@@ -3,12 +3,13 @@ section: Assistants
 line: Suggestions from a model on this machine only, such as Ollama, llama.cpp's server, llamafile, KoboldCpp or Jan.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.2.0
 writes: record
 network: loopback
 role: suggests
 uses: openai-compatible
 output: suggestions
+from: code, https://github.com/willow-memory/ratatosk, Apache-2.0
 -->
 # local-model
 
@@ -46,6 +47,24 @@ without `--model`, the first model that server lists. A server whose list
 doesn't answer is asked only when it is the one `--url` and you name the
 model too.
 
+**`--model` more than once is a ladder.** The models are asked in the
+order named, each on the first running server that lists it (on the one
+`--url`, when there is one), and a model no server lists is skipped and
+said so. When a model fails in a way that passes, a 429, an overloaded
+500, 502, 503, 504 or 529, a request too large for it, a timeout or a
+server gone mid-ask, the next is asked, and the step is printed:
+
+```
+stepped: qwen3:8b at http://127.0.0.1:11434/v1 overloaded; asking gemma3:4b
+Lard, not butter, and a spoonful of anise seed [1].
+pass  proposal:5e1a…  waiting on your seal
+```
+
+Any other failure (a 400, a 404, a reply out of shape) stops the ladder,
+as it would stop one model. The question is bitten once, whichever model
+answers, and the suggestion names the model that did. The ladder, and
+which failures pass, are ratatosk's.
+
 `--system FILE` (a voice before the rule) and `--reasoning
 none|low|medium|high` (how much a thinking model thinks first) go to
 openai-compatible's ask as they are, and mean what its card says. The
@@ -62,7 +81,8 @@ any of the others yourself; the model's licence is the model's.
 
 Exit codes, the kernel's: for `servers`, 0 one is running, 42 none; for
 `ask`, openai-compatible's: 0 a suggestion waits on your seal, 42 nothing
-served, no server running or a reply citing nothing; 2 refused (a bad
+served, no server running, no server listing any model named, every model
+failing, or a reply citing nothing; 2 refused (a bad
 command line, a URL off this machine, a server offering no model).
 
 **Uses:** the kernel's `bite` and `propose`, through

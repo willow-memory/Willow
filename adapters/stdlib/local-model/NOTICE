@@ -1,0 +1,11 @@
+local-model takes code from one Apache-2.0 project; its licence is beside this
+file, LICENSE-ratatosk.
+
+ratatosk (https://github.com/willow-memory/ratatosk), Copyright 2026 Sean
+Campbell: from ratatosk/providers.py and ratatosk/inference.py, the ladder of
+models, where a failure that passes (a 429, an overloaded 500, 502, 503, 504
+or 529, a request too large for the model, a timeout, a server gone) steps to
+the next model and any other failure stops it. Changed here: every model is
+on this machine; the question is bitten once, whichever model answers it, and
+the suggestion names the model that did; a reply out of shape stops the
+ladder, as it would stop one model.

@@ -3,7 +3,7 @@ section: Assistants
 line: Suggestions from any OpenAI-compatible endpoint you choose (LM Studio, vLLM, LocalAI, OpenRouter, Groq, Mistral...), citing your passages.
 source: new
 added: 2026-10-31
-version: 0.1.1
+version: 0.2.0
 writes: record
 network: the endpoint you configure, to ask for suggestions
 role: suggests
@@ -59,6 +59,11 @@ ignore it. On Ollama 0.40.14's OpenAI endpoint, `none` stopped qwen3:8b's
 thinking (10 tokens, not 233); "/no_think" written in a `--system` file
 didn't, and neither did Ollama's own `think: false`, which that endpoint
 ignores.
+
+An add-on that asks in its own way passes `ask` an asker, as
+[local-model](../local-model/)'s ladder of models does: it is handed the
+chat and returns the reply with the URL and model that gave it, and the
+claim names those. The bite, the rule and the proposing stay here.
 
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42
 nothing served, the endpoint unreachable, or a reply citing nothing; 2

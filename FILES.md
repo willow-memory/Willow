@@ -1265,7 +1265,9 @@ willow/
 
 ```
 │   │   ├── local-model/
+│   │   │   ├── LICENSE-ratatosk
 │   │   │   ├── local_model.py  suggestions from a model on this machine only, finding the server and model running
+│   │   │   ├── NOTICE
 │   │   │   ├── test_local_model.py
 │   │   │   └── README.md
 │   │   ├── mcp-sampling/

@@ -82,7 +82,7 @@ def weight(chat: list[dict]) -> int:
 
 
 def on_this_machine(url: str) -> bool:
-    host = urllib.parse.urlparse(url).hostname or ""
+    host = urllib.parse.urlsplit(url).hostname or ""
     if host == "localhost":
         return True
     try:

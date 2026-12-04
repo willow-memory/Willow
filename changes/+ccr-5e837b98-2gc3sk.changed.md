@@ -1,0 +1,1 @@
+`local-model`: `--model` more than once is a ladder: a model that fails in a way that passes (a 429, an overload, a timeout, a server gone) steps to the next, the question bitten once and the suggestion naming the model that answered; ratatosk's ladder, through a new asker in `openai-compatible`'s ask
