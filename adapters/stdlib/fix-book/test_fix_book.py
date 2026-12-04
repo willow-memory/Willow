@@ -1,0 +1,263 @@
+"""fix-book: a fix kept by its shape, replayed on the next failure of that
+shape and not on another, with what was particular to it found again."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+KERNEL = HERE.parents[2] / "kernel.py"
+SCRIPT = HERE / "fix_book.py"
+spec = importlib.util.spec_from_file_location("fix_book", SCRIPT)
+fb = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fb)
+NOW = ["--now", "2026-12-04T09:00:00Z"]
+
+UNITS = 'def seconds_to_ms(seconds):\n    """Seconds as milliseconds."""\n    return seconds * 100\n'
+UNITS_FIXED = UNITS.replace("* 100", "* 1000")
+UNITS_FAILS = (
+    "tests/test_units.py:5: in test_seconds_to_ms\n    assert seconds_to_ms(2) == 2000\n"
+    "E   assert 200 == 2000\nE    +  where 200 = seconds_to_ms(2)\n"
+)
+CLIENT = 'def make_client(conf):\n    return {"retries": conf["retry"]}\n'
+CLIENT_FIXED = CLIENT.replace('conf["retry"]', 'conf["retries"]')
+CLIENT_FAILS = (
+    'src/client.py:2: in make_client\n    return {"retries": conf["retry"]}\n'
+    "E   KeyError: 'retry'\n"
+)
+
+
+def run(*argv: str, script: Path = SCRIPT) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(script), *map(str, argv)],
+                          capture_output=True, text=True)  # fmt: skip
+
+
+@pytest.fixture
+def box(tmp_path: Path) -> Path:
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "notes.md").write_text("The client reads its settings.\n")
+    b = tmp_path / "box"
+    got = run("init", "--box", b, "--pile", pile, "--key", tmp_path / "key", *NOW,
+              script=KERNEL)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    return b
+
+
+def files(tmp_path: Path, **texts: str) -> dict[str, Path]:
+    out = {}
+    for name, body in texts.items():
+        p = tmp_path / f"{name}.txt"
+        p.write_text(body, encoding="utf-8")
+        out[name] = p
+    return out
+
+
+def keep(box, tmp_path, failure, before, after, *more) -> subprocess.CompletedProcess:
+    f = files(tmp_path, kf=failure, kb=before, ka=after)
+    return run("keep", "--box", box, "--failure", f["kf"], "--before", f["kb"],
+               "--after", f["ka"], *more, *NOW)  # fmt: skip
+
+
+def tried(box, tmp_path, failure, code, *more) -> subprocess.CompletedProcess:
+    f = files(tmp_path, tf=failure, tc=code)
+    return run("try", "--box", box, "--failure", f["tf"], "--code", f["tc"], *more)
+
+
+def candidates(got: subprocess.CompletedProcess) -> list[dict]:
+    return json.loads(got.stdout)
+
+
+def records(box: Path) -> list[dict]:
+    rows, breaks = fb.kernel.read(box / "record.jsonl")
+    assert breaks == []
+    return [r for r in rows if r["kind"] == "fix"]
+
+
+# ── keep ────────────────────────────────────────────────────────────────────
+def test_a_kept_fix_is_a_row_by_its_shape_and_stands_unattested(box, tmp_path):
+    got = keep(
+        box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED, "--where", "src/units.py"
+    )
+    assert got.returncode == 0, got.stderr
+    assert "a AssertionError, 1 edit" in got.stdout
+    assert "only your seal approves anything" in got.stdout
+    (row,) = records(box)
+    assert row["who"] == "fix-book" and row["standing"] == "unattested"
+    assert row["where"] == "src/units.py" and row["ts"] == "2026-12-04T09:00:00Z"
+    (edit,) = row["shape"]["edits"]
+    assert edit["old"] == [{"part": "number"}], "the number by its part, not 100"
+    assert edit["new"] == [{"part": "scaled", "of": 0}]
+    assert edit["before"] == [{"part": "is", "text": "*"}]
+    assert edit["after"] == [{"part": "newline"}]
+
+
+def test_a_missing_key_and_the_one_near_it_are_kept_by_their_parts(box, tmp_path):
+    assert keep(box, tmp_path, CLIENT_FAILS, CLIENT, CLIENT_FIXED).returncode == 0
+    (row,) = records(box)
+    assert row["shape"]["kind"] == "KeyError"
+    (edit,) = row["shape"]["edits"]
+    assert edit["old"] == [{"part": "missing", "quoted": True}]
+    assert edit["new"] == [{"part": "near", "quoted": True, "quote": '"'}]
+    assert "retry" not in json.dumps(row["shape"])
+    assert edit["before"] == edit["after"] == [], "the failure says where it is"
+
+
+@pytest.mark.parametrize("failure,before,after,said", [
+    ("no E line here", UNITS, UNITS_FIXED, "names no kind"),
+    (UNITS_FAILS, UNITS, UNITS + "\n# same tokens\n", "changes no token"),
+    (UNITS_FAILS, "def f(:\n", UNITS_FIXED, "can't be tokenized"),
+])  # fmt: skip
+def test_what_keep_refuses_writes_nothing(box, tmp_path, failure, before, after, said):
+    got = keep(box, tmp_path, failure, before, after)
+    assert got.returncode == 2 and said in got.stderr, got.stderr
+    assert records(box) == []
+
+
+# ── try ─────────────────────────────────────────────────────────────────────
+def test_the_same_bug_again_is_fixed_from_the_book(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    got = tried(box, tmp_path, UNITS_FAILS, UNITS, "--json")
+    assert got.returncode == 0, got.stderr
+    assert candidates(got) == [{"row": 1, "code": UNITS_FIXED}]
+
+
+def test_a_scale_is_found_again_from_the_new_assert(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    code = "def minutes_to_s(minutes):\n    return minutes * 6\n"
+    failure = "E   assert 12 == 120\n"
+    got = tried(box, tmp_path, failure, code, "--json")
+    assert [c["code"] for c in candidates(got)] == [code.replace("* 6", "* 60")]
+
+
+def test_a_near_key_is_found_again_in_the_new_code(box, tmp_path):
+    keep(box, tmp_path, CLIENT_FAILS, CLIENT, CLIENT_FIXED)
+    code = "def paint(opts):\n    return opts['colour'], opts['size']\n"
+    got = tried(box, tmp_path, "E   KeyError: 'colour'\n", code, "--uses",
+                files(tmp_path, u="DEFAULTS = {'color': 'red', 'size': 1}")["u"], "--json")  # fmt: skip
+    assert [c["code"] for c in candidates(got)] == [code.replace("'colour'", "'color'")]
+
+
+def test_two_names_near_it_leave_it_to_someone_else(box, tmp_path):
+    keep(box, tmp_path, CLIENT_FAILS, CLIENT, CLIENT_FIXED)
+    code = 'def f(c):\n    return c["colour"]\n'
+    got = tried(box, tmp_path, "E   KeyError: 'colour'\n", code, "--uses",
+                files(tmp_path, u="D = {'color': 1, 'colours': 2}")["u"])  # fmt: skip
+    assert got.returncode == 42 and "no kept fix fits this KeyError" in got.stdout
+
+
+def test_another_kind_of_failure_is_not_replayed(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    got = tried(box, tmp_path, "E   ZeroDivisionError: division by zero\n", UNITS)
+    assert got.returncode == 42 and "ZeroDivisionError" in got.stdout
+
+
+def test_a_failure_of_no_kind_finds_nothing(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    got = tried(box, tmp_path, "it broke\n", UNITS)
+    assert got.returncode == 42 and "no kept fix fits this failure" in got.stdout
+
+
+def test_an_assert_that_isnt_numbers_can_t_scale(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    got = tried(box, tmp_path, "E   assert 'a' == 'b'\n", UNITS)
+    assert got.returncode == 42
+
+
+def test_the_words_name_the_row(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    got = tried(box, tmp_path, UNITS_FAILS, UNITS)
+    assert got.stdout == f"from row 1:\n{UNITS_FIXED}\n"
+
+
+def test_the_newest_fix_comes_first_and_a_copy_is_said_once(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    other = UNITS.replace("seconds * 100", "seconds * 100 + 0")
+    keep(box, tmp_path, UNITS_FAILS, UNITS, other)
+    got = candidates(tried(box, tmp_path, UNITS_FAILS, UNITS, "--json"))
+    assert [g["row"] for g in got] == [3, 2]
+    assert got[1]["code"] == UNITS_FIXED
+
+
+def test_each_place_a_one_edit_fix_fits_is_a_candidate(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    code = "def f(a, b):\n    x = a * 3\n    return b * 4\n"
+    got = candidates(tried(box, tmp_path, "E   assert 4 == 40\n", code, "--json"))
+    assert [g["code"] for g in got] == [code.replace("a * 3", "a * 30"),
+                                        code.replace("b * 4", "b * 40")]  # fmt: skip
+
+
+def test_every_edit_of_a_fix_must_fit(box, tmp_path):
+    before = "def f(x):\n    y = g(x)\n    return y + 1\n"
+    after = "def f(x):\n    y = h(x)\n    return y - 1\n"
+    keep(box, tmp_path, "E   ValueError: bad\n", before, after)
+    assert len(records(box)[0]["shape"]["edits"]) == 2
+    same = "def k(z):\n    w = g(z)\n    return w + 1\n"
+    got = candidates(tried(box, tmp_path, "E   ValueError: x\n", same, "--json"))
+    assert got[0]["code"] == "def k(z):\n    w = h(z)\n    return w - 1\n"
+    half = "def k(z):\n    w = g(z)\n    return w * 1\n"
+    assert tried(box, tmp_path, "E   ValueError: x\n", half).returncode == 42
+
+
+def test_an_insertion_goes_where_the_next_token_starts(box, tmp_path):
+    keep(box, tmp_path, "E   AssertionError\n", "def f(x):\n    return x\n",
+         "def f(x):\n    return not x\n")  # fmt: skip
+    code = "def g(y):\n    return y\n"
+    got = candidates(tried(box, tmp_path, "E   AssertionError\n", code, "--json"))
+    assert got[0]["code"] == "def g(y):\n    return not y\n"
+
+
+def test_a_name_the_failure_says_is_missing(box, tmp_path):
+    before = "def f(x):\n    return lenght(x)\n"
+    keep(box, tmp_path, "E   NameError: name 'lenght' is not defined\n", before,
+         before.replace("lenght", "len"))  # fmt: skip
+    code = "def g(s):\n    return sorted(lenght(s))\n"
+    got = candidates(tried(box, tmp_path, "E   NameError: name 'lenght' is not defined\n",
+                           code, "--uses", files(tmp_path, u="len")["u"], "--json"))  # fmt: skip
+    assert [g["code"] for g in got] == [code.replace("lenght", "len")]
+
+
+# ── the command line, and the box ───────────────────────────────────────────
+def test_a_bad_command_line_is_refused_and_names_the_script():
+    got = run()
+    assert got.returncode == 2 and "fix_book.py" in got.stderr
+
+
+@pytest.mark.parametrize("argv", [
+    ["keep", "--box", "b"],
+    ["try", "--box", "b", "--failure", "f"],
+    ["keep", "--box", "b", "--failure", "f", "--before", "x", "--after", "y", "--json"],
+    ["try", "--box", "b", "--failure", "f", "--code", "c", "--now", "t"],
+    ["try", "--box", "b", "--box", "c", "--failure", "f", "--code", "c"],
+    ["mend", "--box", "b"],
+])  # fmt: skip
+def test_what_the_command_line_refuses(argv):
+    got = run(*argv)
+    assert got.returncode == 2 and "fix_book.py" in got.stderr
+
+
+def test_a_folder_that_isn_t_a_box_is_refused(tmp_path):
+    f = files(tmp_path, f=UNITS_FAILS, c=UNITS)
+    got = run("try", "--box", tmp_path, "--failure", f["f"], "--code", f["c"])
+    assert got.returncode == 2 and "is not a box" in got.stderr
+
+
+def test_a_file_that_can_t_be_read_is_refused(box, tmp_path):
+    f = files(tmp_path, c=UNITS)
+    got = run("try", "--box", box, "--failure", tmp_path / "nowhere", "--code", f["c"])
+    assert got.returncode == 2 and "can't be read" in got.stderr
+
+
+def test_a_broken_record_is_refused(box, tmp_path):
+    keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
+    rec = box / "record.jsonl"
+    rec.write_text(rec.read_text().replace("seconds", "minutes", 1) + "{}\n")
+    got = tried(box, tmp_path, UNITS_FAILS, UNITS)
+    assert got.returncode == 2 and "refused" in got.stderr

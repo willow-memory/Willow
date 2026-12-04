@@ -1569,6 +1569,9 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="connect"></a>[**connect**](adapters/stdlib/connect/) \
   What a model on this machine says connects two passages of yours, in a few sentences, each number and name it gives checked against them. \
   Uses model-sentence. Reaches this machine only. *new* `no-install` `this-machine` `sentence` `numbers` · near: model-sentence, contradictions, duplicates
+- <a id="fix-book"></a>[**fix-book**](adapters/stdlib/fix-book/) \
+  Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked. \
+  *new* `no-install` `offline` · near: hook-compact, hook-replay, same-way
 - <a id="model-card"></a>[**model-card**](adapters/stdlib/model-card/) \
   A card naming the model behind an assistant (version or weights hash, where it runs, licence, limits), on the record for each suggestion. \
   Uses weights-card. *new* `no-install` `offline` `hash` `weights` · near: weights-card, local-model, weights-pin

@@ -712,6 +712,8 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "fair-merge": ("fair_merge.py", ["--box", "{box}", "tomatoes"]),
     "first-mention": ("first_mention.py", ["--box", "{box}", "tomatoes"]),
     "first-run": ("first_run.py", ["--pile", "{pile}", "--to", "{tmp}/willow"]),
+    "fix-book": ("fix_book.py", ["try", "--box", "{box}", "--failure", "{pile}/garden.md",
+                                 "--code", "{pile}/garden.md"]),  # fmt: skip
     "fixity": ("fixity.py", ["--box", "{box}", *NOW]),
     "flashcards": ("flashcards.py", ["--box", "{box}", "due", *NOW]),
     "foia": ("foia.py", ["--box", "{box}"]),

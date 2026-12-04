@@ -1308,6 +1308,10 @@ willow/
 │   │   │   ├── connect.py    what a model on this machine says connects two passages, and what of it checks out
 │   │   │   ├── test_connect.py
 │   │   │   └── README.md     its card
+│   │   ├── fix-book/
+│   │   │   ├── fix_book.py   Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked
+│   │   │   ├── test_fix_book.py
+│   │   │   └── README.md     its card
 │   │   ├── model-card/
 │   │   │   ├── model_card.py  a card naming the model behind an assistant, its SHA-256 on the record
 │   │   │   ├── test_model_card.py
@@ -1348,6 +1352,11 @@ willow/
 │   │   │   ├── same_way.py  a local model asked each question several times, and how often its answer flips
 │   │   │   ├── test_same_way.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from weights-card/
+
+```
 │   │   ├── weights-card/
 │   │   │   ├── weights_card.py  a model card from a GGUF or safetensors file's own header, with the file's SHA-256
 │   │   │   ├── test_weights_card.py
