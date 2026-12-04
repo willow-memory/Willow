@@ -46,7 +46,9 @@ A password's label is kept, so the line still reads. A value only looks like
 a password with six characters or more, a letter and a digit:
 "password policy", "pw reset" and "and / or" are prose and left alone, and so
 is a placeholder ("changeme", "example", "None") or a value that names where
-the password comes from (`env:WIFI`, `$PASS`).
+the password comes from (`env:WIFI`, `$PASS`, `lexer.get_token()`). A
+typed password is on its label's line, so code's `if password:` and the line
+under it are left alone.
 
 What it misses, said rather than hidden: a street address, and a person's name
 on its own (a name is only a word; the kernel's demo found both getting
@@ -203,11 +205,14 @@ _LABEL = r"(?:password|passwd|passphrase|passcode|pwd|pw)"
 #: the end of a variable's name in a config or .env file: `DB_PASSWORD`,
 #: `MYSQL_ROOT_PASSWORD`, `SMTP_PASS`; `pass` only this way, never on its own
 _ENV_LABEL = r"(?:[A-Za-z0-9]+_)+(?:password|passwd|passphrase|passcode|pass|pwd|pw)"
-_SOURCE = r'(?:""|"?(?:None|null|NULL)"?(?![\w-])|"?env:|\$)'
-#: willow-bot's onescript/scrub.py typed_password: a label, a : or =, a value;
-#: never a comparison, a label alone, or a value that names a source
+#: a value that names where the password comes from: none, an env var, a
+#: variable, or a call (`password = lexer.get_token()`, `os.getenv("PW")`)
+_SOURCE = r'(?:""|"?(?:None|null|NULL)"?(?![\w-])|"?env:|\$|[A-Za-z_][\w.]*\()'
+#: willow-bot's onescript/scrub.py typed_password: a label, a : or =, a value
+#: on the same line; never a comparison, a label alone, a value that names a
+#: source, or code's `if password:` and the line under it
 TYPED = re.compile(
-    rf"(?i)(?P<label>(?<![\w$])\$?(?:{_ENV_LABEL}|{_LABEL})\b['\"]?\s*(?<![=!<>])[:=](?!=)\s*)"
+    rf"(?i)(?P<label>(?<![\w$])\$?(?:{_ENV_LABEL}|{_LABEL})\b['\"]?\s*(?<![=!<>])[:=](?!=)[ \t]*)"
     rf"(?!{_SOURCE})(?P<pw>\"[^\"\n]+\"|'[^'\n]+'|[^\s\"',;)}}\]]+)"
 )
 #: the label, a space, the value: `pw Wendouree#14`

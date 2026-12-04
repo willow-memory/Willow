@@ -42,6 +42,8 @@ NOW = ["--now", "2026-10-23T00:00:00Z"]
         ("-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----", "key"),
         ("wifi password: hunter2", "password"),
         ("user: cwcftp pw = widgets1998", "password"),
+        ('    password = "Tide2024!"  # in code, on its line', "password"),
+        ("password:\thunter2 and then\nthe next line", "password"),
         ("netbank: client 61847720  pw Wendouree#14", "password"),
         ("wifi: HomeNet / x7Kp9q2z", "password"),
         ("token github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuv", "key"),
@@ -97,6 +99,9 @@ def test_each_kind_is_withheld_and_counted(text, kind):
         "pw reset sent, see docs/a / b2c3d4e5",  # no digit; a path, not a login
         "password: changeme",  # a placeholder
         "password: env:WIFI",  # names where it comes from
+        "password = lexer.get_token()",  # a call names where it comes from
+        "if not password:\n    raise Unset(entryname)",  # a block, not a value
+        "elif tt == 'password':\n    if seen1990:",  # a block, not a value
         "if ($p == $password) { ok(); }",  # a comparison
         "Q3 / Q4 plans and 2024 / 2025",  # no letter and digit both
         "ancestry: Considine1911",  # a password only in a file of them
