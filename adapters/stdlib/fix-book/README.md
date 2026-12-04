@@ -3,7 +3,7 @@ section: Assistants
 line: Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked.
 source: new
 added: 2026-12-04
-version: 0.2.0
+version: 0.1.0
 writes: record
 network: none
 role: suggests

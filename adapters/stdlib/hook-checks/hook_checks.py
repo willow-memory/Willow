@@ -198,8 +198,11 @@ def failures(out: str) -> str:
             keep.append(s)
     if not keep:  # a run that failed in a way pytest didn't section
         keep = [s for s in lines if s.strip()][-LINES:]
-    if len(keep) > LINES:
-        keep = keep[:LINES] + [f"[{len(keep) - LINES} more lines not shown]"]
+    if len(keep) > LINES:  # cut the tracebacks, never the names of what failed
+        named = [s for s in keep if re.match(r"^(FAILED|ERROR) ", s)]
+        rest = [s for s in keep if not re.match(r"^(FAILED|ERROR) ", s)]
+        room = max(LINES - len(named), 0)
+        keep = rest[:room] + [f"[{len(rest) - room} more lines not shown]"] + named
     return "\n".join(keep)
 
 

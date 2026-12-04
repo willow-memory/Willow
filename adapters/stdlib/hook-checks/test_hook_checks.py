@@ -259,3 +259,29 @@ def test_a_call_it_cant_read_or_a_repo_that_isnt_a_folder_is_refused(repo, tmp_p
     assert got.returncode == 2 and "is not a folder" in got.stderr
     got = run("check", "--repo", tmp_path / "none", "net.py")
     assert got.returncode == 2 and "is not a folder" in got.stderr
+
+
+def test_a_long_failure_is_cut_in_its_tracebacks_never_in_what_failed():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "hook_checks", HERE / "hook_checks.py"
+    )
+    hc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hc)
+    out = "\n".join(
+        ["=" * 20 + " FAILURES " + "=" * 20]
+        + [
+            f"___ test_{i} ___\n    assert f({i})\nE   AssertionError: {i}"
+            for i in range(40)
+        ]
+        + ["=" * 10 + " short test summary info " + "=" * 10]
+        + [f"FAILED test/test_x.py::test_{i} - AssertionError: {i}" for i in range(40)]
+        + ["40 failed in 0.1s"]
+    )
+    said = hc.failures(out).splitlines()
+    assert len(said) == hc.LINES + 1, "the cap, and the line that says what was cut"
+    assert [s for s in said if s.startswith("FAILED ")] == [
+        f"FAILED test/test_x.py::test_{i} - AssertionError: {i}" for i in range(40)
+    ]
+    assert "[80 more lines not shown]" in said, "120 traceback lines, 40 kept"
