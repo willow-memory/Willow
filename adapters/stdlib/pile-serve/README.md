@@ -3,7 +3,7 @@ section: Finding things
 line: Keeps your folder's search ready in one background process on this machine, so a hook's lookup answers in milliseconds instead of seconds.
 source: bot
 added: 2026-10-28
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -28,6 +28,18 @@ default: a passage only when it holds half the question's words),
 climb. On Hollis's folder (`demo/hollis`, 2,112 passages) a question takes
 about 17 ms on the socket and 0.09 s for `ask` with Python's own start-up,
 against 0.35 s for pile-rank cold.
+
+The kernel's rank is put only to the passages that could hold the question.
+Each passage's date and which passages hold each word are worked out once,
+when the folder is read; a question goes to the kernel's own rank over the
+passages holding half its words, and every copy of their texts, so it
+answers exactly as the whole pass would, passage for passage and in order
+(a test holds it to that over every demo). On a folder of 272,864 passages
+the whole pass took 14 s a question; this takes 0.35 to 1 s for `ask`,
+most of it the look at the folder's files before each answer. A question
+with a word holding a digit (a serial's tail) is still asked of every
+passage, since only the whole pass finds a word ending in it. Reading that
+folder takes about 20 s, once, when the server starts.
 
 ## Never older than the folder
 

@@ -10,8 +10,12 @@ Python 3.9+, where the system has Unix sockets.
 
 A cold lookup reads the folder (or opens the store), counts it, then answers;
 the counting is most of the time. `serve` does that once and keeps it: the
-passages, their dates, and pile-rank's counts, held in one process that
-answers on a Unix socket only this user can open (mode 600).
+passages, their dates, which passages hold each word, and pile-rank's
+counts, held in one process that answers on a Unix socket only this user
+can open (mode 600). The kernel's rank is then put to the passages that
+could hold a question, not to all of them: the same answer, in
+milliseconds on a pile of a quarter of a million passages, where the
+whole pass took seconds.
 
 Before each answer it looks at the folder's files' sizes and times; when one
 changed, was added or went, it reads the passages again (from the store
@@ -81,6 +85,56 @@ def looks(folder: Path) -> tuple:
     return tuple(out)
 
 
+class Kept:
+    """What the kernel's rank works out for every passage at every question,
+    worked out once: each passage's date, and which passages hold each word.
+
+    A question is then put to the kernel's own `rank` over only the passages
+    that could hold it (half its words, or a word's plain form) and every
+    copy of their texts, so its counts and its order among copies are the
+    whole pile's: the same answer, in the same order, from a few hundred
+    passages in place of all of them. A word with a digit in it holds where
+    a word starts or ends with it (a serial's tail), which no index of whole
+    words finds: such a question is put to the whole pile, as before."""
+
+    def __init__(self, pile: list[dict], dated=None):
+        self.pile = pile
+        self.days = (dated or kernel.dates)(pile)
+        post: dict[str, list[int]] = {}
+        same: dict[str, list[int]] = {}
+        for i, c in enumerate(pile):
+            for w in kernel.toks(c):
+                post.setdefault(w, []).append(i)
+            same.setdefault(c["id"], []).append(i)
+        self.post = {w: tuple(v) for w, v in post.items()}
+        self.same = {k: tuple(v) for k, v in same.items()}
+
+    def rank(self, question: str, top: int) -> list[dict]:
+        want = set(kernel.words(question)) - kernel.FUNCTION
+        if any(len(w) >= 4 and any(ch.isdigit() for ch in w) for w in want):
+            return kernel.rank(self.pile, question, top=top, dated=self._days)
+        count: dict[int, int] = {}
+        for w in want:
+            for i in set(self.post.get(w, ())) | set(self.post.get(kernel.stem(w), ())):
+                count[i] = count.get(i, 0) + 1
+        need = kernel.HOLD * len(want)
+        idx = sorted(
+            {
+                j
+                for i, n in count.items()
+                if n >= need
+                for j in self.same[self.pile[i]["id"]]
+            }
+        )
+        days = [self.days[i] for i in idx]
+        return kernel.rank(
+            [self.pile[i] for i in idx], question, top=top, dated=lambda _: days
+        )
+
+    def _days(self, _pile: list[dict]) -> list[int]:
+        return self.days
+
+
 class Held:
     """The folder's passages and their counts, read again when it changes."""
 
@@ -98,6 +152,7 @@ class Held:
             (lambda p: [c["date"] for c in p]) if self.where == "store" else None
         )
         self.ranker = pile_rank.Ranker(self.pile)
+        self.kept = Kept(self.pile, self.dated)
         self.seen, self.reads = now, self.reads + 1
 
     def answer(self, question: str, rank: str, top: int) -> dict:
@@ -111,7 +166,7 @@ class Held:
         elif rank == "pile-rank":
             served = self.ranker.rank(question, top)
         else:
-            cs = kernel.rank(self.pile, question, top=top, dated=self.dated)
+            cs = self.kept.rank(question, top)
             served = [(c, None, []) for c in cs]
         rows = []
         for r, (c, s, ph) in enumerate(served, 1):

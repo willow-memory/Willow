@@ -30,6 +30,10 @@ import kernel  # noqa: E402
 import pile_rank  # noqa: E402
 import pile_rungs  # noqa: E402
 
+_spec = importlib.util.spec_from_file_location("pile_serve_kept", PSV)
+psv = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(psv)
+
 pytestmark = pytest.mark.skipif(
     not hasattr(socket, "AF_UNIX"), reason="no Unix sockets here"
 )
@@ -121,6 +125,38 @@ def test_its_answers_are_each_ranks_own(short):
         assert run("stop", "--at", str(sock)).returncode == 0
         assert p.wait(timeout=10) == 0
     assert not sock.exists() and "stopped" in p.stdout.read()
+
+
+DEMO = HERE.parents[2] / "demo"
+
+
+def questions(pile: list[dict], n: int = 8) -> list[str]:
+    """Questions made from the pile's own words: a passage's first words, a
+    few rare ones from two passages, a word with a digit, one word, none."""
+    out = ["the", "how do I", "kayak paddles", "2026", "invoice 0042"]
+    step = max(1, len(pile) // n)
+    for k, c in enumerate(pile[::step][:n]):
+        ws = kernel.words(c["text"])
+        other = kernel.words(pile[(k * 7919) % len(pile)]["text"])
+        out.append(" ".join(ws[:6]))
+        out.append(" ".join(ws[-3:] + other[:2]))
+    return [q for q in out if q.strip()]
+
+
+@pytest.mark.parametrize(
+    "demo",
+    sorted(d.name for d in DEMO.iterdir() if d.is_dir()) if DEMO.is_dir() else [],
+)
+def test_the_kept_rank_answers_as_the_kernel_does(demo):
+    """Kept's answer is the kernel's, passage for passage and in order, over
+    each demo's folder: the index only chooses what the kernel is asked of."""
+    pile = kernel.chunks(DEMO / demo)
+    if not pile:
+        pytest.skip("an empty demo")
+    kept = psv.Kept(pile)
+    for q in questions(pile):  # a smaller top is the head of this one
+        want = [(c["path"], c["line"]) for c in kernel.rank(pile, q, top=10)]
+        assert [(c["path"], c["line"]) for c in kept.rank(q, 10)] == want, q
 
 
 def test_an_edit_is_seen_on_the_next_question(short):

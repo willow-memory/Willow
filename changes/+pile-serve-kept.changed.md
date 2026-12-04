@@ -1,0 +1,1 @@
+`pile-serve`: the kernel's rank answers in milliseconds on a large folder, put only to the passages that could hold the question (each word's passages and each passage's date are worked out once, when the folder is read); the answer is the whole pass's, passage for passage, and a test holds it to that over every demo. On 272,864 passages: 14 s a question before, 0.35 to 1 s now.
