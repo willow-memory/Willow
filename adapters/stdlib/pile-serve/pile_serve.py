@@ -52,6 +52,7 @@ import signal
 import socket
 import stat
 import sys
+from array import array
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -95,19 +96,29 @@ class Kept:
     whole pile's: the same answer, in the same order, from a few hundred
     passages in place of all of them. A word with a digit in it holds where
     a word starts or ends with it (a serial's tail), which no index of whole
-    words finds: such a question is put to the whole pile, as before."""
+    words finds: such a question is put to the whole pile, as before.
+
+    Held as arrays of 4-byte places, not lists of Python numbers: on a folder
+    of 272,864 passages the index is 85 MB where lists took 222 MB. Only a
+    text found in more than one place keeps its places (7,750 of 240,107
+    there); any other is its one place."""
 
     def __init__(self, pile: list[dict], dated=None):
         self.pile = pile
-        self.days = (dated or kernel.dates)(pile)
-        post: dict[str, list[int]] = {}
-        same: dict[str, list[int]] = {}
+        self.days = array("q", (dated or kernel.dates)(pile))
+        self.post: dict[str, array] = {}
+        same: dict[str, array] = {}
         for i, c in enumerate(pile):
             for w in kernel.toks(c):
-                post.setdefault(w, []).append(i)
-            same.setdefault(c["id"], []).append(i)
-        self.post = {w: tuple(v) for w, v in post.items()}
-        self.same = {k: tuple(v) for k, v in same.items()}
+                got = self.post.get(w)
+                if got is None:
+                    self.post[w] = got = array("I")
+                got.append(i)
+            got = same.get(c["id"])
+            if got is None:
+                same[c["id"]] = got = array("I")
+            got.append(i)
+        self.same = {k: v for k, v in same.items() if len(v) > 1}
 
     def rank(self, question: str, top: int) -> list[dict]:
         want = set(kernel.words(question)) - kernel.FUNCTION
@@ -123,7 +134,7 @@ class Kept:
                 j
                 for i, n in count.items()
                 if n >= need
-                for j in self.same[self.pile[i]["id"]]
+                for j in self.same.get(self.pile[i]["id"], (i,))
             }
         )
         days = [self.days[i] for i in idx]
@@ -131,27 +142,40 @@ class Kept:
             [self.pile[i] for i in idx], question, top=top, dated=lambda _: days
         )
 
-    def _days(self, _pile: list[dict]) -> list[int]:
+    def _days(self, _pile: list[dict]) -> array:
         return self.days
 
 
 class Held:
-    """The folder's passages and their counts, read again when it changes."""
+    """The folder's passages and their counts, read again when it changes.
+
+    pile-rank's counts (`Ranker`) are counted when a question first asks for
+    pile-rank or rungs, not before: on a folder of 272,864 passages they are
+    713 MB and 13 s, and the kernel's rank never reads them. A server only
+    asked the kernel's way holds the passages and `Kept`: there, 290 MB."""
 
     def __init__(self, folder: Path, store: Path | None):
         self.folder, self.store = folder, store
         self.seen: tuple | None = None
         self.reads = 0
+        self._ranker: pile_rank.Ranker | None = None
+
+    @property
+    def ranker(self) -> pile_rank.Ranker:
+        if self._ranker is None:
+            self._ranker = pile_rank.Ranker(self.pile)
+        return self._ranker
 
     def fresh(self) -> None:
         now = looks(self.folder)
         if now == self.seen:
             return
+        # what was held goes before the folder is read again: one copy at a time
+        self.pile = self.kept = self._ranker = None
         self.pile, self.where = pile_rank.passages(self.folder, self.store)
         self.dated = (
             (lambda p: [c["date"] for c in p]) if self.where == "store" else None
         )
-        self.ranker = pile_rank.Ranker(self.pile)
         self.kept = Kept(self.pile, self.dated)
         self.seen, self.reads = now, self.reads + 1
 

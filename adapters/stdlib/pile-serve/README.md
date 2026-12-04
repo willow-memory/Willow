@@ -38,8 +38,15 @@ answers exactly as the whole pass would, passage for passage and in order
 the whole pass took 14 s a question; this takes 0.35 to 1 s for `ask`,
 most of it the look at the folder's files before each answer. A question
 with a word holding a digit (a serial's tail) is still asked of every
-passage, since only the whole pass finds a word ending in it. Reading that
-folder takes about 20 s, once, when the server starts.
+passage, since only the whole pass finds a word ending in it.
+
+pile-rank's counts are counted when a question first asks for `pile-rank`
+or `rungs`, not when the server starts, since the kernel's rank never reads
+them. On that folder a server asked only the kernel's way is ready in 7 s
+and holds about 300 MB: the passages (195 MB) and what it keeps of them
+(85 MB, as arrays). The first `pile-rank` or `rungs` question then takes
+about 14 s, and the server about 1.1 GB from then on, until the folder
+changes.
 
 ## Never older than the folder
 

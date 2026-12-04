@@ -159,6 +159,21 @@ def test_the_kept_rank_answers_as_the_kernel_does(demo):
         assert [(c["path"], c["line"]) for c in kept.rank(q, 10)] == want, q
 
 
+def test_pile_ranks_counts_wait_for_a_question_that_wants_them(short):
+    """The kernel's rank never reads pile-rank's counts, so a server asked
+    only that way never counts them; the first pile-rank question does, and
+    a folder read again lets them go until they are wanted again."""
+    folder = a_folder(short)
+    held = psv.Held(folder, None)
+    held.answer("tomatoes sun", "kernel", 5)
+    assert held._ranker is None
+    held.answer("sourdough bread", "pile-rank", 2)
+    assert held._ranker is not None
+    (folder / "garden.md").write_text("Tomatoes want sun.\n")
+    held.answer("tomatoes sun", "kernel", 5)
+    assert held._ranker is None and held.reads == 2
+
+
 def test_an_edit_is_seen_on_the_next_question(short):
     folder, sock = a_folder(short), short / "s"
     p = start(folder, sock)
