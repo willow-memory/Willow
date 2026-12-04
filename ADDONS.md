@@ -1507,8 +1507,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   openai-compatible, night-batch
 - <a id="local-model"></a>[**local-model**](adapters/stdlib/local-model/) \
   Suggestions from a model on this machine only, such as Ollama, llama.cpp's server, llamafile, KoboldCpp or Jan. \
-  Uses openai-compatible. Reaches this machine only. From: code of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk), Apache-2.0. *new*
-  `no-install` `this-machine` `cpp` `jan` · near: openai-compatible, in-process, model-shelf
+  Uses openai-compatible, model-window. Reaches this machine only. From: code of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk),
+  Apache-2.0. *new* `no-install` `this-machine` `cpp` `jan` · near: openai-compatible, in-process, model-shelf
 - <a id="mcp-sampling"></a>[**mcp-sampling**](adapters/stdlib/mcp-sampling/) \
   Suggestions from whatever model your MCP client already runs, asked through MCP sampling, so willow needs no model or key of its own. \
   Uses openai-compatible. Hands on your question and the passages served, to the model your MCP client runs. *new* `no-install` `to-a-model` `mcp` `client` ·

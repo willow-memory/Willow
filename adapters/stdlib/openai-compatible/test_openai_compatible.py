@@ -336,3 +336,18 @@ def test_a_claim_via_another_program_reads_only_before_its_settings():
     assert oc.read_claim("m via llm (temperature 0, seed 0) did")["via"] == "llm"
     assert oc.read_claim("m via llm answered from 1 of the 1 passages served") is None
     assert oc.read_claim(f"m at {'http://x'} answered from 1")["via"] is None
+
+
+def test_an_asker_that_sends_nothing_says_why_and_nothing_is_proposed(
+    box, model, capsys
+):
+    def asker(chat):
+        assert chat and chat[-1]["role"] == "user"
+        raise oc.NotAsked("not asked: m at u is too small for this chat")
+
+    opts, q = oc.parse(["ask", "--box", str(box), "--url", model.url, "--model", "gemma",
+                        *NOW, "what goes in biscochitos"])  # fmt: skip
+    assert oc.ask(opts, q, asker) == 42
+    assert capsys.readouterr().out == "not asked: m at u is too small for this chat\n"
+    assert model.sent == []
+    assert [r["kind"] for r in rows(box)] == ["boot", "bite"]

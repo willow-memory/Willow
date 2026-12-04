@@ -188,11 +188,17 @@ def kernel_says(argv: list[str]) -> tuple[int, str]:
     return code, got.getvalue()
 
 
+class NotAsked(Exception):
+    """An asker's word that it sent the chat to no model, and why (local-model's
+    window): printed as it is, and the exit is 42."""
+
+
 def ask(opts: dict, question: str, asker=None) -> int:
     """The bite, the model's reply and the suggestion. `asker(chat)`, when
     given, asks in this add-on's place and returns (reply, url, model): the
     endpoint and model that answered, which the suggestion then names
-    (local-model's ladder). Without one, URL's MODEL is asked."""
+    (local-model's ladder), or raises NotAsked to say why no model was sent
+    the chat. Without one, URL's MODEL is asked."""
     now = ["--now", opts["--now"]] if opts.get("--now") else []
     voice = ""
     if opts.get("--system"):
@@ -225,6 +231,9 @@ def ask(opts: dict, question: str, asker=None) -> int:
             reply = ask_model(url, model, chat, opts["--reasoning"])
         else:
             reply = ask_model(url, model, chat)
+    except NotAsked as e:
+        print(e)
+        return kernel.ESCALATE
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         print(f"unreachable: {opts['--url']} ({e.__class__.__name__})")
         return kernel.ESCALATE

@@ -63,7 +63,8 @@ ignores.
 An add-on that asks in its own way passes `ask` an asker, as
 [local-model](../local-model/)'s ladder of models does: it is handed the
 chat and returns the reply with the URL and model that gave it, and the
-claim names those. The bite, the rule and the proposing stay here.
+claim names those, or raises `NotAsked` with the reason no model was sent
+it, which is printed as it is (42). The bite, the rule and the proposing stay here.
 
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42
 nothing served, the endpoint unreachable, or a reply citing nothing; 2

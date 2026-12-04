@@ -2,8 +2,8 @@
 
     python adapters/stdlib/local-model/local_model.py servers [--url URL ...]
     python adapters/stdlib/local-model/local_model.py ask --box DIR [--url URL ...]
-        [--model NAME ...] [--system FILE] [--reasoning EFFORT] [--now TS]
-        "your question"
+        [--model NAME ...] [--ctx N] [--system FILE] [--reasoning EFFORT]
+        [--now TS] "your question"
 
 `servers` says which local model servers are running, and the models each
 offers, by asking each one's `/v1/models` on the port it listens on unless
@@ -26,12 +26,22 @@ on the first of those servers that lists it, and the next asked when one
 fails in a way that passes (rate limited, 429; overloaded, 500, 502, 503,
 504 or 529; a timeout, or 408; too large for that model, 413; or the server
 gone), each step said. Any other failure stops the ladder and is said, and
-the suggestion names the model that answered. The bite is made once. `--system FILE` and
+the suggestion names the model that answered. The bite is made once.
+
+Before a model is sent the chat, the chat is weighed against the window
+that model runs with, as its own server says it (model-window's count, high
+on purpose, and its room kept for the answer). A model whose window can't
+hold it is never sent it: the ladder steps past it, said as any step is,
+and when it is the last, nothing is sent and the reason is printed: the
+chat is refused whole, never cut. `--ctx N` says the window instead of
+asking. A server that won't say its window is said so on stderr, and asked
+without weighing. `--system FILE` and
 `--reasoning none|low|medium|high` go to openai-compatible's ask as they are.
 
 Exit codes, the kernel's: for `servers`, 0 one is running, 42 none; for
 `ask`, openai-compatible's (0 a suggestion waits on your seal; 42 nothing
-served, no server running, or a reply citing nothing); 2 refused (a bad
+served, no server running, a chat no model named can hold, or a reply
+citing nothing); 2 refused (a bad
 command line, a URL off this machine, a server offering no model).
 """
 
@@ -57,11 +67,16 @@ _spec = importlib.util.spec_from_file_location(
 )
 oc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(oc)
+_spec = importlib.util.spec_from_file_location(
+    "willow_model_window_for_local", HERE.parent / "model-window" / "model_window.py"
+)
+mw = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mw)
 
 USAGE = (
     "usage: local_model.py servers [--url URL ...]\n"
     "       local_model.py ask --box DIR [--url URL ...] [--model NAME ...]"
-    " [--system FILE] [--reasoning none|low|medium|high] [--now TS]"
+    " [--ctx N] [--system FILE] [--reasoning none|low|medium|high] [--now TS]"
     ' "your question"'
 )
 #: where each runtime listens unless told otherwise, in the order they are tried
@@ -128,9 +143,24 @@ def passing(e: BaseException) -> str | None:
     return None
 
 
-def ladder(rungs: list[tuple[str, str]], reasoning: str = ""):
+def room(url: str, model: str, chat: list[dict], ctx: int | None = None) -> str | None:
+    """None when the chat fits the window MODEL runs with, or when that
+    window can't be read (said on stderr); else why it doesn't fit."""
+    n, where = (ctx, "--ctx") if ctx else mw.window(url, model)
+    if n is None:
+        print(f"window: {where}; asked without weighing", file=sys.stderr)
+        return None
+    held, heavy = mw.reserve(n), mw.weight(chat)
+    if heavy + held <= n:
+        return None
+    return (f"too small for this chat (about {heavy} tokens; its window holds {n}, "
+            f"{held} of them kept for the answer)")  # fmt: skip
+
+
+def ladder(rungs: list[tuple[str, str]], reasoning: str = "", ctx: int | None = None):
     """An asker for openai-compatible's ask: each (url, model) in turn, the
-    next asked only when one fails in a way that passes."""
+    next asked only when one fails in a way that passes, or when the chat
+    won't fit its window, in which case it is never sent the chat."""
 
     def one(url: str, model: str, chat: list[dict]) -> tuple[str, str, str]:
         if reasoning:
@@ -138,15 +168,23 @@ def ladder(rungs: list[tuple[str, str]], reasoning: str = ""):
         return oc.ask_model(url, model, chat), url, model
 
     def asker(chat: list[dict]) -> tuple[str, str, str]:
-        for (url, model), (_, after) in zip(rungs, rungs[1:]):
-            try:
-                return one(url, model, chat)
-            except Exception as e:  # noqa: BLE001 - sorted by passing(), the rest raised
-                why = passing(e)
-                if why is None:
-                    raise
-                print(f"stepped: {model} at {url} {why}; asking {after}")
-        return one(*rungs[-1], chat)
+        for i, (url, model) in enumerate(rungs):
+            after = rungs[i + 1][1] if i + 1 < len(rungs) else None
+            why = room(url, model, chat, ctx)
+            if why is None:
+                try:
+                    return one(url, model, chat)
+                except Exception as e:  # noqa: BLE001 - sorted by passing(), the rest raised
+                    why = passing(e)
+                    if why is None or after is None:
+                        raise
+            elif after is None:
+                raise oc.NotAsked(f"not asked: {model} at {url} is {why}; ask about "
+                                  "less, never a cut chat")  # fmt: skip
+            print(f"stepped: {model} at {url} {why}; asking {after}")
+        raise AssertionError(
+            "a ladder has a rung"
+        )  # never: the last one returns or raises
 
     return asker
 
@@ -180,16 +218,20 @@ def main(argv: list[str]) -> int:
             print(f"refused: not on this machine: {', '.join(off)}", file=sys.stderr)
             return kernel.REFUSED
         return servers(urls)
-    rest, urls, named = [], [], []
+    rest, urls, named, ctx = [], [], [], []
     it = iter(argv[1:])
     for a in it:
         if a == "--url":
             urls.append(next(it, ""))
         elif a == "--model":
             named.append(next(it, ""))
+        elif a == "--ctx":
+            ctx.append(next(it, ""))
         else:
             rest.append(a)
-    if verb != "ask" or "" in urls or "" in named or len(set(named)) < len(named):
+    bad_ctx = len(ctx) > 1 or any(not c.isdigit() or int(c) <= 0 for c in ctx)
+    if (verb != "ask" or "" in urls or "" in named or len(set(named)) < len(named)
+            or bad_ctx):  # fmt: skip
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
     off = [u for u in urls if not on_this_machine(u)]
@@ -236,9 +278,8 @@ def main(argv: list[str]) -> int:
     opts, question = oc.parse(
         ["ask", *rest, "--url", rungs[0][0], "--model", rungs[0][1]]
     )
-    if len(rungs) == 1:
-        return oc.ask(opts, question)
-    return oc.ask(opts, question, ladder(rungs, opts.get("--reasoning", "")))
+    window = int(ctx[0]) if ctx else None
+    return oc.ask(opts, question, ladder(rungs, opts.get("--reasoning", ""), window))
 
 
 if __name__ == "__main__":

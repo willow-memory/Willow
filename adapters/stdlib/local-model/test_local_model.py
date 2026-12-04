@@ -30,6 +30,7 @@ class Server:
 
     def __init__(self, offered=("gemma3:4b", "qwen3:8b"), listing=None):
         self.reply, self.sent, self.fail = "Lard, not butter [1].", [], {}
+        self.windows: dict = {}  # a model's window, as Ollama's /api/ps says it
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -40,6 +41,12 @@ class Server:
                 self.wfile.write(body)
 
             def do_GET(self):
+                if self.path == "/api/ps" and server.windows:
+                    loaded = [
+                        {"name": m, "context_length": n}
+                        for m, n in server.windows.items()
+                    ]
+                    return self.send(200, json.dumps({"models": loaded}).encode())
                 if self.path != "/v1/models":
                     return self.send(404, b"")
                 doc = (
@@ -55,6 +62,8 @@ class Server:
             def do_POST(self):
                 n = int(self.headers["Content-Length"])
                 asked = json.loads(self.rfile.read(n))
+                if self.path != "/v1/chat/completions":  # Ollama's /api/show, say
+                    return self.send(404, b"")
                 server.sent.append(asked)
                 fail = server.fail.get(asked.get("model"))
                 if fail == "drop":
@@ -456,3 +465,90 @@ def test_what_passes_and_what_does_not():
     assert lm.passing(http.client.RemoteDisconnected()) == "gone"
     assert lm.passing(ValueError("not json")) is None
     assert lm.passing(KeyError("choices")) is None
+
+
+# ── the window: a chat no model can hold is sent to none ─────────────────────
+
+
+def test_a_model_too_small_for_the_chat_is_stepped_past_unasked(box, server):
+    server.windows = {"qwen3:8b": 300, "gemma3:4b": 8192}
+    got = ladder_run(
+        box, "--url", server.url, "--model", "qwen3:8b", "--model", "gemma3:4b"
+    )
+    assert got.returncode == 0, got.stdout + got.stderr
+    first = got.stdout.splitlines()[0]
+    assert first.startswith(
+        f"stepped: qwen3:8b at {server.url} too small for this chat (about "
+    )
+    assert first.endswith(
+        "its window holds 300, 256 of them kept for the answer); asking gemma3:4b"
+    )
+    assert [s["model"] for s in server.sent] == ["gemma3:4b"]
+    assert "gemma3:4b" in claims(box)[-1]
+    assert got.stderr == ""
+
+
+def test_a_chat_the_last_model_cant_hold_is_sent_to_none(box, server):
+    server.windows = {"qwen3:8b": 300, "gemma3:4b": 310}
+    bites = kinds(box).count("bite")
+    got = ladder_run(
+        box, "--url", server.url, "--model", "qwen3:8b", "--model", "gemma3:4b"
+    )
+    assert got.returncode == 42
+    last = got.stdout.splitlines()[-1]
+    assert last.startswith(
+        f"not asked: gemma3:4b at {server.url} is too small for this chat"
+    )
+    assert last.endswith("; ask about less, never a cut chat")
+    assert server.sent == []
+    assert kinds(box).count("bite") == bites + 1 and "proposal" not in kinds(box)
+
+
+def test_one_model_too_small_is_sent_nothing(box, server):
+    server.windows = {"gemma3:4b": 300}
+    got = run("ask", "--box", box, "--url", server.url, "--model", "gemma3:4b", *NOW,
+              "what goes in biscochitos")  # fmt: skip
+    assert got.returncode == 42 and got.stdout.startswith("not asked: gemma3:4b")
+    assert server.sent == []
+
+
+def test_a_window_nobody_says_is_said_and_asked_without_weighing(box, server):
+    got = run("ask", "--box", box, "--url", server.url, "--model", "gemma3:4b", *NOW,
+              "what goes in biscochitos")  # fmt: skip
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert got.stderr.startswith(
+        f"window: nothing at {server.url[:-3]} says the window gemma3:4b"
+    )
+    assert got.stderr.endswith("; asked without weighing\n")
+    assert [s["model"] for s in server.sent] == ["gemma3:4b"]
+
+
+def test_ctx_says_the_window_and_nothing_is_asked_of_the_server(box, server):
+    server.windows = {"gemma3:4b": 8192}
+    got = run("ask", "--box", box, "--url", server.url, "--model", "gemma3:4b", "--ctx",
+              "300", *NOW, "what goes in biscochitos")  # fmt: skip
+    assert got.returncode == 42 and "its window holds 300" in got.stdout
+    assert server.sent == []
+    got = run("ask", "--box", box, "--url", server.url, "--model", "gemma3:4b", "--ctx",
+              "8192", *NOW, "what goes in biscochitos")  # fmt: skip
+    assert got.returncode == 0 and got.stderr == ""
+
+
+@pytest.mark.parametrize("ctx", [["0"], ["-5"], ["x"], ["4096", "--ctx", "8192"], []])
+def test_a_bad_ctx_is_refused(box, server, ctx):
+    got = run(
+        "ask", "--box", box, "--url", server.url, "--ctx", *ctx, *NOW, "biscochitos"
+    )
+    assert got.returncode == 2 and got.stderr.startswith("usage:")
+    assert server.sent == [] and kinds(box) == ["boot"]
+
+
+def test_room_holds_the_answers_share_to_the_token():
+    chat = [{"role": "user", "content": "x" * 300}]
+    exact = (
+        lm.mw.weight(chat) + 256
+    )  # a small window keeps 256, the least, for the answer
+    assert lm.mw.reserve(exact) == 256
+    assert lm.room("u", "m", chat, ctx=exact) is None
+    assert lm.room("u", "m", chat, ctx=exact - 1).startswith("too small for this chat")
+    assert lm.room("u", "m", chat, ctx=8192) is None
