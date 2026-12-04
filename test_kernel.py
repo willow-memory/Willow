@@ -1613,6 +1613,43 @@ def test_a_row_changed_after_it_was_read_is_still_caught(tmp_path, how):
         k.append(box, "2026-12-03T00:04:00Z", "note", said="after")
 
 
+def test_a_read_again_gives_what_a_whole_read_gives_in_rows_of_its_own(tmp_path):
+    """A process reading the record again holds what it checked to its
+    SHA-256 and checks only what came after: the rows are a whole read's,
+    and new rows each time, so one a caller changed changes nothing after."""
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    first, _ = k.read(path)
+    first[1]["said"] = "changed by a caller"
+    k.append(box, "2026-12-03T00:06:00Z", "note", said="after")
+    again, breaks = k.read(path)
+    k.CHECKED.clear()
+    whole, _ = k.read(path)
+    assert breaks == [] and again == whole and len(again) == 6
+    assert again[1]["said"] == "row 1"
+
+
+@pytest.mark.parametrize("how", ["same length", "longer", "shorter", "new row"])
+def test_a_read_again_still_catches_a_row_changed_since(tmp_path, how):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    if how == "new row":  # a row added since, its chain made up
+        with path.open("a", encoding="utf-8") as f:
+            f.write(
+                '{"n":5,"kind":"note","prev":"x","hash":"y","ts":"t","who":"w","where":null}\n'
+            )
+    else:
+        said = {"same length": "row X", "longer": "row 1, and more", "shorter": "r"}[
+            how
+        ]
+        path.write_text(path.read_text().replace('"said":"row 1"', f'"said":"{said}"'))
+    rows, breaks = k.read(path)
+    assert any("chain broken" in b or "garbled" in b for b in breaks), breaks
+    rows, again = k.read(path)  # and still, a second time
+    assert again == breaks
+
+
 def test_a_torn_tail_since_the_read_is_still_refused(tmp_path):
     box = a_record(tmp_path)
     path = box / "record.jsonl"
