@@ -3,7 +3,7 @@ section: Finding things
 line: Keeps your folder's search ready in one background process on this machine, so a hook's lookup answers in milliseconds instead of seconds.
 source: bot
 added: 2026-10-28
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -28,6 +28,29 @@ default: a passage only when it holds half the question's words),
 climb. On Hollis's folder (`demo/hollis`, 2,112 passages) a question takes
 about 17 ms on the socket and 0.09 s for `ask` with Python's own start-up,
 against 0.35 s for pile-rank cold.
+
+The kernel's rank is put only to the passages that could hold the question.
+Each passage's date and which passages hold each word are worked out once,
+when the folder is read; a question goes to the kernel's own rank over the
+passages holding half its words, and every copy of their texts, so it
+answers exactly as the whole pass would, passage for passage and in order
+(a test holds it to that over every demo). On a folder of 272,864 passages
+the whole pass took 14 s a question; this takes 0.09 to 0.13 s for `ask`
+on most questions, and about 0.7 s on one whose words are common. The
+look at the folder's files before each answer reads each folder's entries
+with `os.scandir` (29 ms for 12,839 files, where `rglob` took 308 ms); a
+tree holding a symlinked folder is looked at by `rglob`, as the kernel
+walks it, since whether `rglob` follows one differs between Pythons. A question
+with a word holding a digit (a serial's tail) is still asked of every
+passage, since only the whole pass finds a word ending in it.
+
+pile-rank's counts are counted when a question first asks for `pile-rank`
+or `rungs`, not when the server starts, since the kernel's rank never reads
+them. On that folder a server asked only the kernel's way is ready in 7 s
+and holds about 300 MB: the passages (195 MB) and what it keeps of them
+(85 MB, as arrays). The first `pile-rank` or `rungs` question then takes
+about 14 s, and the server about 1.1 GB from then on, until the folder
+changes.
 
 ## Never older than the folder
 
