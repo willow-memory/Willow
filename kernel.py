@@ -141,20 +141,51 @@ CHECKED: dict[str, tuple] = {}
 
 
 def read(path: Path) -> tuple[list[dict], list[str]]:
-    """(rows, breaks). Every break is said; an empty list means the chain holds."""
+    """(rows, breaks). Every break is said; an empty list means the chain holds.
+    The bytes this process already read whole and found holding are held
+    to them by their SHA-256 and parsed again into rows of their own (never
+    rows handed out before, which a caller may have changed); only the rows
+    after them are checked again. Anything else, and every row is checked."""
     if not path.exists():
         return [], []
     raw = path.read_bytes()
-    data = raw.decode("utf-8")
-    if data and not data.endswith("\n"):
+    if raw and not raw.endswith(b"\n"):
         # append-only; repairing it is a person's act, never this code's (CONST-0-5)
         return [], ["torn tail: the last line is unterminated; a human looks first"]
-    rows, breaks = _chained(data, 0, GENESIS)
+    held = _since(path, raw)
+    if held is not None:
+        size, rows = held
+        before = [
+            json.loads(line) for line in raw[:size].decode("utf-8").split("\n")[:-1]
+        ]
+        return before + rows, []
+    rows, breaks = _chained(raw.decode("utf-8"), 0, GENESIS)
     if not breaks:
         last = rows[-1]["hash"] if rows else GENESIS
         seen = hashlib.sha256(raw)
         CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, len(rows), last)
     return rows, breaks
+
+
+def _since(path: Path, raw: bytes) -> tuple[int, list[dict]] | None:
+    """When `raw` starts with exactly the bytes this process checked whole
+    (compared by their SHA-256) and every row after them holds: (how many
+    bytes were checked before, the rows after them), CHECKED brought up to
+    the whole of `raw`. Otherwise None, and nothing is kept from it."""
+    kept = CHECKED.get(str(path))
+    if kept is None or len(raw) < kept[0] or not raw.endswith(b"\n"):
+        return None
+    size, sha, _, n, last = kept
+    seen = hashlib.sha256(raw[:size])
+    if seen.hexdigest() != sha:
+        return None
+    rows, breaks = _chained(raw[size:].decode("utf-8"), n, last)
+    if breaks:
+        return None
+    n, last = n + len(rows), rows[-1]["hash"] if rows else last
+    seen.update(raw[size:])
+    CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, n, last)
+    return size, rows
 
 
 def tail(path: Path) -> tuple[int, str, list[str]]:
@@ -163,18 +194,10 @@ def tail(path: Path) -> tuple[int, str, list[str]]:
     process already read whole and found holding are only compared, by
     their SHA-256; the rows after them are read and checked as `read` does.
     Anything else, and the whole record is read again."""
-    kept = CHECKED.get(str(path))
     raw = path.read_bytes() if path.exists() else b""
-    if kept is not None and len(raw) >= kept[0] and raw.endswith(b"\n"):
-        size, sha, _, n, last = kept
-        seen = hashlib.sha256(raw[:size])
-        if seen.hexdigest() == sha:
-            rows, breaks = _chained(raw[size:].decode("utf-8"), n, last)
-            if not breaks:
-                n, last = n + len(rows), rows[-1]["hash"] if rows else last
-                seen.update(raw[size:])
-                CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, n, last)
-                return n, last, []
+    if _since(path, raw) is not None:
+        _, _, _, n, last = CHECKED[str(path)]
+        return n, last, []
     rows, breaks = read(path)
     return len(rows), rows[-1]["hash"] if rows else GENESIS, breaks
 
