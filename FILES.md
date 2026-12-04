@@ -1419,6 +1419,10 @@ willow/
 │   │   │   ├── hook_ask_first.py a PreToolUse hook that refuses reading by hand a file a
 │   │   │   ├── test_hook_ask_first.py
 │   │   │   └── README.md     its card
+│   │   ├── hook-checks/
+│   │   │   ├── hook_checks.py A PostToolUse hook that runs the repo's fast checks on the file just edited and hands back only what failed, the same for the same file
+│   │   │   ├── test_hook_checks.py
+│   │   │   └── README.md     its card
 │   │   ├── hook-compact/
 │   │   │   ├── hook_compact.py   what the record holds open, before a summary
 │   │   │   ├── test_hook_compact.py
@@ -1460,15 +1464,15 @@ willow/
 │   │   │   ├── hook_leaks.py   a PreToolUse hook that refuses a write or command holding a key, password or card number, naming only the kind
 │   │   │   ├── test_hook_leaks.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from hook-pin/
+
+```
 │   │   ├── hook-pin/
 │   │   │   ├── hook_pin.py       a hook runs only as the bytes you approved, pinned on the record
 │   │   │   ├── test_hook_pin.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from hook-read-first/
-
-```
 │   │   ├── hook-read-first/
 │   │   │   ├── hook_read_first.py refuses an edit to a file the assistant hasn't read this session, or that changed since
 │   │   │   ├── test_hook_read_first.py

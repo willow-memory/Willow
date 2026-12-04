@@ -1678,6 +1678,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="hook-ask-first"></a>[**hook-ask-first**](adapters/stdlib/hook-ask-first/) \
   A PreToolUse hook that refuses reading by hand a file one of your boxes holds, until that box has been asked this session. \
   Uses hook-shell, stack. *new* `no-install` `offline` `pretooluse` `refuses` `hooks` · near: hook-read-first, hook-leaks, hook-cite
+- <a id="hook-checks"></a>[**hook-checks**](adapters/stdlib/hook-checks/) \
+  A PostToolUse hook that runs the repo's fast checks on the file just edited and hands back only what failed, the same for the same file. \
+  Hands on whether the file just edited compiles, and what failed in the tests that reach it, to the assistant's model. *new* `no-install` `to-a-model`
+  `fails` `edit` `hooks` · near: hook-errors, hook-pin, hook-impact
 - <a id="hook-compact"></a>[**hook-compact**](adapters/stdlib/hook-compact/) \
   A PreCompact hook that prints what the record holds open (seals waiting, questions unanswered), so it survives the assistant's summary. \
   Uses digest. Hands on the waiting suggestions' text and reasons, to the assistant's model before it summarises. *box* `no-install` `to-a-model` `waiting`
@@ -1698,12 +1702,12 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="hook-fuzz"></a>[**hook-fuzz**](adapters/stdlib/hook-fuzz/) \
   Throws empty, malformed, oversized and non-UTF-8 input at a hook and fails it if any crash it, since a crashed hook lets the tool run. \
   *new* `no-install` `offline` `crash` `fails` `hooks` · near: hook-fail-closed, fuzz, hook-replay
-- <a id="hook-guard"></a>[**hook-guard**](adapters/stdlib/hook-guard/) \
-  A PreToolUse hook that blocks, by fixed rule, never judgment, a call that would read your key, seal with it, or write your record. \
-  *box* `no-install` `offline` `pretooluse` `key` `hooks` · near: hook-impact, hook-leaks, hook-ask-first
 
 #### What guards it, h to h
 
+- <a id="hook-guard"></a>[**hook-guard**](adapters/stdlib/hook-guard/) \
+  A PreToolUse hook that blocks, by fixed rule, never judgment, a call that would read your key, seal with it, or write your record. \
+  *box* `no-install` `offline` `pretooluse` `key` `hooks` · near: hook-impact, hook-leaks, hook-ask-first
 - <a id="hook-handoff"></a>[**hook-handoff**](adapters/stdlib/hook-handoff/) \
   A Stop hook that writes where the session ended, and the next session's first prompt gets it back, so nothing rides on memory. \
   Hands on the session's id and the folder it ended in, never your files' words, to the next session's model. *new* `no-install` `to-a-model` `assistant`
@@ -1737,9 +1741,6 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 #### What guards it: ideas, not built yet
 
-- <a id="hook-checks"></a>**hook-checks** (idea) \
-  A PostToolUse hook that runs the repo's fast checks on the file just edited and hands back only what failed, the same for the same file. \
-  *new* `no-install` `offline` `fails` `edit` `hooks` · near: hook-errors, hook-pin, hook-impact
 - <a id="hook-cite"></a>**hook-cite** (idea) \
   A hook that refuses an assistant's claim citing a passage the box never served it, checked against the record by id. \
   *new* `no-install` `offline` `refuses` `assistant` `hooks` · near: hook-ask-first, claim-check, cite-honesty

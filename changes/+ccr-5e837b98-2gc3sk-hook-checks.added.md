@@ -1,0 +1,1 @@
+`hook-checks`: after an assistant edits a file, a PostToolUse hook compiles it (Python, JSON, TOML) and runs the tests that reach it by name or import, and hands back only what failed, the same words for the same file; it writes nothing of its own
