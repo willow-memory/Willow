@@ -1,7 +1,7 @@
 """in_process.py: suggestions from a GGUF model loaded inside this process.
 
     python adapters/deps/in-process/in_process.py ask --box DIR --model FILE.gguf
-        [--system FILE] [--now TS] "your question"
+        [--checked] [--system FILE] [--now TS] "your question"
 
 openai-compatible's ask with no server: the kernel bites first, and when it
 serves passages, the GGUF model in FILE is loaded here, through
@@ -12,6 +12,10 @@ citing the passages its brackets name, and waits for your seal; a reply that
 cites nothing is printed and proposed to no one, and so is one that cites and
 says nothing else (a bare `[1]`, or a path in brackets). When nothing is served, the
 model is never loaded.
+
+With --checked, as openai-compatible's: the reply is asked for as JSON, an
+answer and the numbers of the passages it cites, and is proposed only when
+sentence-check finds nothing in it that those passages lack.
 
     Lard, not butter, and a spoonful of anise seed [1].
     pass  proposal:cdd2…  waiting on your seal
@@ -50,7 +54,7 @@ _spec.loader.exec_module(oc)
 
 USAGE = (
     "usage: in_process.py ask --box DIR --model FILE.gguf"
-    ' [--system FILE] [--now TS] "your question"'
+    ' [--checked] [--system FILE] [--now TS] "your question"'
 )
 OPTS = ("--box", "--model", "--system", "--now")
 #: the context it loads a model with: room for three passages and a reply
@@ -69,6 +73,10 @@ def parse(argv: list[str]) -> tuple[dict, str] | None:
             if a in opts:
                 return None
             opts[a] = next(it, "")
+        elif a == "--checked":
+            if a in opts:
+                return None
+            opts[a] = "yes"
         else:
             words.append(a)
     if not opts.get("--box") or not opts.get("--model") or "" in opts.values():
@@ -85,10 +93,13 @@ def load(path: Path):
     return Llama(model_path=str(path), n_ctx=CONTEXT, seed=oc.SEED, verbose=False)
 
 
-def answer(model, chat: list[dict]) -> str:
-    """The reply's text, at temperature 0 with the fixed seed."""
+def answer(model, chat: list[dict], shaped: int = 0) -> str:
+    """The reply's text, at temperature 0 with the fixed seed; with `shaped`
+    (the passages served), held to openai-compatible's shape by llama.cpp's
+    grammar, the form llama-cpp-python takes."""
+    more = {"response_format": oc.formats(shaped)[-1]} if shaped else {}
     got = model.create_chat_completion(
-        messages=chat, temperature=0, seed=oc.SEED, max_tokens=MOST
+        messages=chat, temperature=0, seed=oc.SEED, max_tokens=MOST, **more
     )
     return got["choices"][0]["message"]["content"] or ""
 
@@ -144,8 +155,10 @@ def main(argv: list[str]) -> int:
     if not served:
         print("nothing in your folder holds that; no model was loaded")
         return kernel.ESCALATE
+    checked = bool(opts.get("--checked"))
     try:
-        reply = answer(load(path), oc.messages(question, served, voice))
+        chat = oc.messages(question, served, voice)
+        reply = answer(load(path), chat, len(served) if checked else 0)
     # a file that won't load: ValueError at the pin, AssertionError at the floor
     except (
         ValueError,
@@ -158,12 +171,21 @@ def main(argv: list[str]) -> int:
     ) as e:
         print(f"the model didn't answer: {path.name} ({e.__class__.__name__})")
         return kernel.ESCALATE
+    if checked:
+        reply, nums = oc.read_shaped(reply, served)
+        cites = [served[n - 1]["id"] for n in nums]
+    else:
+        cites = oc.cited(reply, served)
     print(reply.strip())
-    cites = oc.cited(reply, served)
     if not cites:
         print("cited no passage; proposed to no one")
         return kernel.ESCALATE
-    if not says_something(reply):
+    if checked:
+        why = oc.struck(reply, nums, served, question)
+        if why:
+            print(f"struck: {'; '.join(why)}; proposed to no one")
+            return kernel.ESCALATE
+    elif not says_something(reply):
         print("cited a passage and said nothing else; proposed to no one")
         return kernel.ESCALATE
     row = {
@@ -177,7 +199,8 @@ def main(argv: list[str]) -> int:
                 ("weights", f"sha256 {sha256_file(path)}"),
                 *oc.settings(oc.SEED, "", voice),
             ],
-            f"answered from {len(cites)} of the {len(served)} passages served",
+            f"answered from {len(cites)} of the {len(served)} passages served"
+            + (", held to them by sentence-check" if checked else ""),
         ),
     }
     with tempfile.TemporaryDirectory() as tmp:

@@ -177,13 +177,14 @@ def cited(reply: str, served: list[dict]) -> list[str]:
 
 def shape(n: int) -> dict:
     """The JSON a `--checked` reply is asked for: an answer, and the numbers
-    of the passages (1 to N) it cites, at least one."""
+    of the passages (1 to N) it cites, at least one and at most N, so a
+    grammar ends the list where a small model would loop it."""
     return {
         "type": "object",
         "properties": {
             "answer": {"type": "string"},
             "cites": {"type": "array", "items": {"type": "integer", "enum": list(range(1, n + 1))},
-                      "minItems": 1},
+                      "minItems": 1, "maxItems": n},
         },
         "required": ["answer", "cites"],
         "additionalProperties": False,

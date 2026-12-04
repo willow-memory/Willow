@@ -385,6 +385,9 @@ def test_checked_asks_for_the_shape_and_proposes_what_holds(box, model):
     fmt = model.sent[0][1]["response_format"]
     assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
     assert fmt["json_schema"]["schema"]["properties"]["cites"]["minItems"] == 1
+    assert fmt["json_schema"]["schema"]["properties"]["cites"]["maxItems"] == len(
+        fmt["json_schema"]["schema"]["properties"]["cites"]["items"]["enum"]
+    ), "a list a grammar ends: no more cites than passages"
     (prop,) = proposals(box)
     assert prop["data"] == "Lard, not butter, and a spoonful of anise seed. [1]\n"
     assert prop["claim"].endswith("passages served, held to them by sentence-check")
