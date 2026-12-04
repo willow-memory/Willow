@@ -1500,6 +1500,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Suggestions from a GGUF model loaded inside the add-on itself through llama-cpp-python: no server, no port, nothing listening. \
   Needs llama-cpp-python; MIT; licence of the model varies. Uses openai-compatible. *new* `needs-install` `offline` `cpp` `llama` · near: openai-compatible,
   llm-cli, night-batch
+- <a id="layered"></a>[**layered**](adapters/deps/layered/) \
+  Suggestions from a model bigger than this machine's memory, run here one layer at a time from disk through AirLLM: no server. \
+  Needs airllm, and torch, transformers and accelerate through it; Apache-2.0, BSD-3-Clause; licence of the model varies. Uses openai-compatible, in-process.
+  *new* `needs-install` `offline` `server` · near: in-process, local-model, openai-compatible
 - <a id="llm-cli"></a>[**llm-cli**](adapters/deps/llm-cli/) \
   Suggestions through the llm command, so any model its plugins reach (local or hosted) can hand one in, with llm's own log naming the model. \
   Needs llm and the plugin for your model; Apache-2.0. Uses openai-compatible. Goes online: the model its plugin reaches, to ask for suggestions. Hands on

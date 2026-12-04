@@ -2047,6 +2047,13 @@ willow/
 │   │   │   ├── requirements-floor.txt  numpy at its floor, also tested
 │   │   │   ├── test_latent.py
 │   │   │   └── README.md
+│   │   ├── layered/
+│   │   │   ├── conftest.py
+│   │   │   ├── layered.py    Suggestions from a model bigger than this machine's memory, run inside the add-on one layer at a time from disk through AirLLM: no server, nothing listening
+│   │   │   ├── requirements-floor.txt
+│   │   │   ├── requirements.txt
+│   │   │   ├── test_layered.py
+│   │   │   └── README.md     its card
 │   │   ├── llm-cli/
 │   │   │   ├── llm_cli.py    suggestions through the llm command, from any model its plugins reach, its log naming the model
 │   │   │   ├── requirements.txt  llm, pinned
@@ -2083,17 +2090,17 @@ willow/
 │   │   │   ├── requirements-floor.txt  pypdf at its floor, also tested
 │   │   │   ├── test_pdf.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from pgp/
+
+```
 │   │   ├── pgp/
 │   │   │   ├── pgp.py        signs a file with your own gpg key, and checks a signature
 │   │   │   ├── requirements.txt  python-gnupg, pinned
 │   │   │   ├── requirements-floor.txt  python-gnupg at its floor, also tested
 │   │   │   ├── test_pgp.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from photos/
-
-```
 │   │   ├── photos/
 │   │   │   ├── photos.py     when and where each photo was taken, from its EXIF
 │   │   │   ├── requirements.txt  Pillow, pinned
@@ -2140,17 +2147,17 @@ willow/
 │   │   │   ├── stack.md      your Robinhood account, read back
 │   │   │   ├── test_robinhood.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from secure-sum/
+
+```
 │   │   ├── secure-sum/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── secure_sum.py a total of everyone's counts, in which no one's own count is
 │   │   │   ├── test_secure_sum.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from sheets/
-
-```
 │   │   ├── sheets/
 │   │   │   ├── sheets.py     spreadsheets as shown: number formats, formulas and notes kept
 │   │   │   ├── requirements.txt  openpyxl, pinned
