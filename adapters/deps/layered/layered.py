@@ -155,13 +155,31 @@ def load(model: Path, layers: Path):
                                          clean_memory_per_layer=False)  # fmt: skip
 
 
-def answer(model, chat: list[dict]) -> str:
-    """The reply's text, greedily (temperature 0), at most MOST tokens."""
+def answer(model, chat: list[dict], enough=None) -> str:
+    """The reply's text, greedily (temperature 0), at most MOST tokens; with
+    `enough`, a test of the reply so far, it stops at the first token after
+    which the test holds (a caller that wants only a code block stops at its
+    closing fence), since every token costs a pass through every layer."""
     tok = model.tokenizer
     text = tok.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)
     ids = tok([text], return_tensors="pt").input_ids
+    more = {}
+    if enough is not None:
+        import torch
+        from transformers import StoppingCriteria, StoppingCriteriaList
+
+        class Enough(StoppingCriteria):
+            def __call__(self, input_ids, scores, **kw):
+                said = tok.decode(
+                    input_ids[0][ids.shape[1] :], skip_special_tokens=True
+                )
+                return torch.tensor([bool(enough(said))])
+
+        more["stopping_criteria"] = StoppingCriteriaList([Enough()])
     with contextlib.redirect_stdout(sys.stderr):
-        out = model.generate(ids, max_new_tokens=MOST, use_cache=True, do_sample=False)
+        out = model.generate(
+            ids, max_new_tokens=MOST, use_cache=True, do_sample=False, **more
+        )
     seq = out.sequences if hasattr(out, "sequences") else out
     return tok.decode(seq[0][ids.shape[1] :], skip_special_tokens=True)
 

@@ -66,6 +66,11 @@ SHA-256 of that list, never by where either lives:
 `--system FILE` puts a voice before the rule, never in place of it, and the
 claim names it by its SHA-256.
 
+**For code that calls it,** `answer(model, chat, enough)` stops at the first
+token after which `enough(reply so far)` holds, since every token is a pass
+through every layer: a caller that wants only a code block stops at its
+closing fence, not at the 512th token.
+
 **Hugging Face's libraries are kept offline** while it runs
 (`HF_HUB_OFFLINE`), so a folder that isn't a model is refused, never looked
 up online as a model's name.

@@ -116,6 +116,19 @@ def test_each_load_answers_the_same_chat_the_same_way(model, layers):
     assert first == ly.answer(ly.load(model, layers), chat)
 
 
+def test_enough_stops_the_reply_where_the_caller_has_what_it_wants(model, layers):
+    chat = [
+        {"role": "user", "content": "Passages:\n\n[1] (a:1)\nLard.\n\nQuestion: what"}
+    ]
+    m = ly.load(model, layers)
+    whole = ly.answer(m, chat)
+    cut = ly.answer(m, chat, enough=lambda said: len(said) >= 3)
+    assert len(cut) < len(whole) and whole.startswith(cut) and len(cut) >= 3
+    assert ly.answer(m, chat, enough=lambda said: False) == whole, (
+        "never enough: all of it"
+    )
+
+
 def test_a_split_that_isnt_whole_or_has_changed_is_never_loaded(
     box, model, layers, tmp_path
 ):
