@@ -218,6 +218,18 @@ def test_a_grant_for_after_their_death_waits_on_a_sealed_death(tmp_path):
     assert got.returncode == 2 and "on the record already" in got.stderr
 
 
+def test_a_grant_cites_its_own_files_passages_and_no_one_elses(tmp_path):
+    box = setup(tmp_path)
+    said = "Ada Okafor's consent, for the narrators: Ada.\n"
+    (tmp_path / "n" / "ada" / "consent.md").write_text(said)
+    (tmp_path / "n" / "ben" / "consent.md").write_text(said)
+    subj = grant(box, "named", "2026-12-02")
+    cites = json.loads((box / "proposals" / f"{subj[9:]}.json").read_text())["cites"]
+    got = kernel("bite", "--box", str(box), "consent Ada Okafor narrators/ada")
+    served = {c["id"]: c["where"] for c in json.loads(got.stdout)["served"]}
+    assert {served[c] for c in cites} == {"narrators/ada/consent.md:1"}
+
+
 def test_a_grant_without_after_is_written_as_it_always_was(tmp_path):
     box = setup(tmp_path)
     seal(box, grant(box, "keep", "2026-12-02"))
