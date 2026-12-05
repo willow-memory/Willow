@@ -17,7 +17,7 @@ them, and until when, sealed; an export refuses a line without one. For an
 oral history, a family's letters, anyone's words kept in a box that isn't
 theirs.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]
@@ -71,6 +71,17 @@ A death is matched to a grant's narrator by name, case and spacing aside. A
 grant without `--after` is written exactly as before, so no grant already
 sealed changes. A death already sealed isn't proposed twice, and one on a
 day yet to come is refused.
+
+**Never to a machine.** Someone may let a family or a club read their
+words and still not want them handed to a model. A grant given `--not-to
+cloud` keeps its files from any model off the box's machine; `--not-to
+assistants` from every model, on this machine or not, and from an
+assistant the Model Context Provider serves. People still read what the
+grant lets out (`export` is unchanged); a runtime asks `lets_out(...,
+to="cloud")` or `to="assistants"` before it hands passages on, and a file
+is held there when its teller's grant, or the grant of anyone it names,
+keeps it from that reach (`Rosa's grant keeps it from every model and
+assistant`).
 
 **The people a story names.** A story is about more people than the one
 who tells it, and they die, or say no, as its teller does. Each person a
