@@ -595,7 +595,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   What you wrote on this date in earlier years. \
   *box* `no-install` `offline` · near: coming-up, retire, sentences
 - <a id="people"></a>[**people**](adapters/stdlib/people/) \
-  Everyone your files name, and every place each is mentioned. \
+  Everyone your files name, and every place each is mentioned; who has died, once you sealed it. \
   *new* `no-install` `offline` `mention` · near: first-mention, play-hearts, play-crazy-eights
 - <a id="place-names"></a>[**place-names**](adapters/stdlib/place-names/) \
   Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer. \

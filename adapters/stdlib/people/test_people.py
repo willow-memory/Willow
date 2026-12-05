@@ -326,3 +326,57 @@ def test_a_name_of_several_words_is_mentioned_shown_and_asked_whole(tmp_path):
     assert got.returncode == 0, got.stderr
     assert got.stdout.endswith('2 mentions of "Just the Tiph" in 2 files\n')
     assert pp.shown("teo van dijk") == "Teo van Dijk" and pp.shown("nell") == "Nell"
+
+
+CONSENT = HERE.parent / "consent-register" / "consent_register.py"
+
+
+def proposed(b: Path, *argv: str) -> str:
+    import re
+
+    got = run(str(CONSENT), *argv, "--box", str(b), *NOW)
+    assert got.returncode == 42, got.stderr
+    return re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+
+
+def test_a_death_the_keeper_sealed_is_marked_and_cited_first(tmp_path):
+    import json
+
+    b = box(
+        tmp_path, {"rallies.md": "2004-05-01 Ada rode to Moab.\nKati met Ada there.\n"}
+    )
+    death = proposed(b, "died", "--person", "ada", "--on", "2026-10-01",
+                     "--said-by", "her daughter")  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(b))
+    assert "died" not in got.stdout, "a death waiting on the seal counts for nothing"
+    assert run(str(KERNEL), "seal", "--box", str(b), death).returncode == 0
+
+    got = run(str(HERE / "people.py"), "--box", str(b))
+    ada = next(line for line in got.stdout.splitlines() if "Ada" in line)
+    assert ada.endswith(", died 2026-10-01")
+    kati = next(line for line in got.stdout.splitlines() if "Kati" in line)
+    assert "died" not in kati
+
+    got = run(str(HERE / "people.py"), "--box", str(b), "ada")
+    first = got.stdout.splitlines()[0]
+    assert first.startswith("2026-10-01") and "consent/ada/died.md" in first
+    assert first.endswith("died, as her daughter said")
+    assert got.stdout.splitlines()[-1] == '2 mentions of "Ada" in 1 file'
+
+    doc = json.loads(run(str(HERE / "people.py"), "--box", str(b), "--json").stdout)
+    rows = next(g["rows"] for g in doc["groups"] if g["name"] == "Ada")
+    assert rows[0] == {"where": "consent/ada/died.md",
+                       "what": "2026-10-01  died, as her daughter said"}  # fmt: skip
+    assert len(rows) == 3
+    assert set(pp.deaths(b)) == {"ada"}
+    with (b / "record.jsonl").open("a") as f:
+        f.write("not a row\n")
+    assert pp.deaths(b) == {}, "a record that doesn't verify gives no one dead"
+
+
+def test_only_a_sealed_death_counts_not_another_answer(tmp_path):
+    b = box(tmp_path, {"rallies.md": "Ada rode to Moab.\n"})
+    grant = proposed(b, "grant", "--narrator", "Ada", "--files", "rallies.md",
+                     "--may", "keep", "--held-by", "the club")  # fmt: skip
+    assert run(str(KERNEL), "seal", "--box", str(b), grant).returncode == 0
+    assert pp.deaths(b) == {}
