@@ -21,6 +21,7 @@ theirs.
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
@@ -111,7 +112,15 @@ of a listed person's is that person, not a second one. A name written with
 a capital is matched only as written ("Bud", never a rose's bud); one
 written in lowercase in any case. `--in PATH` lists them for one file or
 folder only ("my brother" in Ada's folder is Tom; in Ben's, someone else).
-The newest sealed listing for a person in a place stands. Until it is
+The newest sealed listing for a person in a place stands.
+
+A family tree or a club's roll lists everyone at once: `--from FILE`, one
+person a line, their name and then each other name, by `;` (`Joseph Hale;
+Joseph; Bud; Grandpa Joe`; a line starting `#` is a note). Every listing is
+proposed in one, each waiting on the seal; one standing already as the
+line says is left as it is, so the same file given again proposes only
+what changed. A file that names someone twice, or a line with no name, is
+refused whole. Until it is
 sealed it holds nothing. A name neither found nor listed holds nothing;
 the teller's grant still does.
 

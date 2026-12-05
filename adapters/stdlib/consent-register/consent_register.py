@@ -6,6 +6,7 @@ line without one. Python 3.9+.
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
@@ -74,6 +75,7 @@ USAGE = (
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
     '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]\n'
+    "       consent_register.py known --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]\n"
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
     "       consent_register.py export --box DIR --files PATH --as publish|named [--now TS]"
 )
@@ -453,25 +455,40 @@ def whose(g: dict) -> tuple:
     return (g.get(AS) and who(g["Narrator"]), g["Files"])
 
 
-def known(box: Path, k: dict, ts: str) -> int:
-    """The keeper's listing of someone the box's stories may be about,
-    proposed for their own seal. It asks its own question, as a death does."""
-    got, said = quiet(kernel.bite, box, f"known {k['Person']}", ts)
+def known(box: Path, ls: list[dict], ks: list[dict], ts: str) -> int:
+    """The keeper's listings of who the box's stories may be about, proposed
+    for their own seal, all in one; one that stands already, as it is, is
+    left as it is. It asks its own question, as a death does."""
+    standing = {
+        (who(k["Person"]), k["In"], k["Also"], k["Said by"])
+        for k in ks
+        if k["seal"] is not None
+    }
+    props = []
+    for k in ls:
+        if (who(k["Person"]), k["In"], k["Also"], k["Said by"]) in standing:
+            print(f"standing {k['Person']}, as listed already")
+            continue
+        where = "box" if k["In"] == EVERYWHERE else slug(k["In"])
+        also = "" if k["Also"] == NO_OTHER else f", also {k['Also']}"
+        props.append({
+            "path": f"{ROOT}{slug(k['Person'])}/known-in-{where}.md",
+            "data": death_text(k, KNOWN),
+            "cites": [],
+            "claim": f"{k['Person']}{also}, in {k['In']}, as {k['Said by']} said",
+        })  # fmt: skip
+    if not props:
+        return kernel.ALIVE
+    asked = f"known {ls[0]['Person']}" if len(ls) == 1 else f"known {len(ls)} people"
+    got, said = quiet(kernel.bite, box, asked, ts)
     if got == kernel.REFUSED:
         return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
-    where = "box" if k["In"] == EVERYWHERE else slug(k["In"])
-    also = "" if k["Also"] == NO_OTHER else f", also {k['Also']}"
-    prop = {
-        "path": f"{ROOT}{slug(k['Person'])}/known-in-{where}.md",
-        "data": death_text(k, KNOWN),
-        "cites": [],
-        "claim": f"{k['Person']}{also}, in {k['In']}, as {k['Said by']} said",
-    }
-    got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
-    if "pass  proposal:" not in said:
+    got, said = quiet(kernel.propose, box, [json.dumps(p) for p in props], ts)
+    if said.count("pass  proposal:") != len(props):
         return refuse(f"the kernel's door: {said.strip()}")
-    subj = kernel.subject_of(prop)
-    print(f"waiting  {prop['claim']}: python kernel.py seal --box {box} {subj}")
+    for prop in props:
+        subj = kernel.subject_of(prop)
+        print(f"waiting  {prop['claim']}: python kernel.py seal --box {box} {subj}")
     return kernel.ESCALATE
 
 
@@ -626,7 +643,7 @@ def main(argv: list[str]) -> int:
         },
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
-        "known": {"--person", "--also", "--in", "--said-by"},
+        "known": {"--person", "--from", "--also", "--in", "--said-by"},
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
@@ -634,7 +651,7 @@ def main(argv: list[str]) -> int:
         "grant": {"--narrator", "--files", "--may", "--held-by"},
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
-        "known": {"--person", "--said-by"},
+        "known": {"--said-by"},
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
@@ -687,14 +704,10 @@ def main(argv: list[str]) -> int:
             box, grants(box, rows), files, opts["--as"], today, dead(ds), nots, ks
         )
     if verb == "known":
-        person, said_by = opts["--person"].strip(), opts["--said-by"].strip()
-        if not person or not said_by:
-            return refuse("it names who the stories may be about and who said so")
-        also = [a.strip() for a in opts.get("--also", "").split(";") if a.strip()]
-        if any(who(a) == who(person) for a in also) or len(
-            {who(a) for a in also}
-        ) < len(also):
-            return refuse("--also names each other name once, and not the person's own")
+        said_by = opts["--said-by"].strip()
+        if ("--person" in opts) == ("--from" in opts) or not said_by:
+            return refuse("it names one person (--person) or a file of them (--from), "
+                          "and who said so")  # fmt: skip
         where = opts.get("--in", "").strip().rstrip("/")
         if "--in" in opts and (
             not where or where.startswith(("/", "\\")) or ".." in Path(where).parts
@@ -702,12 +715,36 @@ def main(argv: list[str]) -> int:
             return refuse(
                 "--in is a file or folder as the box names it: plain and relative"
             )
-        return known(box, {
-            "Person": person,
-            "Also": "; ".join(also) or NO_OTHER,
-            "In": where or EVERYWHERE,
-            "Said by": said_by,
-        }, ts)  # fmt: skip
+        if "--from" in opts:
+            if "--also" in opts:
+                return refuse("--also goes with --person; a file gives each its own")
+            try:
+                lines = Path(opts["--from"]).read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeDecodeError) as e:
+                return refuse(f"--from can't be read: {e}")
+            lines = [ln for ln in lines if ln.strip() and not ln.startswith("#")]
+        else:
+            lines = [";".join([opts["--person"], opts.get("--also", "")])]
+        ls = []
+        for n, line in enumerate(lines, 1):
+            person, *also = [a.strip() for a in line.split(";")]
+            also = [a for a in also if a]
+            at = f"line {n}: " if "--from" in opts else ""
+            if not person:
+                return refuse(f"{at}it names who the stories may be about")
+            if any(who(a) == who(person) for a in also) or len(
+                {who(a) for a in also}
+            ) < len(also):
+                return refuse(
+                    f"{at}--also names each other name once, and not the person's own"
+                )
+            ls.append({"Person": person, "Also": "; ".join(also) or NO_OTHER,
+                       "In": where or EVERYWHERE, "Said by": said_by})  # fmt: skip
+        if not ls:
+            return refuse("--from names no one")
+        if len({who(k["Person"]) for k in ls}) < len(ls):
+            return refuse("--from names someone twice")
+        return known(box, ls, ks, ts)
     if verb == "not-about":
         person, said_by = opts["--person"].strip(), opts["--said-by"].strip()
         if not person or not said_by:

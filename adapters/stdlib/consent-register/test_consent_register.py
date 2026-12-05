@@ -488,6 +488,53 @@ def test_a_listing_in_one_folder_and_a_lowercase_name_in_any_case(tmp_path):
     assert export(box, "narrators", "publish", "2026-12-03").returncode == 0
 
 
+def test_a_file_of_people_is_proposed_in_one_and_listed_once(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path, "Grandpa Joe and Aunt May drove out to the farm.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    family = tmp_path / "family.txt"
+    family.write_text(
+        "# from the tree\nJoseph Hale; Joseph; Bud; Grandpa Joe\n\nMay Hale; Aunt May\n"
+    )
+    got = run("known", "--box", str(box), "--from", str(family),
+              "--said-by", "the tree", "--now", "2026-12-03")  # fmt: skip
+    assert got.returncode == 42, got.stderr
+    subjects = re.findall(r"proposal:[0-9a-f]{64}", got.stdout)
+    assert (
+        len(subjects) == 2
+        and "Joseph Hale, also Joseph; Bud; Grandpa Joe" in got.stdout
+    )
+    for subj in subjects:
+        seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "it names Joseph Hale, who hasn't had their say" in got.stderr
+    again = run("known", "--box", str(box), "--from", str(family),
+                "--said-by", "the tree", "--now", "2026-12-04")  # fmt: skip
+    assert again.returncode == 0 and again.stdout.count("as listed already") == 2
+    family.write_text("May Hale; Aunt May; Maisie\n")
+    got = run("known", "--box", str(box), "--from", str(family),
+              "--said-by", "the tree", "--now", "2026-12-04")  # fmt: skip
+    assert got.returncode == 42 and "Maisie" in got.stdout, "a listing changed"
+    for text, why in (
+        ("Joseph Hale\njoseph hale; Bud\n", "names someone twice"),
+        ("; Bud\n", "line 1: it names who"),
+        ("# nobody\n", "names no one"),
+    ):
+        family.write_text(text)
+        got = run("known", "--box", str(box), "--from", str(family), "--said-by", "k")
+        assert got.returncode == 2 and why in got.stderr, (text, got.stderr)
+    got = run("known", "--box", str(box), "--from", str(tmp_path / "none.txt"),
+              "--said-by", "k")  # fmt: skip
+    assert got.returncode == 2 and "--from can't be read" in got.stderr
+    got = run("known", "--box", str(box), "--from", str(family), "--person", "X",
+              "--said-by", "k")  # fmt: skip
+    assert got.returncode == 2 and "one person (--person) or a file" in got.stderr
+    family.write_text("May Hale\n")
+    got = run("known", "--box", str(box), "--from", str(family), "--also", "Bud",
+              "--said-by", "k")  # fmt: skip
+    assert got.returncode == 2 and "--also goes with --person" in got.stderr
+
+
 def test_a_listing_is_refused_as_anything_else(tmp_path):
     box = setup(tmp_path)
     for more, why in (
@@ -500,6 +547,8 @@ def test_a_listing_is_refused_as_anything_else(tmp_path):
         assert got.returncode == 2 and why in got.stderr, (more, got.stderr)
     got = run("known", "--box", str(box), "--person", " ", "--said-by", "k")
     assert got.returncode == 2 and "who the stories may be about" in got.stderr
+    got = run("known", "--box", str(box), "--person", "Bud", "--said-by", " ")
+    assert got.returncode == 2 and "and who said so" in got.stderr
 
 
 def test_an_empty_register(tmp_path):
