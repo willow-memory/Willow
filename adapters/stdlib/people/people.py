@@ -35,6 +35,10 @@ as often. A name only credited is no one where the files also write it
 before a year or an anniversary, as a club's or an event's ("Secret Society
 - 2003").
 
+A person whose death the box's keeper sealed (consent-register's `died`)
+is shown `died DATE`, and their drill-down opens with that record; only a
+sealed death that still stands counts, and none is guessed from the files.
+
 Every word that passes is a person, and every time the files write it, in
 any case, is a mention. What slips past the shapes is still shown, for you
 to weigh: a company that "called" will stand in the roster, and the roster
@@ -242,6 +246,55 @@ def mentions(pile: list[dict], names: set[str]) -> dict[str, list[dict]]:
     return out
 
 
+#: a death sealed in the box, as consent-register's `died` writes it
+DEATH = ("Person", "Died", "Said by")
+
+
+def deaths(box: Path) -> dict[str, dict]:
+    """Who the box's keeper has sealed as having died: {name as the roster
+    keys it: {"day", "said by", "path"}}. Read through the kernel: a
+    proposal that passed its door, is sealed, still stands, and says
+    exactly a death; nothing else counts, and a record that doesn't verify
+    gives none. It only reads."""
+    rows, breaks = kernel.read(box / "record.jsonl")
+    if breaks:
+        return {}
+    good, out = kernel.sealed(box, rows), {}
+    for r in rows:
+        subj = r.get("subject", "")
+        if (
+            r.get("kind") != "proposal"
+            or r.get("verdict") != "pass"
+            or subj not in good
+        ):
+            continue
+        try:
+            prop = json.loads((box / "proposals" / f"{subj[9:]}.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(prop, dict) or kernel.subject_of(prop) != subj:
+            continue
+        if kernel.standing(box, rows, subj, good[subj])[2] is not None:
+            continue
+        got = {}
+        for line in str(prop.get("data", "")).splitlines():
+            k, sep, v = line.partition(": ")
+            if sep and k in DEATH and k not in got:
+                got[k] = v
+        if set(got) == set(DEATH) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", got["Died"]):
+            name = " ".join(got["Person"].lower().split())
+            out[name] = {
+                "day": got["Died"],
+                "said by": got["Said by"],
+                "path": prop["path"],
+            }
+    return out
+
+
+def mark(d: dict | None) -> str:
+    return f", died {d['day']}" if d else ""
+
+
 def shown(w: str) -> str:
     """A name as the roster writes it: each word capitalized, a small word
     inside a name left small ("Just the Tiph")."""
@@ -254,7 +307,8 @@ def day(d: str) -> str:
     return f"{d[:4]}-{d[4:6]}-{d[6:]}" if d else "undated"
 
 
-def roster(found: dict[str, list[dict]]) -> list[str]:
+def roster(found: dict[str, list[dict]], gone: dict | None = None) -> list[str]:
+    gone = gone or {}
     rows = sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     width = max(len(w) for w, _ in rows)
     out = []
@@ -263,15 +317,19 @@ def roster(found: dict[str, list[dict]]) -> list[str]:
         dated = sorted(m["when"] for m in ms if m["when"])
         span = f", {day(dated[0])} to {day(dated[-1])}" if dated else ""
         out.append(f"{len(ms):>5}  {shown(w):<{width}}  in {files}"
-                   f" file{'s' if files != 1 else ''}{span}")  # fmt: skip
+                   f" file{'s' if files != 1 else ''}{span}{mark(gone.get(w))}")  # fmt: skip
     out.append(f"{len(rows)} people, by what the files do with a name")
     return out
 
 
-def drill(who: str, ms: list[dict]) -> list[str]:
+def drill(who: str, ms: list[dict], died: dict | None = None) -> list[str]:
     ms = sorted(ms, key=lambda m: (m["when"] == "", m["when"], m["path"], m["line"]))
     wp = max(len(f"{m['path']}:{m['line']}") for m in ms)
     out = []
+    if died:  # the sealed record first: what the keeper said, and who told them
+        out.append(
+            f"{died['day']:<10}  {died['path']:<{wp}}  died, as {died['said by']} said"
+        )
     for m in ms:
         where = f"{m['path']}:{m['line']}"
         out.append(f"{day(m['when']):<10}  {where:<{wp}}  {m['text'][:100]}")
@@ -281,20 +339,24 @@ def drill(who: str, ms: list[dict]) -> list[str]:
     return out
 
 
-def report(found: dict[str, list[dict]]) -> dict:
+def report(found: dict[str, list[dict]], gone: dict | None = None) -> dict:
     """The roster and every drill-down as one report (ci/README.md, the
     report contract): a group a person, most mentioned first, and a row a
     mention, in the drill-down's order, its place and then its date and
     line. One read of the folder gives all of it."""
-    groups = []
+    gone, groups = gone or {}, []
     for w, ms in sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         ms = sorted(
             ms, key=lambda m: (m["when"] == "", m["when"], m["path"], m["line"])
         )
+        died = gone.get(w)
+        first = ([{"where": died["path"],
+                   "what": f"{died['day']}  died, as {died['said by']} said"}]
+                 if died else [])  # fmt: skip
         groups.append({"name": shown(w),
-                       "rows": [{"where": f"{m['path']}:{m['line']}",
-                                 "what": f"{day(m['when'])}  {m['text'][:100]}"}
-                                for m in ms]})  # fmt: skip
+                       "rows": first + [{"where": f"{m['path']}:{m['line']}",
+                                         "what": f"{day(m['when'])}  {m['text'][:100]}"}
+                                        for m in ms]})  # fmt: skip
     said = f"{len(groups)} people, by what the files do with a name"
     return {"addon": "people", "state": "populated", "said": said, "groups": groups}
 
@@ -324,7 +386,7 @@ def main(argv: list[str]) -> int:
         said = "No word of your folder does what the files do with a name."
         print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
         return kernel.ESCALATE
-    found = mentions(pile, names)
+    found, gone = mentions(pile, names), deaths(box)
     if args:
         who = " ".join(args[0].lower().split())
         if who not in found:
@@ -332,15 +394,15 @@ def main(argv: list[str]) -> int:
             print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
             return kernel.ESCALATE
         if as_json:
-            print(json.dumps(report({who: found[who]}), ensure_ascii=False))
+            print(json.dumps(report({who: found[who]}, gone), ensure_ascii=False))
             return kernel.ALIVE
-        for line in drill(who, found[who]):
+        for line in drill(who, found[who], gone.get(who)):
             print(line)
         return kernel.ALIVE
     if as_json:
-        print(json.dumps(report(found), ensure_ascii=False))
+        print(json.dumps(report(found, gone), ensure_ascii=False))
         return kernel.ALIVE
-    for line in roster(found):
+    for line in roster(found, gone):
         print(line)
     return kernel.ALIVE
 

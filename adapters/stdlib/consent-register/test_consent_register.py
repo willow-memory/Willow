@@ -172,6 +172,256 @@ def test_a_folder_grant_covers_its_files_not_a_name_that_starts_the_same(tmp_pat
     assert "Someone else" not in got.stdout
 
 
+def died(box: Path, now: str, *more: str, person: str = "Ada Okafor"):
+    return run(
+        "died", "--box", str(box), "--person", person, "--on", "2027-03-01",
+        "--said-by", "her daughter", "--now", now, *more,
+    )  # fmt: skip
+
+
+def test_a_grant_for_after_their_death_waits_on_a_sealed_death(tmp_path):
+    box = setup(tmp_path)
+    subj = grant(box, "named", "2026-12-02", "--after", "death")
+    seal(box, subj)
+    written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md"
+    assert written.read_text().endswith("Until: no end\nAfter: their death\n")
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 42 and got.stdout == ""
+    assert "Ada Okafor's grant waits on their death" in got.stderr
+    doc, _ = listed(box, "2026-12-03")
+    assert doc["groups"][0]["rows"][0]["what"].endswith("no end, after their death")
+
+    got = died(box, "2027-03-02", person="ada  OKAFOR")  # a name as people write it
+    assert (
+        got.returncode == 42
+        and "ada  OKAFOR died 2027-03-01, as her daughter said" in got.stdout
+    )
+    death = re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+    assert export(box, "narrators/ada", "publish", "2027-03-02").returncode == 42, (
+        "not sealed yet"
+    )
+    doc, code = listed(box, "2027-03-02")
+    assert code == 42 and doc["said"].endswith(
+        "1 waiting on your seal, 0 ended, 0 replaced, 0 died"
+    )
+
+    seal(box, death)
+    got = export(box, "narrators/ada", "named", "2027-03-02")
+    assert got.returncode == 0 and "— Ada Okafor" in got.stdout
+    doc, code = listed(box, "2027-03-02")
+    assert code == 0 and doc["said"].endswith(", 1 died")
+    assert doc["groups"][-1] == {"name": "died", "rows": [{
+        "where": "consent/ada-okafor/died.md",
+        "what": "ada  OKAFOR died 2027-03-01, as her daughter said",
+    }]}  # fmt: skip
+    got = died(box, "2027-03-03", person="Ada Okafor")
+    assert got.returncode == 2 and "on the record already" in got.stderr
+
+
+def test_a_grant_cites_its_own_files_passages_and_no_one_elses(tmp_path):
+    box = setup(tmp_path)
+    said = "Ada Okafor's consent, for the narrators: Ada.\n"
+    (tmp_path / "n" / "ada" / "consent.md").write_text(said)
+    (tmp_path / "n" / "ben" / "consent.md").write_text(said)
+    subj = grant(box, "named", "2026-12-02")
+    cites = json.loads((box / "proposals" / f"{subj[9:]}.json").read_text())["cites"]
+    got = kernel("bite", "--box", str(box), "consent Ada Okafor narrators/ada")
+    served = {c["id"]: c["where"] for c in json.loads(got.stdout)["served"]}
+    assert {served[c] for c in cites} == {"narrators/ada/consent.md:1"}
+
+
+def test_a_death_answers_its_own_question_not_the_last_one_asked(tmp_path):
+    box = setup(tmp_path)
+    q = "rode in the rain"
+    before = json.loads(kernel("bite", "--box", str(box), q).stdout)["state"]
+    got = died(box, "2027-03-02")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    again = json.loads(kernel("bite", "--box", str(box), q).stdout)
+    assert again["state"] == before != "sealed" and "Died" not in json.dumps(again)
+
+
+def test_a_grant_without_after_is_written_as_it_always_was(tmp_path):
+    box = setup(tmp_path)
+    seal(box, grant(box, "keep", "2026-12-02"))
+    text = (
+        box / "written" / "consent" / "ada-okafor" / "2026-12-02-keep.md"
+    ).read_text()
+    assert "After" not in text and text.endswith("Until: no end\n")
+
+
+def test_a_death_is_refused_when_it_isnt_one(tmp_path):
+    box = setup(tmp_path)
+    got = died(box, "2027-02-01")
+    assert got.returncode == 2 and "--on 2027-03-01 hasn't come yet" in got.stderr
+    got = run("died", "--box", str(box), "--person", "Ada", "--on", "March",
+              "--said-by", "x", "--now", "2027-04-01")  # fmt: skip
+    assert got.returncode == 2 and "--on is a date" in got.stderr
+    got = run("died", "--box", str(box), "--person", " ", "--on", "2027-03-01",
+              "--said-by", "x", "--now", "2027-04-01")  # fmt: skip
+    assert got.returncode == 2 and "names who died" in got.stderr
+    got = run("grant", "--box", str(box), "--narrator", "Ada", "--files", "narrators/ada",
+              "--may", "named", "--held-by", "x", "--after", "marriage")  # fmt: skip
+    assert got.returncode == 2 and "--after is death" in got.stderr
+
+
+def test_lets_out_answers_a_program_as_export_answers_a_person(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    seal(box, grant(box, "publish", "2026-12-02"))
+    seal(
+        box,
+        grant(box, "named", "2026-12-02", "--after", "death", files="narrators/ben"),
+    )
+    paths = ["narrators/ada/first.md", "narrators/ben/first.md", "narrators/cy/a.md"]
+    got, why = cr.lets_out(box, paths, ts="2026-12-03")
+    assert why is None and got == {
+        "narrators/ada/first.md": None,
+        "narrators/ben/first.md": "Ada Okafor's grant waits on their death",
+        "narrators/cy/a.md": "no standing grant",
+    }
+    got, _ = cr.lets_out(box, paths[:1], "named", ts="2026-12-03")
+    assert got == {
+        "narrators/ada/first.md": "Ada Okafor's grant says shown without their name"
+    }
+    assert cr.lets_out(tmp_path, paths)[1].startswith("not a box")
+    assert cr.lets_out(box, paths, "keep")[1] == "need is publish or named"
+    assert cr.lets_out(box, paths, ts="soon")[1].startswith("the time is a date")
+    with (box / "record.jsonl").open("a") as f:
+        f.write("not a row\n")
+    assert cr.lets_out(box, paths, ts="2026-12-03")[1].startswith(
+        "the record doesn't verify"
+    )
+
+
+def story(tmp: Path, text: str = "Rosa said we'd ride at dawn. Ada told Rosa no.\n"):
+    """Ada's story, which names Rosa (and Ada herself, its teller)."""
+    (tmp / "n" / "ada" / "rosa.md").write_text(text)
+
+
+def say_rosa(box: Path, may: str, now: str, *more: str, files: str = "narrators/ada"):
+    got = run(
+        "grant", "--box", str(box), "--narrator", "Rosa", "--files", files,
+        "--may", may, "--held-by", "NASA archive", "--as", "subject", "--now", now,
+        *more,
+    )  # fmt: skip
+    assert got.returncode == 42, got.stderr
+    return re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+
+
+def not_about(box: Path, now: str, files: str = "narrators/ada/rosa.md",
+              person: str = "Rosa") -> subprocess.CompletedProcess:  # fmt: skip
+    return run(
+        "not-about", "--box", str(box), "--person", person, "--files", files,
+        "--said-by", "the keeper", "--now", now,
+    )  # fmt: skip
+
+
+def test_a_story_naming_someone_waits_on_their_own_say(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 42 and "Amerivespa" in got.stdout
+    assert "Rosa said" not in got.stdout  # her story waits; Ada's own name doesn't
+    assert (
+        "refused  narrators/ada/rosa.md: it names Rosa, who hasn't had their say"
+        in got.stderr
+    )
+    subj = say_rosa(box, "publish", "2026-12-03")
+    seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-04")
+    assert got.returncode == 42 and (
+        "it names Rosa, and Rosa's grant says shown without their name" in got.stderr
+    ), "the story shows her name, so only a named grant lets it out"
+    seal(box, say_rosa(box, "named", "2026-12-04"))
+    got = export(box, "narrators/ada", "named", "2026-12-05")
+    assert got.returncode == 0 and "Rosa said" in got.stdout
+    written = (
+        box / "written" / "consent" / "rosa" / "2026-12-04-named-in-narrators-ada.md"
+    )
+    assert written.read_text().endswith("Until: no end\nAs: subject\n")
+    doc, _ = listed(box, "2026-12-05")
+    assert doc["said"] == "2 standing, 0 waiting on your seal, 0 ended, 1 replaced"
+    assert [r["what"].split(":")[0] for r in doc["groups"][0]["rows"]] == [
+        "Ada Okafor",
+        "Rosa, named in them",
+    ], "her grant stands beside Ada's, never in its place"
+
+
+def test_a_sealed_death_lets_it_out_unless_their_own_grant_says_no(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = died(box, "2027-03-02", person="Rosa")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    assert export(box, "narrators/ada", "publish", "2027-03-02").returncode == 0
+    seal(box, say_rosa(box, "none", "2027-03-03"))
+    got = export(box, "narrators/ada", "publish", "2027-03-03")
+    assert got.returncode == 42 and "Rosa's grant says taken back" in got.stderr
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    later, _ = cr.lets_out(box, ["narrators/ada/rosa.md"], ts="2027-03-03")
+    assert later == {
+        "narrators/ada/rosa.md": "it names Rosa, and Rosa's grant says taken back"
+    }
+
+
+def test_the_keepers_word_that_it_isnt_about_them_lets_out_only_that(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    (tmp_path / "n" / "ada" / "more.md").write_text("Rosa said hello. I met Rosa.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = not_about(box, "2026-12-03")
+    assert got.returncode == 42 and (
+        "narrators/ada/rosa.md isn't about Rosa, as the keeper said" in got.stdout
+    )
+    subj = re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+    doc, code = listed(box, "2026-12-03")
+    assert code == 42 and doc["said"].endswith(", 0 not about them")
+    assert export(box, "narrators/ada", "publish", "2026-12-03").returncode == 42
+    seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "rosa.md" not in got.stderr and "Rosa said we'd" in got.stdout
+    assert "refused  narrators/ada/more.md: it names Rosa" in got.stderr
+    assert (
+        box / "written" / "consent" / "rosa" / "not-in-narrators-ada-rosa-md.md"
+    ).read_text() == (
+        "Person: Rosa\nNot in: narrators/ada/rosa.md\nSaid by: the keeper\n"
+    )
+    doc, _ = listed(box, "2026-12-03")
+    assert doc["groups"][-1]["name"] == "not about them"
+    got = not_about(box, "2026-12-04", person="rosa")
+    assert got.returncode == 2 and "on the record already" in got.stderr
+    got = not_about(box, "2026-12-04", person=" ")
+    assert got.returncode == 2 and "who it isn't about" in got.stderr
+
+
+def test_lets_out_finds_the_names_in_the_files_it_is_given(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    seal(box, grant(box, "publish", "2026-12-02"))
+    pile = [{"path": "narrators/ada/new.md", "line": 1,
+             "text": "Dario said the engine was gone. We called Dario twice.\n"}]  # fmt: skip
+    got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=pile)
+    assert got == {"narrators/ada/new.md": "it names Dario, who hasn't had their say"}
+    got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=[])
+    assert got == {"narrators/ada/new.md": None}
+    assert cr.tells("ada", "Ada Okafor") and cr.tells("ADA  okafor", "Ada Okafor")
+    assert not cr.tells("okaf", "Ada Okafor")
+
+
+def test_a_subject_grant_is_refused_as_anything_else(tmp_path):
+    box = setup(tmp_path)
+    got = run("grant", "--box", str(box), "--narrator", "Rosa", "--files", "narrators/ada",
+              "--may", "named", "--held-by", "x", "--as", "teller")  # fmt: skip
+    assert got.returncode == 2 and "--as is subject" in got.stderr
+
+
 def test_an_empty_register(tmp_path):
     box = setup(tmp_path)
     doc, code = listed(box, "2026-12-02")

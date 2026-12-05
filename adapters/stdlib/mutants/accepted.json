@@ -14,10 +14,6 @@
   "coming-up": {
     "059bb44076f5": "The kernel's dates are exactly eight characters, so d[6:9] is d[6:8]."
   },
-  "consent-register": {
-    "0a7e111e2d27": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report.",
-    "0a4f7b6e06e4": "The floor a grant's files start at before their newest seal: a seal's number is its row in the kernel's log, never below 0, so -1 and -2 both sit under every seal and the newest is the same."
-  },
   "flashcards": {
     "02e79d23c4db": "`last` is None only on a card's first review, when `card` is None too and step() returns before it reads `days`, so the days passed there (0 or 1) change no result."
   },
