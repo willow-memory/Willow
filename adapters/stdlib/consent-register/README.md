@@ -23,6 +23,7 @@ theirs.
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
+    python adapters/stdlib/consent-register/consent_register.py about  --box DIR --person NAME [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
 **A grant** is what the narrator said yes to, about their files in the box:
@@ -91,6 +92,17 @@ register's list say it (`given for them by Ruth Hale, ...`). It lets out
 exactly what the same grant would without it; the line is a record of whose
 word it was, not a different grant. A narrator's own grant needs none, and
 one naming the narrator is refused.
+
+**What's on record for one person.** A narrator, or their family, may
+ask what the archive holds about them. `about --person NAME` reads it out
+from the record, by any name a listing says they go by: the grants they
+gave or that were given for them, each with where it stands (standing,
+waiting on your seal, replaced, ended); grants they gave for someone else
+(`given by`); their death, their listings, and the keeper's word that a
+file isn't about them; and each story they told or that names them, with
+whether it is let out with its teller's name, without it, or held, and
+why, and which model it is kept from. It writes nothing, and it shows no
+one else's grant but those given for them, or by them.
 
 **The people a story names.** A story is about more people than the one
 who tells it, and they die, or say no, as its teller does. Each person a

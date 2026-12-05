@@ -8,6 +8,7 @@ line without one. Python 3.9+.
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
+    python adapters/stdlib/consent-register/consent_register.py about  --box DIR --person NAME [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
 A grant is what a narrator said yes to, about their files in the box (PATH,
@@ -46,10 +47,15 @@ box asks it, so what isn't let out never comes in.
 `list` prints a report of every grant: standing, waiting on a seal,
 replaced, or ended. `export` prints each passage under PATH that a standing
 grant lets out, `named` with the narrator's name under it, and refuses each
-one without: it names the file and why, and writes nothing.
+one without: it names the file and why, and writes nothing. `about` reads
+out what the record holds for one person, by any name a listing gives them,
+for them or their family: the grants they gave or that were given for them,
+and where each stands; those they gave for someone else; their death, their
+listings, the keeper's word a file isn't about them; and each story they
+told or that names them, let out (and how far) or held, and why.
 
 Exit codes, the kernel's: `grant` 42, a grant waits on the seal; `list` 0,
-or 42 when one waits; `export` 0 when every passage went out, 42 when one
+or 42 when one waits; `about` 0; `export` 0 when every passage went out, 42 when one
 was refused for want of a grant; 2 refused. It writes only through the
 kernel (a bite and a proposal); it never seals, and never reads the key.
 """
@@ -79,6 +85,7 @@ USAGE = (
     '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]\n'
     "       consent_register.py known --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]\n"
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
+    "       consent_register.py about --box DIR --person NAME [--now TS] [--json]\n"
     "       consent_register.py export --box DIR --files PATH --as publish|named [--now TS]"
 )
 #: what each grant lets the holder do, least first
@@ -553,13 +560,42 @@ def known(box: Path, ls: list[dict], ks: list[dict], ts: str) -> int:
     return kernel.ESCALATE
 
 
-def show(box: Path, gs: list[dict], today: date, as_json: bool,
-         ds: list[dict] = (), nots: list[dict] = (),
-         ks: list[dict] = ()) -> int:  # fmt: skip
-    last: dict[tuple, int] = {}  # whose say over a grant's files → its newest seal
+def newest(gs: list[dict]) -> dict[tuple, int]:
+    """Whose say over a grant's files → its newest seal."""
+    last: dict[tuple, int] = {}
     for g in gs:
         if g["seal"] is not None:
             last[whose(g)] = max(last.get(whose(g), -1), g["seal"]["n"])
+    return last
+
+
+def grant_line(g: dict) -> str:
+    """A grant as the list says it."""
+    until = "no end" if g["Until"] == "no end" else f"until {g['Until']}"
+    if g.get(AFTER):
+        until += f", after {g[AFTER]}"
+    if g.get(NOT_TO):
+        until += f", never to {REACHES[g[NOT_TO]]}"
+    if g.get(GIVEN_BY):
+        until += f", given for them by {g[GIVEN_BY]}"
+    named_in = ", named in them" if g.get(AS) else ""
+    return f"{g['Narrator']}{named_in}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}, given {g['Given']}, {until}"
+
+
+def state_of(g: dict, last: dict[tuple, int], today: date) -> str:
+    """Where a grant stands: waiting on the keeper's seal, replaced by a
+    newer one over the same files, ended, or standing."""
+    if g["seal"] is None:
+        return "waiting on your seal"
+    if g["seal"]["n"] < last[whose(g)]:
+        return "replaced"
+    return "ended" if ended(g, today) else "standing"
+
+
+def show(box: Path, gs: list[dict], today: date, as_json: bool,
+         ds: list[dict] = (), nots: list[dict] = (),
+         ks: list[dict] = ()) -> int:  # fmt: skip
+    last = newest(gs)
     groups: dict[str, list] = {
         "standing": [],
         "waiting on your seal": [],
@@ -567,23 +603,9 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
         "replaced": [],
     }
     for g in gs:
-        until = "no end" if g["Until"] == "no end" else f"until {g['Until']}"
-        if g.get(AFTER):
-            until += f", after {g[AFTER]}"
-        if g.get(NOT_TO):
-            until += f", never to {REACHES[g[NOT_TO]]}"
-        if g.get(GIVEN_BY):
-            until += f", given for them by {g[GIVEN_BY]}"
-        named_in = ", named in them" if g.get(AS) else ""
-        what = f"{g['Narrator']}{named_in}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}, given {g['Given']}, {until}"
-        if g["seal"] is None:
-            groups["waiting on your seal"].append((g["subject"][:21] + "…", what))
-        elif g["seal"]["n"] < last[whose(g)]:
-            groups["replaced"].append((g["path"], what))
-        elif ended(g, today):
-            groups["ended"].append((g["path"], what))
-        else:
-            groups["standing"].append((g["path"], what))
+        state = state_of(g, last, today)
+        where = g["subject"][:21] + "…" if g["seal"] is None else g["path"]
+        groups[state].append((where, grant_line(g)))
     for d in ds:
         what = f"{d['Person']} died {d['Died']}, as {d['Said by']} said"
         if d["seal"] is None:
@@ -668,17 +690,106 @@ def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
     out = {}
     for path in paths:
         gone = dead_ones | gone_by_listing(ks, path, today)
-        g = standing_for(gs, path, today)
-        ok = g is not None and LEVELS.index(level(g, gone)) >= LEVELS.index(need)
         here = names.get(path, {})
-        out[path] = (
-            why_not(g, gone)
-            if not ok
-            else about(path, here, g["Narrator"], gs, gone, nots, today)
-        )
+        out[path] = held(path, here, gs, gone, nots, today, need)
         if out[path] is None and to is not None:
-            out[path] = reach(path, here, g, gs, today, to)
+            out[path] = reach(path, here, standing_for(gs, path, today), gs, today, to)
     return out, None
+
+
+def held(path: str, here: dict, gs: list[dict], gone: set[str], nots: list[dict],
+         today: date, need: str) -> str | None:  # fmt: skip
+    """Why a file isn't let out at NEED, or None when it is: its teller's
+    standing grant lets it out that far, and everyone it names (HERE) has
+    had their say."""
+    g = standing_for(gs, path, today)
+    if g is None or LEVELS.index(level(g, gone)) < LEVELS.index(need):
+        return why_not(g, gone)
+    return about(path, here, g["Narrator"], gs, gone, nots, today)
+
+
+def goes_by(name: str, ks: list[dict], path: str) -> set[str]:
+    """NAME, by who(), and every other name a listing standing over PATH
+    says they go by; PATH "" takes only listings for the whole box."""
+    forms = {who(name)}
+    for k in known_in(ks, path):
+        ns = {who(n) for n in names_of(k)}
+        if forms & ns:
+            forms |= ns
+    return forms
+
+
+def readout(box: Path, name: str, gs: list[dict], today: date, as_json: bool,
+            ds: list[dict], nots: list[dict], ks: list[dict]) -> int:  # fmt: skip
+    """What the record holds about one person, for them or their family:
+    the grants they gave or that were given for them, and where each
+    stands; those given by them for someone else; their death, their
+    listings, the keeper's word a file isn't about them; and each file
+    they told or that names them, let out (and how far) or held, and why.
+    Reads the record; writes nothing."""
+    last = newest(gs)
+    theirs, for_others = [], []
+    for g in gs:
+        forms = goes_by(name, ks, g["Files"])
+        row = (g["path"], f"{grant_line(g)} ({state_of(g, last, today)})")
+        if who(g["Narrator"]) in forms:
+            theirs.append(row)
+        elif any(mention(f).search(g.get(GIVEN_BY, "")) for f in forms):
+            for_others.append(row)
+    died_rows = [
+        (d["path"], f"{d['Person']} died {d['Died']}, as {d['Said by']} said"
+         + ("" if d["seal"] is not None else " (waiting on your seal)"))
+        for d in ds if who(d["Person"]) in goes_by(name, ks, "")
+    ]  # fmt: skip
+    known_rows = [
+        (k["path"], f"{k['Person']}{'' if k['Also'] == NO_OTHER else ', also ' + k['Also']}"
+         f"{born(k)}, in {k['In']}, as {k['Said by']} said"
+         + ("" if k["seal"] is not None else " (waiting on your seal)"))
+        for k in ks if who(name) in {who(n) for n in names_of(k)}
+    ]  # fmt: skip
+    not_rows = [
+        (x["path"], f"{x['Not in']} isn't about {x['Person']}, as {x['Said by']} said"
+         + ("" if x["seal"] is not None else " (waiting on your seal)"))
+        for x in nots if who(x["Person"]) in goes_by(name, ks, x["Not in"])
+    ]  # fmt: skip
+    pile = kernel.pile_of_box(kernel.config(box))
+    names = named(pile, ks)
+    dead_ones = dead(ds)
+    files = []
+    for path in sorted({c["path"] for c in pile}):
+        forms = goes_by(name, ks, path)
+        here = names.get(path, {})
+        g = standing_for(gs, path, today)
+        told = g is not None and who(g["Narrator"]) in forms
+        if not told and not any(f & forms for f in here.values()):
+            continue
+        gone = dead_ones | gone_by_listing(ks, path, today)
+        how = "they told it" if told else "it names them"
+        if held(path, here, gs, gone, nots, today, "named") is None:
+            what = f"{how}; let out with its teller's name"
+        elif (why := held(path, here, gs, gone, nots, today, "publish")) is None:
+            what = f"{how}; let out without its teller's name"
+        else:
+            what = f"{how}; held: {why}"
+        if why_kept := reach(path, here, g, gs, today, "cloud") if g else None:
+            what += f"; {why_kept}"
+        files.append((path, what))
+    groups = [
+        ("their grants", theirs),
+        ("given by them for someone else", for_others),
+        ("died", died_rows),
+        ("known", known_rows),
+        ("not about them", not_rows),
+        ("their stories", files),
+    ]
+    if not any(rows for _, rows in groups):
+        say(report(NAME, "empty", f"nothing on record about {name}", []), as_json)
+        return kernel.ALIVE
+    let = sum("; let out" in w for _, w in files)
+    said = (f"{name}: {len(theirs)} grants, {len(files)} stories, {let} let out, "
+            f"{len(files) - let} held")  # fmt: skip
+    say(report(NAME, "populated", said, groups), as_json)
+    return kernel.ALIVE
 
 
 def export(box: Path, gs: list[dict], files: str, need: str, today: date,
@@ -718,7 +829,7 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in (
-        "grant", "died", "not-about", "known", "list", "export"
+        "grant", "died", "not-about", "known", "list", "about", "export"
     ):  # fmt: skip
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
@@ -747,6 +858,7 @@ def main(argv: list[str]) -> int:
             "--said-by",
         },  # fmt: skip
         "list": set(),
+        "about": {"--person"},
         "export": {"--files", "--as"},
     }[verb]
     needs = {
@@ -755,6 +867,7 @@ def main(argv: list[str]) -> int:
         "not-about": {"--person", "--files", "--said-by"},
         "known": {"--said-by"},
         "list": set(),
+        "about": {"--person"},
         "export": {"--files", "--as"},
     }[verb]
     opts: dict[str, str] = {}
@@ -762,7 +875,7 @@ def main(argv: list[str]) -> int:
     i = 0
     while i < len(rest):
         a = rest[i]
-        if a == "--json" and verb == "list":
+        if a == "--json" and verb in ("list", "about"):
             as_json = True
             i += 1
         elif a in takes and i + 1 < len(rest) and a not in opts:
@@ -797,6 +910,11 @@ def main(argv: list[str]) -> int:
     ds = grants(box, rows, parse_death)
     nots = grants(box, rows, parse_not_about)
     ks = grants(box, rows, parse_known)
+    if verb == "about":
+        if not opts["--person"].strip():
+            return refuse("--person names who it's about")
+        return readout(box, opts["--person"].strip(), grants(box, rows), today,
+                       as_json, ds, nots, ks)  # fmt: skip
     if verb == "list":
         return show(box, grants(box, rows), today, as_json, ds, nots, ks)
     if verb == "export":

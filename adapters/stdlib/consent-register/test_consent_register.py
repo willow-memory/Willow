@@ -682,6 +682,68 @@ def test_a_grant_given_for_a_narrator_says_who_gave_it(tmp_path):
         assert got.returncode == 2 and says in got.stderr, got.stderr
 
 
+def about_them(box: Path, person: str, now: str) -> tuple[dict, int]:
+    got = run("about", "--box", str(box), "--person", person, "--now", now, "--json")
+    assert got.returncode == 0, got.stderr
+    doc = json.loads(got.stdout)
+    return {
+        g["name"]: {r["where"]: r["what"] for r in g["rows"]} for g in doc["groups"]
+    }, doc
+
+
+def test_about_reads_out_what_the_record_holds_for_one_person(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)  # Ada's, names Rosa
+    seal(box, grant(box, "named", "2026-12-02"))
+    seal(box, known(box, "2026-12-02", "Rosa", "--also", "Rosie"))
+    rosa, doc = about_them(box, "Rosie", "2026-12-03")
+    assert set(rosa) == {"known", "their stories"}, "first.md doesn't name her"
+    assert rosa["their stories"] == {
+        "narrators/ada/rosa.md": "it names them; held: it names Rosa, "
+        "who hasn't had their say"
+    }
+    assert doc["said"] == "Rosie: 0 grants, 1 stories, 0 let out, 1 held"
+    seal(box, say_rosa(box, "named", "2026-12-03", "--given-by",
+                       "Ruth Hale, her daughter", "--not-to", "cloud"))  # fmt: skip
+    rosa, _ = about_them(box, "Rosa", "2026-12-04")
+    [(_, line)] = rosa["their grants"].items()
+    assert line.endswith("given for them by Ruth Hale, her daughter (standing)")
+    assert rosa["their stories"] == {
+        "narrators/ada/rosa.md": "it names them; let out with its teller's name; "
+        "Rosa's grant keeps it from a model off this machine"
+    }
+    ada, _ = about_them(box, "ada okafor", "2026-12-04")
+    assert ada["their stories"] == {
+        "narrators/ada/first.md": "they told it; let out with its teller's name",
+        "narrators/ada/rosa.md": "they told it; let out with its teller's name; "
+        "Rosa's grant keeps it from a model off this machine",
+    }
+    assert "known" not in ada and len(ada["their grants"]) == 1
+    ruth, _ = about_them(box, "Ruth Hale", "2026-12-04")
+    assert set(ruth) == {"given by them for someone else"}
+    seal(box, grant(box, "publish", "2026-12-05", files="narrators/ada/first.md"))
+    ada, _ = about_them(box, "Ada Okafor", "2026-12-06")
+    assert sorted(w.rsplit("(", 1)[1] for w in ada["their grants"].values()) == [
+        "standing)",
+        "standing)",
+    ], "a grant over a file stands beside the folder's; the folder's isn't replaced"
+    assert ada["their stories"]["narrators/ada/first.md"] == (
+        "they told it; let out without its teller's name"
+    )
+    seal(box, grant(box, "none", "2026-12-06", files="narrators/ada/first.md"))
+    ada, _ = about_them(box, "Ada Okafor", "2026-12-07")
+    assert sorted(w.rsplit("(", 1)[1] for w in ada["their grants"].values()) == [
+        "replaced)", "standing)", "standing)"
+    ]  # fmt: skip
+    assert ada["their stories"]["narrators/ada/first.md"] == (
+        "they told it; held: Ada Okafor's grant says taken back"
+    )
+    got = run("about", "--box", str(box), "--person", "Ben", "--now", "2026-12-06")
+    assert got.returncode == 0 and "nothing on record about Ben" in got.stdout
+    got = run("about", "--box", str(box), "--person", " ")
+    assert got.returncode == 2 and "--person names who it's about" in got.stderr
+
+
 def test_a_listing_is_refused_as_anything_else(tmp_path):
     box = setup(tmp_path)
     for more, why in (
