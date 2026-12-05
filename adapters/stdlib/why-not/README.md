@@ -17,7 +17,7 @@ A bite that finds nothing says only that, and the person is left guessing:
 is the thing not in the files, or is it there under another name? This asks
 the same question of the same folder, the kernel's own way, and says why.
 
-    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come in autumn" [--served] [--json]
+    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come in autumn" [--served | --bite FILE] [--json]
     python adapters/stdlib/why-not/why_not.py --box DIR --questions FILE [--of SCANNED] [--json]
 
     why-not: populated, "when does the frost come in autumn": a passage has to hold 2 of the 3 words at once
@@ -41,6 +41,11 @@ Nothing served changes; the report is populated, exit 0:
     why-not: populated, "when is the frost party": 1 passage served; what each lacks
     ## what each passage served lacks
       garden.md:1  lacks party
+
+`--bite FILE` is the same for a bite already asked: FILE is what
+`kernel.py bite` printed, and only the passages it served are read, not
+the folder again (milliseconds on a folder where asking again takes
+seconds).
 
 **A whole list of questions.** `--questions FILE` takes a file of them, one
 a line, or a name, a tab, then the question, the way [batch-ask](../batch-ask/) takes

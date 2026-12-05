@@ -382,3 +382,20 @@ def test_served_leaves_a_question_nothing_holds_as_it_was(tmp_path):
     assert (served.returncode, served.stdout) == (plain.returncode, plain.stdout)
     got = run("--box", str(b), "--questions", str(tmp_path / "q.txt"), "--served")
     assert got.returncode == 2
+
+
+def test_a_bite_already_asked_is_read_and_not_the_folder_again(tmp_path):
+    b = box(tmp_path)
+    q = "when did the frosts come early"
+    bite = tmp_path / "bite.json"
+    bite.write_text(subprocess.run([sys.executable, str(KERNEL), "bite", "--box", str(b),
+                                    *NOW, q], capture_output=True, text=True).stdout)  # fmt: skip
+    asked = run("--box", str(b), q, "--served")
+    given = run("--box", str(b), q, "--bite", str(bite))
+    assert given.returncode == 0 and given.stdout == asked.stdout
+    for f in (b / "pile").glob("*"):  # it reads what the bite served, not the folder
+        f.unlink()
+    assert run("--box", str(b), q, "--bite", str(bite)).stdout == asked.stdout
+    bite.write_text('{"state": "empty"}')
+    assert run("--box", str(b), q, "--bite", str(bite)).returncode == 2
+    assert run("--box", str(b), q, "--bite", str(bite), "--served").returncode == 2
