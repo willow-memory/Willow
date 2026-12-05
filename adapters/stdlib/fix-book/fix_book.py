@@ -3,7 +3,7 @@ tried again on the next failure of that shape before any model is asked.
 Python 3.9+.
 
     python adapters/stdlib/fix-book/fix_book.py keep --box DIR --failure FILE --before FILE --after FILE [--where PATH] [--now TS]
-    python adapters/stdlib/fix-book/fix_book.py try  --box DIR --failure FILE --code FILE [--uses FILE] [--json] [--no-starter]
+    python adapters/stdlib/fix-book/fix_book.py try  --box DIR --failure FILE --code FILE [--uses FILE] [--line N] [--json] [--no-starter]
 
 `keep` writes a `fix` row: the kind of failure (KeyError, an assert, ...)
 and the change from the code before to the code after, as edits to its
@@ -16,7 +16,9 @@ next to an edit is kept as any name.
 `try` reads the `fix` rows of the same kind of failure, newest first, and
 replays each on the code given: where every edit of a fix finds its tokens,
 the code with them changed is a candidate. `--uses` is code the function
-reads, for the names near a missing one. Each candidate is said with the
+reads, for the names near a missing one. `--line N` is the line of the code
+the failure is on: where an edit fits in more than one place, the nearest
+is tried first. Each candidate is said with the
 row it came from, or with `--json` printed as a list of {"row", "code"}.
 Then, unless `--no-starter`, the starter shapes on any kind of failure:
 the one-token fixes human-written fixes in popular Python projects made
@@ -58,7 +60,7 @@ STARTER = Path(__file__).resolve().with_name("starter.json")
 SKIP = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT,
         tokenize.ENDMARKER, tokenize.ENCODING}  # fmt: skip
 VALUE_OPTS = ("--box", "--failure", "--before", "--after", "--where", "--now",
-              "--code", "--uses")  # fmt: skip
+              "--code", "--uses", "--line")  # fmt: skip
 #: the kind of a failure: the exception's own name, after any module
 #: (`netrc.NetrcParseError` is a NetrcParseError), or an assert
 KIND = re.compile(
@@ -270,15 +272,21 @@ def made(edit: dict, olds: list, missing: str | None, nears: list[str],
     return out
 
 
-def replayed(row: dict, failure: str, code: str, uses: str = "") -> list[str]:
+def replayed(
+    row: dict, failure: str, code: str, uses: str = "", line: int | None = None
+) -> list[str]:
     """CODE with a kept fix replayed on it: one candidate per place its first
-    edit fits, every later edit at its first place. [] when any can't."""
+    edit fits, the nearest LINE first when it's given, every later edit at its
+    first place. [] when any can't."""
     missing, scale = missing_of(failure), scale_of(failure)
     nears = near(missing, code + "\n" + uses) if missing else []
     toks = tokens(code)
     first, *rest = row["edits"]
     out = []
-    for at in places(first, toks, missing)[:MOST]:
+    where = places(first, toks, missing)
+    if line is not None:
+        where.sort(key=lambda i: abs(code.count("\n", 0, toks[i][2]) + 1 - line))
+    for at in where[:MOST]:
         spans = [(first, at)]
         for e in rest:
             p = places(e, toks, missing)
@@ -379,20 +387,28 @@ def keep(box: Path, o: dict) -> int:
 def tried(box: Path, o: dict) -> int:
     failure, code = text(o["--failure"]), text(o["--code"])
     uses = text(o["--uses"]) if "--uses" in o else ""
+    line = None
+    if "--line" in o:
+        if not o["--line"].isdigit() or int(o["--line"]) < 1:
+            raise ValueError(
+                f"--line {o['--line']} is not a line: a whole number from 1"
+            )
+        line = int(o["--line"])
     kind = kind_of(failure)
     got = []
     if kind is not None:
         for row in reversed(fixes(box)):
             if row["shape"].get("kind") != kind:
                 continue
-            for c in replayed(row["shape"], failure, code, uses):
+            for c in replayed(row["shape"], failure, code, uses, line):
                 if c not in [g["code"] for g in got]:
                     got.append({"row": row["n"], "code": c})
         if "--no-starter" not in o:
             # each shape's first place before any shape's second: a common
             # shape with many places doesn't crowd out the rarer ones
             each = [
-                (st, replayed(st["shape"], failure, code, uses)) for st in starters()
+                (st, replayed(st["shape"], failure, code, uses, line))
+                for st in starters()
             ]
             first = len(got)
             for k in range(max((len(cs) for _, cs in each), default=0)):
@@ -427,7 +443,7 @@ def main(argv: list[str]) -> int:
     if o is None or any(k not in o for k in need):
         return usage()
     if argv[0] == "keep" and any(
-        k in o for k in ("--code", "--uses", "--json", "--no-starter")
+        k in o for k in ("--code", "--uses", "--line", "--json", "--no-starter")
     ):
         return usage()
     if argv[0] == "try" and any(

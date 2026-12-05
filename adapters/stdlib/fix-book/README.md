@@ -19,7 +19,7 @@ is asked.
 python adapters/stdlib/fix-book/fix_book.py keep --box DIR --failure <failure>.txt \
     --before <function before>.py --after <function after>.py [--where <path>]
 python adapters/stdlib/fix-book/fix_book.py try --box DIR --failure <failure>.txt \
-    --code <function>.py [--uses <what it reads>.py] [--json] [--no-starter]
+    --code <function>.py [--uses <what it reads>.py] [--line N] [--json] [--no-starter]
 
 fix row 7 kept: a AssertionError, 1 edit
 it stands unattested; only your seal approves anything
@@ -46,7 +46,8 @@ by its part in it, never its value:
 
 **What `try` gives.** Every kept fix of the same kind, newest first, replayed
 where all its edits fit; a fix of one edit gives a candidate for each place
-it fits, at most five. Nothing here runs the code. A candidate is a
+it fits, at most five, nearest the failing line first when `--line` says
+which line of the code that is. Nothing here runs the code. A candidate is a
 suggestion: whoever asked compiles it, tests it, and shows it to you, and a
 failing test ends it the same as any other answer.
 
