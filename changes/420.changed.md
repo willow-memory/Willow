@@ -1,0 +1,1 @@
+`forge`: plans for a box that reads its files where they are kept (`init --from`), since each step that takes the box reads every place; it refuses only when the words reach a step whose command line names one folder, and names each such step, never picking a folder for you

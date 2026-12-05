@@ -633,20 +633,33 @@ def is_box(box: Path) -> str | None:
     return None
 
 
-def pointed(box: Path) -> str | None:
-    """Why the steps can't be written for `box`, or None: a box that reads
-    its files where they are kept (`init --from`, CONST-VI-9) has no one
-    folder to fill a step's `{pile}` with, and the Forge never picks one of
-    its sources for the person."""
+def one_folder(box: Path) -> str | None:
+    """The box's one folder, for a step's `{pile}`; None for a box that reads
+    its files where they are kept (`init --from`, CONST-VI-9), which has
+    several places, none of them the Forge's to pick for the person."""
     try:
-        kernel.folder(kernel.config(box))
+        return str(kernel.folder(kernel.config(box)))
     except ValueError:
-        return (
-            f"{box} reads its files where they are kept (init --from), and a step's"
-            " command line names one folder; ask the Forge with a box laid on a pile"
-            " (init --pile) for now"
+        return None
+
+
+def pointed(box: Path, names) -> str | None:
+    """Why the steps can't be written for `box`, or None: steps whose
+    command line names one folder (`{pile}`), on a box with several. A step
+    that takes the box reads every place it has (#383), so only these stop."""
+    if not names:
+        return None
+    return (
+        f"{box} reads its files where they are kept (init --from), and "
+        f"{' and '.join(sorted(names))} "
+        + (
+            "names one folder in its command line"
+            if len(names) == 1
+            else "name one folder in their command lines"
         )
-    return None
+        + "; ask the Forge with a box laid on a pile (init --pile), or with "
+        "words that don't reach them"  # fmt: skip
+    )
 
 
 def on_record(box: Path, rec) -> tuple[dict, dict]:
@@ -763,6 +776,15 @@ def tradeoff(card) -> str:
 STEPS: dict[str, str] = {}
 #: the contract's rows as `commands` read them, made into args only when asked
 LINES: Mapping[str, str] = {}
+#: the steps asked for whose command line names one folder, on a box that has
+#: several (init --from): none is written, and what was asked is refused
+NEEDS_FOLDER: set[str] = set()
+
+
+class OneFolder(LookupError):
+    """A step's command line names one folder, and the box has several."""
+
+
 CONTRACT = ROOT / "adapters/stdlib/ci/test_contract.py"
 
 
@@ -771,11 +793,19 @@ class Lines(Mapping):
     when a step names it, so what a plan reads of the contract is the rows
     of the steps it writes (test-impact's rows record counts on it)."""
 
-    def __init__(self, rows, pile: str):
+    def __init__(self, rows, pile: str | None):
         self.rows, self.pile = rows, pile
 
     def __getitem__(self, name: str) -> str:
-        return as_args(self.rows[name][1], self.pile)
+        argv = self.rows[name][1]
+        if self.pile is None and any("{pile}" in a for a in argv):
+            raise OneFolder(name)
+        return as_args(argv, self.pile or "")
+
+    def __contains__(
+        self, name
+    ) -> bool:  # a row is there whether or not it can be made
+        return name in self.rows
 
     def __iter__(self):
         return iter(self.rows)
@@ -800,11 +830,12 @@ def as_args(argv: list[str], pile: str) -> str:
     return " ".join(args)
 
 
-def commands(pile: str) -> tuple[Mapping[str, str], str]:
+def commands(pile: str | None) -> tuple[Mapping[str, str], str]:
     """Each add-on's own good command line, from the ci add-on's contract
     (test_contract.py's COMMANDS: the argv its contract test runs against a
     fresh box), as a step's args: `{box}` kept for the stack add-on to fill,
-    `{pile}` filled with this box's folder, `{tmp}` kept for `build` to fill
+    `{pile}` filled with this box's folder (None for a box with several:
+    a row naming it is then a OneFolder), `{tmp}` kept for `build` to fill
     with a folder of its own, and the test's pinned `--now` taken off so the
     add-on runs at the real now. ({name: args}, each made when it is asked
     for; where they came from); the
@@ -828,7 +859,11 @@ def commands(pile: str) -> tuple[Mapping[str, str], str]:
 
 def step_line(name: str) -> str:
     if name not in STEPS and name in LINES:
-        STEPS[name] = LINES[name]
+        try:
+            STEPS[name] = LINES[name]
+        except OneFolder:
+            NEEDS_FOLDER.add(name)
+            return f"- {name} -- (names one folder)\n"
     return f"- {name} -- {STEPS.get(name, '--box {box}')}\n"
 
 
@@ -1683,9 +1718,6 @@ def main(argv: list[str]) -> int:
     if why:
         print("refused:", why, file=sys.stderr)
         return kernel.REFUSED
-    if a.verb != "scores" and (why := pointed(box)):
-        print("refused:", why, file=sys.stderr)
-        return kernel.REFUSED
     got = forge()
     if got is None:
         say(report(NAME, "unreachable", NEEDS, []), as_json)
@@ -1708,8 +1740,9 @@ def main(argv: list[str]) -> int:
             return kernel.REFUSED
     sealed, stacks = on_record(box, rec)
     global LINES
-    LINES, where_from = commands(str(kernel.folder(kernel.config(box))))
+    LINES, where_from = commands(one_folder(box))
     STEPS.clear()  # made again from these rows, for this box's folder
+    NEEDS_FOLDER.clear()
 
     def measured():  # only when a close fork is open: the matcher builds the search
         return confidence(outcomes(box, rec), matcher())
@@ -1724,6 +1757,9 @@ def main(argv: list[str]) -> int:
         measured,
     )
     out["cards"]["commands"] = where_from
+    if why := pointed(box, NEEDS_FOLDER):  # nothing is written with a folder picked
+        print("refused:", why, file=sys.stderr)
+        return kernel.REFUSED
     later, waits = undecided(box, rec)
     types = {w: fork_type(rec, w, a.sentence) for w in out["forks"]}
     out["not_now"] = {w: {**later[dt], "decision_type": dt} for w, dt in types.items() if dt in later}  # fmt: skip

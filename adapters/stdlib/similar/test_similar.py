@@ -4,6 +4,7 @@ and a pull request's report that says so when nothing is near."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -217,3 +218,35 @@ def test_one_entry_worked_out_alone_is_its_line_in_the_whole_list():
     whole = sim.worked_out(every)
     for name in (every[0]["name"], every[len(every) // 2]["name"], every[-1]["name"]):
         assert sim.worked_out(every, only={name}) == {name: whole[name]}
+
+
+def test_the_search_takes_its_topics_from_the_week_file_and_works_out_the_rest(
+    tmp_path, monkeypatch
+):
+    """Working out every card's topics ranks each against all the others;
+    the week file holds what that gave, so only a card it lacks is worked
+    out, against every entry, and a file that won't read is no file."""
+    every = sim.entries()
+    week = tmp_path / "week.json"
+    held = {a["name"]: {"topics": ["quokka"] if a["name"] == "emacs" else ["x"],
+                        "near": []}
+            for a in every if a["name"] != "vim"}  # fmt: skip
+    week.write_text(json.dumps({"week": "2026-W01", "worked": held}))
+    monkeypatch.setattr(sim, "WEEK", week)  # absolute: read wherever root is
+    asked = []
+    real = sim.worked_out
+    monkeypatch.setattr(
+        sim, "worked_out", lambda e, r, only: asked.append(only) or real(e, r, only)
+    )
+    got = sim.week_topics(every)
+    assert asked == [{"vim"}]
+    assert got["vim"] == real(every, only={"vim"})["vim"]["topics"]
+    assert got["emacs"] == ["quokka"] and got["ocr"] == ["x"]
+    # the search weighs them as the card's title: the week's word finds it
+    assert sim.Want(every, alias={}).find("quokka")["found"][0]["name"] == "emacs"
+    for bad in ("not json", "[]", '{"worked": {"emacs": {"topics": [7]}}}'):
+        week.write_text(bad)
+        asked.clear()
+        got = sim.week_topics(every)
+        assert asked == [{a["name"] for a in every}]  # none held: all worked out
+        assert got["emacs"] == real(every, only={"emacs"})["emacs"]["topics"]

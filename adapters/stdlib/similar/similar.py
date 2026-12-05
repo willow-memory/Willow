@@ -13,8 +13,9 @@ read.
 `want` is the canvas's search, here so the canvas and anything else that
 looks for a card in a person's words ask the same one (`Want`): a card a
 word of yours usually means by ui/search-words.txt first, then BM25 over
-each whole card. A card whose whole name you said is said so, and is not
-moved for it. Five at most, each with why.
+each whole card, its topic tags those the add-on list shows this week
+(readme's week.json), worked out only for a card that file lacks. A card
+whose whole name you said is said so, and is not moved for it. Five at most, each with why.
 The ranking finds a card for any sentence: it points, it never answers.
 
 `near` asks the kernel's own search (`kernel.rank`, the same as a `bite`)
@@ -117,6 +118,8 @@ idea ideas com www http https org toward nearly three four five ons guess
 #: the other: it groups a handful, never most of the list
 TOPIC_USE = (2, 25)
 NEIGHBOURS = 6
+#: where readme keeps the week's topic words, from the repo's root
+WEEK = Path("adapters") / "stdlib" / "readme" / "week.json"
 #: how many cards `want` prints; the canvas's page asks for more
 WANT_TOP = 5
 #: how many cards the ranking is read from before the words list's cards are
@@ -222,6 +225,29 @@ def worked_out(
     return out
 
 
+def week_topics(every: list[dict], root: Path = ROOT) -> dict[str, list[str]]:
+    """{name: its two topic words} as the add-on list shows them: from
+    readme's week file (readme/week.json) for each entry it holds, worked out
+    against every entry only for one it doesn't. Working out every entry
+    ranks each card against all the others, which is most of building a
+    search; the week file holds what that gave, made by `made.py write`."""
+    try:
+        kept = json.loads((root / WEEK).read_text(encoding="utf-8"))["worked"]
+    except (OSError, ValueError, KeyError, TypeError):
+        kept = {}
+    out = {}
+    for a in every:
+        got = kept.get(a["name"]) if isinstance(kept, dict) else None
+        topics = got.get("topics") if isinstance(got, dict) else None
+        if isinstance(topics, list) and all(isinstance(w, str) for w in topics):
+            out[a["name"]] = topics
+    missing = {a["name"] for a in every} - set(out)
+    if missing:
+        fresh = worked_out(every, root, missing)
+        out.update({n: fresh[n]["topics"] for n in missing})
+    return out
+
+
 def pile(every: list[dict], leave_out: str | None = None) -> list[dict]:
     """The kernel's chunks: one per entry, its path the entry's name, so a
     name's words count too."""
@@ -302,12 +328,13 @@ class Want:
     ):  # fmt: skip
         self.every = entries() if every is None else every
         self.alias = search_words() if alias is None else alias
-        tags = worked_out(self.every, root)
+        topics = week_topics(self.every, root)
         docs = []
         for a in self.every:
             # name, line and tags as the passage's heading, which pile-rank weighs
             # double: what a card says it is outranks what its body mentions
-            head = f"# {a['name'].replace('-', ' ')} {a['line']} {' '.join(tags[a['name']]['tags'][2:])}"
+            mine = topics[a["name"]] + readme.split_tags(a.get("tags", ""))
+            head = f"# {a['name'].replace('-', ' ')} {a['line']} {' '.join(mine)}"
             text = head + "\n" + card_text(a, root)
             docs.append({"path": a["name"], "line": 1, "text": text, "id": kernel.h256(text)})  # fmt: skip
         self.ranker = pile_rank.Ranker(docs)
