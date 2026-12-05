@@ -651,6 +651,37 @@ def test_a_grant_may_keep_its_files_from_the_cloud_or_every_model(tmp_path):
     assert got.returncode == 2 and "--not-to is cloud or assistants" in got.stderr
 
 
+def test_a_grant_given_for_a_narrator_says_who_gave_it(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    got = run("grant", "--box", str(box), "--narrator", "Ada Okafor", "--files",
+              "narrators/ada", "--may", "publish", "--held-by", "NASA archive",
+              "--given-by", "Ruth Hale, her daughter, power of attorney",
+              "--now", "2026-12-02")  # fmt: skip
+    assert got.returncode == 42, got.stderr
+    assert "given for them by Ruth Hale, her daughter, power of attorney" in got.stdout
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-publish.md"
+    assert written.read_text().endswith(
+        "Given by: Ruth Hale, her daughter, power of attorney\n"
+    )
+    doc, _ = listed(box, "2026-12-02")
+    assert doc["groups"][0]["rows"][0]["what"].endswith(
+        "no end, given for them by Ruth Hale, her daughter, power of attorney"
+    )
+    assert (
+        export(box, "narrators/ada/first.md", "publish", "2026-12-03").returncode == 0
+    )
+    for given_by, says in (
+        ("", "--given-by names who gave it"),
+        ("Ada Okafor", "--given-by is someone else: a narrator's own grant needs none"),
+    ):
+        got = run("grant", "--box", str(box), "--narrator", "Ada Okafor", "--files",
+                  "narrators/ada", "--may", "publish", "--held-by", "x",
+                  "--given-by", given_by)  # fmt: skip
+        assert got.returncode == 2 and says in got.stderr, got.stderr
+
+
 def test_a_listing_is_refused_as_anything_else(tmp_path):
     box = setup(tmp_path)
     for more, why in (

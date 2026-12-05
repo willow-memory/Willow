@@ -2,7 +2,7 @@
 their name), who holds them, and until when, sealed; an export refuses a
 line without one. Python 3.9+.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
@@ -73,7 +73,7 @@ import people  # noqa: E402
 NAME = "consent-register"
 USAGE = (
     "usage: consent_register.py grant --box DIR --narrator NAME --files PATH --may keep|publish|named|none"
-    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]\n"
+    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--now TS]\n"
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
     '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]\n'
@@ -103,6 +103,10 @@ SUBJECT = "subject"
 #: `cloud`, any model off this machine; `assistants`, any model at all, on
 #: this machine or not, and an assistant the Provider serves
 NOT_TO = "Not to"
+#: who gave a grant for its narrator, when it wasn't the narrator: a family
+#: member holding their power of attorney, say. Who may stand in for a person
+#: is the holder's rule; the record says who did. Written only when given.
+GIVEN_BY = "Given by"
 REACHES = {
     "cloud": "a model off this machine",
     "assistants": "every model and assistant",
@@ -153,7 +157,7 @@ def say(doc: dict, as_json: bool) -> None:
 
 # ── a grant, as text and back ───────────────────────────────────────────────
 def text_of(g: dict) -> str:
-    keys = (*FIELDS, *(k for k in (AFTER, AS, NOT_TO) if k in g))
+    keys = (*FIELDS, *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY) if k in g))
     return "".join(f"{f}: {g[f]}\n" for f in keys)
 
 
@@ -172,8 +176,11 @@ def fields(text: str, keys) -> dict:
 
 def parse(text: str) -> dict | None:
     """A grant's fields from its text, or None when it isn't one this wrote."""
-    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO))
-    if set(got) - {AFTER, AS, NOT_TO} != set(FIELDS) or got["May"] not in LEVELS:
+    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY))
+    if (
+        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY} != set(FIELDS)
+        or got["May"] not in LEVELS
+    ):
         return None
     if got.get(AFTER, THEIR_DEATH) != THEIR_DEATH or got.get(AS, SUBJECT) != SUBJECT:
         return None
@@ -430,6 +437,8 @@ def grant(box: Path, g: dict, ts: str) -> int:
         until += f", after {g[AFTER]}"
     if g.get(NOT_TO):
         until += f", never to {REACHES[g[NOT_TO]]}"
+    if g.get(GIVEN_BY):
+        until += f", given for them by {g[GIVEN_BY]}"
     whose = (
         f"{g['Narrator']}'s grant, as one named in them"
         if g.get(AS)
@@ -563,6 +572,8 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
             until += f", after {g[AFTER]}"
         if g.get(NOT_TO):
             until += f", never to {REACHES[g[NOT_TO]]}"
+        if g.get(GIVEN_BY):
+            until += f", given for them by {g[GIVEN_BY]}"
         named_in = ", named in them" if g.get(AS) else ""
         what = f"{g['Narrator']}{named_in}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}, given {g['Given']}, {until}"
         if g["seal"] is None:
@@ -722,6 +733,7 @@ def main(argv: list[str]) -> int:
             "--after",
             "--as",
             "--not-to",
+            "--given-by",
         },
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
@@ -918,6 +930,14 @@ def main(argv: list[str]) -> int:
         g[AS] = SUBJECT
     if "--not-to" in opts:
         g[NOT_TO] = opts["--not-to"]
+    if "--given-by" in opts:
+        if not opts["--given-by"].strip():
+            return refuse("--given-by names who gave it")
+        if who(opts["--given-by"]) == who(narrator):
+            return refuse(
+                "--given-by is someone else: a narrator's own grant needs none"
+            )
+        g[GIVEN_BY] = opts["--given-by"].strip()
     return grant(box, g, ts)
 
 

@@ -17,7 +17,7 @@ them, and until when, sealed; an export refuses a line without one. For an
 oral history, a family's letters, anyone's words kept in a box that isn't
 theirs.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
@@ -82,6 +82,15 @@ to="cloud")` or `to="assistants"` before it hands passages on, and a file
 is held there when its teller's grant, or the grant of anyone it names,
 keeps it from that reach (`Rosa's grant keeps it from every model and
 assistant`).
+
+**Given for them.** When a narrator can no longer say it themselves, a
+daughter with power of attorney, a guardian or a parent may give the grant
+for them: `--given-by "Ruth Hale, her daughter, power of attorney"` writes
+who gave it into the grant (`Given by:`), and the keeper's seal and the
+register's list say it (`given for them by Ruth Hale, ...`). It lets out
+exactly what the same grant would without it; the line is a record of whose
+word it was, not a different grant. A narrator's own grant needs none, and
+one naming the narrator is refused.
 
 **The people a story names.** A story is about more people than the one
 who tells it, and they die, or say no, as its teller does. Each person a
