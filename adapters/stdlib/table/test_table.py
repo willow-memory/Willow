@@ -1275,3 +1275,71 @@ def test_a_sheet_runs_its_steps_at_the_sittings_time(tmp_path):
     assert got[6:9] == text.splitlines()[6:9], "its own time, no clock, no args"
     assert got[9] == "- late -- --box {box} --now " + NOW[1], "the last line too"
     assert table.clocked(text + "\n", NOW[1], takes).endswith(NOW[1] + "\n")
+
+
+def table_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("willow_table_unforged", SCRIPT)
+    table = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(table)
+    return table
+
+
+def test_a_bite_adds_only_the_steps_the_stack_does_not_have(tmp_path):
+    """Without forge-play: a pool whose step the stack has is counted, not
+    added again; one whose step it doesn't have is added, heading and all."""
+    table = table_module()
+    new = (  # as the Forge writes a stack: a heading, then each want and its step
+        "## every week\n\n# Want: what I still owe.\n- todo -- --box {box}\n\n"
+        "## who\n\n# Want: who is named.\n- people -- --box {box}\n"
+    )
+    got, had = table.added(OWN, new)
+    assert had == 1
+    assert "- people -- --box {box}" in got and "## who" in got
+    assert "todo" not in got and "## every week" not in got
+    assert table.added(OWN, "## every week\n\n- todo -- --box {box}\n") == ("", 1)
+    assert table.added("", new)[1] == 0
+
+
+@pytest.mark.parametrize(
+    ("typed", "proposed"), [("n", False), ("y", True), (None, False)]
+)
+def test_the_hosts_yes_to_the_sheet_is_what_hands_it_to_the_forge(
+    tmp_path, monkeypatch, capsys, typed, proposed
+):
+    """Without forge-play: the Forge's plan, stood in for, is shown, and only
+    the host's yes asks it to propose; a no keeps nothing, and a host gone
+    leaves nothing behind."""
+    table = table_module()
+    asked = []
+
+    def forge(verb, *argv):
+        asked.append(verb)
+        if verb == "suggest":
+            row = {"what": "todo: lines left to do (writes nothing)",
+                   "where": "adapters/stdlib/todo/README.md"}  # fmt: skip
+            return {
+                "state": "populated",
+                "groups": [{"name": "steps", "rows": [row]}],
+            }, ""
+        return None, "the stand-in proposes nothing"
+
+    def typing(prompt):
+        if typed is None:
+            raise EOFError
+        return typed
+
+    monkeypatch.setattr(table, "forge", forge)
+    monkeypatch.setattr("builtins.input", typing)
+    seat = table.Seat(a_box(tmp_path), NOW[1], table.WORDS)
+    got = seat.want("what did I leave to do")
+    out = capsys.readouterr().out
+    assert "- todo: lines left to do" in out
+    assert asked == (["suggest", "propose"] if proposed else ["suggest"])
+    if typed == "n":
+        assert got is False and "Nothing was kept, and nothing was written." in out
+    elif typed == "y":
+        assert got is False and "the stand-in proposes nothing" in out
+    else:
+        assert got is None  # the host gone: nothing proposed, nothing written
