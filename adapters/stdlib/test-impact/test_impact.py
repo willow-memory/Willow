@@ -132,7 +132,7 @@ def test_a_change_that_reaches_the_strip_test_by_import_runs_its_own_tests_there
 
 def test_a_group_the_plan_names_runs_as_its_gates_never_as_no_such_gate():
     """github's code plans tests:strip, which ci.py runs as tests:strip-1 to
-    -4; each is a step, and none is said to be missing from ci.py."""
+    -6; each is a step, and none is said to be missing from ci.py."""
     plan = imp.place(
         ["adapters/stdlib/github/github.py"], imp.Graph(imp.repo_pythons())
     )
