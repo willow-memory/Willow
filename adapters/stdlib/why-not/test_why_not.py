@@ -399,3 +399,13 @@ def test_a_bite_already_asked_is_read_and_not_the_folder_again(tmp_path):
     bite.write_text('{"state": "empty"}')
     assert run("--box", str(b), q, "--bite", str(bite)).returncode == 2
     assert run("--box", str(b), q, "--bite", str(bite), "--served").returncode == 2
+
+
+def test_a_bite_whose_rows_are_not_passages_is_refused(tmp_path):
+    b = box(tmp_path)
+    bite = tmp_path / "bite.json"
+    for served in ([1], [{"where": 1, "text": "x"}], [{"where": "a:1", "text": None}],
+                   [{"where": "no line", "text": "x"}]):  # fmt: skip
+        bite.write_text(json.dumps({"served": served}))
+        got = run("--box", str(b), "frost come", "--bite", str(bite))
+        assert got.returncode == 2 and "isn't what kernel.py bite prints" in got.stderr

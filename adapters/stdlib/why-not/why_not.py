@@ -314,7 +314,9 @@ def bitten(path: str) -> tuple[list[dict] | None, str | None]:
         return None, f"{path} isn't what kernel.py bite prints"
     out = []
     for r in rows:
-        where, text = (r.get("where"), r.get("text")) if isinstance(r, dict) else (0, 0)
+        if not isinstance(r, dict):
+            return None, f"{path} isn't what kernel.py bite prints"
+        where, text = r.get("where"), r.get("text")
         if not isinstance(where, str) or not isinstance(text, str) or ":" not in where:
             return None, f"{path} isn't what kernel.py bite prints"
         path_, line = where.rsplit(":", 1)
