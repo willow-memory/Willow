@@ -535,6 +535,46 @@ def test_a_file_of_people_is_proposed_in_one_and_listed_once(tmp_path):
     assert got.returncode == 2 and "--also goes with --person" in got.stderr
 
 
+def test_a_grant_may_keep_its_files_from_the_cloud_or_every_model(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    story(tmp_path)  # names Rosa
+    seal(box, grant(box, "named", "2026-12-02", "--not-to", "cloud"))
+    written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md"
+    assert written.read_text().endswith("Until: no end\nNot to: cloud\n")
+    doc, _ = listed(box, "2026-12-02")
+    assert doc["groups"][0]["rows"][0]["what"].endswith(
+        "no end, never to a model off this machine"
+    )
+    paths = ["narrators/ada/first.md"]
+    assert cr.lets_out(box, paths, ts="2026-12-03")[0] == {paths[0]: None}
+    assert cr.lets_out(box, paths, ts="2026-12-03", to="assistants")[0] == {
+        paths[0]: None
+    }, "kept from the cloud, not from a model on this machine"
+    assert cr.lets_out(box, paths, ts="2026-12-03", to="cloud")[0] == {
+        paths[0]: "Ada Okafor's grant keeps it from a model off this machine"
+    }
+    assert (
+        export(box, "narrators/ada/first.md", "named", "2026-12-03").returncode == 0
+    ), "people may still read it"
+    # someone the story names keeps it from every model
+    seal(box, say_rosa(box, "named", "2026-12-03", "--not-to", "assistants"))
+    rosa = ["narrators/ada/rosa.md"]
+    assert cr.lets_out(box, rosa, ts="2026-12-03")[0] == {rosa[0]: None}
+    for to in ("assistants", "cloud"):
+        assert cr.lets_out(box, rosa, ts="2026-12-03", to=to)[0] == {
+            rosa[0]: "Ada Okafor's grant keeps it from a model off this machine"
+            if to == "cloud"
+            else "Rosa's grant keeps it from every model and assistant"
+        }
+    assert cr.lets_out(box, rosa, to="the moon")[1] == "to is cloud or assistants"
+    got = run("grant", "--box", str(box), "--narrator", "Ada", "--files", "narrators/ada",
+              "--may", "named", "--held-by", "x", "--not-to", "radio")  # fmt: skip
+    assert got.returncode == 2 and "--not-to is cloud or assistants" in got.stderr
+
+
 def test_a_listing_is_refused_as_anything_else(tmp_path):
     box = setup(tmp_path)
     for more, why in (

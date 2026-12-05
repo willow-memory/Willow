@@ -1,0 +1,1 @@
+consent-register: a grant may keep its files from machines, `--not-to cloud` (any model off this machine) or `--not-to assistants` (every model, and an assistant the Provider serves); `lets_out(..., to=)` holds a file where its teller's grant, or the grant of anyone it names, says so.

@@ -2,7 +2,7 @@
 their name), who holds them, and until when, sealed; an export refuses a
 line without one. Python 3.9+.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]
@@ -71,7 +71,7 @@ import people  # noqa: E402
 NAME = "consent-register"
 USAGE = (
     "usage: consent_register.py grant --box DIR --narrator NAME --files PATH --may keep|publish|named|none"
-    " --held-by WHO [--until DATE] [--after death] [--as subject] [--now TS]\n"
+    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]\n"
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
     '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]\n'
@@ -97,6 +97,14 @@ DEATH = ("Person", "Died", "Said by")
 #: a grant given by one a file names, not by its teller: written only then
 AS = "As"
 SUBJECT = "subject"
+#: the machines a grant keeps its files from, written only when given:
+#: `cloud`, any model off this machine; `assistants`, any model at all, on
+#: this machine or not, and an assistant the Provider serves
+NOT_TO = "Not to"
+REACHES = {
+    "cloud": "a model off this machine",
+    "assistants": "every model and assistant",
+}
 #: the keeper's word that a file naming someone isn't about them
 NOT_ABOUT = ("Person", "Not in", "Said by")
 #: the keeper's word that a box's stories may be about someone, by these
@@ -135,7 +143,7 @@ def say(doc: dict, as_json: bool) -> None:
 
 # ── a grant, as text and back ───────────────────────────────────────────────
 def text_of(g: dict) -> str:
-    keys = (*FIELDS, *(k for k in (AFTER, AS) if k in g))
+    keys = (*FIELDS, *(k for k in (AFTER, AS, NOT_TO) if k in g))
     return "".join(f"{f}: {g[f]}\n" for f in keys)
 
 
@@ -154,10 +162,12 @@ def fields(text: str, keys) -> dict:
 
 def parse(text: str) -> dict | None:
     """A grant's fields from its text, or None when it isn't one this wrote."""
-    got = fields(text, (*FIELDS, AFTER, AS))
-    if set(got) - {AFTER, AS} != set(FIELDS) or got["May"] not in LEVELS:
+    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO))
+    if set(got) - {AFTER, AS, NOT_TO} != set(FIELDS) or got["May"] not in LEVELS:
         return None
     if got.get(AFTER, THEIR_DEATH) != THEIR_DEATH or got.get(AS, SUBJECT) != SUBJECT:
+        return None
+    if got.get(NOT_TO, "cloud") not in REACHES:
         return None
     return got
 
@@ -386,6 +396,8 @@ def grant(box: Path, g: dict, ts: str) -> int:
     until = "" if g["Until"] == "no end" else f", until {g['Until']}"
     if g.get(AFTER):
         until += f", after {g[AFTER]}"
+    if g.get(NOT_TO):
+        until += f", never to {REACHES[g[NOT_TO]]}"
     whose = (
         f"{g['Narrator']}'s grant, as one named in them"
         if g.get(AS)
@@ -509,6 +521,8 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
         until = "no end" if g["Until"] == "no end" else f"until {g['Until']}"
         if g.get(AFTER):
             until += f", after {g[AFTER]}"
+        if g.get(NOT_TO):
+            until += f", never to {REACHES[g[NOT_TO]]}"
         named_in = ", named in them" if g.get(AS) else ""
         what = f"{g['Narrator']}{named_in}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}, given {g['Given']}, {until}"
         if g["seal"] is None:
@@ -553,18 +567,38 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
     return kernel.ESCALATE if n["waiting on your seal"] else kernel.ALIVE
 
 
+def keeps_from(g: dict | None, to: str) -> bool:
+    """A grant keeps its files from TO: `assistants` keeps them from every
+    model, so from a cloud one too."""
+    return g is not None and g.get(NOT_TO) in ("assistants", to)
+
+
+def reach(path: str, names: dict, g: dict, gs: list[dict], today: date,
+          to: str) -> str | None:  # fmt: skip
+    """Why a file let out may not go to TO (cloud or assistants): its
+    teller's grant or the standing grant of someone it names keeps it from
+    there; None when none does."""
+    for g in [g, *(standing_for(gs, path, today, subject=f) for f in names.values())]:
+        if keeps_from(g, to):
+            return f"{g['Narrator']}'s grant keeps it from {REACHES[g[NOT_TO]]}"
+    return None
+
+
 def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
-             pile: list[dict] | None = None):  # fmt: skip
+             pile: list[dict] | None = None, to: str | None = None):  # fmt: skip
     """Which of PATHS (files as the box names them) a standing grant lets out
     at NEED (publish or named), and every person each names has had their
     say over, for a program: ({path: None when let out, else why not},
     None), or (None, why) when the box or its record won't do. The names
     are found in PILE, passages under those paths (a runtime's files not
-    yet in the box), else in the box's own. Reads the record through the
-    kernel; writes nothing."""
+    yet in the box), else in the box's own. Given TO (cloud or
+    assistants), a file let out is held too where a grant over it keeps it
+    from there. Reads the record through the kernel; writes nothing."""
     box = Path(box)
     if need not in ("publish", "named"):
         return None, "need is publish or named"
+    if to is not None and to not in REACHES:
+        return None, "to is cloud or assistants"
     if not (box / "kernel.json").is_file():
         return None, f"not a box: {box}"
     try:
@@ -583,11 +617,14 @@ def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
     for path in paths:
         g = standing_for(gs, path, today)
         ok = g is not None and LEVELS.index(level(g, gone)) >= LEVELS.index(need)
+        here = names.get(path, {})
         out[path] = (
             why_not(g, gone)
             if not ok
-            else about(path, names.get(path, {}), g["Narrator"], gs, gone, nots, today)
+            else about(path, here, g["Narrator"], gs, gone, nots, today)
         )
+        if out[path] is None and to is not None:
+            out[path] = reach(path, here, g, gs, today, to)
     return out, None
 
 
@@ -640,6 +677,7 @@ def main(argv: list[str]) -> int:
             "--until",
             "--after",
             "--as",
+            "--not-to",
         },
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
@@ -794,6 +832,8 @@ def main(argv: list[str]) -> int:
         return refuse("--after is death")
     if opts.get("--as", SUBJECT) != SUBJECT:
         return refuse("--as is subject")
+    if opts.get("--not-to", "cloud") not in REACHES:
+        return refuse("--not-to is cloud or assistants")
     g = {
         "Narrator": narrator,
         "Files": files.rstrip("/"),
@@ -806,6 +846,8 @@ def main(argv: list[str]) -> int:
         g[AFTER] = THEIR_DEATH
     if "--as" in opts:
         g[AS] = SUBJECT
+    if "--not-to" in opts:
+        g[NOT_TO] = opts["--not-to"]
     return grant(box, g, ts)
 
 
