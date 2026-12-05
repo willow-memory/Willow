@@ -2,11 +2,12 @@
 their name), who holds them, and until when, sealed; an export refuses a
 line without one. Python 3.9+.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--sensitive KIND[,KIND]] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py sensitive --box DIR --files PATH --kinds KIND[,KIND]|none --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py about  --box DIR --person NAME [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py forget --box DIR --person NAME [--json]
@@ -54,6 +55,9 @@ for them or their family: the grants they gave or that were given for them,
 and where each stands; those they gave for someone else; their death, their
 listings, the keeper's word a file isn't about them; and each story they
 told or that names them, let out (and how far) or held, and why.
+`sensitive` seals that files touch kinds the GDPR holds apart (health,
+religion, ...); one so marked is let out only by a grant that says yes to
+each kind (`--sensitive`), its teller's and that of each person it names.
 `forget` lists each file that holds someone's name, theirs to delete and
 others' to remake without it, for the keeper; every record carries a
 random salt, and no question the register asks the kernel names anyone,
@@ -85,11 +89,12 @@ import people  # noqa: E402
 NAME = "consent-register"
 USAGE = (
     "usage: consent_register.py grant --box DIR --narrator NAME --files PATH --may keep|publish|named|none"
-    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--now TS]\n"
+    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--sensitive KIND[,KIND]] [--now TS]\n"
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
     '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]\n'
     "       consent_register.py known --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]\n"
+    "       consent_register.py sensitive --box DIR --files PATH --kinds KIND[,KIND]|none --said-by WHO [--now TS]\n"
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
     "       consent_register.py about --box DIR --person NAME [--now TS] [--json]\n"
     "       consent_register.py forget --box DIR --person NAME [--json]\n"
@@ -121,6 +126,17 @@ NOT_TO = "Not to"
 #: member holding their power of attorney, say. Who may stand in for a person
 #: is the holder's rule; the record says who did. Written only when given.
 GIVEN_BY = "Given by"
+#: the kinds of a person's life the GDPR (Art. 9) holds apart, and most laws
+#: like it: a file the keeper sealed as touching one is let out only by a
+#: grant that says yes to it, its teller's and that of each person it names.
+#: Written only when given, as "Sensitive: health, religion".
+KINDS = ("ethnicity", "politics", "religion", "union", "genetics", "biometrics",
+         "health", "sexuality")  # fmt: skip
+SENSITIVE = "Sensitive"
+#: the keeper's word that the files under a path touch those kinds; "none"
+#: says a file once marked touches none of them now
+TOUCHES = ("Files", "Kinds", "Said by")
+NOT_SENSITIVE = "none"
 #: a random line every record this writes carries, last: the record's hash
 #: in the box's chain is of its whole text, so with this it can't be
 #: rebuilt from a guessed name once the record's file is deleted (forget)
@@ -175,7 +191,8 @@ def say(doc: dict, as_json: bool) -> None:
 
 # ── a grant, as text and back ───────────────────────────────────────────────
 def text_of(g: dict) -> str:
-    keys = (*FIELDS, *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY, SALT) if k in g))
+    keys = (*FIELDS,
+            *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY, SENSITIVE, SALT) if k in g))  # fmt: skip
     return "".join(f"{f}: {g[f]}\n" for f in keys)
 
 
@@ -194,15 +211,17 @@ def fields(text: str, keys) -> dict:
 
 def parse(text: str) -> dict | None:
     """A grant's fields from its text, or None when it isn't one this wrote."""
-    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY, SALT))
+    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY, SENSITIVE, SALT))
     if (
-        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY, SALT} != set(FIELDS)
+        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY, SENSITIVE, SALT} != set(FIELDS)
         or got["May"] not in LEVELS
     ):
         return None
     if got.get(AFTER, THEIR_DEATH) != THEIR_DEATH or got.get(AS, SUBJECT) != SUBJECT:
         return None
     if got.get(NOT_TO, "cloud") not in REACHES:
+        return None
+    if SENSITIVE in got and not kinds_in(got[SENSITIVE]) <= set(KINDS):
         return None
     return got
 
@@ -223,6 +242,44 @@ def parse_not_about(text: str) -> dict | None:
     """The keeper's word that a file isn't about someone, or None."""
     got = fields(text, (*NOT_ABOUT, SALT))
     return got if set(got) - {SALT} == set(NOT_ABOUT) else None
+
+
+def kinds_in(text: str) -> set[str]:
+    """The kinds a "Sensitive:" or "Kinds:" line names."""
+    return {k.strip() for k in text.split(",") if k.strip()}
+
+
+def says_yes_to(g: dict) -> set[str]:
+    """The kinds a grant says yes to: none, unless it names them."""
+    return kinds_in(g.get(SENSITIVE, ""))
+
+
+def parse_touches(text: str) -> dict | None:
+    """The keeper's word that files touch sensitive kinds, or None."""
+    got = fields(text, (*TOUCHES, SALT))
+    if set(got) - {SALT} != set(TOUCHES):
+        return None
+    ks = kinds_in(got["Kinds"])
+    if ks != {NOT_SENSITIVE} and not (ks and ks <= set(KINDS)):
+        return None
+    return got
+
+
+def touches(ts: list[dict], path: str) -> set[str]:
+    """The sensitive kinds a file touches: for each path the keeper marked
+    over it, their newest sealed word, all together."""
+    last: dict[str, dict] = {}
+    for t in ts:
+        if t["seal"] is None or not covers(t["Files"], path):
+            continue
+        if t["Files"] not in last or t["seal"]["n"] > last[t["Files"]]["seal"]["n"]:
+            last[t["Files"]] = t
+    return {k for t in last.values() for k in kinds_in(t["Kinds"])} - {NOT_SENSITIVE}
+
+
+def unsaid(touch: set[str], g: dict) -> str:
+    """The kinds a file touches that a grant doesn't say yes to, as words."""
+    return ", ".join(sorted(touch - says_yes_to(g)))
 
 
 def parse_known(text: str) -> dict | None:
@@ -432,7 +489,8 @@ def tells(forms: set[str], narrator: str) -> bool:
 
 
 def about(path: str, names: dict, teller: str, gs: list[dict], gone: set[str],
-          nots: list[dict], today: date) -> str | None:  # fmt: skip
+          nots: list[dict], today: date,
+          touch: set[str] = frozenset()) -> str | None:  # fmt: skip
     """Why a file is held for someone it names, or None when each has had
     their say: their own grant at `named` (the file shows their name), else
     their sealed death, else the keeper's sealed word it isn't about them;
@@ -443,8 +501,12 @@ def about(path: str, names: dict, teller: str, gs: list[dict], gone: set[str],
             continue
         g = standing_for(gs, path, today, subject=forms)
         if g is not None:
-            if level(g, gone) == "named":
+            if level(g, gone) == "named" and not (no := unsaid(touch, g)):
                 continue
+            if level(g, gone) == "named" and forms & gone:
+                continue  # the dead are past what the kinds guard
+            if level(g, gone) == "named":
+                return f"it names {shown} and touches {no}, which their grant doesn't say yes to"
             return f"it names {shown}, and {why_not(g, gone)}"
         if forms & gone or any(
             n["seal"] is not None
@@ -490,6 +552,8 @@ def grant(box: Path, g: dict, ts: str) -> int:
         until += f", never to {REACHES[g[NOT_TO]]}"
     if g.get(GIVEN_BY):
         until += f", given for them by {g[GIVEN_BY]}"
+    if g.get(SENSITIVE):
+        until += f", yes to {g[SENSITIVE]}"
     whose = (
         f"{g['Narrator']}'s grant, as one named in them"
         if g.get(AS)
@@ -548,6 +612,30 @@ def not_about(box: Path, n: dict, ts: str) -> int:
         "data": death_text(salted(n), NOT_ABOUT),
         "cites": [],
         "claim": f"{n['Not in']} isn't about {n['Person']}, as {n['Said by']} said",
+    }
+    if why := offered(box, [prop]):
+        return refuse(f"the kernel's door: {why}")
+    got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
+    if "pass  proposal:" not in said:
+        return refuse(f"the kernel's door: {said.strip()}")
+    subj = kernel.subject_of(prop)
+    print(f"waiting  {prop['claim']}: python kernel.py seal --box {box} {subj}")
+    return kernel.ESCALATE
+
+
+def sensitive(box: Path, t: dict, ts: str) -> int:
+    """The keeper's word that files touch sensitive kinds, proposed for their
+    own seal. It names no one, and asks its own question."""
+    got, said = quiet(kernel.bite, box, f"sensitive {t['Files']}", ts)
+    if got == kernel.REFUSED:
+        return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
+    prop = {
+        "path": f"{ROOT}sensitive/{slug(t['Files'])}-{slug(t['Kinds'])}.md",
+        "data": death_text(salted(t), TOUCHES),
+        "cites": [],
+        "claim": f"{t['Files']} touches {t['Kinds']}, as {t['Said by']} said"
+        if t["Kinds"] != NOT_SENSITIVE
+        else f"{t['Files']} touches no sensitive kind, as {t['Said by']} said",
     }
     if why := offered(box, [prop]):
         return refuse(f"the kernel's door: {why}")
@@ -630,6 +718,8 @@ def grant_line(g: dict) -> str:
         until += f", never to {REACHES[g[NOT_TO]]}"
     if g.get(GIVEN_BY):
         until += f", given for them by {g[GIVEN_BY]}"
+    if g.get(SENSITIVE):
+        until += f", yes to {g[SENSITIVE]}"
     named_in = ", named in them" if g.get(AS) else ""
     return f"{g['Narrator']}{named_in}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}, given {g['Given']}, {until}"
 
@@ -646,7 +736,7 @@ def state_of(g: dict, last: dict[tuple, int], today: date) -> str:
 
 def show(box: Path, gs: list[dict], today: date, as_json: bool,
          ds: list[dict] = (), nots: list[dict] = (),
-         ks: list[dict] = ()) -> int:  # fmt: skip
+         ks: list[dict] = (), ts: list[dict] = ()) -> int:  # fmt: skip
     last = newest(gs)
     groups: dict[str, list] = {
         "standing": [],
@@ -677,8 +767,14 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
             groups["waiting on your seal"].append((k["subject"][:21] + "…", what))
         else:
             groups.setdefault("known", []).append((k["path"], what))
+    for t in ts:
+        what = f"{t['Files']} touches {t['Kinds']}, as {t['Said by']} said"
+        if t["seal"] is None:
+            groups["waiting on your seal"].append((t["subject"][:21] + "…", what))
+        else:
+            groups.setdefault("sensitive", []).append((t["path"], what))
     n = {k: len(v) for k, v in groups.items()}
-    if not gs and not ds and not nots and not ks:
+    if not gs and not ds and not nots and not ks and not ts:
         say(report(NAME, "empty", "no grant proposed yet", []), as_json)
         return kernel.ALIVE
     said = f"{n['standing']} standing, {n['waiting on your seal']} waiting on your seal, {n['ended']} ended, {n['replaced']} replaced"
@@ -688,6 +784,8 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
         said += f", {n.get('not about them', 0)} not about them"
     if ks:
         said += f", {n.get('known', 0)} known"
+    if ts:
+        said += f", {n.get('sensitive', 0)} sensitive"
     say(report(NAME, "populated", said, list(groups.items())), as_json)
     return kernel.ESCALATE if n["waiting on your seal"] else kernel.ALIVE
 
@@ -738,26 +836,30 @@ def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
     if pile is None:
         pile = kernel.pile_of_box(kernel.config(box))
     ks = grants(box, rows, parse_known)
+    ts = grants(box, rows, parse_touches)
     names = named(pile, ks)
     out = {}
     for path in paths:
         gone = dead_ones | gone_by_listing(ks, path, today)
         here = names.get(path, {})
-        out[path] = held(path, here, gs, gone, nots, today, need)
+        out[path] = held(path, here, gs, gone, nots, today, need, touches(ts, path))
         if out[path] is None and to is not None:
             out[path] = reach(path, here, standing_for(gs, path, today), gs, today, to)
     return out, None
 
 
 def held(path: str, here: dict, gs: list[dict], gone: set[str], nots: list[dict],
-         today: date, need: str) -> str | None:  # fmt: skip
+         today: date, need: str, touch: set[str] = frozenset()) -> str | None:  # fmt: skip
     """Why a file isn't let out at NEED, or None when it is: its teller's
-    standing grant lets it out that far, and everyone it names (HERE) has
-    had their say."""
+    standing grant lets it out that far, and says yes to each sensitive kind
+    it TOUCHes (unless they have died), and everyone it names (HERE) has had
+    their say, to those kinds too."""
     g = standing_for(gs, path, today)
     if g is None or LEVELS.index(level(g, gone)) < LEVELS.index(need):
         return why_not(g, gone)
-    return about(path, here, g["Narrator"], gs, gone, nots, today)
+    if (no := unsaid(touch, g)) and who(g["Narrator"]) not in gone:
+        return f"it touches {no}, which {g['Narrator']}'s grant doesn't say yes to"
+    return about(path, here, g["Narrator"], gs, gone, nots, today, touch)
 
 
 def goes_by(name: str, ks: list[dict], path: str) -> set[str]:
@@ -779,7 +881,7 @@ def files_of(box: Path, r: dict) -> list[str]:
 
 
 def forget(box: Path, name: str, gs: list[dict], as_json: bool, ds: list[dict],
-           nots: list[dict], ks: list[dict]) -> int:  # fmt: skip
+           nots: list[dict], ks: list[dict], ts: list[dict] = ()) -> int:  # fmt: skip
     """What to delete so the register no longer names someone, for the
     keeper to do: each record that is theirs (a grant they gave or that was
     given for them, their death, a listing of them, the keeper's word a file
@@ -800,6 +902,7 @@ def forget(box: Path, name: str, gs: list[dict], as_json: bool, ds: list[dict],
     records += [(d, d["Person"], ("Said by",)) for d in ds]
     records += [(x, x["Person"], ("Said by",)) for x in nots]
     records += [(k, k["Person"], ("Said by",)) for k in ks]
+    records += [(t, "", ("Said by",)) for t in ts]  # no one's but who said so
     for r, person, others in records:
         files = files_of(box, r)
         if not files:
@@ -828,7 +931,8 @@ def forget(box: Path, name: str, gs: list[dict], as_json: bool, ds: list[dict],
 
 
 def readout(box: Path, name: str, gs: list[dict], today: date, as_json: bool,
-            ds: list[dict], nots: list[dict], ks: list[dict]) -> int:  # fmt: skip
+            ds: list[dict], nots: list[dict], ks: list[dict],
+            ts: list[dict] = ()) -> int:  # fmt: skip
     """What the record holds about one person, for them or their family:
     the grants they gave or that were given for them, and where each
     stands; those given by them for someone else; their death, their
@@ -873,9 +977,10 @@ def readout(box: Path, name: str, gs: list[dict], today: date, as_json: bool,
             continue
         gone = dead_ones | gone_by_listing(ks, path, today)
         how = "they told it" if told else "it names them"
-        if held(path, here, gs, gone, nots, today, "named") is None:
+        touch = touches(ts, path)
+        if held(path, here, gs, gone, nots, today, "named", touch) is None:
             what = f"{how}; let out with its teller's name"
-        elif (why := held(path, here, gs, gone, nots, today, "publish")) is None:
+        elif (why := held(path, here, gs, gone, nots, today, "publish", touch)) is None:
             what = f"{how}; let out without its teller's name"
         else:
             what = f"{how}; held: {why}"
@@ -902,7 +1007,7 @@ def readout(box: Path, name: str, gs: list[dict], today: date, as_json: bool,
 
 def export(box: Path, gs: list[dict], files: str, need: str, today: date,
            gone: set[str] = frozenset(), nots: list[dict] = (),
-           ks: list[dict] = ()) -> int:  # fmt: skip
+           ks: list[dict] = (), ts: list[dict] = ()) -> int:  # fmt: skip
     whole = kernel.pile_of_box(kernel.config(box))
     names = named(whole, ks)
     pile = [c for c in whole if covers(files, c["path"])]
@@ -913,15 +1018,12 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
     dead_ones = gone
     for c in pile:
         gone = dead_ones | gone_by_listing(ks, c["path"], today)
+        why = held(c["path"], names.get(c["path"], {}), gs, gone, nots, today, need,
+                   touches(ts, c["path"]))  # fmt: skip
+        if why:
+            refused.setdefault(c["path"], why)
+            continue
         g = standing_for(gs, c["path"], today)
-        if g is None or LEVELS.index(level(g, gone)) < LEVELS.index(need):
-            refused.setdefault(c["path"], why_not(g, gone))
-            continue
-        held = about(c["path"], names.get(c["path"], {}), g["Narrator"], gs, gone,
-                     nots, today)  # fmt: skip
-        if held:
-            refused.setdefault(c["path"], held)
-            continue
         print(f"## {c['path']}:{c['line']}\n\n{c['text']}\n")
         if need == "named":
             print(f"— {g['Narrator']}\n")
@@ -937,7 +1039,8 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in (
-        "grant", "died", "not-about", "known", "list", "about", "forget", "export"
+        "grant", "died", "not-about", "known", "sensitive", "list", "about", "forget",
+        "export",
     ):  # fmt: skip
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
@@ -953,7 +1056,9 @@ def main(argv: list[str]) -> int:
             "--as",
             "--not-to",
             "--given-by",
+            "--sensitive",
         },
+        "sensitive": {"--files", "--kinds", "--said-by"},
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
         "known": {
@@ -975,6 +1080,7 @@ def main(argv: list[str]) -> int:
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
         "known": {"--said-by"},
+        "sensitive": {"--files", "--kinds", "--said-by"},
         "list": set(),
         "about": {"--person"},
         "forget": {"--person"},
@@ -1020,6 +1126,22 @@ def main(argv: list[str]) -> int:
     ds = grants(box, rows, parse_death)
     nots = grants(box, rows, parse_not_about)
     ks = grants(box, rows, parse_known)
+    ts_ = grants(box, rows, parse_touches)
+    if verb == "sensitive":
+        said_by, ks_ = opts["--said-by"].strip(), kinds_in(opts["--kinds"])
+        if not said_by:
+            return refuse("it says who said so")
+        if ks_ != {NOT_SENSITIVE} and not (ks_ and ks_ <= set(KINDS)):
+            return refuse(f"--kinds is one or more of {', '.join(KINDS)}, or none")
+        t = {"Files": files.rstrip("/"), "Kinds": ", ".join(sorted(ks_)),
+             "Said by": said_by}  # fmt: skip
+        if touches(ts_, t["Files"]) == ks_ - {NOT_SENSITIVE} and any(
+            x["seal"] is not None and x["Files"] == t["Files"] for x in ts_
+        ):
+            return refuse(
+                f"that {t['Files']} touches {t['Kinds']} is on the record already"
+            )
+        return sensitive(box, t, ts)
     if verb in ("about", "forget"):
         if not opts["--person"].strip():
             return refuse(
@@ -1027,16 +1149,16 @@ def main(argv: list[str]) -> int:
             )
         if verb == "forget":
             return forget(box, opts["--person"].strip(), grants(box, rows), as_json,
-                          ds, nots, ks)  # fmt: skip
+                          ds, nots, ks, ts_)  # fmt: skip
         return readout(box, opts["--person"].strip(), grants(box, rows), today,
-                       as_json, ds, nots, ks)  # fmt: skip
+                       as_json, ds, nots, ks, ts_)  # fmt: skip
     if verb == "list":
-        return show(box, grants(box, rows), today, as_json, ds, nots, ks)
+        return show(box, grants(box, rows), today, as_json, ds, nots, ks, ts_)
     if verb == "export":
         if opts["--as"] not in ("publish", "named"):
             return refuse("--as is publish or named")
         return export(
-            box, grants(box, rows), files, opts["--as"], today, dead(ds), nots, ks
+            box, grants(box, rows), files, opts["--as"], today, dead(ds), nots, ks, ts_
         )
     if verb == "known":
         said_by = opts["--said-by"].strip()
@@ -1163,6 +1285,11 @@ def main(argv: list[str]) -> int:
         g[AS] = SUBJECT
     if "--not-to" in opts:
         g[NOT_TO] = opts["--not-to"]
+    if "--sensitive" in opts:
+        yes = kinds_in(opts["--sensitive"])
+        if not yes or not yes <= set(KINDS):
+            return refuse(f"--sensitive is one or more of {', '.join(KINDS)}")
+        g[SENSITIVE] = ", ".join(sorted(yes))
     if "--given-by" in opts:
         if not opts["--given-by"].strip():
             return refuse("--given-by names who gave it")

@@ -829,6 +829,81 @@ def test_the_chain_keeps_no_name_and_forget_finds_every_file_that_does(tmp_path)
     assert got.returncode == 2 and "--person names who it's to forget" in got.stderr
 
 
+def mark(box: Path, now: str, kinds: str, files: str = "narrators/ada/rosa.md") -> str:
+    got = run("sensitive", "--box", str(box), "--files", files, "--kinds", kinds,
+              "--said-by", "the keeper", "--now", now)  # fmt: skip
+    assert got.returncode == 42, got.stderr
+    return re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+
+
+def test_a_sensitive_file_waits_on_a_yes_to_its_kind_from_each_whose_it_is(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    story(tmp_path)  # Ada's, names Rosa
+    seal(box, grant(box, "named", "2026-12-02"))
+    seal(box, say_rosa(box, "named", "2026-12-02"))
+    rosa, first = ["narrators/ada/rosa.md"], ["narrators/ada/first.md"]
+    assert cr.lets_out(box, rosa, ts="2026-12-03")[0] == {rosa[0]: None}
+    subj = mark(box, "2026-12-03", "health,religion")
+    assert cr.lets_out(box, rosa, ts="2026-12-03")[0] == {rosa[0]: None}, "until sealed"
+    seal(box, subj)
+    assert cr.lets_out(box, rosa, ts="2026-12-04")[0] == {
+        rosa[
+            0
+        ]: "it touches health, religion, which Ada Okafor's grant doesn't say yes to"
+    }
+    assert cr.lets_out(box, first, ts="2026-12-04")[0] == {first[0]: None}, (
+        "its own file"
+    )
+    seal(box, grant(box, "named", "2026-12-04", "--sensitive", "health"))
+    assert cr.lets_out(box, rosa, ts="2026-12-05")[0] == {
+        rosa[0]: "it touches religion, which Ada Okafor's grant doesn't say yes to"
+    }
+    seal(box, grant(box, "named", "2026-12-05", "--sensitive", "religion,health"))
+    written = box / "written" / "consent" / "ada-okafor" / "2026-12-05-named.md"
+    assert bare(written).endswith("Sensitive: health, religion\n")
+    assert cr.lets_out(box, rosa, ts="2026-12-06")[0] == {
+        rosa[0]: "it names Rosa and touches health, religion, which their grant "
+        "doesn't say yes to"
+    }, "Rosa's life is in it too: her own yes, to each kind"
+    seal(box, say_rosa(box, "named", "2026-12-06", "--sensitive", "health,religion"))
+    assert cr.lets_out(box, rosa, ts="2026-12-07")[0] == {rosa[0]: None}
+    assert export(box, "narrators/ada/rosa.md", "named", "2026-12-07").returncode == 0
+    doc, _ = listed(box, "2026-12-07")
+    assert doc["said"].endswith(", 1 sensitive")
+    # the keeper's later word that it touches none takes the mark off
+    seal(box, mark(box, "2026-12-07", "none"))
+    seal(box, grant(box, "named", "2026-12-08"))  # Ada's yes to the kinds gone
+    assert cr.lets_out(box, rosa, ts="2026-12-08")[0] == {rosa[0]: None}
+    for kinds, says in (("weather", "--kinds is one or more of"), ("", "--kinds is")):
+        got = run("sensitive", "--box", str(box), "--files", "narrators/ada",
+                  "--kinds", kinds, "--said-by", "k")  # fmt: skip
+        assert got.returncode == 2 and says in got.stderr, got.stderr
+    got = run("grant", "--box", str(box), "--narrator", "Ada", "--files",
+              "narrators/ada", "--may", "named", "--held-by", "x",
+              "--sensitive", "gossip")  # fmt: skip
+    assert got.returncode == 2 and "--sensitive is one or more of" in got.stderr
+
+
+def test_the_dead_are_past_what_the_sensitive_kinds_guard(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    story(tmp_path)
+    seal(box, grant(box, "named", "2026-12-02"))
+    seal(box, say_rosa(box, "named", "2026-12-02"))
+    seal(box, mark(box, "2026-12-02", "health"))
+    rosa = ["narrators/ada/rosa.md"]
+    assert cr.lets_out(box, rosa, ts="2026-12-03")[0][rosa[0]].startswith("it touches")
+    for person in ("Ada Okafor", "Rosa"):
+        got = died(box, "2027-03-02", person=person)
+        seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    assert cr.lets_out(box, rosa, ts="2027-03-03")[0] == {rosa[0]: None}
+
+
 def test_a_listing_is_refused_as_anything_else(tmp_path):
     box = setup(tmp_path)
     for more, why in (

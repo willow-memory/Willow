@@ -17,11 +17,12 @@ them, and until when, sealed; an export refuses a line without one. For an
 oral history, a family's letters, anyone's words kept in a box that isn't
 theirs.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--sensitive KIND[,KIND]] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py sensitive --box DIR --files PATH --kinds KIND[,KIND]|none --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py about  --box DIR --person NAME [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py forget --box DIR --person NAME [--json]
@@ -104,6 +105,20 @@ file isn't about them; and each story they told or that names them, with
 whether it is let out with its teller's name, without it, or held, and
 why, and which model it is kept from. It writes nothing, and it shows no
 one else's grant but those given for them, or by them.
+
+**The kinds held apart.** An oral history touches health, faith, politics
+and the rest of a life, and the GDPR (Art. 9), like most laws of its kind,
+holds those apart: they need a yes of their own. The keeper seals which
+kinds a file or folder touches (`sensitive --files PATH --kinds
+health,religion`; the kinds are ethnicity, politics, religion, union,
+genetics, biometrics, health and sexuality); `--kinds none` takes the mark
+off again. A file so marked is let out only when its teller's grant says
+yes to each kind (`grant --sensitive health,religion`), and so does the
+own grant of each person it names (`it names Rosa and touches health,
+which their grant doesn't say yes to`): it is their life too. A grant
+without `--sensitive` says yes to none, and the dead are past what the
+kinds guard, as the GDPR's reach ends at death. The mark says nothing
+about anyone, so its record names no one.
 
 **Forgetting someone.** A person may ask to be forgotten (in Europe, the
 GDPR's right to erasure). The box's chain keeps each record's hash, never
