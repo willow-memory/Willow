@@ -68,14 +68,15 @@ def why_not(box: Path, to: Path) -> str | None:
     """Why FOLDER can't hold the backup, or None."""
     cfg = kernel.config(box)
     to = to.resolve()
-    key_dir = Path(cfg["key"]).resolve().parent
+    # the old secret too, while a paired box still names it (until rekey)
+    key_dirs = {Path(cfg[k]).resolve().parent for k in ("key", "old_key") if cfg.get(k)}
     for inside, what in (
         (box.resolve(), "the box"),
         *((p.resolve(), "your files") for p in places(cfg)),
     ):
         if to == inside or inside in to.parents:
             return f"{to} is inside {what}; a backup inside what it backs up isn't one"
-    if to == key_dir:
+    if to in key_dirs:
         return f"{to} is where your key is; keep the backup somewhere else"
     return None
 

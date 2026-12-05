@@ -212,3 +212,23 @@ def test_the_key_line_is_each_systems_own():
         == "cp '/home/a b/willow/key' /path/to/your/usb/stick/"
     )
     assert bk.how_to_copy(key, "nt") == f'copy "{key}" E:\\'
+
+
+def test_never_beside_a_paired_box_s_old_secret(tmp_path):
+    b = life(tmp_path)
+    (tmp_path / "signing").mkdir()
+    assert (
+        k(
+            "pair", "--box", str(b), "--key", str(tmp_path / "signing" / "key"), *NOW
+        ).returncode
+        == 0
+    )
+    for to in (
+        tmp_path / "keys",
+        tmp_path / "signing",
+    ):  # the old secret's, and the new one's
+        got = run("--box", str(b), "--to", str(to), *NOW)
+        assert got.returncode == 2 and "where your key is" in got.stderr, (
+            to,
+            got.stderr,
+        )

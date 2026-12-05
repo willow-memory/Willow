@@ -1201,3 +1201,16 @@ def test_a_box_of_sources_is_refused_in_a_line_for_every_job_and_nothing_written
         assert "Traceback" not in got.stderr and got.stdout == "", argv[0]
         assert not out.exists() and not db.exists(), argv[0]
     assert (box / "record.jsonl").read_bytes() == record
+
+
+def test_a_paired_box_s_old_secret_is_hidden_from_a_shell_too(tmp_path):
+    """Between `pair` and `rekey` a box names two secrets; a shell hides both."""
+    p = Person(tmp_path, "ana", {"a.md": "a note\n"})
+    signing = p.dir / "signing" / "key"
+    assert run(KERNEL, "pair", "--box", p.box, "--key", signing, *NOW).returncode == 0
+    (tmp_path / "work").mkdir()
+    _, hidden, _, why = kart_itself().shell_place(
+        p.box, {"--project": str(tmp_path / "work")}
+    )
+    assert why is None
+    assert p.key.resolve() in hidden and signing.resolve() in hidden

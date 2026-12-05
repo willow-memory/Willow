@@ -65,8 +65,5 @@
   },
   "web-pages": {
     "0abe737e5954": "The test in Chrome.handle_endtag that a closing '>' was found: it is searched for from the end tag's own place, which always follows its opening tag, so it is never at 0 and >= 0 and >= 1 hold alike."
-  },
-  "why-not": {
-    "0a2392676768": "The 1 caps how many times \"A passage\" is made lower case in the line that says how many words a passage has to hold; that line holds the phrase once, so any cap of one or more gives the same words."
   }
 }

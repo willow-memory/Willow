@@ -838,7 +838,11 @@ def shell_place(
     folder that neither holds your home or anything hidden, nor lies inside
     what is hidden or held. What is held is there to hold, and not hidden."""
     project = Path(opts["--project"]).resolve()
-    hidden = [box.resolve(), Path(kernel.config(box)["key"]).resolve()]
+    cfg = kernel.config(box)  # and the old secret, while a paired box names it
+    hidden = [
+        box.resolve(),
+        *(Path(cfg[k]).resolve() for k in ("key", "old_key") if cfg.get(k)),
+    ]
     hidden += [Path(x).resolve() for x in opts.get("--hide", "").split(",") if x]
     held = [Path(x).resolve() for x in opts.get("--hold", "").split(",") if x]
     held = [
