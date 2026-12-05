@@ -172,6 +172,107 @@ def test_a_folder_grant_covers_its_files_not_a_name_that_starts_the_same(tmp_pat
     assert "Someone else" not in got.stdout
 
 
+def died(box: Path, now: str, *more: str, person: str = "Ada Okafor"):
+    return run(
+        "died", "--box", str(box), "--person", person, "--on", "2027-03-01",
+        "--said-by", "her daughter", "--now", now, *more,
+    )  # fmt: skip
+
+
+def test_a_grant_for_after_their_death_waits_on_a_sealed_death(tmp_path):
+    box = setup(tmp_path)
+    subj = grant(box, "named", "2026-12-02", "--after", "death")
+    seal(box, subj)
+    written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md"
+    assert written.read_text().endswith("Until: no end\nAfter: their death\n")
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 42 and got.stdout == ""
+    assert "Ada Okafor's grant waits on their death" in got.stderr
+    doc, _ = listed(box, "2026-12-03")
+    assert doc["groups"][0]["rows"][0]["what"].endswith("no end, after their death")
+
+    got = died(box, "2027-03-02", person="ada  OKAFOR")  # a name as people write it
+    assert (
+        got.returncode == 42
+        and "ada  OKAFOR died 2027-03-01, as her daughter said" in got.stdout
+    )
+    death = re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+    assert export(box, "narrators/ada", "publish", "2027-03-02").returncode == 42, (
+        "not sealed yet"
+    )
+    doc, code = listed(box, "2027-03-02")
+    assert code == 42 and doc["said"].endswith(
+        "1 waiting on your seal, 0 ended, 0 replaced, 0 died"
+    )
+
+    seal(box, death)
+    got = export(box, "narrators/ada", "named", "2027-03-02")
+    assert got.returncode == 0 and "— Ada Okafor" in got.stdout
+    doc, code = listed(box, "2027-03-02")
+    assert code == 0 and doc["said"].endswith(", 1 died")
+    assert doc["groups"][-1] == {"name": "died", "rows": [{
+        "where": "consent/ada-okafor/died.md",
+        "what": "ada  OKAFOR died 2027-03-01, as her daughter said",
+    }]}  # fmt: skip
+    got = died(box, "2027-03-03", person="Ada Okafor")
+    assert got.returncode == 2 and "on the record already" in got.stderr
+
+
+def test_a_grant_without_after_is_written_as_it_always_was(tmp_path):
+    box = setup(tmp_path)
+    seal(box, grant(box, "keep", "2026-12-02"))
+    text = (
+        box / "written" / "consent" / "ada-okafor" / "2026-12-02-keep.md"
+    ).read_text()
+    assert "After" not in text and text.endswith("Until: no end\n")
+
+
+def test_a_death_is_refused_when_it_isnt_one(tmp_path):
+    box = setup(tmp_path)
+    got = died(box, "2027-02-01")
+    assert got.returncode == 2 and "--on 2027-03-01 hasn't come yet" in got.stderr
+    got = run("died", "--box", str(box), "--person", "Ada", "--on", "March",
+              "--said-by", "x", "--now", "2027-04-01")  # fmt: skip
+    assert got.returncode == 2 and "--on is a date" in got.stderr
+    got = run("died", "--box", str(box), "--person", " ", "--on", "2027-03-01",
+              "--said-by", "x", "--now", "2027-04-01")  # fmt: skip
+    assert got.returncode == 2 and "names who died" in got.stderr
+    got = run("grant", "--box", str(box), "--narrator", "Ada", "--files", "narrators/ada",
+              "--may", "named", "--held-by", "x", "--after", "marriage")  # fmt: skip
+    assert got.returncode == 2 and "--after is death" in got.stderr
+
+
+def test_lets_out_answers_a_program_as_export_answers_a_person(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    seal(box, grant(box, "publish", "2026-12-02"))
+    seal(
+        box,
+        grant(box, "named", "2026-12-02", "--after", "death", files="narrators/ben"),
+    )
+    paths = ["narrators/ada/first.md", "narrators/ben/first.md", "narrators/cy/a.md"]
+    got, why = cr.lets_out(box, paths, ts="2026-12-03")
+    assert why is None and got == {
+        "narrators/ada/first.md": None,
+        "narrators/ben/first.md": "Ada Okafor's grant waits on their death",
+        "narrators/cy/a.md": "no standing grant",
+    }
+    got, _ = cr.lets_out(box, paths[:1], "named", ts="2026-12-03")
+    assert got == {
+        "narrators/ada/first.md": "Ada Okafor's grant says shown without their name"
+    }
+    assert cr.lets_out(tmp_path, paths)[1].startswith("not a box")
+    assert cr.lets_out(box, paths, "keep")[1] == "need is publish or named"
+    assert cr.lets_out(box, paths, ts="soon")[1].startswith("the time is a date")
+    with (box / "record.jsonl").open("a") as f:
+        f.write("not a row\n")
+    assert cr.lets_out(box, paths, ts="2026-12-03")[1].startswith(
+        "the record doesn't verify"
+    )
+
+
 def test_an_empty_register(tmp_path):
     box = setup(tmp_path)
     doc, code = listed(box, "2026-12-02")

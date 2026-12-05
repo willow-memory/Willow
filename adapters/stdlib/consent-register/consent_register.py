@@ -2,7 +2,8 @@
 their name), who holds them, and until when, sealed; an export refuses a
 line without one. Python 3.9+.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
@@ -14,7 +15,15 @@ proposal, with the day it was given; it stands only once the box's keeper
 seals it with their key. The newest sealed grant over a file is the one
 that stands, so a narrator withdraws by a `none` grant, sealed like any
 other, and the earlier one stays on the record, replaced. A grant with an
-`--until` day ends after it.
+`--until` day ends after it. A grant `--after death` lets nothing out until
+the narrator's death is on the record: `died` proposes it (who died, the
+day, who said so), and it counts once the keeper seals it, as a grant does.
+Until then the files are kept, not shown.
+
+`lets_out(box, paths)` answers for a program what `export` answers on the
+command line: which of a box's files a standing grant lets out, and why
+each other is held back. A runtime that mirrors a narrator's files into a
+box asks it, so what isn't let out never comes in.
 
 `list` prints a report of every grant: standing, waiting on a seal,
 replaced, or ended. `export` prints each passage under PATH that a standing
@@ -43,7 +52,8 @@ import kernel  # noqa: E402
 NAME = "consent-register"
 USAGE = (
     "usage: consent_register.py grant --box DIR --narrator NAME --files PATH --may keep|publish|named|none"
-    " --held-by WHO [--until DATE] [--now TS]\n"
+    " --held-by WHO [--until DATE] [--after death] [--now TS]\n"
+    "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
     "       consent_register.py export --box DIR --files PATH --as publish|named [--now TS]"
 )
@@ -56,6 +66,12 @@ SAYS = {
     "named": "shown with their name",
 }
 FIELDS = ("Narrator", "Files", "May", "Held by", "Given", "Until")
+#: a grant's field written only when given, so a grant made before it was
+#: is the same text, and the same subject, as ever
+AFTER = "After"
+THEIR_DEATH = "their death"
+#: a death on the record: who, the day, and who said so
+DEATH = ("Person", "Died", "Said by")
 ROOT = "consent/"
 
 
@@ -87,19 +103,48 @@ def say(doc: dict, as_json: bool) -> None:
 
 # ── a grant, as text and back ───────────────────────────────────────────────
 def text_of(g: dict) -> str:
-    return "".join(f"{f}: {g[f]}\n" for f in FIELDS)
+    keys = (*FIELDS, AFTER) if AFTER in g else FIELDS
+    return "".join(f"{f}: {g[f]}\n" for f in keys)
+
+
+def death_text(d: dict) -> str:
+    return "".join(f"{f}: {d[f]}\n" for f in DEATH)
+
+
+def fields(text: str, keys) -> dict:
+    got = {}
+    for line in text.splitlines():
+        k, sep, v = line.partition(": ")
+        if sep and k in keys and k not in got:
+            got[k] = v
+    return got
 
 
 def parse(text: str) -> dict | None:
     """A grant's fields from its text, or None when it isn't one this wrote."""
-    got = {}
-    for line in text.splitlines():
-        k, sep, v = line.partition(": ")
-        if sep and k in FIELDS and k not in got:
-            got[k] = v
-    if set(got) != set(FIELDS) or got["May"] not in LEVELS:
+    got = fields(text, (*FIELDS, AFTER))
+    if set(got) - {AFTER} != set(FIELDS) or got["May"] not in LEVELS:
+        return None
+    if got.get(AFTER, THEIR_DEATH) != THEIR_DEATH:
         return None
     return got
+
+
+def parse_death(text: str) -> dict | None:
+    """A death's fields from its text, or None when it isn't one this wrote."""
+    got = fields(text, DEATH)
+    if set(got) != set(DEATH):
+        return None
+    try:
+        date.fromisoformat(got["Died"])
+    except ValueError:
+        return None
+    return got
+
+
+def who(name: str) -> str:
+    """A name as a death and a grant are matched: case and spacing aside."""
+    return " ".join(name.split()).casefold()
 
 
 def covers(files: str, path: str) -> bool:
@@ -109,10 +154,11 @@ def covers(files: str, path: str) -> bool:
     return path == files or path.startswith(files + "/")
 
 
-def grants(box: Path, rows: list[dict]) -> list[dict]:
+def grants(box: Path, rows: list[dict], read=parse) -> list[dict]:
     """Every grant proposed that passed the door: its fields, its subject,
     its proposal's row, and the seal row that holds it (None while it waits),
-    read while its file still hashes to its subject."""
+    read while its file still hashes to its subject. With READ=parse_death,
+    every death proposed, the same way."""
     good = kernel.sealed(box, rows)
     out = []
     for r in rows:
@@ -125,7 +171,7 @@ def grants(box: Path, rows: list[dict]) -> list[dict]:
             continue
         if not isinstance(prop, dict) or not str(prop.get("path", "")).startswith(ROOT):
             continue
-        if kernel.subject_of(prop) != subj or (g := parse(prop["data"])) is None:
+        if kernel.subject_of(prop) != subj or (g := read(prop["data"])) is None:
             continue
         seal = good.get(subj)
         if seal is not None and kernel.standing(box, rows, subj, seal)[2] is not None:
@@ -136,6 +182,27 @@ def grants(box: Path, rows: list[dict]) -> list[dict]:
 
 def ended(g: dict, today: date) -> bool:
     return g["Until"] != "no end" and date.fromisoformat(g["Until"]) < today
+
+
+def dead(ds: list[dict]) -> set[str]:
+    """Who the record says has died: each sealed death, by who()."""
+    return {who(d["Person"]) for d in ds if d["seal"] is not None}
+
+
+def level(g: dict, gone: set[str]) -> str:
+    """What a standing grant lets the holder do today: `keep` while a grant
+    made for after the narrator's death waits on that death being sealed."""
+    if g.get(AFTER) == THEIR_DEATH and who(g["Narrator"]) not in gone:
+        return "keep"
+    return g["May"]
+
+
+def why_not(g: dict | None, gone: set[str]) -> str:
+    if g is None:
+        return "no standing grant"
+    if level(g, gone) != g["May"]:
+        return f"{g['Narrator']}'s grant waits on their death"
+    return f"{g['Narrator']}'s grant says {SAYS[g['May']]}"
 
 
 def standing_for(gs: list[dict], path: str, today: date) -> dict | None:
@@ -176,6 +243,8 @@ def grant(box: Path, g: dict, ts: str) -> int:
         {c["id"] for c in served if covers(g["Files"], c["where"].rsplit(":", 1)[0])}
     )
     until = "" if g["Until"] == "no end" else f", until {g['Until']}"
+    if g.get(AFTER):
+        until += f", after {g[AFTER]}"
     prop = {
         "path": f"{ROOT}{slug(g['Narrator'])}/{g['Given']}-{g['May']}.md",
         "data": text_of(g),
@@ -190,7 +259,25 @@ def grant(box: Path, g: dict, ts: str) -> int:
     return kernel.ESCALATE
 
 
-def show(box: Path, gs: list[dict], today: date, as_json: bool) -> int:
+def died(box: Path, d: dict, ts: str) -> int:
+    """A death proposed for the keeper's seal: until it is sealed, a grant
+    made for after it lets nothing out."""
+    prop = {
+        "path": f"{ROOT}{slug(d['Person'])}/died.md",
+        "data": death_text(d),
+        "cites": [],
+        "claim": f"{d['Person']} died {d['Died']}, as {d['Said by']} said",
+    }
+    got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
+    if "pass  proposal:" not in said:
+        return refuse(f"the kernel's door: {said.strip()}")
+    subj = kernel.subject_of(prop)
+    print(f"waiting  {prop['claim']}: python kernel.py seal --box {box} {subj}")
+    return kernel.ESCALATE
+
+
+def show(box: Path, gs: list[dict], today: date, as_json: bool,
+         ds: list[dict] = ()) -> int:  # fmt: skip
     last: dict[str, int] = {}  # a grant's files → the newest seal over exactly them
     for g in gs:
         if g["seal"] is not None:
@@ -203,6 +290,8 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool) -> int:
     }
     for g in gs:
         until = "no end" if g["Until"] == "no end" else f"until {g['Until']}"
+        if g.get(AFTER):
+            until += f", after {g[AFTER]}"
         what = f"{g['Narrator']}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}, given {g['Given']}, {until}"
         if g["seal"] is None:
             groups["waiting on your seal"].append((g["subject"][:21] + "…", what))
@@ -212,16 +301,51 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool) -> int:
             groups["ended"].append((g["path"], what))
         else:
             groups["standing"].append((g["path"], what))
+    for d in ds:
+        what = f"{d['Person']} died {d['Died']}, as {d['Said by']} said"
+        if d["seal"] is None:
+            groups["waiting on your seal"].append((d["subject"][:21] + "…", what))
+        else:
+            groups.setdefault("died", []).append((d["path"], what))
     n = {k: len(v) for k, v in groups.items()}
-    if not gs:
+    if not gs and not ds:
         say(report(NAME, "empty", "no grant proposed yet", []), as_json)
         return kernel.ALIVE
     said = f"{n['standing']} standing, {n['waiting on your seal']} waiting on your seal, {n['ended']} ended, {n['replaced']} replaced"
+    if ds:
+        said += f", {n.get('died', 0)} died"
     say(report(NAME, "populated", said, list(groups.items())), as_json)
     return kernel.ESCALATE if n["waiting on your seal"] else kernel.ALIVE
 
 
-def export(box: Path, gs: list[dict], files: str, need: str, today: date) -> int:
+def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None):
+    """Which of PATHS (files as the box names them) a standing grant lets out
+    at NEED (publish or named), for a program: ({path: None when let out,
+    else why not}, None), or (None, why) when the box or its record won't
+    do. Reads the record through the kernel; writes nothing."""
+    box = Path(box)
+    if need not in ("publish", "named"):
+        return None, "need is publish or named"
+    if not (box / "kernel.json").is_file():
+        return None, f"not a box: {box}"
+    try:
+        today = date.fromisoformat((ts or kernel.now())[:10])
+    except ValueError:
+        return None, "the time is a date, YYYY-MM-DD, or a time after it"
+    rows, breaks = kernel.read(box / "record.jsonl")
+    if breaks:
+        return None, "the record doesn't verify: " + "; ".join(breaks)
+    gs, gone = grants(box, rows), dead(grants(box, rows, parse_death))
+    out = {}
+    for path in paths:
+        g = standing_for(gs, path, today)
+        ok = g is not None and LEVELS.index(level(g, gone)) >= LEVELS.index(need)
+        out[path] = None if ok else why_not(g, gone)
+    return out, None
+
+
+def export(box: Path, gs: list[dict], files: str, need: str, today: date,
+           gone: set[str] = frozenset()) -> int:  # fmt: skip
     pile = [
         c for c in kernel.pile_of_box(kernel.config(box)) if covers(files, c["path"])
     ]
@@ -231,12 +355,8 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date) -> int
     out = 0
     for c in pile:
         g = standing_for(gs, c["path"], today)
-        if g is None or LEVELS.index(g["May"]) < LEVELS.index(need):
-            if g is None:
-                why = "no standing grant"
-            else:
-                why = f"{g['Narrator']}'s grant says {SAYS[g['May']]}"
-            refused.setdefault(c["path"], why)
+        if g is None or LEVELS.index(level(g, gone)) < LEVELS.index(need):
+            refused.setdefault(c["path"], why_not(g, gone))
             continue
         print(f"## {c['path']}:{c['line']}\n\n{c['text']}\n")
         if need == "named":
@@ -252,17 +372,19 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date) -> int
 
 
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] not in ("grant", "list", "export"):
+    if not argv or argv[0] not in ("grant", "died", "list", "export"):
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
     verb, rest = argv[0], argv[1:]
     takes = {"--box", "--now"} | {
-        "grant": {"--narrator", "--files", "--may", "--held-by", "--until"},
+        "grant": {"--narrator", "--files", "--may", "--held-by", "--until", "--after"},
+        "died": {"--person", "--on", "--said-by"},
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
     needs = {
         "grant": {"--narrator", "--files", "--may", "--held-by"},
+        "died": {"--person", "--on", "--said-by"},
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
@@ -303,12 +425,28 @@ def main(argv: list[str]) -> int:
     rows, breaks = kernel.read(box / "record.jsonl")
     if breaks:
         return refuse("the record doesn't verify: " + "; ".join(breaks))
+    ds = grants(box, rows, parse_death)
     if verb == "list":
-        return show(box, grants(box, rows), today, as_json)
+        return show(box, grants(box, rows), today, as_json, ds)
     if verb == "export":
         if opts["--as"] not in ("publish", "named"):
             return refuse("--as is publish or named")
-        return export(box, grants(box, rows), files, opts["--as"], today)
+        return export(box, grants(box, rows), files, opts["--as"], today, dead(ds))
+    if verb == "died":
+        person, said_by = opts["--person"].strip(), opts["--said-by"].strip()
+        if not person or not said_by:
+            return refuse("a death names who died and who said so")
+        try:
+            day = date.fromisoformat(opts["--on"])
+        except ValueError:
+            return refuse("--on is a date, YYYY-MM-DD")
+        if day > today:
+            return refuse(f"--on {day.isoformat()} hasn't come yet")
+        if who(person) in dead(ds):
+            return refuse(f"{person}'s death is on the record already")
+        return died(
+            box, {"Person": person, "Died": day.isoformat(), "Said by": said_by}, ts
+        )
     if opts["--may"] not in LEVELS:
         return refuse("--may is keep, publish, named or none")
     narrator, holder = opts["--narrator"].strip(), opts["--held-by"].strip()
@@ -323,6 +461,8 @@ def main(argv: list[str]) -> int:
         if day < today:
             return refuse(f"--until {day.isoformat()} has already passed")
         until = day.isoformat()
+    if opts.get("--after", "death") != "death":
+        return refuse("--after is death")
     g = {
         "Narrator": narrator,
         "Files": files.rstrip("/"),
@@ -331,6 +471,8 @@ def main(argv: list[str]) -> int:
         "Given": today.isoformat(),
         "Until": until,
     }
+    if "--after" in opts:
+        g[AFTER] = THEIR_DEATH
     return grant(box, g, ts)
 
 

@@ -1290,7 +1290,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   A claim checked against your sources: the passages that hold all of its parts, the ones that hold only some, and the parts no file names. \
   *new* `no-install` `offline` `top` `claim` · near: thesis, all-passages, typosquat
 - <a id="consent-register"></a>[**consent-register**](adapters/stdlib/consent-register/) \
-  A narrator's grants (keep, publish with their name), who holds them, and until when, sealed; an export refuses a line without one. \
+  A narrator's grants (keep, publish with their name), who holds them, until when or after their death, sealed; an export refuses the rest. \
   *new* `no-install` `offline` `narrator` `register` · near: narrator-review, hosts, hook-ask-first
 - <a id="decisions"></a>[**decisions**](adapters/stdlib/decisions/) \
   A recorded no with its reason and the condition that would reopen it, so a rejection is kept, not forgotten. \
