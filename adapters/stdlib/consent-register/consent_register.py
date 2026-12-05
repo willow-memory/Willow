@@ -9,6 +9,7 @@ line without one. Python 3.9+.
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py about  --box DIR --person NAME [--now TS] [--json]
+    python adapters/stdlib/consent-register/consent_register.py forget --box DIR --person NAME [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
 A grant is what a narrator said yes to, about their files in the box (PATH,
@@ -53,9 +54,13 @@ for them or their family: the grants they gave or that were given for them,
 and where each stands; those they gave for someone else; their death, their
 listings, the keeper's word a file isn't about them; and each story they
 told or that names them, let out (and how far) or held, and why.
+`forget` lists each file that holds someone's name, theirs to delete and
+others' to remake without it, for the keeper; every record carries a
+random salt, and no question the register asks the kernel names anyone,
+so the chain keeps nothing a guessed name could be matched to.
 
 Exit codes, the kernel's: `grant` 42, a grant waits on the seal; `list` 0,
-or 42 when one waits; `about` 0; `export` 0 when every passage went out, 42 when one
+or 42 when one waits; `about` and `forget` 0; `export` 0 when every passage went out, 42 when one
 was refused for want of a grant; 2 refused. It writes only through the
 kernel (a bite and a proposal); it never seals, and never reads the key.
 """
@@ -66,6 +71,7 @@ import contextlib
 import io
 import json
 import re
+import secrets
 import sys
 from datetime import date
 from pathlib import Path
@@ -86,6 +92,7 @@ USAGE = (
     "       consent_register.py known --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]\n"
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
     "       consent_register.py about --box DIR --person NAME [--now TS] [--json]\n"
+    "       consent_register.py forget --box DIR --person NAME [--json]\n"
     "       consent_register.py export --box DIR --files PATH --as publish|named [--now TS]"
 )
 #: what each grant lets the holder do, least first
@@ -114,6 +121,10 @@ NOT_TO = "Not to"
 #: member holding their power of attorney, say. Who may stand in for a person
 #: is the holder's rule; the record says who did. Written only when given.
 GIVEN_BY = "Given by"
+#: a random line every record this writes carries, last: the record's hash
+#: in the box's chain is of its whole text, so with this it can't be
+#: rebuilt from a guessed name once the record's file is deleted (forget)
+SALT = "Salt"
 REACHES = {
     "cloud": "a model off this machine",
     "assistants": "every model and assistant",
@@ -164,12 +175,12 @@ def say(doc: dict, as_json: bool) -> None:
 
 # ── a grant, as text and back ───────────────────────────────────────────────
 def text_of(g: dict) -> str:
-    keys = (*FIELDS, *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY) if k in g))
+    keys = (*FIELDS, *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY, SALT) if k in g))
     return "".join(f"{f}: {g[f]}\n" for f in keys)
 
 
 def death_text(d: dict, keys=DEATH) -> str:
-    return "".join(f"{f}: {d[f]}\n" for f in keys)
+    return "".join(f"{f}: {d[f]}\n" for f in (*keys, *([SALT] if SALT in d else [])))
 
 
 def fields(text: str, keys) -> dict:
@@ -183,9 +194,9 @@ def fields(text: str, keys) -> dict:
 
 def parse(text: str) -> dict | None:
     """A grant's fields from its text, or None when it isn't one this wrote."""
-    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY))
+    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY, SALT))
     if (
-        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY} != set(FIELDS)
+        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY, SALT} != set(FIELDS)
         or got["May"] not in LEVELS
     ):
         return None
@@ -198,8 +209,8 @@ def parse(text: str) -> dict | None:
 
 def parse_death(text: str) -> dict | None:
     """A death's fields from its text, or None when it isn't one this wrote."""
-    got = fields(text, DEATH)
-    if set(got) != set(DEATH):
+    got = fields(text, (*DEATH, SALT))
+    if set(got) - {SALT} != set(DEATH):
         return None
     try:
         date.fromisoformat(got["Died"])
@@ -210,14 +221,14 @@ def parse_death(text: str) -> dict | None:
 
 def parse_not_about(text: str) -> dict | None:
     """The keeper's word that a file isn't about someone, or None."""
-    got = fields(text, NOT_ABOUT)
-    return got if set(got) == set(NOT_ABOUT) else None
+    got = fields(text, (*NOT_ABOUT, SALT))
+    return got if set(got) - {SALT} == set(NOT_ABOUT) else None
 
 
 def parse_known(text: str) -> dict | None:
     """The keeper's listing of someone the stories may be about, or None."""
-    got = fields(text, (*KNOWN, BORN, DIED_IN))
-    if set(got) - {BORN, DIED_IN} != set(KNOWN):
+    got = fields(text, (*KNOWN, BORN, DIED_IN, SALT))
+    if set(got) - {BORN, DIED_IN, SALT} != set(KNOWN):
         return None
     if any(f in got and not (len(got[f]) == 4 and got[f].isdigit())
            for f in (BORN, DIED_IN)):  # fmt: skip
@@ -227,6 +238,39 @@ def parse_known(text: str) -> dict | None:
 
 def listing_text(k: dict) -> str:
     return death_text(k, (*KNOWN, *(f for f in (BORN, DIED_IN) if f in k)))
+
+
+def salted(rec: dict) -> dict:
+    """REC with a new random SALT."""
+    return {**rec, SALT: secrets.token_hex(16)}
+
+
+def unsalted(prop: dict) -> tuple:
+    """A proposal as it would be without its SALT line: two the same in this
+    are the same proposal, offered once, as the kernel holds an unsalted one."""
+    data = "".join(ln for ln in prop["data"].splitlines(True)
+                   if not ln.startswith(f"{SALT}: "))  # fmt: skip
+    return (prop["path"], data, tuple(prop["cites"]), prop["claim"])
+
+
+def offered(box: Path, props: list[dict]) -> str | None:
+    """Why one of PROPS isn't offered, or None: one the same but for its
+    salt waits on the keeper's seal, or was sealed or declined (CONST-V-11)."""
+    rows, _ = kernel.read(box / "record.jsonl")
+    mine = {unsalted(p) for p in props}
+    for r in rows:
+        if r["kind"] != "proposal" or r.get("verdict") != "pass":
+            continue
+        try:
+            prop = json.loads(
+                (box / "proposals" / f"{r['subject'][9:]}.json").read_text()
+            )
+            same = unsalted(prop) in mine
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if same and (why := kernel.offered(box, rows, r["subject"])):
+            return why
+    return None
 
 
 def gone_by_listing(ks: list[dict], path: str, today: date) -> set[str]:
@@ -431,7 +475,7 @@ def slug(text: str) -> str:
 
 
 def grant(box: Path, g: dict, ts: str) -> int:
-    asked = f"consent {g['Narrator']} {g['Files']}"
+    asked = f"consent {g['Files']}"  # never the name: the chain keeps its hash
     got, said = quiet(kernel.bite, box, asked, ts)
     if got == kernel.REFUSED:
         return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
@@ -455,10 +499,12 @@ def grant(box: Path, g: dict, ts: str) -> int:
         "path": f"{ROOT}{slug(g['Narrator'])}/{g['Given']}-{g['May']}"
         + (f"-in-{slug(g['Files'])}" if g.get(AS) else "")
         + ".md",
-        "data": text_of(g),
+        "data": text_of(salted(g)),
         "cites": cites,
         "claim": f"{whose}: {g['Files']} {SAYS[g['May']]}, held by {g['Held by']}{until}",
     }
+    if why := offered(box, [prop]):
+        return refuse(f"the kernel's door: {why}")
     got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
     if "pass  proposal:" not in said:
         return refuse(f"the kernel's door: {said.strip()}")
@@ -472,15 +518,17 @@ def died(box: Path, d: dict, ts: str) -> int:
     made for after it lets nothing out. It asks its own question first, as a
     grant does, so the death answers that and never what the box was asked
     last."""
-    got, said = quiet(kernel.bite, box, f"died {d['Person']}", ts)
+    got, said = quiet(kernel.bite, box, "died", ts)  # never the name
     if got == kernel.REFUSED:
         return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
     prop = {
         "path": f"{ROOT}{slug(d['Person'])}/died.md",
-        "data": death_text(d),
+        "data": death_text(salted(d)),
         "cites": [],
         "claim": f"{d['Person']} died {d['Died']}, as {d['Said by']} said",
     }
+    if why := offered(box, [prop]):
+        return refuse(f"the kernel's door: {why}")
     got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
     if "pass  proposal:" not in said:
         return refuse(f"the kernel's door: {said.strip()}")
@@ -492,15 +540,17 @@ def died(box: Path, d: dict, ts: str) -> int:
 def not_about(box: Path, n: dict, ts: str) -> int:
     """The keeper's word that a file naming someone isn't about them,
     proposed for their own seal. It asks its own question, as a death does."""
-    got, said = quiet(kernel.bite, box, f"not about {n['Person']} {n['Not in']}", ts)
+    got, said = quiet(kernel.bite, box, f"not about {n['Not in']}", ts)
     if got == kernel.REFUSED:
         return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
     prop = {
         "path": f"{ROOT}{slug(n['Person'])}/not-in-{slug(n['Not in'])}.md",
-        "data": death_text(n, NOT_ABOUT),
+        "data": death_text(salted(n), NOT_ABOUT),
         "cites": [],
         "claim": f"{n['Not in']} isn't about {n['Person']}, as {n['Said by']} said",
     }
+    if why := offered(box, [prop]):
+        return refuse(f"the kernel's door: {why}")
     got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
     if "pass  proposal:" not in said:
         return refuse(f"the kernel's door: {said.strip()}")
@@ -541,16 +591,18 @@ def known(box: Path, ls: list[dict], ks: list[dict], ts: str) -> int:
         also = "" if k["Also"] == NO_OTHER else f", also {k['Also']}"
         props.append({
             "path": f"{ROOT}{slug(k['Person'])}/known-in-{where}.md",
-            "data": listing_text(k),
+            "data": listing_text(salted(k)),
             "cites": [],
             "claim": f"{k['Person']}{also}{born(k)}, in {k['In']}, as {k['Said by']} said",
         })  # fmt: skip
     if not props:
         return kernel.ALIVE
-    asked = f"known {ls[0]['Person']}" if len(ls) == 1 else f"known {len(ls)} people"
+    asked = f"known {len(ls)} people"  # never a name
     got, said = quiet(kernel.bite, box, asked, ts)
     if got == kernel.REFUSED:
         return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
+    if why := offered(box, props):
+        return refuse(f"the kernel's door: {why}")
     got, said = quiet(kernel.propose, box, [json.dumps(p) for p in props], ts)
     if said.count("pass  proposal:") != len(props):
         return refuse(f"the kernel's door: {said.strip()}")
@@ -719,6 +771,62 @@ def goes_by(name: str, ks: list[dict], path: str) -> set[str]:
     return forms
 
 
+def files_of(box: Path, r: dict) -> list[str]:
+    """A record's own files in the box, as they stand: its proposal, and
+    where the seal wrote it."""
+    out = [f"proposals/{r['subject'][9:]}.json", f"written/{r['path']}"]
+    return [f for f in out if (box / f).is_file()]
+
+
+def forget(box: Path, name: str, gs: list[dict], as_json: bool, ds: list[dict],
+           nots: list[dict], ks: list[dict]) -> int:  # fmt: skip
+    """What to delete so the register no longer names someone, for the
+    keeper to do: each record that is theirs (a grant they gave or that was
+    given for them, their death, a listing of them, the keeper's word a file
+    isn't about them), by every name a listing gives them; and each record
+    of someone else's that names them in passing (who gave it, who said so,
+    who holds it), to remake without their name before the old is deleted.
+    The chain keeps each record's hash, never its text: a record with a
+    salt can't be matched to a guessed name once its files are gone; one
+    made before salts were can, and is counted. Writes nothing, deletes
+    nothing."""
+    forms = {who(name)}
+    for k in ks:
+        if forms & {who(n) for n in names_of(k)}:
+            forms |= {who(n) for n in names_of(k)}
+    theirs, passing = [], []
+    unsalted_n = 0
+    records = [(g, g["Narrator"], (GIVEN_BY, "Held by")) for g in gs]
+    records += [(d, d["Person"], ("Said by",)) for d in ds]
+    records += [(x, x["Person"], ("Said by",)) for x in nots]
+    records += [(k, k["Person"], ("Said by",)) for k in ks]
+    for r, person, others in records:
+        files = files_of(box, r)
+        if not files:
+            continue
+        if who(person) in forms or (
+            "Also" in r and forms & {who(n) for n in names_of(r)}
+        ):
+            theirs += [(f, f"delete: {person}'s record") for f in files]
+            unsalted_n += SALT not in r
+        elif any(mention(f).search(r.get(o, "")) for o in others for f in forms):
+            passing += [
+                (f, f"{person}'s record names them; remake it without, then delete")
+                for f in files
+            ]
+    if not theirs and not passing:
+        say(report(NAME, "empty", f"the register doesn't name {name}", []), as_json)
+        return kernel.ALIVE
+    said = (f"{name}: {len(theirs)} files of theirs to delete, {len(passing)} of "
+            f"others' that name them")  # fmt: skip
+    if unsalted_n:
+        said += (f"; {unsalted_n} made before salts, whose hash could still be "
+                 "matched to a guessed name")  # fmt: skip
+    groups = [("theirs", theirs), ("others' that name them", passing)]
+    say(report(NAME, "populated", said, groups), as_json)
+    return kernel.ALIVE
+
+
 def readout(box: Path, name: str, gs: list[dict], today: date, as_json: bool,
             ds: list[dict], nots: list[dict], ks: list[dict]) -> int:  # fmt: skip
     """What the record holds about one person, for them or their family:
@@ -829,7 +937,7 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in (
-        "grant", "died", "not-about", "known", "list", "about", "export"
+        "grant", "died", "not-about", "known", "list", "about", "forget", "export"
     ):  # fmt: skip
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
@@ -859,6 +967,7 @@ def main(argv: list[str]) -> int:
         },  # fmt: skip
         "list": set(),
         "about": {"--person"},
+        "forget": {"--person"},
         "export": {"--files", "--as"},
     }[verb]
     needs = {
@@ -868,6 +977,7 @@ def main(argv: list[str]) -> int:
         "known": {"--said-by"},
         "list": set(),
         "about": {"--person"},
+        "forget": {"--person"},
         "export": {"--files", "--as"},
     }[verb]
     opts: dict[str, str] = {}
@@ -875,7 +985,7 @@ def main(argv: list[str]) -> int:
     i = 0
     while i < len(rest):
         a = rest[i]
-        if a == "--json" and verb in ("list", "about"):
+        if a == "--json" and verb in ("list", "about", "forget"):
             as_json = True
             i += 1
         elif a in takes and i + 1 < len(rest) and a not in opts:
@@ -910,9 +1020,14 @@ def main(argv: list[str]) -> int:
     ds = grants(box, rows, parse_death)
     nots = grants(box, rows, parse_not_about)
     ks = grants(box, rows, parse_known)
-    if verb == "about":
+    if verb in ("about", "forget"):
         if not opts["--person"].strip():
-            return refuse("--person names who it's about")
+            return refuse(
+                f"--person names who it's {'about' if verb == 'about' else 'to forget'}"
+            )
+        if verb == "forget":
+            return forget(box, opts["--person"].strip(), grants(box, rows), as_json,
+                          ds, nots, ks)  # fmt: skip
         return readout(box, opts["--person"].strip(), grants(box, rows), today,
                        as_json, ds, nots, ks)  # fmt: skip
     if verb == "list":

@@ -3,7 +3,7 @@ section: Trust and proof
 line: A narrator's grants, until when or after their death, and the say of each person their story names, sealed; an export refuses the rest.
 source: new
 added: 2026-12-02
-version: 0.1.2
+version: 0.2.0
 uses: people
 writes: record
 network: none
@@ -24,6 +24,7 @@ theirs.
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py about  --box DIR --person NAME [--now TS] [--json]
+    python adapters/stdlib/consent-register/consent_register.py forget --box DIR --person NAME [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
 **A grant** is what the narrator said yes to, about their files in the box:
@@ -103,6 +104,29 @@ file isn't about them; and each story they told or that names them, with
 whether it is let out with its teller's name, without it, or held, and
 why, and which model it is kept from. It writes nothing, and it shows no
 one else's grant but those given for them, or by them.
+
+**Forgetting someone.** A person may ask to be forgotten (in Europe, the
+GDPR's right to erasure). The box's chain keeps each record's hash, never
+its text: the names are in the record's own files, its proposal and the
+copy the seal wrote, and deleting those leaves the chain whole. A record
+the register writes carries a random `Salt:` line, so its hash can't be
+rebuilt from a guessed name once its files are gone, and it asks the
+kernel its question without the name (`consent narrators/ada`, `died`),
+since the chain keeps that question's hash too. `forget --person NAME`
+lists, by every name a listing gives them, each file that is theirs (their
+grants, their death, their listings, the keeper's word a file isn't about
+them) and each record of someone else's that names them in passing (who
+gave a grant, who said so, who holds it). Remake each of those without the
+name first, then delete the files: once their listing is gone, their other
+names no longer lead back to them. The register deletes nothing itself;
+the keeper does. With their say gone, a story that names them is held
+again, as for anyone who hasn't had theirs. A record made before salts
+were is counted, since its hash could still be matched to a guessed name;
+a box laid again beside, with the person left out, is the way past it.
+Two things the register can't reach: the stories themselves (`about`
+lists those that name them; editing them is the society's), and the names
+of the box's files, which the chain keeps wherever a question served
+them. Name files by number, not by person.
 
 **The people a story names.** A story is about more people than the one
 who tells it, and they die, or say no, as its teller does. Each person a

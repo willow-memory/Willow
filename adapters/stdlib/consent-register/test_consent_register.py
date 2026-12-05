@@ -4,6 +4,8 @@ refuses every passage without one. The keys here are the tests' own."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import subprocess
@@ -66,6 +68,14 @@ def seal(box: Path, subj: str) -> None:
     assert got.returncode == 0, got.stderr
 
 
+def bare(path: Path) -> str:
+    """A written record without its last line, its random salt."""
+    text = path.read_text()
+    body, salt = text[:-1].rsplit("\n", 1)
+    assert re.fullmatch(r"Salt: [0-9a-f]{32}", salt), text
+    return body + "\n"
+
+
 def export(box: Path, files: str, as_: str, now: str) -> subprocess.CompletedProcess:
     return run("export", "--box", str(box), "--files", files, "--as", as_, "--now", now)
 
@@ -99,9 +109,7 @@ def test_a_grant_waits_on_the_seal_and_lets_nothing_out_until_then(tmp_path):
 def test_sealed_it_is_written_and_lets_out_only_its_files(tmp_path):
     box = setup(tmp_path)
     seal(box, grant(box, "named", "2026-12-02", "--until", "2031-12-31"))
-    assert (
-        box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md"
-    ).read_text() == (
+    assert bare(box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md") == (
         "Narrator: Ada Okafor\nFiles: narrators/ada\nMay: named\n"
         "Held by: NASA archive\nGiven: 2026-12-02\nUntil: 2031-12-31\n"
     )
@@ -184,7 +192,7 @@ def test_a_grant_for_after_their_death_waits_on_a_sealed_death(tmp_path):
     subj = grant(box, "named", "2026-12-02", "--after", "death")
     seal(box, subj)
     written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md"
-    assert written.read_text().endswith("Until: no end\nAfter: their death\n")
+    assert bare(written).endswith("Until: no end\nAfter: their death\n")
     got = export(box, "narrators/ada", "publish", "2026-12-03")
     assert got.returncode == 42 and got.stdout == ""
     assert "Ada Okafor's grant waits on their death" in got.stderr
@@ -243,10 +251,30 @@ def test_a_death_answers_its_own_question_not_the_last_one_asked(tmp_path):
 def test_a_grant_without_after_is_written_as_it_always_was(tmp_path):
     box = setup(tmp_path)
     seal(box, grant(box, "keep", "2026-12-02"))
-    text = (
-        box / "written" / "consent" / "ada-okafor" / "2026-12-02-keep.md"
-    ).read_text()
+    text = bare(box / "written" / "consent" / "ada-okafor" / "2026-12-02-keep.md")
     assert "After" not in text and text.endswith("Until: no end\n")
+
+
+def test_a_grant_sealed_before_records_were_salted_still_stands(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    old = {
+        "path": "consent/ada-okafor/2026-12-01-publish.md",
+        "data": "Narrator: Ada Okafor\nFiles: narrators/ada\nMay: publish\n"
+        "Held by: NASA archive\nGiven: 2026-12-01\nUntil: no end\n",
+        "cites": [],
+        "claim": "Ada Okafor's grant: narrators/ada shown without their name",
+    }
+    with contextlib.redirect_stdout(io.StringIO()):
+        cr.kernel.bite(box, "consent Ada Okafor narrators/ada", "2026-12-01")
+        cr.kernel.propose(box, [json.dumps(old)], "2026-12-01")
+    seal(box, cr.kernel.subject_of(old))
+    got = cr.lets_out(box, ["narrators/ada/first.md"], ts="2026-12-02")
+    assert got == ({"narrators/ada/first.md": None}, None)
+    got = run("forget", "--box", str(box), "--person", "Ada Okafor")
+    assert "1 made before salts, whose hash could still be matched" in got.stdout
 
 
 def test_a_death_is_refused_when_it_isnt_one(tmp_path):
@@ -341,7 +369,7 @@ def test_a_story_naming_someone_waits_on_their_own_say(tmp_path):
     written = (
         box / "written" / "consent" / "rosa" / "2026-12-04-named-in-narrators-ada.md"
     )
-    assert written.read_text().endswith("Until: no end\nAs: subject\n")
+    assert bare(written).endswith("Until: no end\nAs: subject\n")
     doc, _ = listed(box, "2026-12-05")
     assert doc["said"] == "2 standing, 0 waiting on your seal, 0 ended, 1 replaced"
     assert [r["what"].split(":")[0] for r in doc["groups"][0]["rows"]] == [
@@ -386,11 +414,9 @@ def test_the_keepers_word_that_it_isnt_about_them_lets_out_only_that(tmp_path):
     got = export(box, "narrators/ada", "publish", "2026-12-03")
     assert "rosa.md" not in got.stderr and "Rosa said we'd" in got.stdout
     assert "refused  narrators/ada/more.md: it names Rosa" in got.stderr
-    assert (
+    assert bare(
         box / "written" / "consent" / "rosa" / "not-in-narrators-ada-rosa-md.md"
-    ).read_text() == (
-        "Person: Rosa\nNot in: narrators/ada/rosa.md\nSaid by: the keeper\n"
-    )
+    ) == ("Person: Rosa\nNot in: narrators/ada/rosa.md\nSaid by: the keeper\n")
     doc, _ = listed(box, "2026-12-03")
     assert doc["groups"][-1]["name"] == "not about them"
     got = not_about(box, "2026-12-04", person="rosa")
@@ -619,7 +645,7 @@ def test_a_grant_may_keep_its_files_from_the_cloud_or_every_model(tmp_path):
     story(tmp_path)  # names Rosa
     seal(box, grant(box, "named", "2026-12-02", "--not-to", "cloud"))
     written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-named.md"
-    assert written.read_text().endswith("Until: no end\nNot to: cloud\n")
+    assert bare(written).endswith("Until: no end\nNot to: cloud\n")
     doc, _ = listed(box, "2026-12-02")
     assert doc["groups"][0]["rows"][0]["what"].endswith(
         "no end, never to a model off this machine"
@@ -662,7 +688,7 @@ def test_a_grant_given_for_a_narrator_says_who_gave_it(tmp_path):
     assert "given for them by Ruth Hale, her daughter, power of attorney" in got.stdout
     seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
     written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-publish.md"
-    assert written.read_text().endswith(
+    assert bare(written).endswith(
         "Given by: Ruth Hale, her daughter, power of attorney\n"
     )
     doc, _ = listed(box, "2026-12-02")
@@ -742,6 +768,65 @@ def test_about_reads_out_what_the_record_holds_for_one_person(tmp_path):
     assert got.returncode == 0 and "nothing on record about Ben" in got.stdout
     got = run("about", "--box", str(box), "--person", " ")
     assert got.returncode == 2 and "--person names who it's about" in got.stderr
+
+
+def test_the_chain_keeps_no_name_and_forget_finds_every_file_that_does(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    story(tmp_path)  # Ada's, names Rosa
+    seal(box, grant(box, "named", "2026-12-02", "--given-by", "Rosie, a friend"))
+    seal(box, known(box, "2026-12-02", "Rosa", "--also", "Rosie"))
+    seal(box, say_rosa(box, "named", "2026-12-02"))
+    got = not_about(box, "2026-12-02", files="narrators/ada/first.md")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    got = died(box, "2027-03-02")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    chain = (box / "record.jsonl").read_text()
+    # a story's file name is the box's own, kept where a bite served it
+    assert not re.search(r"(?i)okafor|rosie|rosa(?!\.md)", chain)
+    for asked in ("consent Ada Okafor narrators/ada", "died Ada Okafor", "known Rosa",
+                  "consent Rosa narrators/ada",
+                  "not about Rosa narrators/ada/first.md"):  # fmt: skip
+        assert cr.kernel.bite_key(asked) not in chain, asked
+    rosa = ["narrators/ada/rosa.md"]
+    assert cr.lets_out(box, rosa, ts="2027-03-03")[0] == {rosa[0]: None}
+
+    got = run("forget", "--box", str(box), "--person", "Rosie", "--json")
+    assert got.returncode == 0, got.stderr
+    doc = json.loads(got.stdout)
+    groups = {g["name"]: [r["where"] for r in g["rows"]] for g in doc["groups"]}
+    assert (
+        doc["said"] == "Rosie: 6 files of theirs to delete, 2 of others' that name them"
+    )
+    assert (
+        sorted(f.split("/")[0] for f in groups["theirs"])
+        == ["proposals"] * 3 + ["written"] * 3
+    )
+    assert all("/rosa/" in f for f in groups["theirs"] if f.startswith("written"))
+    assert (
+        "written/consent/ada-okafor/2026-12-02-named.md"
+        in groups["others' that name them"]
+    )
+    for f in groups["theirs"]:
+        (box / f).unlink()
+    assert cr.lets_out(box, rosa, ts="2027-03-03")[0] == {
+        rosa[0]: "it names Rosa, who hasn't had their say"
+    }, "with her say gone, her story is held again"
+    left = [p for p in box.rglob("*") if p.is_file()
+            and str(p.relative_to(box)) not in groups["others' that name them"]]  # fmt: skip
+    assert not [p for p in left if re.search(r"(?i)rosie|rosa(?!\.md)", p.read_text())]
+    got = run("forget", "--box", str(box), "--person", "Rosie")
+    assert got.returncode == 0 and "0 files of theirs to delete, 2 of" in got.stdout
+    got = run("forget", "--box", str(box), "--person", "Rosa")
+    assert "doesn't name Rosa" in got.stdout, (
+        "her listing, which tied the names, is gone"
+    )
+    got = run("forget", "--box", str(box), "--person", "Ben")
+    assert got.returncode == 0 and "the register doesn't name Ben" in got.stdout
+    got = run("forget", "--box", str(box), "--person", "")
+    assert got.returncode == 2 and "--person names who it's to forget" in got.stderr
 
 
 def test_a_listing_is_refused_as_anything_else(tmp_path):
