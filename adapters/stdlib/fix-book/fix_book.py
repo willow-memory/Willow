@@ -58,7 +58,12 @@ SKIP = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT,
         tokenize.ENDMARKER, tokenize.ENCODING}  # fmt: skip
 VALUE_OPTS = ("--box", "--failure", "--before", "--after", "--where", "--now",
               "--code", "--uses")  # fmt: skip
-KIND = re.compile(r"^E\s+(?:([A-Za-z_]\w*(?:Error|Exception|Exit))\b|(assert)\b)", re.M)
+#: the kind of a failure: the exception's own name, after any module
+#: (`netrc.NetrcParseError` is a NetrcParseError), or an assert
+KIND = re.compile(
+    r"^E\s+(?:(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*(?:Error|Exception|Exit))\b|(assert)\b)",
+    re.M,
+)
 MISSING = re.compile(
     r"(?:KeyError: |NameError: name |has no attribute )['\"]([A-Za-z_][\w.-]*)['\"]"
 )

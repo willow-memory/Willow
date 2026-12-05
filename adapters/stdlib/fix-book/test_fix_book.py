@@ -333,3 +333,18 @@ def test_a_broken_record_is_refused(box, tmp_path):
     rec.write_text(rec.read_text().replace("seconds", "minutes", 1) + "{}\n")
     got = tried(box, tmp_path, UNITS_FAILS, UNITS)
     assert got.returncode == 2 and "refused" in got.stderr
+
+
+def test_an_exception_named_with_its_module_is_its_own_kind(box, tmp_path):
+    """netrc.NetrcParseError is a NetrcParseError: before, a module before
+    the name gave no kind, and no starter shape was tried at all."""
+    assert fb.kind_of("E   netrc.NetrcParseError: bad follower token '#'\n") == (
+        "NetrcParseError"
+    )
+    assert fb.kind_of("E   a.b.c.ParseError: no\n") == "ParseError"
+    assert fb.kind_of("E   ValueError: x\n") == "ValueError"
+    assert fb.kind_of("E   netrc.parse_it: no\n") is None, "not an exception's name"
+    code = "def comment(tt):\n    return tt.startswith('#') and tt == ''\n"
+    got = candidates(tried(box, tmp_path, "E   netrc.NetrcParseError: bad token\n", code,
+                           "--json", starter=True))  # fmt: skip
+    assert "and to or" in {g["starter"] for g in got}
