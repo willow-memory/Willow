@@ -261,7 +261,12 @@ def grant(box: Path, g: dict, ts: str) -> int:
 
 def died(box: Path, d: dict, ts: str) -> int:
     """A death proposed for the keeper's seal: until it is sealed, a grant
-    made for after it lets nothing out."""
+    made for after it lets nothing out. It asks its own question first, as a
+    grant does, so the death answers that and never what the box was asked
+    last."""
+    got, said = quiet(kernel.bite, box, f"died {d['Person']}", ts)
+    if got == kernel.REFUSED:
+        return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
     prop = {
         "path": f"{ROOT}{slug(d['Person'])}/died.md",
         "data": death_text(d),

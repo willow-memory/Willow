@@ -230,6 +230,16 @@ def test_a_grant_cites_its_own_files_passages_and_no_one_elses(tmp_path):
     assert {served[c] for c in cites} == {"narrators/ada/consent.md:1"}
 
 
+def test_a_death_answers_its_own_question_not_the_last_one_asked(tmp_path):
+    box = setup(tmp_path)
+    q = "rode in the rain"
+    before = json.loads(kernel("bite", "--box", str(box), q).stdout)["state"]
+    got = died(box, "2027-03-02")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    again = json.loads(kernel("bite", "--box", str(box), q).stdout)
+    assert again["state"] == before != "sealed" and "Died" not in json.dumps(again)
+
+
 def test_a_grant_without_after_is_written_as_it_always_was(tmp_path):
     box = setup(tmp_path)
     seal(box, grant(box, "keep", "2026-12-02"))
