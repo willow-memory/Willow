@@ -1,6 +1,6 @@
 <!-- willow-addon
 section: Trust and proof
-line: A narrator's grants, who holds them, until when or after their death, and the say of each person a story names, sealed; an export refuses the rest.
+line: A narrator's grants, until when or after their death, and the say of each person their story names, sealed; an export refuses the rest.
 source: new
 added: 2026-12-02
 version: 0.1.1
