@@ -1,1 +1,1 @@
-`fix-book`: `try --line N` takes the line of the code the failure is on, and tries the places nearest it first; before, an edit that fit in many places was tried at the first ones, wherever the failure was
+`fix-book`: `try --line N` takes the line of the code the failure is on, and tries first the places in the conditions that send a run there (each `if`, `elif` and `while` it is under), then the nearest; before, an edit that fit in many places was tried at the first ones, wherever the failure was

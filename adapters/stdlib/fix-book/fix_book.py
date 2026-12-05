@@ -17,8 +17,9 @@ next to an edit is kept as any name.
 replays each on the code given: where every edit of a fix finds its tokens,
 the code with them changed is a candidate. `--uses` is code the function
 reads, for the names near a missing one. `--line N` is the line of the code
-the failure is on: where an edit fits in more than one place, the nearest
-is tried first. Each candidate is said with the
+the failure is on: where an edit fits in more than one place, those in the
+conditions that send a run to that line (each if, elif and while it is
+under) are tried first, then the nearest. Each candidate is said with the
 row it came from, or with `--json` printed as a list of {"row", "code"}.
 Then, unless `--no-starter`, the starter shapes on any kind of failure:
 the one-token fixes human-written fixes in popular Python projects made
@@ -39,6 +40,7 @@ tokenized, a change that changes no token, a bad command line.
 
 from __future__ import annotations
 
+import ast
 import difflib
 import io
 import json
@@ -272,6 +274,25 @@ def made(edit: dict, olds: list, missing: str | None, nears: list[str],
     return out
 
 
+def leading(code: str, line: int) -> set[int]:
+    """The lines of the conditions that send a run to LINE of CODE: the test
+    of each if, elif and while it is under, in its body or past it in an
+    else. Empty when CODE can't be parsed."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return set()
+    out: set[int] = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, (ast.If, ast.While))
+            and node.lineno <= line <= (node.end_lineno or node.lineno)
+            and not node.test.lineno <= line <= (node.test.end_lineno or 0)
+        ):
+            out.update(range(node.test.lineno, (node.test.end_lineno or 0) + 1))
+    return out
+
+
 def replayed(
     row: dict, failure: str, code: str, uses: str = "", line: int | None = None
 ) -> list[str]:
@@ -285,7 +306,13 @@ def replayed(
     out = []
     where = places(first, toks, missing)
     if line is not None:
-        where.sort(key=lambda i: abs(code.count("\n", 0, toks[i][2]) + 1 - line))
+        led = leading(code, line)
+
+        def key(i: int) -> tuple[bool, int]:
+            n = code.count("\n", 0, toks[i][2]) + 1
+            return n not in led, abs(n - line)
+
+        where.sort(key=key)
     for at in where[:MOST]:
         spans = [(first, at)]
         for e in rest:

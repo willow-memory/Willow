@@ -294,6 +294,23 @@ def test_line_tries_the_place_nearest_the_failure_first(box, tmp_path):
     assert got.returncode == 2 and "not a line" in got.stderr
 
 
+def test_line_tries_the_condition_that_leads_to_the_failure_first(box, tmp_path):
+    """netrc: the raise is in the else of an if/elif chain whose head holds
+    the planted `and`; an `and` in a sibling branch is nearer by count."""
+    code = ("def f(a, b, c, d):\n    if a and b:\n        return 1\n"
+            "    elif c:\n        if c and d:\n            return 2\n"
+            "        return 3\n    else:\n        raise ValueError(a)\n")  # fmt: skip
+    got = [g["code"] for g in candidates(tried(
+        box, tmp_path, "E   ValueError\n", code, "--json", "--line", "9", starter=True))
+        if g["starter"] == "and to or"]  # fmt: skip
+    assert got[0] == code.replace("a and b", "a or b")
+    assert fb.leading(code, 9) == {2, 4}
+    assert fb.leading(code, 6) == {2, 4, 5}, (
+        "past if a and b, under elif c and if c and d"
+    )
+    assert fb.leading("def f(:\n", 1) == set()
+
+
 def test_if_not_and_its_undoing(box, tmp_path):
     code = "def f(x):\n    if not x:\n        return 1\n    return 2\n"
     got = [g["code"] for g in candidates(

@@ -46,8 +46,9 @@ by its part in it, never its value:
 
 **What `try` gives.** Every kept fix of the same kind, newest first, replayed
 where all its edits fit; a fix of one edit gives a candidate for each place
-it fits, at most five, nearest the failing line first when `--line` says
-which line of the code that is. Nothing here runs the code. A candidate is a
+it fits, at most five. When `--line` says which line of the code the
+failure is on, the places in the conditions that send a run there (each
+`if`, `elif` and `while` it is under) come first, then the nearest. Nothing here runs the code. A candidate is a
 suggestion: whoever asked compiles it, tests it, and shows it to you, and a
 failing test ends it the same as any other answer.
 
