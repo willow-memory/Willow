@@ -3,7 +3,7 @@ section: Finding things
 line: When the answer is 'not enough to say', which words found nothing, and what kind of file would have answered.
 source: new
 added: 2026-10-29
-version: 0.1.3
+version: 0.2.0
 writes: nothing
 network: none
 role: tools
@@ -17,7 +17,7 @@ A bite that finds nothing says only that, and the person is left guessing:
 is the thing not in the files, or is it there under another name? This asks
 the same question of the same folder, the kernel's own way, and says why.
 
-    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come in autumn" [--json]
+    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come in autumn" [--served] [--json]
     python adapters/stdlib/why-not/why_not.py --box DIR --questions FILE [--of SCANNED] [--json]
 
     why-not: populated, "when does the frost come in autumn": a passage has to hold 2 of the 3 words at once
@@ -29,6 +29,18 @@ the same question of the same folder, the kernel's own way, and says why.
       diary.txt:3   holds 1 (frost); lacks come, autumn
     ## what would have answered it
       kind of file  a dated note, an event or a deadline, with the date on the line
+
+**What each passage served lacks.** A question your files hold gets an
+empty report, as there is nothing to explain. With `--served` it says,
+for each passage the kernel serves, which of the question's words it
+doesn't hold, by the kernel's own matching. The kernel serves a passage
+holding half the words, and on a broad folder that half is often the
+ordinary words; a passage that missed the one that mattered shows as that.
+Nothing served changes; the report is populated, exit 0:
+
+    why-not: populated, "when is the frost party": 1 passage served; what each lacks
+    ## what each passage served lacks
+      garden.md:1  lacks party
 
 **A whole list of questions.** `--questions FILE` takes a file of them, one
 a line, or a name, a tab, then the question, the way [batch-ask](../batch-ask/) takes

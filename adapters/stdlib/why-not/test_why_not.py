@@ -350,3 +350,35 @@ def test_the_text_of_many_is_a_heading_a_question(tmp_path):
     )
     assert "## frost: when does the frost come in autumn" in lines
     assert "## roof: who mended the roof slates" in lines
+
+
+def test_served_says_what_each_passage_the_kernel_serves_lacks(tmp_path):
+    """A question the files hold, with --served: each passage the bite would
+    serve, and the question's words it doesn't hold. The ordinary half
+    served without the word that mattered shows as that."""
+    b = box(tmp_path)
+    got = run("--box", str(b), "how much sun do tomatoes want", "--served")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout == (
+        'why-not: populated, "how much sun do tomatoes want": 1 passage served; '
+        "what each lacks\n## what each passage served lacks\n"
+        "  diary.txt:1  lacks want\n"
+    )
+    doc = json.loads(run("--box", str(b), "when did the frosts come early",
+                         "--served", "--json").stdout)  # fmt: skip
+    rows = {r["where"]: r["what"] for g in doc["groups"] for r in g["rows"]}
+    assert doc["state"] == "populated" and rows["diary.txt:3"] == "lacks come"
+    served = json.loads(subprocess.run(
+        [sys.executable, str(KERNEL), "bite", "--box", str(b), *NOW,
+         "when did the frosts come early"], capture_output=True, text=True,
+    ).stdout)["served"]  # fmt: skip
+    assert sorted(rows) == sorted(s["where"] for s in served)  # the bite's own
+
+
+def test_served_leaves_a_question_nothing_holds_as_it_was(tmp_path):
+    b = box(tmp_path)
+    plain = run("--box", str(b), "when does the frost come in autumn")
+    served = run("--box", str(b), "when does the frost come in autumn", "--served")
+    assert (served.returncode, served.stdout) == (plain.returncode, plain.stdout)
+    got = run("--box", str(b), "--questions", str(tmp_path / "q.txt"), "--served")
+    assert got.returncode == 2

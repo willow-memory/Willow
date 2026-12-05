@@ -1,6 +1,6 @@
 """why_not.py: why a question got "not enough to say". Python 3.9+.
 
-    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come" [--json]
+    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come" [--served] [--json]
     python adapters/stdlib/why-not/why_not.py --box DIR --questions FILE [--of SCANNED] [--json]
 
 A bite that finds nothing says only that. This asks the same question of the
@@ -31,7 +31,19 @@ answered: for "when", a dated note or a deadline; for "how much", a line with
 the number and what it counts; for "who", a line naming the person.
 
 If your files do hold the question, it says so and where in the first line
-(an empty report: nothing to explain), and stops. A words
+(an empty report: nothing to explain), and stops. With --served it says
+instead, for each passage the kernel serves, which of the question's words
+it doesn't hold: the kernel serves a passage holding half of them, and on a
+broad folder that half is often the ordinary words, so a passage that
+missed the one that mattered shows as that. It changes nothing served:
+
+    why-not: populated, "when does the first frost come": 1 passage served; what each lacks
+    ## what each passage served lacks
+      garden.md:1  holds every word
+      diary.txt:9  lacks frost
+
+That report is populated with exit 0: it says what was served, and nothing
+waits on you. A words
 list (the box's own, if it has one) is read as the bite reads it.
 
 --questions FILE asks every question of a file (one a line, or
@@ -127,6 +139,19 @@ def places(held: list[dict]) -> str:
     return shown + (f" and {len(held) - SHOWN} more" if len(held) > SHOWN else "")
 
 
+def lacking(pile: list[dict], question: str, alias: dict) -> list[tuple[str, str]]:
+    """Each passage the kernel serves for QUESTION, by its place, with the
+    question's words it doesn't hold, by the kernel's own matching."""
+    want = want_of(question)
+    rows = []
+    for c in kernel.rank(pile, question, alias):
+        t = kernel.toks(c)
+        lacks = [w for w in want if not kernel.held_by(w, t, alias)]
+        rows.append((f"{c['path']}:{c['line']}",
+                     f"lacks {', '.join(lacks)}" if lacks else "holds every word"))  # fmt: skip
+    return rows
+
+
 def explain(pile: list[dict], question: str, alias: dict) -> tuple[bool, list[str]]:
     """(your files hold it, the lines that say why they don't)."""
     want = want_of(question)
@@ -181,11 +206,22 @@ def explain(pile: list[dict], question: str, alias: dict) -> tuple[bool, list[st
     return False, lines
 
 
-def one(pile: list[dict], question: str, alias: dict) -> tuple[str, str, list]:
+def one(
+    pile: list[dict], question: str, alias: dict, served: bool = False
+) -> tuple[str, str, list]:
     """(the state, the line said, the groups) for one question: empty when
-    your files hold it, unreachable when every word is a common one."""
+    your files hold it, unreachable when every word is a common one. With
+    SERVED, one your files hold is populated with what each passage lacks."""
     held, lines = explain(pile, question, alias)
     asked = " ".join(question.split())
+    if held and served:
+        rows = lacking(pile, question, alias)
+        n = f"{len(rows)} passage{'s' if len(rows) != 1 else ''}"
+        return (
+            "populated",
+            f'"{asked}": {n} served; what each lacks',
+            [("what each passage served lacks", rows)],
+        )
     if held or not want_of(question):
         said = f'"{asked}": {lines[0][0].lower()}{lines[0][1:].rstrip(".")}'
         return ("empty" if held else "unreachable"), said, []
@@ -261,8 +297,8 @@ def several(pile: list[dict], asked: list[tuple[str, str]], alias: dict, as_json
 
 
 def main(argv: list[str]) -> int:
-    as_json = "--json" in argv
-    argv = [a for a in argv if a != "--json"]
+    as_json, served = "--json" in argv, "--served" in argv
+    argv = [a for a in argv if a not in ("--json", "--served")]
     opts, args, it = {}, [], iter(argv)
     for a in it:
         if a in ("--box", "--questions", "--of"):
@@ -275,6 +311,7 @@ def main(argv: list[str]) -> int:
         or len(args) > 1
         or any(a.startswith("--") for a in args)
         or ("--of" in opts and not (opts["--of"] and opts.get("--questions")))
+        or (served and "--questions" in opts)
     ):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return kernel.REFUSED
@@ -320,9 +357,11 @@ def main(argv: list[str]) -> int:
     pile = kernel.pile_of_box(cfg)
     if many is not None:
         return several(pile, many, alias or {}, as_json)
-    state, said, groups = one(pile, args[0], alias or {})
+    state, said, groups = one(pile, args[0], alias or {}, served)
     say(report(NAME, state, said, groups), as_json)
-    return kernel.ALIVE if state == "empty" else kernel.ESCALATE
+    if state == "empty" or (served and groups and groups[0][0].startswith("what each")):
+        return kernel.ALIVE  # what was served: nothing waits on you
+    return kernel.ESCALATE
 
 
 if __name__ == "__main__":
