@@ -519,6 +519,30 @@ def test_a_listed_person_born_110_years_back_has_had_their_say(tmp_path):
     )
 
 
+def test_a_listed_person_the_tree_says_died_has_had_their_say(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path, "Grandpa Joe and Aunt May drove out to the farm.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    family = tmp_path / "family.txt"
+    family.write_text(
+        "Joseph Hale; Grandpa Joe; born 1925; died 1998\nMay Hale; Aunt May\n"
+    )
+    got = run("known", "--box", str(box), "--from", str(family),
+              "--said-by", "the tree", "--now", "2026-12-03")  # fmt: skip
+    assert "Joseph Hale, also Grandpa Joe, born 1925, died 1998" in got.stdout
+    for subj in re.findall(r"proposal:[0-9a-f]{64}", got.stdout):
+        seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "Joseph" not in got.stderr, "died 1998 by the tree, sealed"
+    assert "it names May Hale, who hasn't had their say" in got.stderr
+    got = run("known", "--box", str(box), "--person", "May Hale", "--also", "Aunt May",
+              "--died", "2027", "--said-by", "k", "--now", "2026-12-03")  # fmt: skip
+    assert got.returncode == 2 and "died 2027 hasn't come yet" in got.stderr
+    got = run("known", "--box", str(box), "--person", "May Hale", "--died", "May 1990",
+              "--said-by", "k")  # fmt: skip
+    assert got.returncode == 2 and "died is one year" in got.stderr
+
+
 def test_a_born_year_is_four_digits_and_goes_with_one_person(tmp_path):
     box = setup(tmp_path)
     for year in ("about 1880", "80", "18800"):

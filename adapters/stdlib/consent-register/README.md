@@ -20,7 +20,7 @@ theirs.
     python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
-    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--in PATH] --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
@@ -135,10 +135,12 @@ refused whole. Until it is
 sealed it holds nothing. A name neither found nor listed holds nothing;
 the teller's grant still does.
 
-**Born long ago.** A listing may say the year its person was born
-(`--born 1880`, or `born 1880` as a part of a `--from` line). Once sealed,
-a person born 110 or more years back has died, by the keeper's listing,
-with no death record: a story naming them is let out, and a grant until
+**Born long ago, or died.** A listing may say the year its person was
+born (`--born 1880`, or `born 1880` as a part of a `--from` line), and
+the year they died (`--died 1998`, `died 1998`), as a family's tree
+records them, which often has no day for it. Once sealed, a person listed
+as died, or born 110 or more years back, has died, by the keeper's
+listing, with no death record: a story naming them is let out, and a grant until
 their death is theirs to give no longer. It is the usual line for sharing
 a tree (FamilySearch's). The year is four digits ("about 1880" is
 refused; give the year the keeper takes it to be), and it is the keeper's

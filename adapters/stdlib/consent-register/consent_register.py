@@ -5,7 +5,7 @@ line without one. Python 3.9+.
     python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
-    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--in PATH] --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
@@ -34,8 +34,9 @@ The keeper may list who the box's stories may be about (`known`), with the
 other names each goes by ("Bud", "Grandpa Joe", "my brother" in one
 narrator's folder): a mention of any of them holds a file as that person,
 found by the people add-on or not, and their say under any of those names
-counts. A listing may give the year they were born (`--born`): sealed, one
-born 110 or more years back has died, as a sealed death says.
+counts. A listing may give the year they were born (`--born`) or died
+(`--died`), as a family's tree records them: sealed, one born 110 or more
+years back, or listed as died, has died, as a sealed death says.
 
 `lets_out(box, paths)` answers for a program what `export` answers on the
 command line: which of a box's files a standing grant lets out, and why
@@ -75,7 +76,7 @@ USAGE = (
     " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--now TS]\n"
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
-    '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--in PATH] --said-by WHO [--now TS]\n'
+    '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]\n'
     "       consent_register.py known --box DIR --from FILE [--in PATH] --said-by WHO [--now TS]\n"
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
     "       consent_register.py export --box DIR --files PATH --as publish|named [--now TS]"
@@ -116,6 +117,9 @@ KNOWN = ("Person", "Also", "In", "Said by")
 #: record needed (the usual line for sharing a tree; FamilySearch's)
 BORN = "Born"
 LONG_AGO = 110
+#: or the year they died, as a family's tree records it: sealed, they have
+#: died, as a sealed death says, though the tree has no day for it
+DIED_IN = "Died"
 NO_OTHER = "none"
 EVERYWHERE = "the whole box"
 ROOT = "consent/"
@@ -198,25 +202,28 @@ def parse_not_about(text: str) -> dict | None:
 
 def parse_known(text: str) -> dict | None:
     """The keeper's listing of someone the stories may be about, or None."""
-    got = fields(text, (*KNOWN, BORN))
-    if set(got) - {BORN} != set(KNOWN):
+    got = fields(text, (*KNOWN, BORN, DIED_IN))
+    if set(got) - {BORN, DIED_IN} != set(KNOWN):
         return None
-    if BORN in got and not (len(got[BORN]) == 4 and got[BORN].isdigit()):
+    if any(f in got and not (len(got[f]) == 4 and got[f].isdigit())
+           for f in (BORN, DIED_IN)):  # fmt: skip
         return None
     return got
 
 
 def listing_text(k: dict) -> str:
-    return death_text(k, (*KNOWN, *((BORN,) if BORN in k else ())))
+    return death_text(k, (*KNOWN, *(f for f in (BORN, DIED_IN) if f in k)))
 
 
-def born_long_ago(ks: list[dict], path: str, today: date) -> set[str]:
-    """Every name of each person a listing standing over PATH says was born
-    LONG_AGO years back or more: they have died, as a sealed death says."""
+def gone_by_listing(ks: list[dict], path: str, today: date) -> set[str]:
+    """Every name of each person a listing standing over PATH says died (in
+    a year come by now), or was born LONG_AGO years back or more: they have
+    died, as a sealed death says."""
     return {
         who(n)
         for k in known_in(ks, path)
-        if BORN in k and today.year - int(k[BORN]) >= LONG_AGO
+        if (DIED_IN in k and int(k[DIED_IN]) <= today.year)
+        or (BORN in k and today.year - int(k[BORN]) >= LONG_AGO)
         for n in names_of(k)
     }
 
@@ -493,27 +500,25 @@ def whose(g: dict) -> tuple:
 
 
 def born(k: dict) -> str:
-    return f", born {k[BORN]}" if BORN in k else ""
+    return (f", born {k[BORN]}" if BORN in k else "") + (
+        f", died {k[DIED_IN]}" if DIED_IN in k else ""
+    )
+
+
+def as_listed(k: dict) -> tuple:
+    """A listing as it stands: one the same in each of these is the same."""
+    return (who(k["Person"]), k["In"], k["Also"], k["Said by"], k.get(BORN),
+            k.get(DIED_IN))  # fmt: skip
 
 
 def known(box: Path, ls: list[dict], ks: list[dict], ts: str) -> int:
     """The keeper's listings of who the box's stories may be about, proposed
     for their own seal, all in one; one that stands already, as it is, is
     left as it is. It asks its own question, as a death does."""
-    standing = {
-        (who(k["Person"]), k["In"], k["Also"], k["Said by"], k.get(BORN))
-        for k in ks
-        if k["seal"] is not None
-    }
+    standing = {as_listed(k) for k in ks if k["seal"] is not None}
     props = []
     for k in ls:
-        if (
-            who(k["Person"]),
-            k["In"],
-            k["Also"],
-            k["Said by"],
-            k.get(BORN),
-        ) in standing:
+        if as_listed(k) in standing:
             print(f"standing {k['Person']}, as listed already")
             continue
         where = "box" if k["In"] == EVERYWHERE else slug(k["In"])
@@ -651,7 +656,7 @@ def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
     names = named(pile, ks)
     out = {}
     for path in paths:
-        gone = dead_ones | born_long_ago(ks, path, today)
+        gone = dead_ones | gone_by_listing(ks, path, today)
         g = standing_for(gs, path, today)
         ok = g is not None and LEVELS.index(level(g, gone)) >= LEVELS.index(need)
         here = names.get(path, {})
@@ -677,7 +682,7 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
     out = 0
     dead_ones = gone
     for c in pile:
-        gone = dead_ones | born_long_ago(ks, c["path"], today)
+        gone = dead_ones | gone_by_listing(ks, c["path"], today)
         g = standing_for(gs, c["path"], today)
         if g is None or LEVELS.index(level(g, gone)) < LEVELS.index(need):
             refused.setdefault(c["path"], why_not(g, gone))
@@ -720,7 +725,15 @@ def main(argv: list[str]) -> int:
         },
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
-        "known": {"--person", "--from", "--also", "--born", "--in", "--said-by"},
+        "known": {
+            "--person",
+            "--from",
+            "--also",
+            "--born",
+            "--died",
+            "--in",
+            "--said-by",
+        },  # fmt: skip
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
@@ -793,7 +806,7 @@ def main(argv: list[str]) -> int:
                 "--in is a file or folder as the box names it: plain and relative"
             )
         if "--from" in opts:
-            for flag in ("--also", "--born"):
+            for flag in ("--also", "--born", "--died"):
                 if flag in opts:
                     return refuse(
                         f"{flag} goes with --person; a file gives each its own"
@@ -805,19 +818,27 @@ def main(argv: list[str]) -> int:
             lines = [ln for ln in lines if ln.strip() and not ln.startswith("#")]
         else:
             lines = [";".join([opts["--person"], opts.get("--also", "")])]
-            if "--born" in opts:
-                lines[0] += f"; born {opts['--born'].strip()}"
+            for flag in ("--born", "--died"):
+                if flag in opts:
+                    lines[0] += f"; {flag[2:]} {opts[flag].strip()}"
         ls = []
         for n, line in enumerate(lines, 1):
             person, *also = [a.strip() for a in line.split(";")]
-            years = [a for a in also if a.lower().startswith("born ")]
-            also = [a for a in also if a and a not in years]
             at = f"line {n}: " if "--from" in opts else ""
             if not person:
                 return refuse(f"{at}it names who the stories may be about")
-            year = years[0][5:].strip() if len(years) == 1 else ""
-            if years and not (len(year) == 4 and year.isdigit()):
-                return refuse(f"{at}born is one year, four digits: born 1880")
+            dates = {}
+            for word, field in (("born", BORN), ("died", DIED_IN)):
+                said = [a for a in also if a.lower().startswith(word + " ")]
+                also = [a for a in also if a not in said]
+                year = said[0][len(word) + 1 :].strip() if len(said) == 1 else ""
+                if said and not (len(year) == 4 and year.isdigit()):
+                    return refuse(f"{at}{word} is one year, four digits: {word} 1880")
+                if year and word == "died" and int(year) > today.year:
+                    return refuse(f"{at}died {year} hasn't come yet")
+                if year:
+                    dates[field] = year
+            also = [a for a in also if a]
             if any(who(a) == who(person) for a in also) or len(
                 {who(a) for a in also}
             ) < len(also):
@@ -826,7 +847,7 @@ def main(argv: list[str]) -> int:
                 )
             ls.append({"Person": person, "Also": "; ".join(also) or NO_OTHER,
                        "In": where or EVERYWHERE, "Said by": said_by,
-                       **({BORN: year} if year else {})})  # fmt: skip
+                       **dates})  # fmt: skip
         if not ls:
             return refuse("--from names no one")
         if len({who(k["Person"]) for k in ls}) < len(ls):
