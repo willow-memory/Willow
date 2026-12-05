@@ -35,6 +35,10 @@ as often. A name only credited is no one where the files also write it
 before a year or an anniversary, as a club's or an event's ("Secret Society
 - 2003").
 
+A name written with a nickname in quotes beside it (Rowan "Bird" Hart,
+Odette "Big Wheel" Marsh) is a person, and so is the nickname, capitalized
+and held as a credited name is; the two stand as two people.
+
 A person whose death the box's keeper sealed (consent-register's `died`)
 is shown `died DATE`, and their drill-down opens with that record; only a
 sealed death that still stands counts, and none is guessed from the files.
@@ -110,6 +114,12 @@ CREDIT = re.compile(
     rf"(?P<names>{NAME}(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+){NAME})*)"
 )
 AND = re.compile(r"\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+")
+#: a scene's nickname, in quotes beside a name: Rowan "Bird" Hart, Ines
+#: ("Sparky"), Odette "Big Wheel" Marsh; the nickname capitalized, as the
+#: nicknames add-on reads it, so a quoted "okay" is speech
+QUOTED = re.compile(
+    rf"\b(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s*\(?\s*[\"“](?P<nick>{NAME})[\"”]"
+)
 #: files of code, whose lines call functions, not people: "calls Willow"
 CODE = frozenset(
     ".py .pyi .js .jsx .mjs .ts .tsx .astro .vue .svelte .java .kt .scala .go .rs "
@@ -139,6 +149,16 @@ def credited(line: str) -> list[str]:
         " ".join(n.lower().split())
         for got in CREDIT.finditer(line)
         for n in AND.split(got["names"])
+    ]
+
+
+def nicknamed(line: str) -> list[str]:
+    """The names the line writes with a quoted nickname beside them, and
+    each nickname, lowercased, a nickname of several words kept whole."""
+    return [
+        " ".join(got[part].lower().split())
+        for got in QUOTED.finditer(line)
+        for part in ("name", "nick")
     ]
 
 
@@ -183,7 +203,9 @@ def persons(pile: list[dict]) -> set[str]:
     weekday. A name the files credit ("organized by Fat Bastard") may be
     several words, kept whole; credited and doing nothing else, it is no one
     where the files also write it before a year or an anniversary, as a
-    club's or an event's ("Secret Society - 2003")."""
+    club's or an event's ("Secret Society - 2003"). A name written with a
+    quoted nickname beside it (Rowan "Bird" Hart) is a person, and so is the
+    nickname, held the same way."""
     cased: dict[str, list[int]] = {}
     acted: set[str] = set()
     credit: set[str] = set()
@@ -200,6 +222,7 @@ def persons(pile: list[dict]) -> set[str]:
                 if w is not None:
                     acted.add(w)
             credit.update(credited(line))
+            credit.update(nicknamed(line))
         for w in re.findall(r"\b[a-zà-öø-ÿ][a-zà-öø-ÿ'’]+\b", c["text"]):
             if w in cased:
                 cased[w][1] += 1

@@ -384,3 +384,18 @@ def test_only_a_sealed_death_counts_not_another_answer(tmp_path):
                      "Given: 2026-10-23\nUntil: no end\n")  # fmt: skip
     assert run(str(KERNEL), "seal", "--box", str(b), grant).returncode == 0
     assert pp.deaths(b) == {}
+
+
+def test_a_name_and_its_quoted_nickname_are_each_a_person():
+    pile = pile_of(a='Rowan "Bird" Hart brought the flags.\nInes ("Sparky") too.\n')
+    assert pp.persons(pile) == {"rowan", "bird", "ines", "sparky"}
+    # of several words, kept whole; written lowercase more often, no one
+    got = pp.persons(pile_of(a='Odette "Big Wheel" Marsh led the ride out.\n'))
+    assert got == {"odette", "big wheel"}
+    # a quoted word not capitalized is speech; a name before a year a title
+    assert pp.persons(pile_of(a='Kati "okay" then.\n')) == set()
+    pile = pile_of(a='Camp "Scoot" again.\n', b="Camp 2019\nScoot 10th\n")
+    assert pp.persons(pile) == set()
+    # the nickname doing a person's thing stands, whatever follows it
+    pile = pile_of(a='Camp "Scoot" again.\nScoot rang.\n', b="Camp 2019\nScoot 2019\n")
+    assert pp.persons(pile) == {"scoot"}

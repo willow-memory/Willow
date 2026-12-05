@@ -3,7 +3,7 @@ section: Finding things
 line: Everyone your files name, and every place each is mentioned; who has died, once you sealed it.
 source: new
 added: 2026-10-27
-version: 0.2.1
+version: 0.2.2
 writes: nothing
 network: none
 role: page
@@ -57,6 +57,15 @@ Ogden, Utah"). A name only credited is no one where the files also write it
 before a year or an anniversary, as a club's or an event's ("Secret Society
 - 2003", "Pharaohs 30th Anniversary"); a name that also does a person's
 thing stands, whatever follows it.
+
+A scene writes a person with their nickname in quotes beside the name
+(Rowan "Bird" Hart, Ines ("Sparky"), Odette "Big Wheel" Marsh): the name
+and the nickname are each a person, the nickname capitalized as the
+nicknames add-on reads it, so a quoted "okay" is speech, and one of
+several words kept whole. Each is held as a credited name is: no one where
+the files also write it before a year or an anniversary. They stand as two
+people; that Bird is Rowan is the nicknames add-on's words list, or a
+keeper's listing (consent-register's `known`).
 
 **What isn't a person's doing.** Called just after a thing's word (a, an,
 the, is, was, also, so, within two words of it) names the thing: "a scooter
