@@ -371,7 +371,7 @@ jobs:
 
   strip:
     # tests:strip, test_strip.py: the repo without GitHub, then without any
-    # add-on, each still passing. Five gates, tests:strip-1 to -5, each a
+    # add-on, each still passing. Six gates, tests:strip-1 to -6, each a
     # share of the add-ons' tests in the stripped copy. One job on each
     # Python, four at once by cores.py, as the tests job runs its gates.
     needs: [queued, lint, against, changelog]
