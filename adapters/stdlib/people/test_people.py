@@ -328,15 +328,18 @@ def test_a_name_of_several_words_is_mentioned_shown_and_asked_whole(tmp_path):
     assert pp.shown("teo van dijk") == "Teo van Dijk" and pp.shown("nell") == "Nell"
 
 
-CONSENT = HERE.parent / "consent-register" / "consent_register.py"
-
-
-def proposed(b: Path, *argv: str) -> str:
+def proposed(b: Path, path: str, data: str) -> str:
+    """A record proposed through the kernel, as consent-register writes one:
+    its own question first, then the proposal, waiting on the seal."""
+    import json
     import re
 
-    got = run(str(CONSENT), *argv, "--box", str(b), *NOW)
-    assert got.returncode == 42, got.stderr
-    return re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+    assert run(str(KERNEL), "bite", "--box", str(b), path, *NOW).returncode in (0, 42)
+    prop = {"path": path, "data": data, "cites": [], "claim": path}
+    sugg = b.parent / "suggestion.jsonl"
+    sugg.write_text(json.dumps(prop) + "\n")
+    got = run(str(KERNEL), "propose", "--box", str(b), "--file", str(sugg), *NOW)
+    return re.search(r"proposal:[0-9a-f]{64}", got.stdout + got.stderr)[0]
 
 
 def test_a_death_the_keeper_sealed_is_marked_and_cited_first(tmp_path):
@@ -345,8 +348,8 @@ def test_a_death_the_keeper_sealed_is_marked_and_cited_first(tmp_path):
     b = box(
         tmp_path, {"rallies.md": "2004-05-01 Ada rode to Moab.\nKati met Ada there.\n"}
     )
-    death = proposed(b, "died", "--person", "ada", "--on", "2026-10-01",
-                     "--said-by", "her daughter")  # fmt: skip
+    death = proposed(b, "consent/ada/died.md",
+                     "Person: ada\nDied: 2026-10-01\nSaid by: her daughter\n")  # fmt: skip
     got = run(str(HERE / "people.py"), "--box", str(b))
     assert "died" not in got.stdout, "a death waiting on the seal counts for nothing"
     assert run(str(KERNEL), "seal", "--box", str(b), death).returncode == 0
@@ -376,7 +379,8 @@ def test_a_death_the_keeper_sealed_is_marked_and_cited_first(tmp_path):
 
 def test_only_a_sealed_death_counts_not_another_answer(tmp_path):
     b = box(tmp_path, {"rallies.md": "Ada rode to Moab.\n"})
-    grant = proposed(b, "grant", "--narrator", "Ada", "--files", "rallies.md",
-                     "--may", "keep", "--held-by", "the club")  # fmt: skip
+    grant = proposed(b, "consent/ada/2026-10-23-keep.md",
+                     "Narrator: Ada\nFiles: rallies.md\nMay: keep\nHeld by: the club\n"
+                     "Given: 2026-10-23\nUntil: no end\n")  # fmt: skip
     assert run(str(KERNEL), "seal", "--box", str(b), grant).returncode == 0
     assert pp.deaths(b) == {}
