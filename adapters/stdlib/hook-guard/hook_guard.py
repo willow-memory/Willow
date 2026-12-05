@@ -507,14 +507,22 @@ def main(argv: list[str]) -> int:
         if not (box / "kernel.json").exists():
             print("refused: not a kernel box; init first", file=sys.stderr)
             return kernel.REFUSED
-        key = Path(kernel.config(box)["key"]).expanduser()
+        cfg = kernel.config(box)
+        # between `pair` and `rekey` a box names two secrets: the private
+        # half (key) and the old one its earlier seals are proved by
+        # (old_key). Each is the person's, held to the same rules
+        keys = [cfg["key"], *([cfg["old_key"]] if cfg.get("old_key") else [])]
         try:
-            code, why = judge(
-                sys.stdin.read(),
-                box.resolve(),
-                key.resolve(),
-                tuple(Path(a).expanduser().resolve() for a in also),
-            )
+            raw = sys.stdin.read()
+            for key in keys:
+                code, why = judge(
+                    raw,
+                    box.resolve(),
+                    Path(key).expanduser().resolve(),
+                    tuple(Path(a).expanduser().resolve() for a in also),
+                )
+                if code:
+                    break
         except OSError:
             return kernel.REFUSED
         if why:

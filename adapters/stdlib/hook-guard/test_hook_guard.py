@@ -610,3 +610,27 @@ def test_cursors_calls_are_held_to_the_same_rules(tmp_path):
         )
         == 0
     )
+
+
+def test_a_paired_box_s_old_secret_is_the_persons_too(tmp_path):
+    """Between `pair` and `rekey` a box names two secrets; the guard holds a
+    read of either to the key rule, by a tool and by a command."""
+    b, old = box(tmp_path)
+    new = tmp_path / "secret" / "signing"
+    got = subprocess.run([sys.executable, str(KERNEL), "pair", "--box", str(b),
+                          "--key", str(new), *NOW], capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    for secret in (old, new):
+        for given in (call("Read", file_path=str(secret)),
+                      call("Bash", command=f"cat {secret}")):  # fmt: skip
+            got = run("run", "--box", str(b), stdin=given)
+            assert got.returncode == 2 and "rule key" in got.stderr, (secret, given)
+    assert (
+        run(
+            "run",
+            "--box",
+            str(b),
+            stdin=call("Read", file_path=str(tmp_path / "pile" / "garden.md")),
+        ).returncode
+        == 0
+    )
