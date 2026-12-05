@@ -171,11 +171,8 @@ def test_a_record_that_does_not_verify_is_refused(box):
         assert got.returncode == 2 and "doesn't verify" in got.stderr
 
 
-def test_a_box_that_reads_its_files_where_they_are_kept_is_refused_not_a_traceback(
-    tmp_path,
-):
-    """A box laid with `init --from` has no one folder for a step's {pile}:
-    every verb that writes steps refuses it, saying why; scores still runs."""
+def sources_box(tmp_path) -> Path:
+    """A box laid with `init --from`: two places, read where they are kept."""
     for name in ("fa", "fb"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "note.md").write_text(f"# {name}\n")
@@ -185,6 +182,27 @@ def test_a_box_that_reads_its_files_where_they_are_kept_is_refused_not_a_traceba
         "--from", f"b={tmp_path / 'fb'}", "--key", str(tmp_path / "k.key"),
     )  # fmt: skip
     assert got.returncode == 0, got.stderr
+    return box
+
+
+def test_a_box_that_reads_its_files_where_they_are_kept_is_planned_for(tmp_path):
+    """Since #383 a step that takes the box reads each of its places, so
+    the Forge plans for such a box: every step it writes takes `{box}`."""
+    box = sources_box(tmp_path)
+    got = run("suggest", "list the dates coming up", "--box", str(box), "--plan")
+    assert got.returncode in (0, 42), got.stderr
+    lines = re.findall(r'"content": "(- [^"]*)"', got.stdout)
+    assert lines and all("--box {box}" in ln or ln.endswith("--\\n") for ln in lines), (
+        lines
+    )
+    assert "{pile}" not in got.stdout and "(names one folder)" not in got.stdout
+
+
+def test_a_step_that_names_one_folder_is_refused_on_such_a_box_by_name(tmp_path):
+    """A step whose command line names one folder (`{pile}`) can't be written
+    for a box with several: the Forge never picks one for the person. What
+    was asked is refused, naming those steps; scores still runs."""
+    box = sources_box(tmp_path)
     for verb, *more in (
         ("suggest",),
         ("propose",),
@@ -192,12 +210,15 @@ def test_a_box_that_reads_its_files_where_they_are_kept_is_refused_not_a_traceba
         ("build", "--to", str(tmp_path / "built")),
     ):
         got = run(verb, EMAIL, "--box", str(box), *more)
-        assert got.returncode == 2, (verb, got.stderr)
+        assert got.returncode == 2, (verb, got.stdout, got.stderr)
         assert "Traceback" not in got.stderr
         assert (
             got.stderr.startswith("refused: ") and "where they are kept" in got.stderr
         )
+        assert "mail name one folder in their command lines" in got.stderr
         assert "init --pile" in got.stderr
+    assert not (tmp_path / "built").exists()
+    assert run("scores", "--box", str(box)).returncode == 0
     assert not (tmp_path / "built").exists()
     if suggest.forge() is not None:
         assert run("scores", "--box", str(box)).returncode == 0
