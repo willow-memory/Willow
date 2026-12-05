@@ -295,6 +295,133 @@ def test_lets_out_answers_a_program_as_export_answers_a_person(tmp_path):
     )
 
 
+def story(tmp: Path, text: str = "Rosa said we'd ride at dawn. Ada told Rosa no.\n"):
+    """Ada's story, which names Rosa (and Ada herself, its teller)."""
+    (tmp / "n" / "ada" / "rosa.md").write_text(text)
+
+
+def say_rosa(box: Path, may: str, now: str, *more: str, files: str = "narrators/ada"):
+    got = run(
+        "grant", "--box", str(box), "--narrator", "Rosa", "--files", files,
+        "--may", may, "--held-by", "NASA archive", "--as", "subject", "--now", now,
+        *more,
+    )  # fmt: skip
+    assert got.returncode == 42, got.stderr
+    return re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+
+
+def not_about(box: Path, now: str, files: str = "narrators/ada/rosa.md",
+              person: str = "Rosa") -> subprocess.CompletedProcess:  # fmt: skip
+    return run(
+        "not-about", "--box", str(box), "--person", person, "--files", files,
+        "--said-by", "the keeper", "--now", now,
+    )  # fmt: skip
+
+
+def test_a_story_naming_someone_waits_on_their_own_say(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 42 and "Amerivespa" in got.stdout
+    assert "Rosa said" not in got.stdout  # her story waits; Ada's own name doesn't
+    assert (
+        "refused  narrators/ada/rosa.md: it names Rosa, who hasn't had their say"
+        in got.stderr
+    )
+    subj = say_rosa(box, "publish", "2026-12-03")
+    seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-04")
+    assert got.returncode == 42 and (
+        "it names Rosa, and Rosa's grant says shown without their name" in got.stderr
+    ), "the story shows her name, so only a named grant lets it out"
+    seal(box, say_rosa(box, "named", "2026-12-04"))
+    got = export(box, "narrators/ada", "named", "2026-12-05")
+    assert got.returncode == 0 and "Rosa said" in got.stdout
+    written = (
+        box / "written" / "consent" / "rosa" / "2026-12-04-named-in-narrators-ada.md"
+    )
+    assert written.read_text().endswith("Until: no end\nAs: subject\n")
+    doc, _ = listed(box, "2026-12-05")
+    assert doc["said"] == "2 standing, 0 waiting on your seal, 0 ended, 1 replaced"
+    assert [r["what"].split(":")[0] for r in doc["groups"][0]["rows"]] == [
+        "Ada Okafor",
+        "Rosa, named in them",
+    ], "her grant stands beside Ada's, never in its place"
+
+
+def test_a_sealed_death_lets_it_out_unless_their_own_grant_says_no(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = died(box, "2027-03-02", person="Rosa")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    assert export(box, "narrators/ada", "publish", "2027-03-02").returncode == 0
+    seal(box, say_rosa(box, "none", "2027-03-03"))
+    got = export(box, "narrators/ada", "publish", "2027-03-03")
+    assert got.returncode == 42 and "Rosa's grant says taken back" in got.stderr
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    later, _ = cr.lets_out(box, ["narrators/ada/rosa.md"], ts="2027-03-03")
+    assert later == {
+        "narrators/ada/rosa.md": "it names Rosa, and Rosa's grant says taken back"
+    }
+
+
+def test_the_keepers_word_that_it_isnt_about_them_lets_out_only_that(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)
+    (tmp_path / "n" / "ada" / "more.md").write_text("Rosa said hello. I met Rosa.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = not_about(box, "2026-12-03")
+    assert got.returncode == 42 and (
+        "narrators/ada/rosa.md isn't about Rosa, as the keeper said" in got.stdout
+    )
+    subj = re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+    doc, code = listed(box, "2026-12-03")
+    assert code == 42 and doc["said"].endswith(", 0 not about them")
+    assert export(box, "narrators/ada", "publish", "2026-12-03").returncode == 42
+    seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "rosa.md" not in got.stderr and "Rosa said we'd" in got.stdout
+    assert "refused  narrators/ada/more.md: it names Rosa" in got.stderr
+    assert (
+        box / "written" / "consent" / "rosa" / "not-in-narrators-ada-rosa-md.md"
+    ).read_text() == (
+        "Person: Rosa\nNot in: narrators/ada/rosa.md\nSaid by: the keeper\n"
+    )
+    doc, _ = listed(box, "2026-12-03")
+    assert doc["groups"][-1]["name"] == "not about them"
+    got = not_about(box, "2026-12-04", person="rosa")
+    assert got.returncode == 2 and "on the record already" in got.stderr
+    got = not_about(box, "2026-12-04", person=" ")
+    assert got.returncode == 2 and "who it isn't about" in got.stderr
+
+
+def test_lets_out_finds_the_names_in_the_files_it_is_given(tmp_path):
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    box = setup(tmp_path)
+    seal(box, grant(box, "publish", "2026-12-02"))
+    pile = [{"path": "narrators/ada/new.md", "line": 1,
+             "text": "Dario said the engine was gone. We called Dario twice.\n"}]  # fmt: skip
+    got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=pile)
+    assert got == {"narrators/ada/new.md": "it names Dario, who hasn't had their say"}
+    got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=[])
+    assert got == {"narrators/ada/new.md": None}
+    assert cr.tells("ada", "Ada Okafor") and cr.tells("ADA  okafor", "Ada Okafor")
+    assert not cr.tells("okaf", "Ada Okafor")
+
+
+def test_a_subject_grant_is_refused_as_anything_else(tmp_path):
+    box = setup(tmp_path)
+    got = run("grant", "--box", str(box), "--narrator", "Rosa", "--files", "narrators/ada",
+              "--may", "named", "--held-by", "x", "--as", "teller")  # fmt: skip
+    assert got.returncode == 2 and "--as is subject" in got.stderr
+
+
 def test_an_empty_register(tmp_path):
     box = setup(tmp_path)
     doc, code = listed(box, "2026-12-02")
