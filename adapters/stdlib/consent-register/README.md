@@ -20,6 +20,7 @@ theirs.
     python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
@@ -92,8 +93,27 @@ A held file is refused with who it names: `it names Rosa, who hasn't had
 their say`. The teller's own name holds nothing: their whole name, or a
 word of it ("Ada" in Ada Okafor's story). Every other name is matched as
 the record writes it, case and spacing aside, so a grant, a death or a
-not-about for someone a story calls Rosa names them Rosa. A name the people
-add-on doesn't find holds nothing; the teller's grant still does.
+not-about for someone a story calls Rosa names them Rosa, unless the keeper
+listed her.
+
+**Who the stories may be about.** The people add-on finds a name the files
+treat as someone's ("Rosa said", "told Rosa"), not every name: "we rode
+with Bud", a nickname, "my brother". The keeper lists who a box's stories
+may be about, and every other name each goes by, sealed like a grant:
+
+    python adapters/stdlib/consent-register/consent_register.py known --box DIR \
+        --person "Joseph Hale" --also "Bud; Grandpa Joe" --said-by "the keeper"
+
+A mention of any of those names holds a file as that person, found or not,
+and their own grant, death or not-about under any of them counts: a death
+sealed as Grandpa Joe lets out a story about Bud. A name found that is one
+of a listed person's is that person, not a second one. A name written with
+a capital is matched only as written ("Bud", never a rose's bud); one
+written in lowercase in any case. `--in PATH` lists them for one file or
+folder only ("my brother" in Ada's folder is Tom; in Ben's, someone else).
+The newest sealed listing for a person in a place stands. Until it is
+sealed it holds nothing. A name neither found nor listed holds nothing;
+the teller's grant still does.
 
 **For a program.** `lets_out(box, paths, need="publish")` answers what
 `export` answers, for a runtime that brings a narrator's files into a box:
@@ -106,7 +126,8 @@ withdrawal or a death reaches every way a box is asked.
 
 **`list`** prints [a report](../ci/README.md#the-report-contract) of every
 grant: `standing`, `waiting on your seal`, `ended`, `replaced` (a later
-grant over the same files was sealed), each sealed death under `died`, and each sealed not-about under `not about them`. `--json` gives the same as one object.
+grant over the same files was sealed), each sealed death under `died`, and each sealed not-about under `not about them`, and each sealed listing
+under `known`. `--json` gives the same as one object.
 
 **`export`** prints each passage under PATH that its standing grant lets
 out and that names no one waiting on their say, as `## path:line` and the text, and with `--as named` the narrator's
@@ -121,11 +142,11 @@ of answers, a grant over it, and an export that shows only what they let out.
 
 Exit codes, the kernel's: `grant` 42, the grant waits on the seal; `list` 0,
 or 42 when one waits; `export` 0 when every passage went out, 42 when any
-was refused for want of a grant; `died` and `not-about` 42, waiting on the seal;
+was refused for want of a grant; `died`, `not-about` and `known` 42, waiting on the seal;
 2 refused (not a box, a record that doesn't verify, a level or date that
 isn't one, an `--until` already passed, an `--after` that isn't death, a
 death on a day yet to come or already on the record, a not-about already
-on the record, an `--as` that isn't subject, a PATH that leaves the box, the same grant given twice in a day,
+on the record, a listing that names another name twice or the person's own, an `--as` that isn't subject, a PATH that leaves the box, the same grant given twice in a day,
 no passage under PATH).
 
 **Uses:** the kernel's `bite`, `propose`, `sealed`, `standing`,

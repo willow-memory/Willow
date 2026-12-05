@@ -411,8 +411,9 @@ def test_lets_out_finds_the_names_in_the_files_it_is_given(tmp_path):
     assert got == {"narrators/ada/new.md": "it names Dario, who hasn't had their say"}
     got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=[])
     assert got == {"narrators/ada/new.md": None}
-    assert cr.tells("ada", "Ada Okafor") and cr.tells("ADA  okafor", "Ada Okafor")
-    assert not cr.tells("okaf", "Ada Okafor")
+    assert cr.tells({"ada"}, "Ada Okafor") and cr.tells({"ada okafor"}, "ADA  okafor")
+    assert cr.tells({"gran", "ada"}, "Ada Okafor"), "by any name they go by"
+    assert not cr.tells({"okaf"}, "Ada Okafor")
 
 
 def test_a_subject_grant_is_refused_as_anything_else(tmp_path):
@@ -420,6 +421,85 @@ def test_a_subject_grant_is_refused_as_anything_else(tmp_path):
     got = run("grant", "--box", str(box), "--narrator", "Rosa", "--files", "narrators/ada",
               "--may", "named", "--held-by", "x", "--as", "teller")  # fmt: skip
     assert got.returncode == 2 and "--as is subject" in got.stderr
+
+
+def known(box: Path, now: str, person: str, *more: str) -> str:
+    got = run("known", "--box", str(box), "--person", person,
+              "--said-by", "the keeper", "--now", now, *more)  # fmt: skip
+    assert got.returncode == 42, got.stderr
+    return re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+
+
+def test_a_listed_person_holds_a_story_by_any_name_they_go_by(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path, "We took the long road to the coast with Bud.\n")
+    (tmp_path / "n" / "ada" / "garden.md").write_text("The rose put out a bud.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 0, "nobody the people add-on finds, nobody listed"
+    subj = known(box, "2026-12-03", "Joseph Hale", "--also", "Bud; Grandpa Joe")
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 0, "a listing waiting on the seal holds nothing"
+    seal(box, subj)
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert got.returncode == 42 and "long road" not in got.stdout
+    assert (
+        "refused  narrators/ada/rosa.md: it names Joseph Hale, who hasn't had their say"
+        in got.stderr
+    )
+    assert "garden" not in got.stderr, "a capitalized name only as written"
+    # his say under another of his names counts
+    got = died(box, "2027-03-02", person="Grandpa Joe")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    assert export(box, "narrators/ada", "publish", "2027-03-02").returncode == 0
+    doc, _ = listed(box, "2027-03-02")
+    assert doc["said"].endswith(", 1 known")
+    assert {"name": "known", "rows": [{
+        "where": "consent/joseph-hale/known-in-box.md",
+        "what": "Joseph Hale, also Bud; Grandpa Joe, in the whole box, as the keeper said",
+    }]} in doc["groups"]  # fmt: skip
+
+
+def test_a_name_found_that_is_a_listed_persons_is_that_person(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path)  # "Rosa said …", which the people add-on finds
+    seal(box, grant(box, "named", "2026-12-02"))
+    seal(box, known(box, "2026-12-02", "Rosa Vega", "--also", "Rosa"))
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "it names Rosa Vega, who hasn't had their say" in got.stderr
+    assert "names Rosa," not in got.stderr, "one person, not two"
+    seal(box, say_rosa(box, "named", "2026-12-03"))  # given as Rosa
+    assert export(box, "narrators/ada", "publish", "2026-12-03").returncode == 0
+
+
+def test_a_listing_in_one_folder_and_a_lowercase_name_in_any_case(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path, "My brother fixed the clutch.\n")
+    (tmp_path / "n" / "ben" / "clutch.md").write_text("My brother fixed the clutch.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    seal(box, grant(box, "named", "2026-12-02", files="narrators/ben"))
+    seal(box, known(box, "2026-12-02", "Tom Okafor", "--also", "my brother",
+                    "--in", "narrators/ada"))  # fmt: skip
+    got = export(box, "narrators", "publish", "2026-12-03")
+    assert "refused  narrators/ada/rosa.md: it names Tom Okafor" in got.stderr
+    assert "ben/clutch.md" not in got.stderr, "Ben's brother is someone else"
+    got = not_about(box, "2026-12-03", person="Tom Okafor")
+    seal(box, re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0])
+    assert export(box, "narrators", "publish", "2026-12-03").returncode == 0
+
+
+def test_a_listing_is_refused_as_anything_else(tmp_path):
+    box = setup(tmp_path)
+    for more, why in (
+        (["--also", "Bud; bud"], "each other name once"),
+        (["--also", "joseph hale"], "not the person's own"),
+        (["--in", "../x"], "--in is a file or folder"),
+    ):
+        got = run("known", "--box", str(box), "--person", "Joseph Hale",
+                  "--said-by", "k", *more)  # fmt: skip
+        assert got.returncode == 2 and why in got.stderr, (more, got.stderr)
+    got = run("known", "--box", str(box), "--person", " ", "--said-by", "k")
+    assert got.returncode == 2 and "who the stories may be about" in got.stderr
 
 
 def test_an_empty_register(tmp_path):

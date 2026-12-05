@@ -5,6 +5,7 @@ line without one. Python 3.9+.
     python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py list   --box DIR [--now TS] [--json]
     python adapters/stdlib/consent-register/consent_register.py export --box DIR --files PATH --as publish|named [--now TS]
 
@@ -28,6 +29,11 @@ narrator, or they gave their own grant over it (`grant --as subject`, at
 `named`, since the file shows their name), or their death is sealed, or the
 keeper sealed that the file isn't about them (`not-about`). A subject's own
 standing grant decides even after their death: a `none` holds the file.
+The keeper may list who the box's stories may be about (`known`), with the
+other names each goes by ("Bud", "Grandpa Joe", "my brother" in one
+narrator's folder): a mention of any of them holds a file as that person,
+found by the people add-on or not, and their say under any of those names
+counts.
 
 `lets_out(box, paths)` answers for a program what `export` answers on the
 command line: which of a box's files a standing grant lets out, and why
@@ -67,6 +73,7 @@ USAGE = (
     " --held-by WHO [--until DATE] [--after death] [--as subject] [--now TS]\n"
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
+    '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--in PATH] --said-by WHO [--now TS]\n'
     "       consent_register.py list --box DIR [--now TS] [--json]\n"
     "       consent_register.py export --box DIR --files PATH --as publish|named [--now TS]"
 )
@@ -90,6 +97,11 @@ AS = "As"
 SUBJECT = "subject"
 #: the keeper's word that a file naming someone isn't about them
 NOT_ABOUT = ("Person", "Not in", "Said by")
+#: the keeper's word that a box's stories may be about someone, by these
+#: names too, in the files under In
+KNOWN = ("Person", "Also", "In", "Said by")
+NO_OTHER = "none"
+EVERYWHERE = "the whole box"
 ROOT = "consent/"
 
 
@@ -166,6 +178,40 @@ def parse_not_about(text: str) -> dict | None:
     return got if set(got) == set(NOT_ABOUT) else None
 
 
+def parse_known(text: str) -> dict | None:
+    """The keeper's listing of someone the stories may be about, or None."""
+    got = fields(text, KNOWN)
+    return got if set(got) == set(KNOWN) else None
+
+
+def names_of(k: dict) -> list[str]:
+    """A listing's names: the person's, then each other they go by."""
+    also = [] if k["Also"] == NO_OTHER else k["Also"].split("; ")
+    return [k["Person"], *also]
+
+
+def known_in(ks: list[dict], path: str) -> list[dict]:
+    """The listings that stand over a file: for each person and each place
+    the keeper listed them, the newest sealed."""
+    last: dict[tuple, dict] = {}
+    for k in ks:
+        if k["seal"] is None or not (k["In"] == EVERYWHERE or covers(k["In"], path)):
+            continue
+        at = (who(k["Person"]), k["In"])
+        if at not in last or k["seal"]["n"] > last[at]["seal"]["n"]:
+            last[at] = k
+    return list(last.values())
+
+
+def mention(name: str) -> re.Pattern:
+    """A listed name as the files would write it: as a whole word or words,
+    any spacing; a name written with a capital only as written ("Bud", not
+    a rose's bud), one written all in lowercase in any case ("my brother")."""
+    inner = r"\s+".join(map(re.escape, name.split()))
+    flags = 0 if name != name.lower() else re.IGNORECASE
+    return re.compile(rf"(?<![\w'’-]){inner}(?![\w'’-])", flags)
+
+
 def who(name: str) -> str:
     """A name as a death and a grant are matched: case and spacing aside."""
     return " ".join(name.split()).casefold()
@@ -230,18 +276,19 @@ def why_not(g: dict | None, gone: set[str]) -> str:
 
 
 def standing_for(gs: list[dict], path: str, today: date,
-                 subject: str | None = None) -> dict | None:  # fmt: skip
+                 subject: set[str] | None = None) -> dict | None:  # fmt: skip
     """The grant that stands over a file: the last sealed that covers it,
     unless that one has ended (an ended grant lets nothing out, and an
     earlier one doesn't stand in for it). Its teller's grants by default;
-    given SUBJECT, that person's own grants as one the file names."""
+    given SUBJECT (the person's names, by who()), their own grants as one
+    the file names, under any of those names."""
     sealed = [
         g
         for g in gs
         if g["seal"] is not None
         and covers(g["Files"], path)
         and (g.get(AS) == SUBJECT) == (subject is not None)
-        and (subject is None or who(g["Narrator"]) == who(subject))
+        and (subject is None or who(g["Narrator"]) in subject)
     ]
     if not sealed:
         return None
@@ -249,39 +296,57 @@ def standing_for(gs: list[dict], path: str, today: date,
     return None if ended(last, today) else last
 
 
-def named(pile: list[dict]) -> dict[str, set[str]]:
-    """{file: the people it names}, as the people add-on finds them in PILE
-    (by what the files do with a name), lowercased."""
-    out: dict[str, set[str]] = {}
+def named(pile: list[dict], ks: list[dict] = ()) -> dict[str, dict[str, set[str]]]:
+    """{file: {each person it names: their names, by who()}}: the people the
+    people add-on finds in PILE (by what the files do with a name), and each
+    person the keeper listed (`known`) over a file that mentions any of
+    their names. A name found that is one of a listed person's is that
+    person."""
+    out: dict[str, dict[str, set[str]]] = {}
     for w, ms in people.mentions(pile, people.persons(pile)).items():
         for m in ms:
-            out.setdefault(m["path"], set()).add(w)
-    return out
+            shown = " ".join(x.capitalize() for x in w.split())
+            out.setdefault(m["path"], {})[shown] = {who(w)}
+    if not ks:
+        return out
+    for path, rows in people.file_lines(pile).items():
+        text = "\n".join(line for _, line in rows)
+        here = out.setdefault(path, {})
+        for k in known_in(ks, path):
+            forms = {who(n) for n in names_of(k)}
+            found = [s for s, f in here.items() if f & forms]
+            if not found and not any(mention(n).search(text) for n in names_of(k)):
+                continue
+            for shown in found:  # found by one of their names: the listed person
+                forms |= here.pop(shown)
+            here[k["Person"]] = here.get(k["Person"], set()) | forms
+    return {p: h for p, h in out.items() if h}
 
 
-def tells(name: str, narrator: str) -> bool:
-    """A name found is the teller's own: their whole name, or a word of it
-    ("Ada" in Ada Okafor's story)."""
-    return who(name) == who(narrator) or who(name) in who(narrator).split()
+def tells(forms: set[str], narrator: str) -> bool:
+    """A person named is the teller: their whole name, or a word of it
+    ("Ada" in Ada Okafor's story), by any name the person goes by."""
+    return who(narrator) in forms or bool(forms & set(who(narrator).split()))
 
 
-def about(path: str, names, teller: str, gs: list[dict], gone: set[str],
+def about(path: str, names: dict, teller: str, gs: list[dict], gone: set[str],
           nots: list[dict], today: date) -> str | None:  # fmt: skip
     """Why a file is held for someone it names, or None when each has had
     their say: their own grant at `named` (the file shows their name), else
-    their sealed death, else the keeper's sealed word it isn't about them."""
-    for name in sorted(names):
-        if tells(name, teller):
+    their sealed death, else the keeper's sealed word it isn't about them;
+    each under any name they go by."""
+    for shown in sorted(names):
+        forms = names[shown]
+        if tells(forms, teller):
             continue
-        shown = " ".join(w.capitalize() for w in name.split())
-        g = standing_for(gs, path, today, subject=name)
+        g = standing_for(gs, path, today, subject=forms)
         if g is not None:
             if level(g, gone) == "named":
                 continue
             return f"it names {shown}, and {why_not(g, gone)}"
-        if who(name) in gone or any(
+        if forms & gone or any(
             n["seal"] is not None
-            and who(n["Person"]) == who(name)
+            and who(n["Person"]) in forms
             and covers(n["Not in"], path)
             for n in nots
         ):
@@ -388,8 +453,31 @@ def whose(g: dict) -> tuple:
     return (g.get(AS) and who(g["Narrator"]), g["Files"])
 
 
+def known(box: Path, k: dict, ts: str) -> int:
+    """The keeper's listing of someone the box's stories may be about,
+    proposed for their own seal. It asks its own question, as a death does."""
+    got, said = quiet(kernel.bite, box, f"known {k['Person']}", ts)
+    if got == kernel.REFUSED:
+        return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
+    where = "box" if k["In"] == EVERYWHERE else slug(k["In"])
+    also = "" if k["Also"] == NO_OTHER else f", also {k['Also']}"
+    prop = {
+        "path": f"{ROOT}{slug(k['Person'])}/known-in-{where}.md",
+        "data": death_text(k, KNOWN),
+        "cites": [],
+        "claim": f"{k['Person']}{also}, in {k['In']}, as {k['Said by']} said",
+    }
+    got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
+    if "pass  proposal:" not in said:
+        return refuse(f"the kernel's door: {said.strip()}")
+    subj = kernel.subject_of(prop)
+    print(f"waiting  {prop['claim']}: python kernel.py seal --box {box} {subj}")
+    return kernel.ESCALATE
+
+
 def show(box: Path, gs: list[dict], today: date, as_json: bool,
-         ds: list[dict] = (), nots: list[dict] = ()) -> int:  # fmt: skip
+         ds: list[dict] = (), nots: list[dict] = (),
+         ks: list[dict] = ()) -> int:  # fmt: skip
     last: dict[tuple, int] = {}  # whose say over a grant's files → its newest seal
     for g in gs:
         if g["seal"] is not None:
@@ -426,8 +514,15 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
             groups["waiting on your seal"].append((x["subject"][:21] + "…", what))
         else:
             groups.setdefault("not about them", []).append((x["path"], what))
+    for k in ks:
+        also = "" if k["Also"] == NO_OTHER else f", also {k['Also']}"
+        what = f"{k['Person']}{also}, in {k['In']}, as {k['Said by']} said"
+        if k["seal"] is None:
+            groups["waiting on your seal"].append((k["subject"][:21] + "…", what))
+        else:
+            groups.setdefault("known", []).append((k["path"], what))
     n = {k: len(v) for k, v in groups.items()}
-    if not gs and not ds and not nots:
+    if not gs and not ds and not nots and not ks:
         say(report(NAME, "empty", "no grant proposed yet", []), as_json)
         return kernel.ALIVE
     said = f"{n['standing']} standing, {n['waiting on your seal']} waiting on your seal, {n['ended']} ended, {n['replaced']} replaced"
@@ -435,6 +530,8 @@ def show(box: Path, gs: list[dict], today: date, as_json: bool,
         said += f", {n.get('died', 0)} died"
     if nots:
         said += f", {n.get('not about them', 0)} not about them"
+    if ks:
+        said += f", {n.get('known', 0)} known"
     say(report(NAME, "populated", said, list(groups.items())), as_json)
     return kernel.ESCALATE if n["waiting on your seal"] else kernel.ALIVE
 
@@ -464,7 +561,7 @@ def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
     nots = grants(box, rows, parse_not_about)
     if pile is None:
         pile = kernel.pile_of_box(kernel.config(box))
-    names = named(pile)
+    names = named(pile, grants(box, rows, parse_known))
     out = {}
     for path in paths:
         g = standing_for(gs, path, today)
@@ -472,15 +569,16 @@ def lets_out(box: Path, paths, need: str = "publish", ts: str | None = None,
         out[path] = (
             why_not(g, gone)
             if not ok
-            else about(path, names.get(path, ()), g["Narrator"], gs, gone, nots, today)
+            else about(path, names.get(path, {}), g["Narrator"], gs, gone, nots, today)
         )
     return out, None
 
 
 def export(box: Path, gs: list[dict], files: str, need: str, today: date,
-           gone: set[str] = frozenset(), nots: list[dict] = ()) -> int:  # fmt: skip
+           gone: set[str] = frozenset(), nots: list[dict] = (),
+           ks: list[dict] = ()) -> int:  # fmt: skip
     whole = kernel.pile_of_box(kernel.config(box))
-    names = named(whole)
+    names = named(whole, ks)
     pile = [c for c in whole if covers(files, c["path"])]
     if not pile:
         return refuse(f"the box has no passage under {files}")
@@ -491,7 +589,7 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
         if g is None or LEVELS.index(level(g, gone)) < LEVELS.index(need):
             refused.setdefault(c["path"], why_not(g, gone))
             continue
-        held = about(c["path"], names.get(c["path"], ()), g["Narrator"], gs, gone,
+        held = about(c["path"], names.get(c["path"], {}), g["Narrator"], gs, gone,
                      nots, today)  # fmt: skip
         if held:
             refused.setdefault(c["path"], held)
@@ -510,7 +608,9 @@ def export(box: Path, gs: list[dict], files: str, need: str, today: date,
 
 
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] not in ("grant", "died", "not-about", "list", "export"):
+    if not argv or argv[0] not in (
+        "grant", "died", "not-about", "known", "list", "export"
+    ):  # fmt: skip
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
     verb, rest = argv[0], argv[1:]
@@ -526,6 +626,7 @@ def main(argv: list[str]) -> int:
         },
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
+        "known": {"--person", "--also", "--in", "--said-by"},
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
@@ -533,6 +634,7 @@ def main(argv: list[str]) -> int:
         "grant": {"--narrator", "--files", "--may", "--held-by"},
         "died": {"--person", "--on", "--said-by"},
         "not-about": {"--person", "--files", "--said-by"},
+        "known": {"--person", "--said-by"},
         "list": set(),
         "export": {"--files", "--as"},
     }[verb]
@@ -575,14 +677,37 @@ def main(argv: list[str]) -> int:
         return refuse("the record doesn't verify: " + "; ".join(breaks))
     ds = grants(box, rows, parse_death)
     nots = grants(box, rows, parse_not_about)
+    ks = grants(box, rows, parse_known)
     if verb == "list":
-        return show(box, grants(box, rows), today, as_json, ds, nots)
+        return show(box, grants(box, rows), today, as_json, ds, nots, ks)
     if verb == "export":
         if opts["--as"] not in ("publish", "named"):
             return refuse("--as is publish or named")
         return export(
-            box, grants(box, rows), files, opts["--as"], today, dead(ds), nots
+            box, grants(box, rows), files, opts["--as"], today, dead(ds), nots, ks
         )
+    if verb == "known":
+        person, said_by = opts["--person"].strip(), opts["--said-by"].strip()
+        if not person or not said_by:
+            return refuse("it names who the stories may be about and who said so")
+        also = [a.strip() for a in opts.get("--also", "").split(";") if a.strip()]
+        if any(who(a) == who(person) for a in also) or len(
+            {who(a) for a in also}
+        ) < len(also):
+            return refuse("--also names each other name once, and not the person's own")
+        where = opts.get("--in", "").strip().rstrip("/")
+        if "--in" in opts and (
+            not where or where.startswith(("/", "\\")) or ".." in Path(where).parts
+        ):
+            return refuse(
+                "--in is a file or folder as the box names it: plain and relative"
+            )
+        return known(box, {
+            "Person": person,
+            "Also": "; ".join(also) or NO_OTHER,
+            "In": where or EVERYWHERE,
+            "Said by": said_by,
+        }, ts)  # fmt: skip
     if verb == "not-about":
         person, said_by = opts["--person"].strip(), opts["--said-by"].strip()
         if not person or not said_by:
