@@ -261,6 +261,21 @@ def test_the_starter_shapes_give_at_most_twelve(box, tmp_path):
     assert len(got) == 12
 
 
+def test_a_common_shape_s_many_places_don_t_crowd_out_a_rarer_one(box, tmp_path):
+    """netrc's `if (a and b)`, planted from `or`, in a function with many
+    1s and 0s: the twelve went to `1 to 2` and `1 to 0`, place after place,
+    and `and to or` was never tried."""
+    code = ("def f(a, b):\n    x = [" + ", ".join(["1", "0"] * 8) + "]\n"
+            "    if a and b:\n        return x\n    return 1\n")  # fmt: skip
+    got = candidates(
+        tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True)
+    )
+    assert len(got) == 12
+    assert code.replace("a and b", "a or b") in [g["code"] for g in got]
+    said = [g["starter"] for g in got]
+    assert said[: len(set(said))] == list(dict.fromkeys(said)), "each shape once first"
+
+
 def test_if_not_and_its_undoing(box, tmp_path):
     code = "def f(x):\n    if not x:\n        return 1\n    return 2\n"
     got = [g["code"] for g in candidates(

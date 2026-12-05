@@ -21,7 +21,8 @@ row it came from, or with `--json` printed as a list of {"row", "code"}.
 Then, unless `--no-starter`, the starter shapes on any kind of failure:
 the one-token fixes human-written fixes in popular Python projects made
 most often (starter.json says whose, under what licence, and how they were
-counted), at most twelve candidates of them. They are never on the record;
+counted), at most twelve candidates of them, each shape's first place
+before any shape's second. They are never on the record;
 one you allow is kept like any other.
 Nothing here runs the code: a candidate is a suggestion, and whoever asked
 tests it and asks you.
@@ -388,15 +389,21 @@ def tried(box: Path, o: dict) -> int:
                 if c not in [g["code"] for g in got]:
                     got.append({"row": row["n"], "code": c})
         if "--no-starter" not in o:
+            # each shape's first place before any shape's second: a common
+            # shape with many places doesn't crowd out the rarer ones
+            each = [
+                (st, replayed(st["shape"], failure, code, uses)) for st in starters()
+            ]
             first = len(got)
-            for st in starters():
-                for c in replayed(st["shape"], failure, code, uses):
+            for k in range(max((len(cs) for _, cs in each), default=0)):
+                for st, cs in each:
                     if (
-                        c not in [g["code"] for g in got]
+                        k < len(cs)
+                        and cs[k] not in [g["code"] for g in got]
                         and len(got) - first < STARTERS
                     ):
                         got.append({"row": None, "starter": st["said"],
-                                    "count": st["count"], "code": c})  # fmt: skip
+                                    "count": st["count"], "code": cs[k]})  # fmt: skip
     if "--json" in o:
         print(json.dumps(got, ensure_ascii=False))
     else:

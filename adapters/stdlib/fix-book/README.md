@@ -53,7 +53,8 @@ failing test ends it the same as any other answer.
 **The starter shapes: what most people run into.** A box with no kept fix
 isn't empty-handed. After your own fixes, `try` replays the eighteen fixes
 human-written fixes in popular Python projects made most often, on any kind
-of failure, at most twelve candidates of them: `True` to `False` (534 human
+of failure, at most twelve candidates of them, each shape's first place
+before any shape's second: `True` to `False` (534 human
 fixes), `0` to `1` and the rest of the off-by-ones, `/` to `//` (169), `if`
 to `if not` and back, `False` to `None`, `and` to `or`. They were counted,
 not copied, from [PySStuBs](https://doi.org/10.5281/zenodo.4589607) (Kamienski,
