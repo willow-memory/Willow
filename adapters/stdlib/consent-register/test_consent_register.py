@@ -488,6 +488,58 @@ def test_a_listing_in_one_folder_and_a_lowercase_name_in_any_case(tmp_path):
     assert export(box, "narrators", "publish", "2026-12-03").returncode == 0
 
 
+def test_a_listed_person_born_110_years_back_has_had_their_say(tmp_path):
+    box = setup(tmp_path)
+    story(tmp_path, "Great-gran Nell and Bud walked to the fair.\n")
+    seal(box, grant(box, "named", "2026-12-02"))
+    nell = known(box, "2026-12-02", "Nell Hale", "--also", "Great-gran Nell",
+                 "--born", "1880")  # fmt: skip
+    seal(box, known(box, "2026-12-02", "Joseph Hale", "--also", "Bud",
+                    "--born", "1930"))  # fmt: skip
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "it names Joseph Hale, who hasn't had their say" in got.stderr
+    assert "Nell" not in got.stderr.replace("Great-gran Nell", "")
+    seal(box, nell)
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "Nell" not in got.stderr, "born 1880: died, by the sealed listing"
+    assert "it names Joseph Hale, who hasn't had their say" in got.stderr
+    # 1930 is 110 years back in 2040, not before; lets_out reads the same
+    paths = ["narrators/ada/rosa.md"]
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    for now, held in (("2039-12-31", True), ("2040-01-01", False)):
+        got, why = cr.lets_out(box, paths, ts=now)
+        assert why is None and (got[paths[0]] is not None) == held, (now, got)
+    doc, _ = listed(box, "2026-12-03")
+    rows = [r["what"] for g in doc["groups"] if g["name"] == "known" for r in g["rows"]]
+    assert (
+        "Nell Hale, also Great-gran Nell, born 1880, in the whole box, as the keeper said"
+        in rows
+    )
+
+
+def test_a_born_year_is_four_digits_and_goes_with_one_person(tmp_path):
+    box = setup(tmp_path)
+    for year in ("about 1880", "80", "18800"):
+        got = run("known", "--box", str(box), "--person", "Nell", "--born", year,
+                  "--said-by", "k")  # fmt: skip
+        assert got.returncode == 2 and "born is one year" in got.stderr, year
+    family = tmp_path / "family.txt"
+    family.write_text("Nell Hale; Great-gran Nell; born 1880\nMay Hale; born 19x0\n")
+    got = run("known", "--box", str(box), "--from", str(family), "--said-by", "k")
+    assert got.returncode == 2 and "line 2: born is one year" in got.stderr
+    family.write_text("Nell Hale; Great-gran Nell; born 1880\n")
+    got = run("known", "--box", str(box), "--from", str(family), "--said-by", "k")
+    assert (
+        got.returncode == 42
+        and "Nell Hale, also Great-gran Nell, born 1880" in got.stdout
+    )
+    got = run("known", "--box", str(box), "--from", str(family), "--born", "1880",
+              "--said-by", "k")  # fmt: skip
+    assert got.returncode == 2 and "--born goes with --person" in got.stderr
+
+
 def test_a_file_of_people_is_proposed_in_one_and_listed_once(tmp_path):
     box = setup(tmp_path)
     story(tmp_path, "Grandpa Joe and Aunt May drove out to the farm.\n")
