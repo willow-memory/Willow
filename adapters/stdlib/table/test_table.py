@@ -1330,6 +1330,9 @@ def test_the_hosts_yes_to_the_sheet_is_what_hands_it_to_the_forge(
             raise EOFError
         return typed
 
+    stand_in = tmp_path / "suggest.py"  # copied alone, the Forge isn't beside it
+    stand_in.write_text("")
+    monkeypatch.setattr(table, "FORGE", stand_in)
     monkeypatch.setattr(table, "forge", forge)
     monkeypatch.setattr("builtins.input", typing)
     seat = table.Seat(a_box(tmp_path), NOW[1], table.WORDS)
