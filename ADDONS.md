@@ -419,6 +419,10 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 ### Other readers
 
+- <a id="transcripts"></a>[**transcripts**](adapters/deps/transcripts/) \
+  Recordings transcribed on this machine into lines by time, a track per speaker when each had their own mic. \
+  Needs faster-whisper and av (PyAV); MIT, BSD-3-Clause. A Whisper model folder you already have, in faster-whisper's form. *new* `needs-install` `offline`
+  `transcribed` `transcript` · near: wis, writefreely, subtitles
 - <a id="turns"></a>[**turns**](adapters/stdlib/turns/) \
   An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
   *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
@@ -537,10 +541,6 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="tiktok-studio"></a>**tiktok-studio** (idea) \
   TikTok Studio's exported stats: each video's views, likes and followers gained as dated lines, kept past the app's 60-day window. \
   *new* `no-install` `offline` `views` `stats` · near: youtube-studio, reddit-pro, linkedin-analytics
-- <a id="transcripts"></a>**transcripts** (idea) \
-  Dictation, calls and lectures transcribed into dated text. \
-  Needs faster-whisper; MIT. Goes online: the model, downloaded once. *new* `needs-install` `online` `transcribed` `transcript` · near: wis, writefreely,
-  subtitles
 - <a id="umami-clicks"></a>**umami-clicks** (idea) \
   Link clicks and UTM sources exported from Umami or Plausible, as dated lines: which post sent the visits. \
   *new* `no-install` `offline` `posts` `visits` · near: deep-links, bluesky, linkedin-analytics

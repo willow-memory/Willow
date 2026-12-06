@@ -2183,6 +2183,12 @@ willow/
 │   │   │   ├── requirements-floor.txt  snowballstemmer at its floor, also tested
 │   │   │   ├── test_stems.py
 │   │   │   └── README.md
+│   │   ├── transcripts/
+│   │   │   ├── requirements-floor.txt
+│   │   │   ├── requirements.txt
+│   │   │   ├── transcripts.py Dictation, calls and lectures transcribed into dated text
+│   │   │   ├── test_transcripts.py
+│   │   │   └── README.md     its card
 │   │   ├── wake-gate/
 │   │   │   ├── LICENSE-openWakeWord
 │   │   │   ├── LICENSE-willow-mcp

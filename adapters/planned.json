@@ -2266,18 +2266,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "transcripts",
-  "kind": "deps",
-  "section": "Reading more kinds of files",
-  "line": "Dictation, calls and lectures transcribed into dated text.",
-  "source": "new",
-  "needs": "faster-whisper; MIT",
-  "writes": "to",
-  "network": "the model, downloaded once",
-  "role": "reads",
-  "version": "0.0.1"
- },
- {
   "name": "trips",
   "kind": "stdlib",
   "section": "Keeping track",
