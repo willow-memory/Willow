@@ -300,3 +300,219 @@ def test_a_link_with_no_name_and_no_heading_stays_as_written(tmp_path):
     dst = tmp_path / "mirror"
     assert mirror(vault, dst).returncode == 0
     assert out(dst, "Hub.md").startswith("See [[.md]] and Setup.\n")
+
+
+def mirrored(dst: Path) -> list[str]:
+    return sorted(
+        p.relative_to(dst).as_posix().removesuffix(".txt") for p in dst.rglob("*.txt")
+    )
+
+
+def test_logseq_app_folder_and_its_backups_are_not_notes(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "logseq/config.edn": "{}\n",
+            "logseq/bak/pages/Garden/2024-03-01T10_00_00.000Z.md": "- Tomatoes are red\n",
+            "logseq/custom.md": "css notes\n",
+            "pages/Garden.md": "- Tomatoes are green\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert mirrored(dst) == ["pages/Garden.md"]
+
+
+def test_a_folder_called_logseq_in_an_obsidian_vault_is_kept(tmp_path):
+    vault = build(tmp_path / "vault", {"logseq/How I use it.md": "Notes on tools.\n"})
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert mirrored(dst) == ["logseq/How I use it.md"]
+
+
+def test_obsidian_templates_named_by_the_vaults_own_settings(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            ".obsidian/templates.json": '{"folder": "Templates/"}',
+            ".obsidian/plugins/templater-obsidian/data.json": '{"templates_folder": "Meta/Tpl"}',
+            ".obsidian/daily-notes.json": '{"template": "Meta/Daily tpl"}',
+            "Templates/Daily.md": "- [ ] {{date}} call the vet\n",
+            "Templates/sub/Weekly.md": "{{date}} review\n",
+            "Meta/Tpl/Note.md": "<% tp.date.now() %>\n",
+            "Meta/Daily tpl.md": "daily pattern\n",
+            "Meta/Real.md": "kept\n",
+            "Templates.md": "a note named like the folder\n",
+            "Journal/2024-03-03.md": "Real day.\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert mirrored(dst) == ["Journal/2024-03-03.md", "Meta/Real.md", "Templates.md"]
+
+
+def test_a_folder_called_templates_is_a_template_only_if_the_vault_says_so(tmp_path):
+    vault = build(tmp_path / "vault", {"Templates/Mine.md": "I wrote this.\n"})
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert mirrored(dst) == ["Templates/Mine.md"]
+
+
+def test_unreadable_or_odd_template_settings_exclude_nothing(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            ".obsidian/templates.json": "not json",
+            ".obsidian/daily-notes.json": '{"template": ""}',
+            ".obsidian/plugins/templater-obsidian/data.json": '{"templates_folder": "/"}',
+            "a.md": "kept\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert mirrored(dst) == ["a.md"]
+
+
+def test_logseq_template_blocks_and_their_children_are_left_out(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "logseq/config.edn": "{}\n",
+            "pages/Routine.md": "- Real first block\n"
+            "- Daily\n  template:: daily\n\t- [ ] {{date}} call the vet\n"
+            "\t\t- deeper step\n"
+            "- Real last block with #kept\n",
+            "pages/Other.md": "- template:: other\n\t- pattern line\n- Stays\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert out(dst, "pages/Routine.md") == (
+        "tags: kept\n\nReal first block\nReal last block with #kept" + NONE
+    )
+    assert out(dst, "pages/Other.md") == "Stays" + NONE
+
+
+def test_template_property_outside_a_logseq_graph_is_just_text(tmp_path):
+    vault = build(tmp_path / "vault", {"n.md": "- Item\n  template:: x\n- Other\n"})
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert "template:: x" in out(dst, "n.md")
+
+
+def test_excalidraw_drawings_are_not_notes(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "Sketch.excalidraw.md": "---\nexcalidraw-plugin: parsed\n---\n"
+            "# Excalidraw Data\n```compressed-json\nN4Ig\n```\n",
+            "real.md": "words\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert mirrored(dst) == ["real.md"]
+
+
+def test_a_path_link_credits_only_the_note_at_that_path(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "Projects/Garden/Index.md": "Garden home.\n",
+            "Projects/House/Index.md": "House home.\n",
+            "Hub.md": "Go to [[Projects/Garden/Index]].\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert out(dst, "Projects/Garden/Index.md").endswith(
+        "linked from: Hub\n\nlinks to: none\n"
+    )
+    assert out(dst, "Projects/House/Index.md").endswith(
+        "linked from: none\n\nlinks to: none\n"
+    )
+    # a shorter path, and a name with .md, still find their note
+    vault2 = build(
+        tmp_path / "v2",
+        {
+            "Projects/Garden/Index.md": "Garden home.\n",
+            "Projects/House/Index.md": "House home.\n",
+            "Hub.md": "Go to [[House/Index.md|house]].\n",
+            "Bare.md": "See [[Index]].\n",
+        },
+    )
+    dst2 = tmp_path / "m2"
+    assert mirror(vault2, dst2).returncode == 0
+    assert out(dst2, "Projects/House/Index.md").endswith(
+        "linked from: Bare, Hub\n\nlinks to: none\n"
+    )
+    # a bare name two notes share is not said to be either: both are credited
+    assert out(dst2, "Projects/Garden/Index.md").endswith(
+        "linked from: Bare\n\nlinks to: none\n"
+    )
+
+
+def test_a_link_to_itself_by_path_is_not_counted(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {"A/Index.md": "me: [[A/Index]]\n", "B/Index.md": "other\n"},
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert out(dst, "B/Index.md").endswith("linked from: none\n\nlinks to: none\n")
+    assert out(dst, "A/Index.md").endswith("linked from: none\n\nlinks to: none\n")
+
+
+def test_decomposed_file_names_match_composed_links(tmp_path):
+    nfd = "Café plan.md"
+    vault = build(
+        tmp_path / "vault",
+        {nfd: "Menu.\n", "Hub.md": "See [[Café plan]].\n"},
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert out(dst, nfd).endswith("linked from: Hub\n\nlinks to: none\n")
+    # the other way: composed file name, decomposed link
+    vault2 = build(
+        tmp_path / "v2",
+        {"Café plan.md": "Menu.\n", "Hub.md": "See [[Café plan]].\n"},
+    )
+    dst2 = tmp_path / "m2"
+    assert mirror(vault2, dst2).returncode == 0
+    assert out(dst2, "Café plan.md").endswith("linked from: Hub\n\nlinks to: none\n")
+
+
+def test_logseq_namespace_pages_match_whole_names(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "logseq/config.edn": "{}\n",
+            "pages/Projects___Garden.md": "- Plot\n",
+            "pages/Garden.md": "- Other garden\n",
+            "pages/Hub.md": "- [[Projects/Garden]]\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert out(dst, "pages/Projects___Garden.md").endswith(
+        "linked from: Hub\n\nlinks to: none\n"
+    )
+    assert out(dst, "pages/Garden.md").endswith("linked from: none\n\nlinks to: none\n")
+
+
+def test_logseq_plain_lines_and_fenced_code_survive_the_template_pass(tmp_path):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "logseq/config.edn": "{}\n",
+            "pages/Mixed.md": "first plain\nsecond plain\nthird plain\n"
+            "```\n- x\n  template:: shown in code\n```\n"
+            "- Block\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    assert out(dst, "pages/Mixed.md") == (
+        "first plain\nsecond plain\nthird plain\n"
+        "```\n- x\n  template:: shown in code\n```\nBlock" + NONE
+    )
