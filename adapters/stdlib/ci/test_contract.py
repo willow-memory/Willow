@@ -1062,6 +1062,76 @@ MIRRORS = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(MIRRORS)
 
 
+#: runs a reader with the kernel's two limits shrunk, in the one process: the
+#: reader imports the kernel by name, so it reads the small numbers and
+#: nothing else about it differs. argv: this, the script, the reader's own
+SMALL = """
+import runpy, sys
+sys.path.insert(0, {root!r})
+import kernel
+kernel.MAX_CHUNK, kernel.MAX_FILE = {chunk}, {file}
+sys.path.insert(0, {here!r})
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def mirror_text(mirror: Path, rel: str) -> str:
+    """What the kernel reads of one source's mirror: the file, then each of
+    its parts (`<rel>.part2.txt`, ...), in order."""
+    base, out, n = mirror / f"{rel}.txt", [], 2
+    while base.is_file():
+        out.append(base.read_text(encoding="utf-8"))
+        base = mirror / f"{rel}.part{n}.txt"
+        n += 1
+    return "".join(out)
+
+
+def kept(whole: str, small: str) -> bool:
+    """Whether every character of `whole` (blanks aside) is in `small`, in
+    order: what a reader had to say is still there when its lines and files
+    were made to fit, and nothing was cut off. `small` may say more (a
+    reader that heads each of a long record's pieces says its head again)."""
+    rest = iter("".join(small.split()))
+    return all(c in rest for c in "".join(whole.split()))
+
+
+def limits_for(mirror: Path) -> tuple[int, int]:
+    """Limits small enough for a reader's sample to break: half its longest
+    line (no fewer than 16 characters, so a path and a line number still
+    fit in one), and a third of its biggest file."""
+    files = MIRRORS.mirror_files(mirror)
+    longest = max((len(ln) for p in files for ln in p.read_text(encoding="utf-8").splitlines()), default=0)  # fmt: skip
+    chunk = max(16, longest // 2)
+    return chunk, max(2 * chunk + 2, max(p.stat().st_size for p in files) // 3)
+
+
+def check_fits(script: Path, sample: dict[str, bytes], folder: Path, mirror: Path, tmp: Path) -> None:
+    """The rule every reader is held to: what it writes, the kernel reads
+    whole (no file past MAX_FILE bytes, no line past MAX_CHUNK characters),
+    whatever its input. A sample is small, so the kernel's limits are shrunk
+    to the sample's own size (`limits_for`) and the reader run again: it
+    must break its long lines and cut its long files at the new limits, and
+    say as much as it did at the real ones. That reaches readers whose input
+    is a database, an archive or a spreadsheet, where a long line or a big
+    file is hard to make and a short one is easy."""
+    assert MIRRORS.fits(mirror) == [], "at the kernel's limits"
+    chunk, file = limits_for(mirror)
+    small = tmp / "small"
+    code = SMALL.format(root=str(ROOT), here=str(script.parent), chunk=chunk, file=file)
+    got = subprocess.run([sys.executable, "-c", code, str(script), "mirror", "--from", str(folder), "--to", str(small)],
+                         stdin=subprocess.DEVNULL, capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    broke = MIRRORS.fits(small, file, chunk)
+    if MIRRORS.keeps(script.parent / "README.md"):
+        broke = MIRRORS.check(folder, small, file, chunk)
+    assert broke == [], f"{script.parent.name}, with MAX_CHUNK {chunk} and MAX_FILE {file}"
+    for rel in sample:
+        assert kept(mirror_text(mirror, rel), mirror_text(small, rel)), (
+            f"{script.parent.name} lost some of {rel} when the kernel's limits were {chunk} and {file}"
+        )
+
+
 def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
     """The contract every reader keeps, run on one folder of its own files."""
     folder, mirror = tmp / "folder", tmp / "mirror"
@@ -1087,6 +1157,7 @@ def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
     again = tmp / "again"
     run(script, "mirror", "--from", str(folder), "--to", str(again))
     assert snapshot(again) == snapshot(mirror), "the same folder, the same bytes"
+    check_fits(script, sample, folder, mirror, tmp)
     assert snapshot(folder) == before, "originals are never changed"
 
     empty = tmp / "empty"
