@@ -599,7 +599,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `mention` · near: first-mention, play-hearts, play-crazy-eights
 - <a id="place-names"></a>[**place-names**](adapters/stdlib/place-names/) \
   Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer. \
-  Uses people. *new* `no-install` `offline` `mention` · near: people, first-mention, places
+  Uses people. *new* `no-install` `offline` `mention` · near: people, first-mention, many-boxes
 - <a id="random-passage"></a>[**random-passage**](adapters/stdlib/random-passage/) \
   One passage from your folder at random, seeded so it can be replayed. \
   *bot* `no-install` `offline` · near: story-ideas, on-this-day, retire
@@ -1159,7 +1159,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `dependency` · near: lending, on-this-day, browse
 - <a id="outside-addresses"></a>[**outside-addresses**](adapters/stdlib/outside-addresses/) \
   Every outside address your pages load, link to or name, by file and line: what a page reaches for when someone opens it. \
-  *new* `no-install` `offline` `link` · near: ref-check, jetbrains, secrets-audit
+  *new* `no-install` `offline` `address` `link` · near: ref-check, connect, game-master
 - <a id="pair-drift"></a>[**pair-drift**](adapters/stdlib/pair-drift/) \
   Figures a summary says that its full text doesn't: a draft and its packet side by side, ranges and billions read as written. \
   *new* `no-install` `offline` `ranges` `drift` `writing` · near: contradictions, sheet-drift, connect
@@ -1575,7 +1575,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses model-sentence. Reaches this machine only. *new* `no-install` `this-machine` `sentence` `numbers` · near: model-sentence, contradictions, duplicates
 - <a id="fix-book"></a>[**fix-book**](adapters/stdlib/fix-book/) \
   Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked. \
-  *new* `no-install` `offline` · near: hook-compact, hook-replay, same-way
+  *new* `no-install` `offline` `replayed` · near: hook-replay, hook-compact, asked-again
 - <a id="model-card"></a>[**model-card**](adapters/stdlib/model-card/) \
   A card naming the model behind an assistant (version or weights hash, where it runs, licence, limits), on the record for each suggestion. \
   Uses weights-card. *new* `no-install` `offline` `hash` `weights` · near: weights-card, local-model, weights-pin
@@ -1603,7 +1603,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="model-window"></a>[**model-window**](adapters/stdlib/model-window/) \
   The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut. \
   Reaches this machine only. From: code of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk), Apache-2.0. *new* `no-install` `this-machine`
-  `fit` `local` · near: local-model, model-fit, schema-check
+  `local` `refuses` · near: local-model, model-fit, model-card
 - <a id="same-way"></a>[**same-way**](adapters/stdlib/same-way/) \
   A local model asked each of your box's questions three times, and how often its answer flips: one that answers the same way can be built on. \
   Uses openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `local` · near: model-exam, model-drift, night-batch
