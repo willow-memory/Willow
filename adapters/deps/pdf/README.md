@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Text out of PDFs.
 source: new
 added: 2026-10-23
-version: 0.1.0
+version: 0.2.0
 needs: pypdf; BSD-3-Clause
 floor: pypdf 3.1.0; the 2020 rule names 1.9 from 2014, a Python 2 release under the same name, and 3.1.0 is the first since it was revived
 writes: to
@@ -29,6 +29,25 @@ folders are skipped; nothing is written inside FOLDER and no original changes;
 MIRROR inside FOLDER, or the other way round, is refused; the same PDF always
 gives the same bytes; a corrupt or password-protected PDF is skipped and
 counted, never a crash.
+
+**A filled-in form** (AcroForm): what a person typed lives in the form's
+fields, not the page text, so each field's value is added as a `label: value`
+line at the end of the page its widget sits on, the label being the field's
+tooltip when it has one, else its name. Text fields (a multi-line one keeps
+its lines), a checked box (`checked`; an unchecked one says nothing), the
+chosen radio button (by its option text when the form lists them) and the
+chosen list entries (by their shown text) are read. An empty field, a
+password or file field, a push button and a hidden widget are left out. The
+form's own XFA data (a different, older kind of form) is not read.
+
+**Ligatures:** a writer like Chrome's "print to PDF" puts fi, fl, ff, ffi, ffl
+and st in as single characters (U+FB00 to U+FB06), so "financial" is in the
+file as "ﬁnancial" and a search for it finds nothing. Those characters are
+read as their letters. The glyph names some fonts give them
+(`/f_inancing`, `/uniFB00`), which are bug #112, are read as their letters
+too: `/uniFB00` anywhere, and a font's `/f_i`-style name only at the start of
+a word and before a letter, so a path like `a.com/f_irst` stays as it is.
+Nothing else in the text is changed.
 
 **Can't:** read a scanned page, which is a picture with no text in it (the
 planned `ocr` add-on is for that). Columns and tables come out in the order

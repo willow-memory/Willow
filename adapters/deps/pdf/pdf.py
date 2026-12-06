@@ -16,6 +16,16 @@ original is changed; MIRROR inside FOLDER, or FOLDER inside MIRROR, is
 refused; the same PDF always gives the same bytes; a file that can't be read
 (corrupt, or encrypted with a password) is skipped and counted, never a crash.
 
+A form's typed answers are not page text, so a filled-in form's fields are read
+too, each as a `label: value` line at the end of the page its field sits on:
+text fields, a checked box ("checked"; an unchecked one says nothing), the
+chosen radio button or list entry. An empty field, a password field and a
+button are left out.
+
+A ligature (fi, fl, ff, ffi, ffl, st) that a PDF writer put in as one character
+is read as the letters it stands for, so "ofﬁcial" is found as official;
+nothing else in the text is changed.
+
 What it can't do, said rather than hidden: a scanned page is a picture of
 text, and has none to extract (the planned `ocr` add-on is for that). Columns
 and tables come out in the order pypdf reads them, which isn't always the
@@ -29,6 +39,7 @@ readable; 2 refused.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +49,110 @@ import kernel  # noqa: E402
 INSTALL = "pip install -r adapters/deps/pdf/requirements.txt"
 
 
+LIGATURES = {
+    0xFB00: "ff",
+    0xFB01: "fi",
+    0xFB02: "fl",
+    0xFB03: "ffi",
+    0xFB04: "ffl",
+    0xFB05: "st",
+    0xFB06: "st",
+}
+# The same ligatures as a PDF reader writes them when a font names a glyph it
+# can't map: `/uniFB00` anywhere, and the font's own names (`/f_i`) only at the
+# start of a word and before a letter, so a path like `a.com/f_irst` is left.
+NAMED = {
+    "f_f_i": "ffi",
+    "f_f_l": "ffl",
+    "f_f": "ff",
+    "f_i": "fi",
+    "f_l": "fl",
+    "f_t": "ft",
+    "s_t": "st",
+    "longs_t": "st",
+}
+GLYPHS = re.compile(r"/uni(FB0[0-6])|(?<!\S)/(" + "|".join(NAMED) + r")(?=[A-Za-z])")
+
+
+def unligature(text: str) -> str:
+    """The letters a ligature stands for, in place of the ligature."""
+    text = text.translate(LIGATURES)
+    return GLYPHS.sub(lambda m: LIGATURES[int(m[1], 16)] if m[1] else NAMED[m[2]], text)
+
+
+def up(field, key):
+    """`key` of a form field, or of the nearest parent that has it."""
+    for _ in range(32):  # a loop of parents is a damaged file
+        if field is None:
+            return None
+        if key in field:
+            return field[key]
+        parent = field.get("/Parent")
+        field = parent.get_object() if parent is not None else None
+    return None
+
+
+def shown(v) -> str:
+    """A form value as text: a name without its slash, a string as it is."""
+    if hasattr(v, "get_data"):
+        v = v.get_data().decode("utf-8", "replace")
+    elif isinstance(v, bytes):
+        v = v.decode("utf-8", "replace")
+    text = str(v).removeprefix("/")
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def answer(widget) -> str:
+    """What a person filled into one form widget, "" when nothing: an empty
+    field, an unchecked box, a button, a password."""
+    kind = up(widget, "/FT")
+    flags = int(up(widget, "/Ff") or 0)
+    value = up(widget, "/V")
+    state = widget.get("/AS")
+    if kind == "/Tx" and not flags & (1 << 13 | 1 << 20):  # not password, file
+        return shown(value) if value is not None else ""
+    if kind == "/Btn" and not flags & (1 << 16):  # not a push button
+        if flags & (1 << 15):  # a radio button: the group's chosen one
+            if value is None or shown(value) == "Off" or state not in (None, value):
+                return ""
+            choice, opts = shown(value), up(widget, "/Opt")
+            if opts and choice.isdigit() and int(choice) < len(opts):
+                choice = shown(opts[int(choice)])
+            return choice
+        on = state if state is not None else value
+        return "checked" if on is not None and shown(on) != "Off" else ""
+    if kind == "/Ch" and value is not None:
+        chosen = value if isinstance(value, list) else [value]
+        names = {}
+        for opt in up(widget, "/Opt") or []:
+            opt = opt.get_object()
+            if isinstance(opt, list) and len(opt) == 2:
+                names[shown(opt[0])] = shown(opt[1])
+        got = [shown(c) for c in chosen]
+        return ", ".join(names.get(c, c) for c in got if c)
+    return ""
+
+
+def form_lines(page) -> list[str]:
+    """`label: value` for each filled-in field with a widget on this page, in
+    the page's own order, one line a field."""
+    out, seen = [], set()
+    for ref in page.get("/Annots") or []:
+        try:
+            w = ref.get_object()
+            hidden = int(w.get("/F") or 0) & (2 | 32)  # hidden, or not viewable
+            if w.get("/Subtype") != "/Widget" or hidden:
+                continue
+            got = answer(w)
+            label = shown(up(w, "/TU") or up(w, "/T") or "")
+        except Exception:  # one damaged widget never costs the page its text
+            continue
+        if got and (label, got) not in seen:
+            seen.add((label, got))
+            out.append(f"{label}: {got}" if label else got)
+    return out
+
+
 def pages(path: Path) -> list[str]:
     """Each page's text, or raises: corrupt, or encrypted with a password."""
     from pypdf import PdfReader
@@ -45,12 +160,15 @@ def pages(path: Path) -> list[str]:
     reader = PdfReader(str(path))
     if reader.is_encrypted and not reader.decrypt(""):
         raise ValueError("encrypted")
-    return [(page.extract_text() or "").strip() for page in reader.pages]
+    return [
+        "\n".join([(page.extract_text() or "").strip(), *form_lines(page)]).strip()
+        for page in reader.pages
+    ]
 
 
 def as_text(texts: list[str]) -> str:
     out = []
-    for n, text in enumerate(texts, 1):
+    for n, text in enumerate(map(unligature, texts), 1):
         lines = [ln.rstrip() for ln in text.splitlines()]
         body = "\n".join(ln for ln in lines if ln.strip())  # a page is one passage
         out.append(f"== page {n}\n{body}" if body else f"== page {n}")
