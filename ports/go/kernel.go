@@ -2368,6 +2368,24 @@ func refuse(msg string) int {
 	return REFUSED
 }
 
+// boxReads is whether the box and what it reads overlap: the box inside a
+// folder it reads, a folder it reads inside the box, or a file a list names
+// inside the box. ats are the pile and the sources' places, a list as @FILE.
+func boxReads(box string, ats []string) bool {
+	for _, at := range ats {
+		if strings.HasPrefix(at, "@") {
+			for _, f := range listed(at[1:]) {
+				if inside(f, box) {
+					return true
+				}
+			}
+		} else if inside(box, at) || inside(at, box) {
+			return true
+		}
+	}
+	return false
+}
+
 func initBox(box string, pile *string, key, ts string, wl *string, froms []string) (int, error) {
 	if _, err := os.Stat(filepath.Join(box, "record.jsonl")); err == nil {
 		return refuse("refused: this box already has a record"), nil
@@ -2407,6 +2425,16 @@ func initBox(box string, pile *string, key, ts string, wl *string, froms []strin
 		if inReach(key, rp, found) {
 			return refuse("refused: the key can't live inside a folder the box reads"), nil
 		}
+	}
+	ats := []string{}
+	if pile != nil {
+		ats = append(ats, resolved(*pile))
+	}
+	for _, k := range found.Keys() {
+		ats = append(ats, pyStr(get(found, k)))
+	}
+	if boxReads(box, ats) {
+		return refuse("refused: the box can't live inside a folder it reads"), nil
 	}
 	if wl != nil {
 		if _, _, why := readWords(*wl, box); why != nil {
@@ -2710,6 +2738,18 @@ func bite(box, text, ts string) (int, error) {
 		}
 		al = got
 		listed.Set("words_sha256", sha)
+	}
+	ats := []string{}
+	if cfg.Has("pile") {
+		ats = append(ats, pyStr(get(cfg, "pile")))
+	}
+	if v, ok := cfg.Get("sources"); ok {
+		for _, k := range v.(*Obj).Keys() {
+			ats = append(ats, pyStr(get(v.(*Obj), k)))
+		}
+	}
+	if boxReads(box, ats) {
+		return refuse("refused: the box lives inside a folder it reads; lay it again outside"), nil
 	}
 	pile, why := pileOfBox(cfg)
 	if why != nil {

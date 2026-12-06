@@ -843,6 +843,22 @@ function listChunks(lst: string, skip: string[] = []): Chunk[] {
 }
 
 /** Everything the box reads: its pile folder, then each source in name order, each as NAME/path. */
+/** Whether the box and what it reads overlap: the box inside a folder it
+ * reads, a folder it reads inside the box, or a file a list names inside the
+ * box. `ats` are the pile and the sources' places, a list as @FILE. */
+function boxReads(box: string, ats: string[]): boolean {
+  return ats.some((at) => {
+    if (at.startsWith("@")) {
+      try {
+        return listed(at.slice(1)).some((f) => inside(f, box));
+      } catch {
+        return false; // a list not readable now is read as nothing
+      }
+    }
+    return inside(box, at) || inside(at, box);
+  });
+}
+
 function pileOfBox(cfg: JMap): Chunk[] {
   const skip = ["key", "old_key"].filter((k) => cfg.has(k)).map((k) => cfg.get(k) as string); // their keys, never passages
   const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string, skip) : [];
@@ -1340,6 +1356,11 @@ function init(box: string, pile: string | null, key: string, ts: string, wl: str
     console.error("refused: the key can't live inside a folder the box reads");
     return REFUSED;
   }
+  const ats = [...(pile !== null ? [resolved(pile)] : []), ...found.values()];
+  if (boxReads(box, ats)) {
+    console.error("refused: the box can't live inside a folder it reads");
+    return REFUSED;
+  }
   if (wl !== null) {
     const why = readWords(wl, box)[2];
     if (why !== null) {
@@ -1492,6 +1513,12 @@ function bite(box: string, text: string, ts: string): number {
     }
     alias = got!;
     listed.push(["words_sha256", sha]);
+  }
+  const srcs = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
+  const ats = [...(cfg.has("pile") ? [cfg.get("pile") as string] : []), ...[...srcs.values()].map((v) => v as string)];
+  if (boxReads(box, ats)) {
+    console.error("refused: the box lives inside a folder it reads; lay it again outside");
+    return REFUSED;
   }
   let pile: Chunk[];
   try {

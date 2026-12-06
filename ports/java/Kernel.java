@@ -1509,6 +1509,22 @@ public final class Kernel {
         }
     }
 
+    /** Whether the box and what it reads overlap: the box inside a folder it
+     * reads, a folder it reads inside the box, or a file a list names inside
+     * the box. `ats` are the pile and the sources' places, a list as @FILE. */
+    static boolean boxReads(Path box, List<String> ats) {
+        for (String at : ats) {
+            if (at.startsWith("@")) {
+                try {
+                    for (Path f : listed(Path.of(at.substring(1)))) if (inside(f, box)) return true;
+                } catch (IOException e) {
+                    // a list not readable now is read as nothing
+                }
+            } else if (inside(box, Path.of(at)) || inside(Path.of(at), box)) return true;
+        }
+        return false;
+    }
+
     static boolean inside(Path p, Path box) { return resolved(p).startsWith(resolved(box)); }
 
     static final class Key {
@@ -1603,6 +1619,13 @@ public final class Kernel {
         }
         if (inReach(key, pile != null ? resolved(pile).toString() : null, found)) {
             System.err.println("refused: the key can't live inside a folder the box reads");
+            return REFUSED;
+        }
+        List<String> ats = new ArrayList<>();
+        if (pile != null) ats.add(resolved(pile).toString());
+        for (Object v : found.values()) ats.add((String) v);
+        if (boxReads(box, ats)) {
+            System.err.println("refused: the box can't live inside a folder it reads");
             return REFUSED;
         }
         if (wl != null) {
@@ -1833,6 +1856,13 @@ public final class Kernel {
             }
             alias = (Map<String, List<String>>) got[0];
             listed.put("words_sha256", got[1]);
+        }
+        List<String> reads = new ArrayList<>();
+        if (cfg.containsKey("pile")) reads.add((String) cfg.get("pile"));
+        for (Object v : ((Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>())).values()) reads.add((String) v);
+        if (boxReads(box, reads)) {
+            System.err.println("refused: the box lives inside a folder it reads; lay it again outside");
+            return REFUSED;
         }
         List<Chunk> pile;
         try {
