@@ -1201,6 +1201,74 @@ def test_every_reader_keeps_the_readers_contract(name, tmp_path):
     check_reader(STDLIB / name / script, sample, tmp_path)
 
 
+def prose(n: int = 620, size: int = 1870) -> list[str]:
+    """`n` lines of about `size` characters, each of numbered words (`w7x`), so
+    a word lost anywhere shows: a clipped article is one such line, and a
+    book is hundreds."""
+    out, i = [], 0
+    for _ in range(n):
+        words = []
+        while sum(len(w) + 1 for w in words) < size:
+            words.append(f"w{i}x")
+            i += 1
+        out.append(" ".join(words))
+    return out
+
+
+def _chat() -> bytes:
+    return "".join(f"[13/12/2024, 08:{i % 60:02d}:00] Dev Raman: {line}\n"
+                   for i, line in enumerate(prose())).encode()
+
+
+def _transcript() -> bytes:
+    rows = []
+    for i, line in enumerate(prose(300)):
+        who = "user" if i % 2 == 0 else "assistant"
+        body = ({"role": who, "content": line} if who == "user"
+                else {"role": who, "content": [{"type": "text", "text": line}]})
+        rows.append(json.dumps({"type": who, "sessionId": "s1", "message": body}))
+    return ("\n".join(rows) + "\n").encode()
+
+
+#: a file of its kind big enough to show what the reader does with a long line
+#: and a long file, at the kernel's own limits: about 1.2 MB of numbered
+#: words in lines of 1,870 characters. The kinds whose input makes that hard
+#: (a database, an archive, a spreadsheet) are held by the shrunk limits in
+#: `check_fits` alone, which need no big input.
+BIG: dict[str, tuple[str, bytes]] = {
+    "agent-transcript": ("big.jsonl", _transcript()),
+    "asciidoc": ("big.adoc", "\n\n".join(prose()).encode()),
+    "chats": ("big.txt", _chat()),
+    "latex": ("big.tex", "\n\n".join(prose()).encode()),
+    "markdown": ("big.md", "\n\n".join(prose()).encode()),
+    "notes": ("big.md", "\n\n".join(prose()).encode()),
+    "org": ("big.org", "\n\n".join(prose()).encode()),
+    "rst": ("big.rst", "\n\n".join(prose()).encode()),
+    "text": ("big.txt", "\n".join(prose()).encode()),
+    "web-pages": ("big.html", ("<html><body>" + "".join(f"<p>{p}</p>" for p in prose()) + "</body></html>").encode()),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("name", only(BIG))
+def test_a_reader_writes_a_big_file_in_pieces_the_kernel_reads_whole(name, tmp_path):
+    """A 300-page PDF, a clipped article of one long line, a book-length
+    .txt: each is read whole or it is not, so no reader's mirror of one is
+    past the kernel's limits, and every word of it is still in the mirror."""
+    script, _ = READERS[name]
+    file, data = BIG[name]
+    folder, mirror = tmp_path / "folder", tmp_path / "mirror"
+    folder.mkdir()
+    (folder / file).write_bytes(data)
+    got = run(STDLIB / name / script, "mirror", "--from", str(folder), "--to", str(mirror))
+    assert got.returncode == 0, got.stderr
+    assert MIRRORS.fits(mirror) == [], name
+    if MIRRORS.keeps(STDLIB / name / "README.md"):
+        assert MIRRORS.check(folder, mirror) == [], name
+    words = re.findall(r"w\d+x", data.decode())
+    seen = re.findall(r"w\d+x", mirror_text(mirror, file))
+    assert seen[: len(words)] == words, f"{name}: a word of the big file is missing from its mirror"
+
+
 # ── what an add-on leans on is on its card ──────────────────────────────────
 #: a name of another add-on used as a place: beside this one (HERE.parent,
 #: STDLIB, parents[1], "stdlib"), or fetched as a sibling

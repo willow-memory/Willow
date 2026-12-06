@@ -580,6 +580,7 @@ def write_parts(
         n += 1
 
 
+# differs on purpose: it knows a file by what it holds, and says which of two kinds it is
 def mirror(src: Path, dst: Path) -> tuple[int, int]:
     """Write the mirror of `src` into `dst`. Returns (written, skipped)."""
     wrote = skipped = 0

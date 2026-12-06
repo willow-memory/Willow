@@ -285,6 +285,7 @@ def write_parts(
         n += 1
 
 
+# differs on purpose: it reads a seed (.json) or a store (.db), and numbers its parts from .1
 def mirror(src: Path, dst: Path) -> tuple[int, int]:
     wrote = skipped = 0
     for path in _sources(src):

@@ -4,6 +4,7 @@ reader contract; and a refusal, never a quiet skip, without PyYAML."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -242,3 +243,15 @@ def test_without_pyyaml_it_refuses_and_names_the_install(tmp_path):
     )
     got = run("-c", script, "mirror", "--from", str(src), "--to", str(tmp_path / "m"))
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_it_keeps_the_readers_contract_and_the_kernels_limits(tmp_path):
+    """The contract every reader shares, in adapters/stdlib/ci/test_contract.py:
+    `check_reader` also runs the reader again with the kernel's limits shrunk,
+    so a line or a file it would leave long shows."""
+    path = Path(__file__).resolve().parents[2] / "stdlib" / "ci" / "test_contract.py"
+    spec = importlib.util.spec_from_file_location("contract_for_manifests", path)
+    contract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contract)
+    sample = {"compose.yaml": COMPOSE.encode(), "k8s/shop.yml": K8S.encode()}
+    contract.check_reader(SCRIPT, sample, tmp_path)

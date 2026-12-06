@@ -185,3 +185,16 @@ def test_without_openpyxl_it_refuses_and_names_the_install(tmp_path):
     )
     got = run("-c", script, "mirror", "--from", str(src), "--to", str(tmp_path / "m"))
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_it_keeps_the_readers_contract_and_the_kernels_limits(tmp_path):
+    """The contract every reader shares, in adapters/stdlib/ci/test_contract.py:
+    `check_reader` also runs the reader again with the kernel's limits shrunk,
+    so a line or a file it would leave long shows."""
+    path = Path(__file__).resolve().parents[2] / "stdlib" / "ci" / "test_contract.py"
+    spec = importlib.util.spec_from_file_location("contract_for_sheets", path)
+    contract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contract)
+    budget(tmp_path / "budget.xlsx")
+    sample = {"budget.xlsx": (tmp_path / "budget.xlsx").read_bytes()}
+    contract.check_reader(SCRIPT, sample, tmp_path)
