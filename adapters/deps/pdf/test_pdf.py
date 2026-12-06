@@ -42,6 +42,26 @@ def make_pdf(pages: list[str]) -> bytes:
     return bytes(out)
 
 
+def locked_pdf(tmp_path: Path) -> bytes:
+    """A PDF that needs a password to open, made by pypdf's own writer."""
+    import inspect
+
+    from pypdf import PdfReader, PdfWriter
+
+    plain = tmp_path / "plain.pdf"
+    plain.write_bytes(make_pdf("Secret page"))
+    writer = PdfWriter()
+    for one in PdfReader(str(plain)).pages:  # calls the floor release has too
+        writer.add_page(one)
+    # RC4 needs no other package; newer pypdf names it, the floor has only it
+    named = "algorithm" in inspect.signature(writer.encrypt).parameters
+    writer.encrypt("hunter2", **({"algorithm": "RC4-128"} if named else {}))
+    out = tmp_path / "locked.pdf"
+    with open(out, "wb") as f:
+        writer.write(f)
+    return out.read_bytes()
+
+
 def run(*argv: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, *argv], capture_output=True, text=True)
 
@@ -66,12 +86,38 @@ def test_each_page_becomes_a_headed_paragraph(tmp_path):
     assert got.stdout.startswith("wrote 1 files to") and got.stdout.strip().endswith(
         "skipped 1"
     )
+    assert got.stderr == (
+        "skipped broken.pdf: damaged or cut short, so it can't be read\n"
+    )
     text = (dst / "letters" / "county.pdf.txt").read_text()
     assert text == (
         "== page 1\nNotice of determination\n\n"
         "== page 2\nYou may file a response within 180 days\n"
     )
     assert not (dst / ".hidden").exists() and not (dst / "notes.txt.txt").exists()
+
+
+def test_each_skipped_pdf_is_named_with_its_reason_and_nothing_else_is_said(tmp_path):
+    src, dst = tmp_path / "papers", tmp_path / "mirror"
+    (src / "old").mkdir(parents=True)
+    good = make_pdf(["Notice of determination"])
+    (src / "good.pdf").write_bytes(good)
+    (src / "old" / "cut.pdf").write_bytes(good[: len(good) // 2])  # truncated
+    (src / "page.pdf").write_bytes(b"<html><body>Not found</body></html>")
+    (src / "locked.pdf").write_bytes(locked_pdf(tmp_path))
+    (src / "empty.pdf").write_bytes(b"")
+    got = run(str(HERE / "pdf.py"), "mirror", "--from", str(src), "--to", str(dst))
+    assert got.returncode == 0, got.stderr
+    assert got.stderr.splitlines() == [
+        "skipped empty.pdf: empty file",
+        "skipped locked.pdf: password-protected; it can't be read without the password",
+        "skipped old/cut.pdf: damaged or cut short, so it can't be read",
+        "skipped page.pdf: not a PDF (it does not start with %PDF)",
+    ]
+    assert got.stdout.startswith("wrote 1 files to") and got.stdout.strip().endswith(
+        "skipped 4"
+    )
+    assert (dst / "good.pdf.txt").is_file() and not (dst / "page.pdf.txt").exists()
 
 
 def test_the_kernel_finds_what_was_only_inside_a_pdf(tmp_path):
