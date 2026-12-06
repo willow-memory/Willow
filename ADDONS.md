@@ -911,6 +911,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 ### Tools you run yourself
 
+- <a id="interview-prep"></a>[**interview-prep**](adapters/stdlib/interview-prep/) \
+  Questions for an interview from a curator's folder (its photos, places, people, disagreements), sealed by the curator before they're asked. \
+  Uses contradictions, people, place-names. *new* `no-install` `offline` `people` · near: consent-register, retire, memoir
 
 #### Tools you run yourself: ideas, not built yet
 

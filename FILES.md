@@ -795,6 +795,15 @@ willow/
 │   │   │   └── README.md
 ```
 
+### adapters/stdlib/: Your own words: Tools you run yourself
+
+```
+│   │   ├── interview-prep/
+│   │   │   ├── interview_prep.py Questions for an interview drawn from a curator's folder (its photos, places, people and disagreements), sealed by the curator before they're asked, and a sheet for the interviewer
+│   │   │   ├── test_interview_prep.py
+│   │   │   └── README.md     its card
+```
+
 ### adapters/stdlib/: Keeping track: What runs on your page
 
 ```

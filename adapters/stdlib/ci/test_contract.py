@@ -761,6 +761,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "indexed-bite": ("indexed_bite.py", ["--box", "{box}", "tomatoes"]),
     "install-scripts": ("install_scripts.py", ["--box", "{box}"]),
     "instruction-files": ("instruction_files.py", ["--box", "{box}"]),
+    "interview-prep": ("interview_prep.py", ["draft", "--box", "{box}", "--narrator", "Ada", "--to", "{tmp}/questions.txt"]),
     "invoices": ("invoices.py", ["--box", "{box}", "--id", "INV-\\d+"]),
     "jetbrains": ("jetbrains.py", ["--box", "{box}"]),
     "job-hunt": ("job_hunt.py", ["--box", "{box}"]),
