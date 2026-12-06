@@ -3,15 +3,17 @@
     python adapters/stdlib/turns/turns.py mirror --from FOLDER --to MIRROR [--as "LABEL=NAME; ..."] [--questions FILE] [--only NAME]
 
 A recorded interview, transcribed by whatever was to hand (WhisperX,
-noScribe, a track per speaker merged, a hand-typed file), comes out as a
-.txt of turns: who spoke, maybe when, and what they said. This writes each
-turn as one line the kernel reads, its time first when the transcript gave
-one, then its speaker, then their words; a turn's later lines are joined to
-it. Which label is whom is never guessed: `--as` names them, or
-`--questions` takes the list the interview asked from (memoir's form), and
-the label whose turns ask those questions is the Interviewer, the other of
-two the Narrator. `--only NAME` mirrors that speaker's turns alone, so the
-narrator's words can come into a box by their grant, apart from the
+noScribe, a track per speaker merged, a hand-typed file, an archive's
+typed transcript), comes out as a .txt of turns: who spoke, maybe when, and
+what they said. This writes each turn as lines the kernel reads, its time
+first when the transcript gave one, then its speaker, then their words; a
+long turn is cut at its sentences into lines the kernel reads whole. A
+title block before the first turn, page numbers and a page's running head
+are passed over. Which label is whom is never guessed: `--as` names them,
+or `--questions` takes the list the interview asked from (memoir's form),
+and the label whose turns ask those questions is the Interviewer, the other
+of two the Narrator. `--only NAME` mirrors that speaker's turns alone, so
+the narrator's words can come into a box by their grant, apart from the
 questions put to them.
 
 Exit codes, the kernel's: 0 wrote some; 42 nothing readable; 2 refused.
@@ -23,6 +25,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -43,6 +46,16 @@ TURN = re.compile(
 )
 #: a turn's header on a line of its own, its words below: "Speaker 1  0:05"
 HEAD = re.compile(rf"^\s*(?P<l3>{LABEL})\s{{2,}}(?P<t3>{TS})\s*$")
+#: what a page leaves between the words: its number alone or in brackets
+#: (an archive's "[12]"), or a reader's page line ("== page 3")
+PAGE = re.compile(r"^\s*(?:\[\d+\]|== page \d+|\d+)\s*$")
+#: a line met this often, its numbers aside, and ending in no sentence, is
+#: a page's running head or foot ("Oral History Project  Mary L. Cleave")
+RUNNING = 3
+#: the most lines with words a title block may hold before the first turn
+HEADER = 20
+#: a label met this few times may be a typo of one met more ("OHNSON")
+FEW = 2
 INTERVIEWER, NARRATOR = "Interviewer", "Narrator"
 
 
@@ -55,32 +68,101 @@ def clock(t: str | None) -> str:
     return f"{h:02}:{m:02}:{s:02}"
 
 
-def read_turns(text: str) -> list[dict] | None:
-    """Each turn: its label, time, words and the file's lines it spans; None
-    for a file that isn't a transcript (its first line with words no turn,
-    or no speaker with two turns)."""
+def furniture(lines: list[str]) -> set[str]:
+    """The running heads and feet: a line that is no turn, met RUNNING times
+    or more once its numbers are set aside, and that ends no sentence (so an
+    answer's "Yes." is never one) nor is a note in brackets ("[Laughter]")."""
+    keys = Counter(key(ln) for ln in lines if ln.strip() and not is_turn(ln))
+    return {
+        k
+        for k, n in keys.items()
+        if n >= RUNNING and not re.search(r"[.?!:;\"”’)\]]$", k) and k[0] != "["
+    }
+
+
+def key(line: str) -> str:
+    return re.sub(r"\d+", "#", " ".join(line.split()))
+
+
+def is_turn(line: str):
+    return TURN.match(line) or HEAD.match(line)
+
+
+def read_turns(text: str) -> list[dict] | str:
+    """Each turn: its label, time, and its words a line at a time with each
+    line's number; or why the file isn't a transcript. Before the first turn
+    a title block of up to HEADER lines is passed over, and with one, two
+    speakers must each have two turns; without, one must."""
+    lines = text.splitlines()
+    heads = furniture(lines)
     out: list[dict] = []
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip():
+    header = 0
+    for n, line in enumerate(lines, 1):
+        if not line.strip() or PAGE.match(line) or key(line) in heads:
             continue
-        m = TURN.match(line) or HEAD.match(line)
+        m = is_turn(line)
         if m:
             g = m.groupdict()
             out.append({
                 "label": " ".join((g.get("l1") or g.get("l2") or g.get("l3")).split()),
                 "time": clock(g.get("t1") or g.get("t2") or g.get("t3")),
-                "said": [g["said"].strip()] if g.get("said") else [],
-                "from": n, "to": n,
+                "said": [(n, g["said"].strip())] if g.get("said") else [],
             })  # fmt: skip
         elif out:
-            out[-1]["said"].append(line.strip())
-            out[-1]["to"] = n
+            out[-1]["said"].append((n, line.strip()))
         else:
-            return None
+            header += 1
+            if header > HEADER:
+                return "its first lines aren't speaker turns"
     out = [t for t in out if t["said"]]
-    labels = [t["label"] for t in out]
-    if not any(labels.count(x) > 1 for x in labels):
-        return None
+    if not out:
+        return "no speaker turns in it"
+    counts = Counter(t["label"] for t in out)
+    if sum(n > 1 for n in counts.values()) < (2 if header else 1):
+        return (
+            "no two speakers with two turns each"
+            if header
+            else "no speaker with two turns"
+        )
+    return out
+
+
+def words_of(t: dict) -> str:
+    return " ".join(" ".join(s for _, s in t["said"]).split())
+
+
+def pieces(t: dict, width: int) -> list[tuple[str, int, int]]:
+    """A turn's words as pieces of at most `width` characters, cut between
+    sentences (or, for a sentence longer than that, between words), each
+    with the first and last line of the transcript it came from."""
+    toks = [(w, n) for n, s in t["said"] for w in s.split()]
+    out: list[tuple[str, int, int]] = []
+    cur: list[tuple[str, int]] = []
+    sent: list[tuple[str, int]] = []
+
+    def size(ws):
+        return sum(len(w) for w, _ in ws) + max(len(ws) - 1, 0)
+
+    def flush():
+        if cur:
+            out.append((" ".join(w for w, _ in cur), cur[0][1], cur[-1][1]))
+            cur.clear()
+
+    def place(ws):
+        for w in ws:
+            if cur and size(cur + [w]) > width:
+                flush()
+            cur.append(w)
+
+    for tok in toks:
+        sent.append(tok)
+        if re.search(r"[.?!][\"”’)\]]*$", tok[0]):
+            if cur and size(cur + sent) > width:
+                flush()
+            place(sent)
+            sent = []
+    place(sent)
+    flush()
     return out
 
 
@@ -101,11 +183,15 @@ def content(text: str) -> set[str]:
 
 
 def asks(said: str, question: str) -> bool:
-    """A turn asks a question when it puts one (a question mark) holding at
-    least half the question's content words, the kernel's own half; an
-    answer echoing the question's words asks nothing."""
+    """A turn asks a question when one of its sentences puts one (ends in a
+    question mark) holding at least half the question's content words, the
+    kernel's own half. An answer echoing the question's words asks nothing,
+    and nor does a long answer whose words are spread over many sentences,
+    one of them a question it quotes."""
     want = content(question)
-    return bool(want) and "?" in said and 2 * len(want & content(said)) >= len(want)
+    return bool(want) and any(
+        2 * len(want & content(s)) >= len(want) for s in re.findall(r"[^.?!]*\?", said)
+    )
 
 
 def interviewer(turns: list[dict], questions: list[str]) -> tuple[str, int] | str:
@@ -114,7 +200,7 @@ def interviewer(turns: list[dict], questions: list[str]) -> tuple[str, int] | st
     by: dict[str, int] = {}
     for q in questions:
         for t in turns:
-            if asks(" ".join(t["said"]), q):
+            if asks(words_of(t), q):
                 by[t["label"]] = by.get(t["label"], 0) + 1
                 break
     if not by:
@@ -123,6 +209,43 @@ def interviewer(turns: list[dict], questions: list[str]) -> tuple[str, int] | st
     if len(top) > 1 and top[0][1] == top[1][1]:
         return f"{top[0][0]} and {top[1][0]} asked as many questions on the list"
     return top[0]
+
+
+def apart(a: str, b: str) -> int:
+    """How many letters apart two labels are (an edit's distance)."""
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+    return row[-1]
+
+
+def typos(turns: list[dict]) -> list[tuple[str, str]]:
+    """(label, the label it may be a typo of): one met FEW times or fewer,
+    like one met more, a letter apart (two, past five letters) or its last
+    word the other ("WILLIS C. ARMSTRONG", "ARMSTRONG"). Never joined here:
+    said, for --as to join. A label with a digit is a tool's (SPEAKER_01,
+    Speaker 2) and is never one."""
+    counts = Counter(t["label"] for t in turns)
+    out = []
+    for rare, n in counts.items():
+        if n > FEW or re.search(r"\d", rare):
+            continue
+        r = rare.lower()
+        like = [
+            (m, other)
+            for other, m in counts.items()
+            if m > FEW
+            and not re.search(r"\d", other)
+            and (
+                apart(r, other.lower()) <= (2 if len(r) > 5 else 1)
+                or r.split()[-1] == other.lower().split()[-1]
+            )
+        ]
+        if like:
+            out.append((rare, max(like)[1]))
+    return sorted(out)
 
 
 def names_of(spec: str) -> dict[str, str] | None:
@@ -138,36 +261,38 @@ def names_of(spec: str) -> dict[str, str] | None:
 
 def named(turns: list[dict], given: dict[str, str], questions: list[str] | None):
     """The turns with their labels named, and what was said of it: --as
-    first; then, for a label --as left, the questions' Interviewer, and the
-    Narrator when there are two speakers."""
-    names = dict(given)
-    note = ""
-    labels = list(dict.fromkeys(t["label"] for t in turns))
+    first (a label --as gives another label is joined to it: "OHNSON=JOHNSON");
+    then, for a label --as left, the questions' Interviewer, and the Narrator
+    when there are two speakers."""
+    labels = set(t["label"] for t in turns)
+    joined = {k: v for k, v in given.items() if v in labels and v != k}
+    turns = [{**t, "label": joined.get(t["label"], t["label"])} for t in turns]
+    names = {k: v for k, v in given.items() if k not in joined}
+    notes = [f'{a} may be {b}: --as "{a}={b}"' for a, b in typos(turns)]
+    labels_ = list(dict.fromkeys(t["label"] for t in turns))
     if questions is not None:
         got = interviewer(turns, questions)
         if isinstance(got, str):
-            note = f"left as written: {got}"
+            notes.insert(0, f"left as written: {got}")
         else:
             who, n = got
             names.setdefault(who, INTERVIEWER)
-            others = [x for x in labels if x != who]
+            others = [x for x in labels_ if x != who]
             if len(others) == 1:
                 names.setdefault(others[0], NARRATOR)
-            note = f"{who} is {names[who]}, who asked {n} of the {len(questions)} questions"
-    return [{**t, "label": names.get(t["label"], t["label"])} for t in turns], note
+            notes.insert(
+                0,
+                f"{who} is {names[who]}, who asked {n} of the {len(questions)} questions",
+            )
+    return [{**t, "label": names.get(t["label"], t["label"])} for t in turns], notes
 
 
-def line_of(t: dict) -> str:
-    said = " ".join(" ".join(t["said"]).split())
-    return (
-        f"{t['time']}  {t['label']}: {said}" if t["time"] else f"{t['label']}: {said}"
-    )
+def head_of(t: dict) -> str:
+    return f"{t['time']}  {t['label']}: " if t["time"] else f"{t['label']}: "
 
 
-def place(t: dict) -> str:
-    return (
-        f"line {t['from']}" if t["from"] == t["to"] else f"lines {t['from']}-{t['to']}"
-    )
+def place(a: int, b: int) -> str:
+    return f"line {a}" if a == b else f"lines {a}-{b}"
 
 
 def sources(folder: Path) -> list[Path]:
@@ -194,30 +319,38 @@ def within(inner: Path, outer: Path) -> bool:
 def mirror(src: Path, dst: Path, given: dict, questions, only: str | None) -> tuple:
     wrote = skipped = 0
     for path in sources(src):
-        rel = path.relative_to(src)
+        rel = path.relative_to(src).as_posix()
         try:
             turns = read_turns(path.read_bytes().decode("utf-8-sig"))
         except (OSError, UnicodeDecodeError):
-            turns = None
-        if turns is None:
+            turns = "it can't be read as UTF-8 text"
+        if isinstance(turns, str):
+            print(f"skipped {rel}: {turns}")
             skipped += 1
             continue
-        turns, note = named(turns, given, questions)
+        turns, notes = named(turns, given, questions)
         if only is not None:
             turns = [t for t in turns if t["label"] == only]
             if not turns:
+                print(f"skipped {rel}: {only} never speaks in it")
                 skipped += 1
                 continue
-        target = dst.joinpath(rel.parent, rel.name + ".txt")
+        lines, places = [], []
+        for t in turns:
+            head = head_of(t)
+            for text, a, b in pieces(t, kernel.MAX_CHUNK - len(head)):
+                lines.append(head + text)
+                places.append(place(a, b))
+        target = dst / (rel + ".txt")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(("\n".join(map(line_of, turns)) + "\n").encode("utf-8"))
-        where = dst / ".places" / (rel.as_posix() + ".txt.json")
+        target.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+        where = dst / ".places" / (rel + ".txt.json")
         where.parent.mkdir(parents=True, exist_ok=True)
-        doc = {"source": rel.as_posix(),
-               "places": {str(i): place(t) for i, t in enumerate(turns, 1)}}  # fmt: skip
+        doc = {"source": rel,
+               "places": {str(i): p for i, p in enumerate(places, 1)}}  # fmt: skip
         where.write_bytes((json.dumps(doc, ensure_ascii=False) + "\n").encode("utf-8"))
-        if note:
-            print(f"{rel.as_posix()}: {note}")
+        for note in notes:
+            print(f"{rel}: {note}")
         wrote += 1
     return wrote, skipped
 

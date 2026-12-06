@@ -32,18 +32,29 @@ an interview on your own machine write one:
 | `[00:14:22] Interviewer: And the flood?` | a time first, in brackets or not |
 | `Hazel Acorn (00:14:22): Up to the porch.` | a time after the speaker |
 | `Speaker 1  0:05` on its own line, the words below | Otter's export |
+| `JOHNSON: Where were you born?` under a title block, `[12]` between pages | an archive's typed transcript (an oral history library's, or one read out of a PDF by [pdf](../../deps/pdf/)) |
 
 A label is one to three words, each starting with a capital or a digit
 (SPEAKER_00, S01, Speaker 2, Interviewer, Hazel Acorn, Mrs. Fenn). A line
 after a turn with no label of its own is that turn's, joined to it with a
-space; blank lines between turns are passed over. Times are written
+space; blank lines between turns are passed over, and so is what a page
+leaves: its number alone or in brackets (`[12]`), a reader's `== page 3`,
+and a running head or foot, a line met three times or more once its
+numbers are set aside that ends no sentence and is no note in brackets
+(`Oral History Project  Hazel Acorn`, `12 June 1973  4`). A turn is
+written as one line, or, when it is longer than the kernel reads of a
+line, as several, cut between its sentences (between words, for a sentence
+longer than that), each under its speaker and time, so an answer pages
+long is read to its end. Times are written
 HH:MM:SS, hours added where a transcript leaves them off and fractions
 dropped, as [subtitles](../subtitles/) writes them; a turn without one is
 written without.
 
 **What is not guessed at.** A file is a transcript when its first line with
-words is a turn and some speaker has two turns; any other .txt is skipped
-and counted, so a shopping list is never read as one. A file that is turns
+words is a turn and some speaker has two turns, or, after a title block of
+up to 20 lines (who, where, when, by whom), two speakers each have two
+turns; any other .txt is skipped, and it says why, so a shopping list is
+never read as one. A file that is turns
 in shape is read as one, whatever it is ("Note: ... / Note: ..."). Hidden
 files and folders are never read.
 
@@ -52,14 +63,26 @@ names the labels by hand. `--questions FILE` takes the list the interview
 was asked from, in [memoir](../memoir/)'s form (an
 [interview-prep](../interview-prep/) list the curator sealed is one): the
 label whose turns ask the most of its questions is the Interviewer, and the
-other, where there are two, the Narrator. A turn asks a question when it
-puts one, a question mark, holding half the question's content words or
-more, the kernel's own half; an answer that echoes the question's words
-asks nothing. No label asking one, or two asking as many, and the labels
+other, where there are two, the Narrator. A turn asks a question when
+one of its sentences puts one, ending in a question mark, holding half the
+question's content words or more, the kernel's own half; an answer that
+echoes the question's words asks nothing, and nor does a long answer whose
+words are spread over many sentences, one of them a question it quotes. No label asking one, or two asking as many, and the labels
 are left as written, and it says why. A name given by `--as` stands over
-what the questions say. What was found is printed for each file:
+what the questions say, and a label `--as` names as another label is
+joined to it. What was found is printed for each file:
 
     interview.txt: SPEAKER_00 is Interviewer, who asked 6 of the 8 questions
+
+**A typo in a label.** A typed transcript misspells a speaker now and then
+(`OHNSON` for `JOHNSON`), or gives their full name once and their surname
+after. A label met once or twice, a letter from one met more (two letters,
+past five) or ending in its last word, is said, never joined:
+
+    abbott.txt: OHNSON may be JOHNSON: --as "OHNSON=JOHNSON"
+
+A label with a digit in it is a tool's (`SPEAKER_01`, `Speaker 2`) and is
+never taken for a typo.
 
 **The narrator's words apart.** `--only NAME` writes only that speaker's
 turns, each still at its time and its place in the transcript, so the

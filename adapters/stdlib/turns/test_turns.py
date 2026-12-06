@@ -217,3 +217,138 @@ def test_the_pieces():
     assert turns.asked("# x\nevery: 1\nA?\nthen: B?\n\n") == ["A?", "B?"]
     assert turns.names_of(" S0 = Ann ; S1=Bo ") == {"S0": "Ann", "S1": "Bo"}
     assert turns.names_of("S0=") is None and turns.names_of("") == {}
+
+
+#: an archive's typed transcript, in the shape the public ones have: a
+#: title block, page numbers between turns, a running head and foot on each
+#: page, a typo in a label, and a long answer quoting a question
+ARCHIVE = (
+    "Oral History Interview with\nHazel Acorn\nCedar Grove, Nebraska\n"
+    "June 12, 1973\nby Tobias Fenn\n"
+    "[1]\n"
+    "FENN: Mrs. Acorn, would you tell us where and when you were born?\n"
+    "ACORN: In Cedar Grove, in 1902.\n"
+    "FENN: And who raised you?\n"
+    "ACORN: My gran.\n"
+    "Cedar Grove Oral History  Hazel Acorn\n"
+    "12 June 1973  1\n"
+    "== page 2\n"
+    "Cedar Grove Oral History  Hazel Acorn\n"
+    "ENN: What do you remember of the flood?\n"
+    "ACORN: The water came up to the porch. "
+    + "We carried the chickens up the stairs, one under each arm. "
+    * 12
+    + "\n[2]\n"
+    "My brother asked, where were you born? He never could remember.\n"
+    "12 June 1973  2\n"
+    "Cedar Grove Oral History  Hazel Acorn\n"
+    "FENN: Thank you.\n"
+    "12 June 1973  3\n"
+)
+
+
+def test_an_archive_transcript_its_title_and_pages_passed_over(tmp_path):
+    d = folder(tmp_path, {"acorn.txt": ARCHIVE})
+    q = tmp_path / "q.txt"
+    q.write_text("Where were you born?\nWho raised you?\n")
+    got = run("mirror", "--from", d, "--to", tmp_path / "m", "--questions", q)
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.splitlines()[:2] == [
+        "acorn.txt: FENN is Interviewer, who asked 2 of the 2 questions",
+        'acorn.txt: ENN may be FENN: --as "ENN=FENN"',
+    ]
+    lines = (tmp_path / "m" / "acorn.txt.txt").read_text().splitlines()
+    assert lines[:4] == [
+        "Interviewer: Mrs. Acorn, would you tell us where and when you were born?",
+        "ACORN: In Cedar Grove, in 1902.",
+        "Interviewer: And who raised you?",
+        "ACORN: My gran.",
+    ], "no Narrator: ENN is a third speaker until --as joins it"
+    text = "\n".join(lines)
+    assert "Oral History" not in text and "page" not in text and "1973" not in text
+    assert "[1]" not in text and "[2]" not in text
+    # the long answer: cut at its sentences, every line the kernel reads whole
+    long = [ln for ln in lines if ln.startswith("ACORN: ") and "chickens" in ln]
+    assert len(long) == 2 and all(len(ln) <= 500 for ln in lines)
+    assert all(ln.endswith(("arm.", "remember.")) for ln in long)
+    places = json.loads((tmp_path / "m" / ".places" / "acorn.txt.txt.json").read_text())
+    assert places["places"]["1"] == "line 7"
+    assert [places["places"][str(i + 1)] for i, ln in enumerate(lines) if ln in long] == [
+        "line 16", "lines 16-18"]  # fmt: skip
+
+
+def test_as_joins_a_typo_to_its_label_and_the_narrator_is_named(tmp_path):
+    d = folder(tmp_path, {"acorn.txt": ARCHIVE})
+    q = tmp_path / "q.txt"
+    q.write_text("Where were you born?\nWho raised you?\n")
+    got = run("mirror", "--from", d, "--to", tmp_path / "m", "--questions", q,
+              "--as", "ENN=FENN; ACORN=Hazel Acorn", "--only", "Hazel Acorn")  # fmt: skip
+    assert got.returncode == 0 and "may be" not in got.stdout, got.stdout
+    lines = (tmp_path / "m" / "acorn.txt.txt").read_text().splitlines()
+    assert lines[:2] == [
+        "Hazel Acorn: In Cedar Grove, in 1902.",
+        "Hazel Acorn: My gran.",
+    ]
+    assert not any("flood" in ln or "Thank you" in ln for ln in lines)
+    got = run("mirror", "--from", d, "--to", tmp_path / "n", "--questions", q,
+              "--as", "ENN=FENN")  # fmt: skip
+    assert "ACORN: " not in (tmp_path / "n" / "acorn.txt.txt").read_text()
+    assert (
+        "Narrator: The water came up" in (tmp_path / "n" / "acorn.txt.txt").read_text()
+    )
+
+
+def test_why_a_file_is_skipped_is_said(tmp_path):
+    d = folder(tmp_path, {
+        "prose.txt": "".join(f"A line of a story, {i}.\n" for i in range(25)) + WHISPERX,
+        "list.txt": "Shopping\nMilk: two pints\nBread: one\nMilk: again\n",
+        "one.txt": "Narrator: I was born in 1931.\n",
+        "blank.txt": "\n\n[1]\n",
+    })  # fmt: skip
+    got = run("mirror", "--from", d, "--to", tmp_path / "m", "--only", "Nobody")
+    assert got.stdout.splitlines() == [
+        "skipped blank.txt: no speaker turns in it",
+        "skipped list.txt: no two speakers with two turns each",
+        "skipped one.txt: no speaker with two turns",
+        "skipped prose.txt: its first lines aren't speaker turns",
+        "wrote 0 files to " + str(tmp_path / "m") + "; skipped 4",
+    ]
+    d2 = folder(tmp_path / "b", {"wx.txt": WHISPERX})
+    got = run("mirror", "--from", d2, "--to", tmp_path / "n", "--only", "Nobody")
+    assert "skipped wx.txt: Nobody never speaks in it" in got.stdout
+
+
+def test_a_typo_is_said_only_beside_a_label_met_more_and_never_a_tool_s():
+    def said(*labels):
+        return turns.typos([{"label": x} for x in labels])
+
+    assert said(*["JOHNSON"] * 3, "OHNSON") == [("OHNSON", "JOHNSON")]
+    assert said(*["JOHNSON"] * 2, "OHNSON") == [], "two turns isn't more than FEW"
+    assert said(*["MCKINZIE"] * 3, "IACKINZIE", "RICHARD D. MCKINZIE") == [
+        ("IACKINZIE", "MCKINZIE"), ("RICHARD D. MCKINZIE", "MCKINZIE")]  # fmt: skip
+    assert said(*["ANN"] * 3, "DAN") == [], "two letters apart is two names, short"
+    assert said(*["ANN"] * 3, "AN") == [("AN", "ANN")]
+    assert said(*["Speaker 1"] * 5, "Speaker 2") == []
+    assert said(*["FENN"] * 3, "Fenn") == [("Fenn", "FENN")]
+    assert said(*["FENN"] * 3, "ACORN", "ACORN") == []
+    assert turns.apart("kitten", "sitting") == 3 and turns.apart("", "ab") == 2
+
+
+def test_a_long_answer_quoting_a_question_asks_nothing():
+    answer = ("I was out at the mill. My brother asked, where were you? "
+              "I said nowhere. Then the flood came and we were born again.")  # fmt: skip
+    assert not turns.asks(answer, "Where were you born?")
+    assert turns.asks("Thanks. And where were you born?", "Where were you born?")
+    assert not turns.asks("Where were you born. I wonder?", "Where were you born?")
+
+
+def test_pieces_cut_between_sentences_then_words():
+    t = {"said": [(1, "One two. Three"), (2, "four five six."), (3, "Seven.")]}
+    assert turns.pieces(t, 100) == [("One two. Three four five six. Seven.", 1, 3)]
+    assert turns.pieces(t, 25) == [("One two.", 1, 1), ("Three four five six.", 1, 2),
+                                   ("Seven.", 3, 3)]  # fmt: skip
+    assert turns.pieces(t, 12) == [("One two.", 1, 1), ("Three four", 1, 2),
+                                   ("five six.", 2, 2), ("Seven.", 3, 3)]  # fmt: skip
+    assert turns.pieces({"said": [(4, "no end here")]}, 100) == [("no end here", 4, 4)]
+    assert turns.pieces({"said": [(1, '"Yes." Then')]}, 6) == [('"Yes."', 1, 1),
+                                                               ("Then", 1, 1)]  # fmt: skip
