@@ -1539,7 +1539,30 @@ fn chunked(p: &Path, rel_path: &str, name: &str) -> Vec<Chunk> {
     out
 }
 
-fn chunks(pile: &str) -> Vec<Chunk> {
+/// os.path.samefile: one file by two paths (a link, a hard link); false when
+/// either is not there.
+fn same_file(a: &Path, b: &Path) -> bool {
+    let (x, y) = match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(x), Ok(y)) => (x, y),
+        _ => return false,
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        x.dev() == y.dev() && x.ino() == y.ino()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (x, y);
+        matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(p), Ok(q)) if p == q)
+    }
+}
+
+fn any_same(p: &Path, skip: &[String]) -> bool {
+    skip.iter().any(|k| same_file(p, Path::new(k)))
+}
+
+fn chunks(pile: &str, skip: &[String]) -> Vec<Chunk> {
     let mut all = Vec::new();
     walk(Path::new(pile), &[], &mut all);
     all.sort(); // part by part, the shorter first: as Python sorts paths
@@ -1551,6 +1574,7 @@ fn chunks(pile: &str) -> Vec<Chunk> {
         }
         if !fs::metadata(&p).map_or(false, |st| st.is_file())
             || rel.iter().any(|part| part.starts_with('.'))
+            || any_same(&p, skip)
         {
             continue;
         }
@@ -1589,7 +1613,7 @@ fn is_file(p: &Path) -> bool {
     fs::metadata(p).map_or(false, |st| st.is_file())
 }
 
-fn list_chunks(lst: &str) -> Vec<Chunk> {
+fn list_chunks(lst: &str, skip: &[String]) -> Vec<Chunk> {
     let files = listed(lst);
     let mut out = Vec::new();
     if files.is_empty() {
@@ -1616,7 +1640,7 @@ fn list_chunks(lst: &str) -> Vec<Chunk> {
         .collect();
     rels.sort();
     for (rel, f) in &rels {
-        if !rel.is_empty() && !rel.iter().any(|part| part.starts_with('.')) {
+        if !rel.is_empty() && !rel.iter().any(|part| part.starts_with('.')) && !any_same(f, skip) {
             out.extend(chunked(f, &rel.join("/"), &rel[rel.len() - 1]));
         }
     }
@@ -1625,8 +1649,12 @@ fn list_chunks(lst: &str) -> Vec<Chunk> {
 
 /// Everything the box reads: its pile folder, then each source in name order, as NAME/path.
 fn pile_of_box(cfg: &Obj) -> Result<Vec<Chunk>, String> {
+    let skip: Vec<String> = ["key", "old_key"] // their keys, never passages
+        .iter()
+        .filter_map(|k| cfg.get(k).map(py_str))
+        .collect();
     let mut out = match cfg.get("pile") {
-        Some(v) => chunks(&py_str(v)),
+        Some(v) => chunks(&py_str(v), &skip),
         None => Vec::new(),
     };
     let tops: std::collections::HashSet<String> = out
@@ -1645,9 +1673,9 @@ fn pile_of_box(cfg: &Obj) -> Result<Vec<Chunk>, String> {
             }
             let at = srcs.str(&name).unwrap_or("").to_string();
             let part = if let Some(l) = at.strip_prefix('@') {
-                list_chunks(l)
+                list_chunks(l, &skip)
             } else {
-                chunks(&at)
+                chunks(&at, &skip)
             };
             for c in part {
                 let mut x = Chunk::new(&format!("{}/{}", name, c.path), c.line, c.text);
@@ -2390,9 +2418,35 @@ fn mode_beyond_owner(path: &str) -> Result<bool, std::io::Error> {
     }
 }
 
+/// Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as
+/// kernel.json holds them) would read `key` as a passage.
+fn in_reach(key: &str, pile: Option<&str>, srcs: &[String]) -> bool {
+    let k = resolved(key);
+    if let Some(p) = pile {
+        if inside(&k.to_string_lossy(), p) {
+            return true;
+        }
+    }
+    srcs.iter().any(|at| match at.strip_prefix('@') {
+        Some(l) => listed(l).iter().any(|f| *f == k),
+        None => inside(&k.to_string_lossy(), at),
+    })
+}
+
 fn read_key(path: &str, box_: &str) -> Result<Vec<u8>, String> {
     if inside(path, box_) {
         return Err("the key can't live inside the box".into());
+    }
+    // a box whose settings can't be read has no key to hide in it
+    if let Ok(cfg) = config(Path::new(box_)) {
+        let pile = cfg.get("pile").map(py_str);
+        let srcs: Vec<String> = match cfg.obj("sources") {
+            Some(o) => o.keys.iter().map(|n| o.str(n).unwrap_or("").to_string()).collect(),
+            None => Vec::new(),
+        };
+        if in_reach(path, pile.as_deref(), &srcs) {
+            return Err("the key can't live inside a folder the box reads".into());
+        }
     }
     match mode_beyond_owner(path) {
         Err(e) => return Err(format!("the key could not be read: {}", py_err(&e))),
@@ -2578,6 +2632,13 @@ fn init_box(
     }
     if inside(key, box_) {
         return Ok(refuse("refused: the key can't live inside the box"));
+    }
+    {
+        let rp = pile.map(|p| resolved(p).to_string_lossy().into_owned());
+        let at: Vec<String> = found.iter().map(|(_, a)| a.clone()).collect();
+        if in_reach(key, rp.as_deref(), &at) {
+            return Ok(refuse("refused: the key can't live inside a folder the box reads"));
+        }
     }
     if let Some(w) = wl {
         if let Err(why) = read_words(w, box_) {
@@ -3449,7 +3510,7 @@ fn vectors(cases: &str, results: &str) -> Res<i32> {
                 };
                 fs::write(&p, body).map_err(io_err)?;
             }
-            let ch = chunks(&root.to_string_lossy());
+            let ch = chunks(&root.to_string_lossy(), &[]);
             chunks_out.push(one(
                 "chunks",
                 Value::List(ch.iter().map(Chunk::json).collect()),
