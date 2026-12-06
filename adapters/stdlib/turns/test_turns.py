@@ -466,6 +466,11 @@ def test_what_it_writes_fits_the_kernel_in_lines_and_parts(tmp_path):
     assert len(parts) > 3 and all(len(p.encode()) <= 300 for p, _ in parts)
     assert "".join(p for p, _ in parts) == text
     assert parts[1][1]["1"] == "00:" + parts[1][0].split()[2].zfill(2)
+    spaced = "\n\n".join(f"passage {i} has some words in it" for i in range(40))
+    got = [p for p, _ in turns.fit(spaced + "\n", limit=300)]
+    assert len(got) > 3 and all(len(p.encode()) <= 300 for p in got)
+    assert not any(p.startswith("\n") for p in got), "no part opens on a blank line"
+    assert not any(p.endswith("\n\n") for p in got), "nor ends on one"
     turns.write_parts(tmp_path, "a/talk.txt", text * 800, places)
     assert (tmp_path / "a" / "talk.txt.part2.txt").is_file()
     assert (tmp_path / ".places" / "a" / "talk.txt.part2.txt.json").is_file()
