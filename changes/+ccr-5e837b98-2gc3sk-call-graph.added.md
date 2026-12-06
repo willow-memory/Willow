@@ -1,0 +1,1 @@
+`call-graph`: your Python code as a call graph with nothing to install: each function, its signature, what it calls and what calls it, by file and line, as passages the kernel can ask; a call is named only where the code says what it reaches.

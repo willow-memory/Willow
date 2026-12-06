@@ -201,6 +201,8 @@ READERS: dict[str, tuple[str, dict[str, bytes]]] = {
     "calendar": ("cal.py", {"home.ics": (
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART:20261028T140000Z\r\n"
         "SUMMARY:Dentist\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").encode()}),
+    "call-graph": ("call_graph.py", {"garden.py": (
+        b"def water(bed):\n    return bed * 2\n\n\ndef morning():\n    return water(3)\n")}),
     "chats": ("chats.py", {"chat.txt": (
         "[13/12/2024, 08:10:00] Dev Raman: I can do 600 tonight\n"
         "[13/12/2024, 08:11:00] Ada: Done\n").encode()}),

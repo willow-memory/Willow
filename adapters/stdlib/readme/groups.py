@@ -67,7 +67,7 @@ READERS = (
                                         "location-history", "places", "home-sensors",
                                         "calendar", "family-tree", "pgn", "takeout",
                                         "almanac", "almanac-keep", "oakenscroll")),
-    ("Code and data", ("code-comments", "codebase-memory", "dotfiles", "git-history",
+    ("Code and data", ("call-graph", "code-comments", "codebase-memory", "dotfiles", "git-history",
                        "gh-json", "jira", "lockfiles", "manifests", "sarif", "sbom",
                        "build-logs", "logs", "shell-history", "agent-transcript", "ai-code-tracking", "cursor-chats",
                        "corpus-lens", "csv-rows", "json-paths", "jupyter", "parallel-read",

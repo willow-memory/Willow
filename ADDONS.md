@@ -338,6 +338,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="build-logs"></a>[**build-logs**](adapters/stdlib/build-logs/) \
   CI run logs you downloaded (GitHub Actions, GitLab CI, Forgejo Actions): each failing step as a passage. \
   *new* `no-install` `offline` `log` `fails` · near: ci-why, logs, irc
+- <a id="call-graph"></a>[**call-graph**](adapters/stdlib/call-graph/) \
+  Your Python code as a call graph, read with no install: each function, its signature, what it calls and what calls it, by file and line. \
+  *new* `no-install` `offline` `codebase` `function` · near: codebase-memory, sigmap, code-comments
 - <a id="code-comments"></a>[**code-comments**](adapters/stdlib/code-comments/) \
   A codebase's comments and docstrings as passages, cited by file and line. \
   *new* `no-install` `offline` `codebase` `sources` · near: codebase-memory, asciidoc, latex

@@ -400,6 +400,10 @@ willow/
 │   │   │   ├── build_logs.py CI run logs you downloaded: each failing step as a passage
 │   │   │   ├── test_build_logs.py
 │   │   │   └── README.md     its card
+│   │   ├── call-graph/
+│   │   │   ├── call_graph.py Your Python code as a call graph, read with no install: each function, its signature, what it calls and what calls it, by file and line
+│   │   │   ├── test_call_graph.py
+│   │   │   └── README.md     its card
 │   │   ├── code-comments/
 │   │   │   ├── code_comments.py   a source file's comments on the lines they were on
 │   │   │   ├── test_code_comments.py
@@ -436,15 +440,15 @@ willow/
 │   │   │   ├── hurdat2.py    NOAA's hurricane track file (HURDAT2) with each storm's name and id on every track row, so 'Maria' finds Maria's rows
 │   │   │   ├── test_hurdat2.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from jira/
+
+```
 │   │   ├── jira/
 │   │   │   ├── jira.py   a Jira export issue by issue
 │   │   │   ├── test_jira.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from json-paths/
-
-```
 │   │   ├── json-paths/
 │   │   │   ├── json_paths.py   any JSON or JSON Lines file as plain lines, one passage per record
 │   │   │   ├── test_json_paths.py
