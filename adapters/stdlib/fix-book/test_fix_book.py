@@ -253,27 +253,43 @@ def test_a_kept_fix_comes_before_the_starter_shapes(box, tmp_path):
     assert got[0]["row"] == 1 and all(g["row"] is None for g in got[1:])
 
 
-def test_the_starter_shapes_give_at_most_twelve(box, tmp_path):
-    code = "def f():\n    return [" + ", ".join(["1", "0", "True", "None"] * 6) + "]\n"
+def test_the_starter_shapes_give_at_most_twenty_four_three_a_shape(box, tmp_path):
+    code = ("def f(a, b, n):\n    if a and b or not n:\n        return n / 2\n"
+            "    return [" + ", ".join(["1", "0", "True", "False", "None"] * 6) + "]\n")  # fmt: skip
     got = candidates(
         tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True)
     )
-    assert len(got) == 12
+    assert len(got) == 24
+    said = [g["starter"] for g in got]
+    assert max(said.count(s) for s in said) <= 3
 
 
 def test_a_common_shape_s_many_places_don_t_crowd_out_a_rarer_one(box, tmp_path):
     """netrc's `if (a and b)`, planted from `or`, in a function with many
     1s and 0s: the twelve went to `1 to 2` and `1 to 0`, place after place,
-    and `and to or` was never tried."""
+    and `and to or` was never tried. Now no shape gets past its third."""
     code = ("def f(a, b):\n    x = [" + ", ".join(["1", "0"] * 8) + "]\n"
             "    if a and b:\n        return x\n    return 1\n")  # fmt: skip
     got = candidates(
         tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True)
     )
-    assert len(got) == 12
-    assert code.replace("a and b", "a or b") in [g["code"] for g in got]
     said = [g["starter"] for g in got]
+    assert max(said.count(s) for s in said) == 3
+    assert code.replace("a and b", "a or b") in [g["code"] for g in got]
     assert said[: len(set(said))] == list(dict.fromkeys(said)), "each shape once first"
+
+
+def test_a_shape_whose_nearest_place_is_wrong_gets_its_next(box, tmp_path):
+    """base64's `acc = -1`, planted from `0`: a `1` nearer the failing line
+    took the one place `1 to 0` had while twelve other shapes took theirs."""
+    code = ("def f(s, a, b, n):\n    if not a or b is None:\n        return False\n"
+            "    t = True if a and b else 0\n    k = n / 2 + 1\n    acc = -1\n"
+            "    for c in s:\n        acc = (acc << 5) + c\n"
+            "    if n not in {0, 1, 3}:\n        raise OverflowError(acc, t, k)\n")  # fmt: skip
+    got = [g["code"] for g in candidates(tried(
+        box, tmp_path, "E   OverflowError\n", code, "--json", "--line", "10", starter=True))]  # fmt: skip
+    assert len(set(g for g in got)) == len(got)
+    assert code.replace("acc = -1", "acc = -0") in got
 
 
 def test_line_tries_the_place_nearest_the_failure_first(box, tmp_path):

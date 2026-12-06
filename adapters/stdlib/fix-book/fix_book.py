@@ -57,7 +57,8 @@ WHO = "fix-book"
 FIX = "fix"
 AROUND = 1  # tokens kept on each side of an edit
 MOST = 5  # candidates from one row
-STARTERS = 12  # candidates from the starter shapes, all told
+STARTERS = 24  # candidates from the starter shapes, all told
+PLACES = 3  # places one starter shape is tried at, at most
 STARTER = Path(__file__).resolve().with_name("starter.json")
 SKIP = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT,
         tokenize.ENDMARKER, tokenize.ENCODING}  # fmt: skip
@@ -431,14 +432,16 @@ def tried(box: Path, o: dict) -> int:
                 if c not in [g["code"] for g in got]:
                     got.append({"row": row["n"], "code": c})
         if "--no-starter" not in o:
-            # each shape's first place before any shape's second: a common
-            # shape with many places doesn't crowd out the rarer ones
+            # each shape's first place before any shape's second, and no
+            # shape past its third: a common shape with many places doesn't
+            # crowd out the rarer ones, and a shape whose nearest place is
+            # the wrong one still gets its next
             each = [
                 (st, replayed(st["shape"], failure, code, uses, line))
                 for st in starters()
             ]
             first = len(got)
-            for k in range(max((len(cs) for _, cs in each), default=0)):
+            for k in range(PLACES):
                 for st, cs in each:
                     if (
                         k < len(cs)
