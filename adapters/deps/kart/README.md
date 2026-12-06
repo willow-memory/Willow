@@ -79,7 +79,14 @@ default policy is for a fleet's own workers and binds far more than a
 stranger's job should see, so `run` hands it willow's instead, which
 `policy` prints:
 
-- your folder, read-only, and the system's /usr, read-only;
+- your folder, read-only, as the kernel reads it: every entry whose name
+  starts with a dot (`.env`, `.git`, a dot-folder of your own), at any depth, is not
+  there. A folder holding none is mounted whole; else it is mounted piece
+  by piece, so it takes a mount for each visible entry beside a hidden one,
+  and a folder that needs more than 256 is refused, in a line, before
+  anything runs (`policy` says so), never mounted whole. A link in a folder
+  taken apart is left out. A job is told nothing of what is hidden. And
+  the system's /usr, read-only;
 - one scratch folder made for this run and removed after;
 - a private /tmp, no home, and no environment variable of yours: its
   programs are found on the system's `/usr/bin:/bin`, not your PATH, and
