@@ -189,9 +189,9 @@ def bite(
             doc = indexed(box, text, index, current=current)
         except Damaged as e:
             return kernel.REFUSED, "", (
-                f"refused: {e}. The index was changed or damaged after it was "
-                "made, so nothing was answered from it. Delete it and make it "
-                f"again: python {STDLIB / 'index-cache' / 'index_cache.py'} "
+                f"refused: {e}. Nothing was answered from it; delete it and "
+                "make it again: "
+                f"python {STDLIB / 'index-cache' / 'index_cache.py'} "
                 f"--box {box} --to {index}\n"
             )  # fmt: skip
         except (OSError, ValueError):

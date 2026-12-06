@@ -319,7 +319,11 @@ def refused(b: Path, at: Path, **kw) -> str:
     before = (b / "record.jsonl").read_text()
     code, out, err = ib.bite(b, ASK, at, **kw)
     assert (code, out) == (2, "") and err.startswith("refused:")
-    assert "changed or damaged" in err and "index_cache.py" in err and str(at) in err
+    assert (
+        "delete it and make it again" in err
+        and "index_cache.py" in err
+        and str(at) in err
+    )
     assert (b / "record.jsonl").read_text() == before, "nothing on the record"
     return err
 
