@@ -966,7 +966,23 @@ public final class Kernel {
         return out;
     }
 
-    static List<Chunk> chunks(Path pile) throws IOException {
+    static List<Chunk> chunks(Path pile) throws IOException { return chunks(pile, List.of()); }
+
+    /** os.path.samefile: one file by two paths (a link, a hard link); false when either is not there. */
+    static boolean sameFile(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    static boolean anySame(Path p, List<Path> skip) {
+        for (Path k : skip) if (sameFile(p, k)) return true;
+        return false;
+    }
+
+    static List<Chunk> chunks(Path pile, List<Path> skip) throws IOException {
         List<List<String>> all = new ArrayList<>();
         walk(pile, new ArrayList<>(), all);
         all.sort(BY_PARTS);
@@ -977,7 +993,7 @@ public final class Kernel {
             if (!Files.isRegularFile(p)) continue;
             boolean hidden = false;
             for (String part : rel) hidden |= part.startsWith(".");
-            if (hidden) continue;
+            if (hidden || anySame(p, skip)) continue;
             out.addAll(chunked(p, String.join("/", rel), rel.get(rel.size() - 1)));
         }
         return out;
@@ -999,7 +1015,7 @@ public final class Kernel {
         return out;
     }
 
-    static List<Chunk> listChunks(Path lst) throws IOException {
+    static List<Chunk> listChunks(Path lst, List<Path> skip) throws IOException {
         List<Path> files = listed(lst);
         List<Chunk> out = new ArrayList<>();
         if (files.isEmpty()) return out;
@@ -1017,7 +1033,7 @@ public final class Kernel {
         for (Map.Entry<List<String>, Path> e : rels) {
             boolean hidden = false;
             for (String part : e.getKey()) hidden |= part.startsWith(".");
-            if (!hidden) out.addAll(chunked(e.getValue(), String.join("/", e.getKey()), e.getKey().get(e.getKey().size() - 1)));
+            if (!hidden && !anySame(e.getValue(), skip)) out.addAll(chunked(e.getValue(), String.join("/", e.getKey()), e.getKey().get(e.getKey().size() - 1)));
         }
         return out;
     }
@@ -1025,7 +1041,9 @@ public final class Kernel {
     /** Everything the box reads: its pile folder, then each source in name order, as NAME/path. */
     @SuppressWarnings("unchecked")
     static List<Chunk> pileOfBox(Map<String, Object> cfg) throws IOException {
-        List<Chunk> out = cfg.containsKey("pile") ? chunks(Path.of((String) cfg.get("pile"))) : new ArrayList<>();
+        List<Path> skip = new ArrayList<>(); // their keys, never passages
+        for (String k : new String[] {"key", "old_key"}) if (cfg.containsKey(k)) skip.add(Path.of((String) cfg.get(k)));
+        List<Chunk> out = cfg.containsKey("pile") ? chunks(Path.of((String) cfg.get("pile")), skip) : new ArrayList<>();
         Set<String> tops = new HashSet<>();
         for (Chunk c : out) tops.add(c.path.split("/", -1)[0]);
         Map<String, Object> srcs = (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>());
@@ -1035,7 +1053,7 @@ public final class Kernel {
             if (tops.contains(name))
                 throw new IllegalArgumentException("the source " + name + " has the name of a file or folder at the top of the pile");
             String at = (String) srcs.get(name);
-            List<Chunk> part = at.startsWith("@") ? listChunks(Path.of(at.substring(1))) : chunks(Path.of(at));
+            List<Chunk> part = at.startsWith("@") ? listChunks(Path.of(at.substring(1)), skip) : chunks(Path.of(at), skip);
             for (Chunk c : part) {
                 Chunk x = new Chunk(name + "/" + c.path, c.line, c.text);
                 x.source = name;
@@ -1516,8 +1534,32 @@ public final class Kernel {
         Key(byte[] key, String why) { this.key = key; this.why = why; }
     }
 
+    /** Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as kernel.json holds them) would read `key` as a passage. */
+    static boolean inReach(Path key, String pile, Map<String, ?> srcs) {
+        Path k = resolved(key);
+        if (pile != null && inside(k, Path.of(pile))) return true;
+        for (Object v : srcs.values()) {
+            String at = (String) v;
+            try {
+                if (at.startsWith("@") ? listed(Path.of(at.substring(1))).contains(k) : inside(k, Path.of(at))) return true;
+            } catch (IOException e) {
+                // a list that can't be read names nothing
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
     static Key readKey(Path path, Path box) {
         if (inside(path, box)) return new Key(null, "the key can't live inside the box");
+        boolean reach = false;
+        try { // a box whose settings can't be read has no key to hide in it
+            Map<String, Object> cfg = config(box);
+            reach = inReach(path, (String) cfg.get("pile"), (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>()));
+        } catch (IOException | RuntimeException e) {
+            reach = false;
+        }
+        if (reach) return new Key(null, "the key can't live inside a folder the box reads");
         try {
             try {
                 Set<PosixFilePermission> perms = Files.getPosixFilePermissions(path);
@@ -1573,6 +1615,10 @@ public final class Kernel {
         }
         if (inside(key, box)) {
             System.err.println("refused: the key can't live inside the box");
+            return REFUSED;
+        }
+        if (inReach(key, pile != null ? resolved(pile).toString() : null, found)) {
+            System.err.println("refused: the key can't live inside a folder the box reads");
             return REFUSED;
         }
         List<String> ats = new ArrayList<>();

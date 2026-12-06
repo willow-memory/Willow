@@ -385,6 +385,7 @@ def session(impl, root: Path) -> dict:
     step("verify", *b)
     sources(root, step)
     relisted(root, step)
+    keyed(root, step)
     return {"shown": shown, "box": box, "key": key}
 
 
@@ -441,6 +442,41 @@ def sources(root: Path, step) -> None:
     cfg["pile"] = str(root)
     (root / "old" / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
     step("bite", *old, "when is the shed painted")
+
+
+def keyed(root: Path, step) -> None:
+    """Their key where the box reads (CONST-0-3): refused at init in the pile,
+    by a path that comes back in, in a source, and where a list names it; and
+    a box that holds its key in a folder it reads, as one made before the
+    refusal does, never serves it: not the file, nor a link to it."""
+    pile, src = root / "keyed" / "pile", root / "keyed" / "src"
+    _pile(pile, {"garden.md": "Tomatoes want six hours of sun.\n"})
+    _pile(src, {"charter.md": "The shed is painted every fourth spring.\n"})
+    at = ["--now", TS]
+    box = lambda n: ["--box", str(root / "keyed" / n), *at]  # noqa: E731
+    step("init", *box("a"), "--pile", str(pile), "--key", str(pile / "me.key"))
+    step("init", *box("b"), "--pile", str(pile), "--key", str(pile / "sub" / ".." / "me.key"))  # fmt: skip
+    step("init", *box("c"), "--from", f"s={src}", "--key", str(src / "me.key"))
+    listed = root / "keyed" / "list.txt"
+    inlist = src / "charter.md"
+    listed.write_text(f"{inlist}\n")
+    inlist.chmod(0o600)  # a file a list names, kept as a key is
+    step("init", *box("d"), "--from", f"s=@{listed}", "--key", str(inlist))
+    outside = root / "keyed" / "keys" / "me.key"
+    _key(outside)
+    step("init", *box("held"), "--pile", str(pile), "--from", f"s={src}", "--key", str(outside))  # fmt: skip
+    kept = root / "keyed" / "held" / "kernel.json"
+    inside = pile / "me.key"
+    inside.write_text(KEY_HEX + "\n")
+    inside.chmod(0o600)
+    (src / "link.txt").symlink_to(outside)
+    cfg = json.loads(kept.read_text())
+    kept.write_text(json.dumps({**cfg, "key": str(inside)}))
+    step("bite", *box("held"), KEY_HEX)  # nothing: not the file, not the link
+    step("bite", *box("held"), "how much sun do tomatoes want")
+    cfg["key"] = str(outside)
+    kept.write_text(json.dumps(cfg))
+    step("bite", *box("held"), KEY_HEX)  # the link to it, read from outside
 
 
 def relisted(root: Path, step) -> None:

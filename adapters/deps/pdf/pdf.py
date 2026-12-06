@@ -14,7 +14,10 @@ The contract every file reader shares: FOLDER is walked in sorted order,
 skipping hidden files and folders; nothing is written inside FOLDER and no
 original is changed; MIRROR inside FOLDER, or FOLDER inside MIRROR, is
 refused; the same PDF always gives the same bytes; a file that can't be read
-(corrupt, or encrypted with a password) is skipped and counted, never a crash.
+(corrupt, or encrypted with a password) is skipped, named on stderr with the
+reason in plain words (`skipped a/b.pdf: password-protected`), and counted,
+never a crash. pypdf's own warnings are kept out of the output: the person
+sees one line per skipped file, ours.
 
 What it can't do, said rather than hidden: a scanned page is a picture of
 text, and has none to extract (the planned `ocr` add-on is for that). Columns
@@ -28,8 +31,10 @@ readable; 2 refused.
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
+import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -38,14 +43,30 @@ import kernel  # noqa: E402
 INSTALL = "pip install -r adapters/deps/pdf/requirements.txt"
 
 
+class Skip(ValueError):
+    """A PDF that is not read, with the reason in plain words."""
+
+
 def pages(path: Path) -> list[str]:
-    """Each page's text, or raises: corrupt, or encrypted with a password."""
+    """Each page's text, or Skip saying why not: empty, not a PDF at all,
+    password-protected, or damaged."""
     from pypdf import PdfReader
 
-    reader = PdfReader(str(path))
-    if reader.is_encrypted and not reader.decrypt(""):
-        raise ValueError("encrypted")
-    return [(page.extract_text() or "").strip() for page in reader.pages]
+    with open(path, "rb") as f:
+        head = f.read(1024)
+    if not head:
+        raise Skip("empty file")
+    if b"%PDF-" not in head:  # the spec lets the header sit in the first 1024 bytes
+        raise Skip("not a PDF (it does not start with %PDF)")
+    try:
+        reader = PdfReader(str(path))
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise Skip("password-protected; it can't be read without the password")
+        return [(page.extract_text() or "").strip() for page in reader.pages]
+    except Skip:
+        raise
+    except Exception as e:  # pypdf raises many kinds for a damaged file
+        raise Skip("damaged or cut short, so it can't be read") from e
 
 
 def as_text(texts: list[str]) -> str:
@@ -77,6 +98,8 @@ def mirror(src: Path, dst: Path) -> int:
             file=sys.stderr,
         )
         return kernel.REFUSED
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)  # its chatter, not ours
+    warnings.filterwarnings("ignore", module=r"pypdf(\.|$)")
     wrote = skipped = 0
     for p in sorted(src.rglob("*")):
         rel = p.relative_to(src)
@@ -86,7 +109,8 @@ def mirror(src: Path, dst: Path) -> int:
             continue
         try:
             text = as_text(pages(p))
-        except Exception:  # pypdf raises many kinds for a damaged file
+        except (OSError, Skip) as e:
+            print(f"skipped {rel.as_posix()}: {e}", file=sys.stderr)
             skipped += 1
             continue
         out = dst / (str(rel) + ".txt")

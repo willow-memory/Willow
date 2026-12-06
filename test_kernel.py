@@ -66,8 +66,8 @@ PLANTED = {
     ),
     # CONST-VI-9: a list of files is read as the whole folder it sits in
     "# 14./listed": (
-        'part = list_chunks(at) if cfg["sources"][name].startswith("@") else chunks(at)',
-        'part = chunks(at.parent) if cfg["sources"][name].startswith("@") else chunks(at)',
+        "part = list_chunks(at, key) if listy else chunks(at, key)",
+        "part = chunks(at.parent, key) if listy else chunks(at, key)",
     ),
     # CONST-VI-8: a bite's row keeps the question's words
     "# 10.": (

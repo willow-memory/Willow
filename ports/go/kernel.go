@@ -1405,7 +1405,27 @@ func hiddenPart(rel []string) bool {
 	return false
 }
 
-func chunks(pile string) []*Chunk {
+// sameFile is os.path.samefile: one file by two paths (a link, a hard link);
+// false when either is not there.
+func sameFile(a, b string) bool {
+	x, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	y, err := os.Stat(b)
+	return err == nil && os.SameFile(x, y)
+}
+
+func anySame(p string, skip []string) bool {
+	for _, k := range skip {
+		if sameFile(p, k) {
+			return true
+		}
+	}
+	return false
+}
+
+func chunks(pile string, skip []string) []*Chunk {
 	var all [][]string
 	walk(pile, nil, &all)
 	sort.SliceStable(all, func(i, j int) bool { return byParts(all[i], all[j]) })
@@ -1413,7 +1433,7 @@ func chunks(pile string) []*Chunk {
 	for _, rel := range all {
 		p := filepath.Join(append([]string{pile}, rel...)...)
 		st, err := os.Stat(p)
-		if err != nil || !st.Mode().IsRegular() || hiddenPart(rel) {
+		if err != nil || !st.Mode().IsRegular() || hiddenPart(rel) || anySame(p, skip) {
 			continue
 		}
 		out = append(out, chunked(p, strings.Join(rel, "/"), rel[len(rel)-1])...)
@@ -1477,7 +1497,7 @@ func commonPath(ps []string) string {
 	return root
 }
 
-func listChunks(lst string) []*Chunk {
+func listChunks(lst string, skip []string) []*Chunk {
 	files := listed(lst)
 	out := []*Chunk{}
 	if len(files) == 0 {
@@ -1502,7 +1522,7 @@ func listChunks(lst string) []*Chunk {
 	}
 	sort.SliceStable(rels, func(i, j int) bool { return byParts(rels[i].parts, rels[j].parts) })
 	for _, r := range rels {
-		if !hiddenPart(r.parts) {
+		if !hiddenPart(r.parts) && !anySame(r.file, skip) {
 			out = append(out, chunked(r.file, strings.Join(r.parts, "/"), r.parts[len(r.parts)-1])...)
 		}
 	}
@@ -1513,8 +1533,14 @@ func listChunks(lst string) []*Chunk {
 // in name order, each as NAME/path.
 func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
 	out := []*Chunk{}
+	skip := []string{} // their keys, never passages
+	for _, k := range []string{"key", "old_key"} {
+		if cfg.Has(k) {
+			skip = append(skip, pyStr(get(cfg, k)))
+		}
+	}
 	if cfg.Has("pile") {
-		out = chunks(pyStr(get(cfg, "pile")))
+		out = chunks(pyStr(get(cfg, "pile")), skip)
 	}
 	tops := map[string]bool{}
 	for _, c := range out {
@@ -1531,9 +1557,9 @@ func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
 			at := pyStr(get(srcs, name))
 			var part []*Chunk
 			if strings.HasPrefix(at, "@") {
-				part = listChunks(at[1:])
+				part = listChunks(at[1:], skip)
 			} else {
-				part = chunks(at)
+				part = chunks(at, skip)
 			}
 			for _, c := range part {
 				x := newChunk(name+"/"+c.path, c.line, c.text)
@@ -2171,9 +2197,47 @@ func modeBeyondOwner(path string) (bool, error) {
 	return posix && st.Mode().Perm()&0o077 != 0, nil
 }
 
+// inReach is whether a box reading `pile` and `srcs` (NAME -> folder or
+// @list, as kernel.json holds them) would read `key` as a passage.
+func inReach(key string, pile *string, srcs *Obj) bool {
+	k := resolved(key)
+	if pile != nil && inside(k, *pile) {
+		return true
+	}
+	if srcs == nil {
+		return false
+	}
+	for _, name := range srcs.Keys() {
+		at := pyStr(get(srcs, name))
+		if strings.HasPrefix(at, "@") {
+			for _, f := range listed(at[1:]) {
+				if f == k {
+					return true
+				}
+			}
+		} else if inside(k, at) {
+			return true
+		}
+	}
+	return false
+}
+
 func readKey(path, box string) ([]byte, *string) {
 	if inside(path, box) {
 		return nil, str("the key can't live inside the box")
+	}
+	if cfg, err := config(box); err == nil {
+		var pile *string
+		if cfg.Has("pile") {
+			pile = str(pyStr(get(cfg, "pile")))
+		}
+		var srcs *Obj
+		if v, ok := cfg.Get("sources"); ok {
+			srcs, _ = v.(*Obj)
+		}
+		if inReach(path, pile, srcs) {
+			return nil, str("the key can't live inside a folder the box reads")
+		}
 	}
 	open, err := modeBeyondOwner(path)
 	if err != nil {
@@ -2352,6 +2416,15 @@ func initBox(box string, pile *string, key, ts string, wl *string, froms []strin
 	}
 	if inside(key, box) {
 		return refuse("refused: the key can't live inside the box"), nil
+	}
+	{
+		var rp *string
+		if pile != nil {
+			rp = str(resolved(*pile))
+		}
+		if inReach(key, rp, found) {
+			return refuse("refused: the key can't live inside a folder the box reads"), nil
+		}
 	}
 	ats := []string{}
 	if pile != nil {
@@ -3173,7 +3246,7 @@ func vectors(casesPath, results string) (int, error) {
 				return 0, err
 			}
 		}
-		ch := chunks(root)
+		ch := chunks(root, nil)
 		piles = append(piles, ch)
 		js := []interface{}{}
 		for _, x := range ch {
