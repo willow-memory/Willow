@@ -20,7 +20,7 @@ An Obsidian or Logseq vault, written out as plain text beside it, so the kernel 
 Each .md note becomes MIRROR/<same path>.txt: daily/2024-03-03.md becomes MIRROR/daily/2024-03-03.md.txt. Folders whose name starts with a dot, such as .obsidian and .trash, are not walked. Nor are these, because they are the apps' own and not what a person wrote:
 
 - A Logseq graph's own logseq folder (its bak copies of old pages, config and custom files). It counts as Logseq's when it holds `config.edn` or a bak folder; a folder that happens to be called logseq in an Obsidian vault is read.
-- Obsidian templates, where the vault's own settings name them: the folder in `templates.json` (in .obsidian), Templater's `templates_folder`, and the file named as the Daily notes template. A folder merely called Templates is read unless a setting names it.
+- Obsidian templates, where the vault's own settings name them: the folder set in the core Templates plugin (templates.json in .obsidian), Templater's `templates_folder`, and the file named as the Daily notes template. A folder merely called Templates is read unless a setting names it.
 - In a Logseq graph, a block with a `template::` property, and the blocks nested under it.
 - An Excalidraw drawing (its front matter says `excalidraw-plugin`), which is compressed data, not words.
 
