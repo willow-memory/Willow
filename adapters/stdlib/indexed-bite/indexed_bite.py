@@ -19,6 +19,11 @@ For another program, the same bite as a function:
 
     code, out, err = indexed_bite.bite(box, question, index, keep=False)
 
+A passage is served only when its text hashes to its id and the file it
+names, cut as the kernel cuts it, still holds it at that line; else the bite
+is refused (exit 2, nothing on the record) saying the index was changed or
+damaged and how to make it again. It never falls back to serving it.
+
 No model, no assistant, no network: it calls the kernel's public functions,
 index-cache's `main` and scan's `Index.rank`, and nothing else.
 
@@ -41,6 +46,12 @@ import kernel  # noqa: E402
 HERE = Path(__file__).resolve()
 STDLIB = HERE.parents[1]
 USAGE = "usage: indexed_bite.py --box DIR [--index INDEX [--keep]] QUESTION"
+
+class Damaged(Exception):
+    """The index would serve a passage that isn't in the file it names, or
+    whose text isn't the text its id names: it was changed after it was
+    made. Said, never answered from, and never put on the record."""
+
 
 #: each sibling module once loaded, so a bite doesn't compile one again
 SIBLINGS: dict[tuple[str, str], object] = {}
@@ -69,6 +80,17 @@ def here() -> bool:
     )
 
 
+def stands(cfg: dict, c: dict) -> bool:
+    """Whether passage `c` of the index still stands in the file it names:
+    that file, cut as the kernel cuts it, holds a passage at the same line
+    with the same text. A few files read a question (what is served)."""
+    try:
+        got = kernel._chunked(kernel.place(cfg, c["path"]), c["path"])
+    except (OSError, ValueError):
+        return False
+    return any(g["line"] == c["line"] and g["text"] == c["text"] for g in got)
+
+
 def indexed(
     box: Path, text: str, at: Path, ts: str | None = None, current: bool = False
 ) -> dict | None:
@@ -77,7 +99,10 @@ def indexed(
     passages. None, and nothing on the record, when scan or index-cache
     isn't here, the index isn't current for what the box reads (by
     index-cache's box manifest; `current` when the caller has just checked),
-    or the kernel's bite would refuse (it then says why).
+    or the kernel's bite would refuse (it then says why). Damaged, and
+    nothing on the record, when a passage it would serve isn't what its id
+    names or no longer stands in its file: an index changed after it was made
+    is said, not served.
 
     What it returns is the kernel's document before its states are settled:
     `sealed`, or `populated`/`empty` by whether anything was served."""
@@ -106,7 +131,16 @@ def indexed(
         if why is None and asked == k:
             kernel.append(box, ts, "bite", bite_key=k, answered_by=subj, served=[])
             return {"state": "sealed", "answer": prop["data"], "by": subj}
-    served = scan.Index(at).rank(text, alias, None)
+    try:
+        served = scan.Index(at).rank(text, alias, None)
+    except scan.Changed as e:
+        raise Damaged(str(e)) from None
+    for c in served:
+        if not stands(cfg, c):
+            raise Damaged(
+                f"{at}: {c['path']}:{c['line']} is not in {c['path']} as the "
+                "index holds it"
+            )
     refs = [{"id": c["id"], "where": f"{c['path']}:{c['line']}",
              "echo": kernel.echo(text, c["text"])} for c in served]  # fmt: skip
     kernel.append(box, ts, "bite", bite_key=k, served=refs, **listed)
@@ -145,12 +179,20 @@ def bite(
     """The kernel's bite as `kernel.py bite` gives it: (exit code, the JSON it
     prints, what it says on stderr). From the index when it is current, with
     the kernel's own states (an answer only echoing the question is `echo`),
-    else the kernel's bite itself."""
+    else the kernel's bite itself. Refused (2), the index not served from,
+    when it holds what its files don't (see `Damaged`)."""
     doc = None
     if index is not None and (box / "kernel.json").exists():
         try:
             current = keep and kept(box, index)
             doc = indexed(box, text, index, current=current)
+        except Damaged as e:
+            return kernel.REFUSED, "", (
+                f"refused: {e}. The index was changed or damaged after it was "
+                "made, so nothing was answered from it. Delete it and make it "
+                f"again: python {STDLIB / 'index-cache' / 'index_cache.py'} "
+                f"--box {box} --to {index}\n"
+            )  # fmt: skip
         except (OSError, ValueError):
             doc = None  # an index half there: the kernel reads the folder
     if doc is not None and doc["state"] == "sealed":

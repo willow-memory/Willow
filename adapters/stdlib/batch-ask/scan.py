@@ -70,6 +70,11 @@ import kernel  # noqa: E402
 import todo  # noqa: E402
 
 FORMAT = "willow-scan/1"
+
+
+class Changed(ValueError):
+    """A passage an index would serve is not what it says it is: its text
+    doesn't hash to its id, so the index was altered after it was made."""
 #: index.json last: it means done. offsets.bin (where each passage's line
 #: starts, eight bytes each, little-endian) and copies.tsv (each text held
 #: more than once, by its id, and the passages holding it) let a question
@@ -325,12 +330,29 @@ class Index:
         every = {j for i in kept for j in self.copies_of(i)}
         return [self.chunk(i) for i in sorted(every)]
 
+    def checked(self, got: list[dict]) -> list[dict]:
+        """`got`, the passages about to be served, once each one's text hashes
+        to its id (the kernel's own: an id is the SHA-256 of its text), else
+        Changed. index.json vouches for the ids and nothing vouches for the
+        text, so a passage's words changed in chunks.jsonl, at the same length
+        or not, would be served under the id of the words it had. A few hashes
+        a question: only what is served."""
+        for c in got:
+            if kernel.h256(c["text"]) != c["id"]:
+                raise Changed(
+                    f"{self.at}: the text of {c['path']}:{c['line']} is not the "
+                    "text its id names; the index was changed after it was made"
+                )
+        return got
+
     def rank(
         self, question: str, alias: dict, top: int, lacked_by: set | None = None
     ) -> list[dict]:
         near = self.near(question, alias, lacked_by)
-        return kernel.rank(
-            near, question, alias, top, lambda pile: [self.day[id(c)] for c in pile]
+        return self.checked(
+            kernel.rank(
+                near, question, alias, top, lambda pile: [self.day[id(c)] for c in pile]
+            )
         )
 
     def bm25(self, question: str, top: int, lacked_by: set | None = None) -> list[dict]:
@@ -375,7 +397,7 @@ class Index:
                     )
             if s > 0:
                 scored.append((-s, i))
-        return [self.pile[i] for _, i in sorted(scored)][:top]
+        return self.checked([self.pile[i] for _, i in sorted(scored)][:top])
 
     def marked(self, path: str) -> list[dict]:
         """The lines `path` marks to do, by the todo add-on's marks."""

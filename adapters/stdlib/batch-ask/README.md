@@ -102,7 +102,11 @@ your folder's text, so keep it where you keep the folder. It is the folder
 as it was read: index again after the folder changes. The same folder gives
 the same bytes. One made with another `kernel.py` is refused, since its
 passages and dates were that kernel's; so is one whose passages don't match
-its index.json.
+its index.json. Each passage an answer serves has its text hashed against
+its id, which index.json's hash of the ids doesn't vouch for: one whose
+words were changed in chunks.jsonl, at the same length or not, is refused
+(exit 2) naming it, not served under the id of the words it had. A few
+hashes a question; the index is made again to mend it.
 
 **Exit codes:** 0 something holds a question; 42 nothing holds any, or the
 folder had nothing to read; 2 refused.

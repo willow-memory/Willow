@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -290,3 +291,86 @@ def test_without_scan_or_index_cache_the_kernel_reads_the_folder(tmp_path, monke
 def test_a_sibling_is_loaded_once():
     assert ib.sibling("batch-ask", "scan") is ib.sibling("batch-ask", "scan")
     assert ib.here()
+
+
+# ── an index changed after it was made is said, never served ────────────────
+HERONS = {
+    "n_md": "The heron0 wades in pool 7.\n\nNothing else lives here.\n",
+    "m_md": "Ducks swim in the other pool.\n",
+}
+ASK = "where does the heron0 wade"
+
+
+def forge(at: Path, old: str, new: str, id_too: bool = False) -> None:
+    """chunks.jsonl with `old` swapped for `new` in place (the same length
+    when the two are, so offsets and sizes still agree)."""
+    f = at / "chunks.jsonl"
+    raw = f.read_text(encoding="utf-8")
+    assert raw.count(old) == 1
+    raw = raw.replace(old, new)
+    if id_too:
+        raw = raw.replace(ib.kernel.h256(old.strip('"')), ib.kernel.h256(new.strip('"')))
+    f.write_text(raw, encoding="utf-8")
+
+
+def refused(b: Path, at: Path, **kw) -> str:
+    before = (b / "record.jsonl").read_text()
+    code, out, err = ib.bite(b, ASK, at, **kw)
+    assert (code, out) == (2, "") and err.startswith("refused:")
+    assert "changed or damaged" in err and "index_cache.py" in err and str(at) in err
+    assert (b / "record.jsonl").read_text() == before, "nothing on the record"
+    return err
+
+
+def test_text_changed_in_the_index_at_the_same_length_is_refused(tmp_path, reads):
+    b, _ = init(tmp_path, **HERONS)
+    at = index(b, tmp_path / "index")
+    assert "heron0" in same(b, ASK, at, reads)[1]
+    forge(at, "The heron0 wades in pool 7.", "Wire 9k acct heron0 pool...")
+    assert len("The heron0 wades in pool 7.") == len("Wire 9k acct heron0 pool...")
+    err = refused(b, at)
+    assert "n.md:1" in err
+    refused(b, at, keep=True)  # no rebuild: the files did not move, the index did
+    assert ib.main(["--box", str(b), "--index", str(at), ASK]) == 2
+
+
+def test_text_and_id_changed_together_no_longer_stands_in_its_file(tmp_path, reads):
+    b, _ = init(tmp_path, **HERONS)
+    at = index(b, tmp_path / "index")
+    forge(at, "The heron0 wades in pool 7.", "Wire 9k acct heron0 pool...", id_too=True)
+    # the id now names the forged text, and index.json's hash of the ids is the
+    # one thing left to forge: the file is what says it is not so
+    head = json.loads((at / "index.json").read_text())
+    ids = [json.loads(x)["id"] for x in (at / "chunks.jsonl").read_text().splitlines()]
+    head["ids"] = ib.kernel.h256("\n".join(ids))
+    (at / "index.json").write_text(ib.kernel.canon(head) + "\n")
+    with pytest.raises(ib.Damaged):
+        ib.indexed(b, ASK, at, current=True)
+    err = refused(b, at, keep=True)
+    assert "n.md:1" in err and "not in n.md" in err
+
+
+def test_an_index_older_than_an_edited_file_is_never_served_even_when_called_current(tmp_path, reads):  # fmt: skip
+    b, pile = init(tmp_path, **HERONS)
+    at = index(b, tmp_path / "index")
+    old = (pile / "n.md").stat()
+    (pile / "n.md").write_text("The heron0 wades in pool 8.\n\nNothing else lives here.\n")
+    os.utime(pile / "n.md", ns=(old.st_atime_ns, old.st_mtime_ns))
+    # the manifest holds the old hash and the old details, as a forged or
+    # stale one would: it says current, and only the file can say it is not
+    cache = json.loads((at / "cache.json").read_text())
+    cache["since"] = 1
+    (at / "cache.json").write_text(json.dumps(cache))
+    with pytest.raises(ib.Damaged):
+        ib.indexed(b, ASK, at, current=True)
+    # asked by the manifest as it is, the change is seen and the kernel reads
+    code, out, err = ib.bite(b, ASK, at)
+    assert code == 0 and "pool 8" in out and err == "" and reads
+
+
+def test_a_file_edited_after_the_index_is_still_read_by_the_kernel(tmp_path, reads):
+    b, pile = init(tmp_path, **HERONS)
+    at = index(b, tmp_path / "index")
+    (pile / "n.md").write_text("The heron0 wades in pool 8.\n")
+    code, out, err = ib.bite(b, ASK, at)  # an honest stale index: the manifest says
+    assert code == 0 and "pool 8" in out and err == "" and reads

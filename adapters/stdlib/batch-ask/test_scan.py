@@ -564,3 +564,21 @@ def test_a_word_is_found_by_halving_not_by_reading_line_after_line(
         read.clear()
         lines.get(w)
         assert len(read) <= 40, (w, len(read))
+
+
+def test_a_passage_whose_text_is_not_its_ids_is_refused_not_served(tmp_path):
+    folder = write(tmp_path / "f", {"n.md": "The heron0 wades in pool 7.\n"})
+    at = tmp_path / "ix"
+    assert run("index", "--from", str(folder), "--to", str(at)).returncode == 0
+    qs = tmp_path / "q.txt"
+    qs.write_text("where does the heron0 wade\n")
+    ask = ["scan", "--index", str(at), "--questions", str(qs)]
+    got = run(*ask)
+    assert got.returncode == 0 and "pool 7" in got.stdout
+    f = at / "chunks.jsonl"  # the same length, so the offsets still agree
+    f.write_text(f.read_text().replace("wades in pool 7.", "wire 9k acct 7."))
+    got = run(*ask)
+    assert got.returncode == 2 and got.stdout == ""
+    assert "n.md:1" in got.stderr and "changed after it was made" in got.stderr
+    with pytest.raises(scan.Changed):
+        scan.Index(at).bm25("heron0", 3)
