@@ -1,0 +1,1 @@
+`indexed-bite`, `batch-ask`: a passage is served from the kept index only when its text hashes to its id (scan) and the file it names, cut as the kernel cuts it, still holds it (indexed-bite); an index edited after it was made, at the same length or with its ids too, is refused with how to make it again, not served under the id of the words it had
