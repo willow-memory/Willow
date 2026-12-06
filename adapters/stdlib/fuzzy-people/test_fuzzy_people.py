@@ -195,7 +195,7 @@ def test_refusals(tmp_path):
     assert got.returncode == 2 and "is not a folder" in got.stderr
 
 
-def test_an_initial_with_no_full_name_is_no_one(tmp_path):
+def test_an_initial_with_no_full_name_joins_no_one(tmp_path):
     got = run("find", "--box", boxed(tmp_path, {"a.md": "H. Acorn, born 1902, signed.\n"
                                                         "Hazel said yes.\n"}))  # fmt: skip
     assert got.returncode == 42

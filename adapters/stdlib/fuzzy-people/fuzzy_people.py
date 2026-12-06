@@ -212,11 +212,6 @@ def gathered(pile: list[dict]) -> Names:
                     ns.add(f"{parts[0]} {nee['maiden']}", where)
             for w in single & set(kernel.words(line)):
                 ns.add(people.shown(w), where)
-    # an initial with no full name to stand for is no one's
-    for key in [k for k in ns.form if k.split()[0].endswith(".")]:
-        if not any(k.split()[-1] == key.split()[-1] and k != key for k in ns.form):
-            for d in (ns.form, ns.at, ns.births):
-                del d[key]
     return ns
 
 
