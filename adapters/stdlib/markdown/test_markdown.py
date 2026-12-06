@@ -474,3 +474,98 @@ def test_a_bad_command_line_says_how_to_run_it():
     ):
         got = run(*argv)
         assert got.returncode == 2 and "markdown.py mirror" in got.stderr
+
+
+# ── what ordinary editors write: a paragraph a line, callouts ──────────────
+
+SENTENCE = "The barn roof leaks above the {} shelf near the north wall. "
+
+
+def long_paragraph() -> str:
+    """One line well past the kernel's 500 characters, a different word near
+    each end of it."""
+    words = ("zinnia", "pelican", "quartz", "tundra", "walnut", "yarrow", "marble", "falcon", "ginger")  # fmt: skip
+    words += tuple(w + "ish" for w in words) + tuple("big" + w for w in words)
+    return "".join(SENTENCE.format(w) for w in words).strip()
+
+
+def served(mirror: Path, question: str) -> bool:
+    """Whether the kernel's chunks of MIRROR hold half the question's words."""
+    want = {w.lower() for w in kernel.words(question)}
+    return any(
+        len(want & {w.lower() for w in kernel.words(c["text"])}) * 2 >= len(want)
+        for c in kernel.chunks(mirror)
+    )
+
+
+def test_a_paragraph_saved_as_one_line_is_found_past_its_500th_character(tmp_path):
+    para = long_paragraph()
+    assert len(para) > 3 * kernel.MAX_CHUNK
+    src = f"# Roof\n\n{para}\n\nAfter.\n"
+    got, out = mirror_of(tmp_path, {"roof.md": src.encode()})
+    assert got.returncode == 0, got.stderr
+    text = (out / "roof.md.txt").read_text()
+    assert all(len(line) <= kernel.MAX_CHUNK for line in text.split("\n"))
+    # no word is lost or added: the pieces rejoin to the paragraph
+    assert " ".join(text.split("\n")[2:-3]) == para
+    # the words at the far end, which the kernel would have cut off
+    assert not served(tmp_path / "src", "bigfalcon bigginger")
+    assert served(out, "bigfalcon bigginger") and served(out, "zinnia pelican")
+
+
+def test_a_long_lines_pieces_are_all_placed_on_its_own_source_line(tmp_path):
+    src = f"# Roof\n\n{long_paragraph()}\n\nAfter the roof.\n"
+    _, out = mirror_of(tmp_path, {"roof.md": src.encode()})
+    text = (out / "roof.md.txt").read_text().split("\n")
+    doc = json.loads((out / ".places" / "roof.md.txt.json").read_text())
+    last = text.index("After the roof.")  # 0-based: the blank is just above
+    assert last > 4
+    for i in range(3, last):
+        assert doc["places"][str(i)] == "line 3"
+    # the line after the paragraph is numbered by the mirror, placed by the source
+    assert doc["places"][str(last + 1)] == "line 5"
+
+
+def test_the_line_after_a_long_one_is_placed_though_no_blank_line_comes_between(
+    tmp_path,
+):
+    src = f"{long_paragraph()}\nnext line here\nthen another\n"
+    _, out = mirror_of(tmp_path, {"a.md": src.encode()})
+    doc = json.loads((out / ".places" / "a.md.txt.json").read_text())
+    text = (out / "a.md.txt").read_text().split("\n")
+    assert doc["places"][str(text.index("next line here") + 1)] == "line 2"
+
+
+def test_a_long_table_row_is_wrapped_too(tmp_path):
+    cells = " | ".join(f"cell{n} " + "word " * 30 for n in range(6))
+    src = f"| a | b |\n|---|---|\n| {cells} |\n"
+    _, out = mirror_of(tmp_path, {"t.md": src.encode()})
+    text = (out / "t.md.txt").read_text()
+    assert all(len(line) <= kernel.MAX_CHUNK for line in text.split("\n"))
+    assert "cell5" in text
+
+
+def test_a_file_with_short_lines_keeps_the_sources_numbering_exactly():
+    src = "# A\n\nshort **line**\n\n- item\n"
+    assert md(src) == ["A", "", "short line", "", "- item"]
+
+
+def test_a_callouts_marker_is_dropped_and_its_title_kept():
+    assert md("> [!warning] Hot oven\n> mind the tray\n") == [
+        "Hot oven",
+        "mind the tray",
+    ]
+    assert md("> [!note]- Folded title\n> body\n") == ["Folded title", "body"]
+    assert md("> [!tip]\n> body\n") == ["", "body"]
+    assert md("> > [!info]+ Nested\n") == ["Nested"]
+    # only at the start of a quoted line: a bracket in prose is the file's
+    assert md("see [!warning] in the text\n") == ["see [!warning] in the text"]
+    assert md("> a [!warning] inside\n") == ["a [!warning] inside"]
+
+
+def test_obsidian_highlights_hidden_comments_and_block_ids_are_off():
+    assert md("a ==marked== word\n") == ["a marked word"]
+    assert md("keep %%hidden note%% this\n") == ["keep this"]
+    assert md("A claim worth citing. ^claim-1\n") == ["A claim worth citing."]
+    assert md("x ^ y and 2^10\n") == ["x ^ y and 2^10"]
+    assert md("a == b and c == d\n") == ["a == b and c == d"]

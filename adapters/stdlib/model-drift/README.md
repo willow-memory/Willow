@@ -3,7 +3,7 @@ section: Assistants
 line: Your frozen questions asked again of a model now and then, flagging when its answers change while its name and card stay the same.
 source: new
 added: 2026-11-02
-version: 0.1.2
+version: 0.1.3
 writes: nothing
 network: the endpoint you configure, to ask your questions again
 role: suggests
@@ -74,6 +74,12 @@ changed, so none is flagged); 42 one drifted, nothing could be asked or
 held, frozen settings it can't ask at, or the endpoint didn't answer; 2 refused (a bad command line, not a
 box, a record that doesn't verify, a file that can't be read or a frozen
 file that isn't one).
+
+**Off this machine, what it sends is scrubbed.** When `--url` is not this
+machine (anything but `localhost` or a loopback address), [openai-compatible](../openai-compatible/)'s
+`ask_model` runs [privacy](../privacy/)'s `scrub` over the whole chat, passages and
+question, before it goes, with no option to turn it off. A loopback model is sent
+them as they are.
 
 **Uses:** the kernel's `read`, `config`, `read_words`, `chunks`, `rank` and
 `echo`; [openai-compatible](../openai-compatible/)'s chat and its asking.

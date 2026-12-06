@@ -122,7 +122,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   The man pages installed on this machine as plain text, so you can ask your own system's docs. \
   *new* `no-install` `offline` · near: rtf, notion, books
 - <a id="markdown"></a>[**markdown**](adapters/stdlib/markdown/) \
-  Any Markdown file as the text it shows, line for line, with no word the file doesn't hold. \
+  Any Markdown file as the text it shows, with no word the file doesn't hold; a long one-line paragraph broken so the kernel reads it all. \
   *new* `no-install` `offline` `markdown` `documents` · near: asciidoc, rtf, rst
 - <a id="mediawiki"></a>[**mediawiki**](adapters/stdlib/mediawiki/) \
   A MediaWiki XML dump: each page's latest text, with its title and when it changed. \
@@ -1520,7 +1520,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses local-model. Reaches this machine only. *new* `no-install` `this-machine` `local` · near: llm-cli, in-process, openai-compatible
 - <a id="openai-compatible"></a>[**openai-compatible**](adapters/stdlib/openai-compatible/) \
   Suggestions from any OpenAI-compatible endpoint you choose (LM Studio, vLLM, LocalAI, OpenRouter, Groq, Mistral...), citing your passages. \
-  Goes online: the endpoint you configure, to ask for suggestions. *new* `no-install` `online` `cpp` `llama` · near: in-process, llm-cli, local-model
+  Uses privacy. Goes online: the endpoint you configure, to ask for suggestions. *new* `no-install` `online` `cpp` `llama` · near: in-process, llm-cli,
+  local-model
 - <a id="translate"></a>[**translate**](adapters/stdlib/translate/) \
   An answer translated by a local model, the original kept beside it, the translation held until you seal it. \
   Uses local-model, openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `local` `held` · near: night-batch, in-process, llm-cli
@@ -1962,8 +1963,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `feed` · near: annotations, in-toto, opml
 - <a id="share"></a>[**share**](adapters/stdlib/share/) \
   Sealed answers sent to someone, checkable by them and by whoever they pass them on to, without giving anyone the folder. \
-  From: shape of [willow-memory/willow-gate](https://github.com/willow-memory/willow-gate), Apache-2.0. *new* `no-install` `offline` `sent` `share` · near:
-  secure-sum, kept-clash, kart
+  Uses privacy. From: shape of [willow-memory/willow-gate](https://github.com/willow-memory/willow-gate), Apache-2.0. *new* `no-install` `offline` `sent`
+  `share` · near: secure-sum, kept-clash, kart
 
 #### What it makes for elsewhere: ideas, not built yet
 

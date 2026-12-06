@@ -31,7 +31,8 @@ The queue file holds what jobs printed, so it is kept outside the box and
 your folder, on your machine.
 
 It runs in Kartikeya's bubblewrap sandbox under a policy of willow's, not
-Kartikeya's default: your folder read-only, one scratch folder of its own,
+Kartikeya's default: your folder read-only, as the kernel reads it (nothing
+hidden: no entry starting with a dot), one scratch folder of its own,
 the system's /usr read-only, private /tmp, no network, and no environment
 variable of yours: its PATH is the system's and its locale C. The box and
 the key are never in it. `{pile}` and `{scratch}` in the job are its two
@@ -193,15 +194,64 @@ def propose(
 
 
 # ── the policy ──────────────────────────────────────────────────────────────
+#: the most mounts a job's view of the folder may take; a folder that needs
+#: more to leave out its hidden entries is refused, never mounted whole
+MOUNT_CAP = 256
+
+
+def as_kernel_reads(pile: Path, cap: int = MOUNT_CAP) -> list[Path]:
+    """What of the folder to mount so a job sees it as the kernel's walk does:
+    every entry whose name starts "." is not there, at any depth. The folder
+    is mounted whole when it holds none, else piece by piece, as `around`
+    does for a shell's home; a link in a folder taken apart is left out,
+    since a mount follows it. One walk that never enters a hidden folder,
+    and at most `cap` mounts: a folder that would need more raises
+    ValueError. So a job's start costs what the kernel's own walk costs, and
+    a hidden folder's contents are never listed."""
+    holds: set[Path] = set()  # the folders with something hidden in them or below
+    for here, dirs, files in os.walk(pile):
+        hit = any(n.startswith(".") for n in (*dirs, *files))
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        if hit:
+            d = Path(here)
+            while d not in holds:
+                holds.add(d)
+                if d == pile:
+                    break
+                d = d.parent
+    if pile not in holds:
+        return [pile]
+    found: list[Path] = []
+
+    def take(d: Path) -> None:
+        for p in sorted(d.iterdir()):
+            if p.name.startswith(".") or p.is_symlink():
+                continue
+            if p in holds:
+                take(p)
+            elif p.is_dir() or p.is_file():
+                found.append(p)
+                if len(found) > cap:
+                    raise ValueError(
+                        f"folder_too_split: it takes more than {cap} mounts to leave "
+                        "out the hidden entries in your folder, which the box never "
+                        "reads; nothing ran. move or tidy what is hidden"
+                    )
+
+    take(pile)
+    return found
+
+
 def policy(pile: Path, scratch: Path) -> dict:
     """Willow's mount policy for Kartikeya: what a job may see, and nothing
-    of the person's environment."""
+    of the person's environment. Of the folder, what the kernel reads."""
     return {
         "version": 1,
-        "description": "willow kart: the folder read-only, one scratch folder, nothing else",
+        "description": "willow kart: the folder read-only without its hidden entries, "
+                       "one scratch folder, nothing else",
         "env_prefixes": [], "db_env_prefixes": [], "credential_env_prefixes": [],
         "env_deny": [],
-        "bind_read_only": ["/usr", str(pile)],
+        "bind_read_only": ["/usr", *map(str, as_kernel_reads(pile))],
         "bind_read_write": [str(scratch)],
         "bind_try": [], "bind_try_read_only": ["/lib32", "/etc/alternatives"],
         "worktree_scan_roots": [],
@@ -339,7 +389,11 @@ def do_policy(opts: dict) -> int:
     pile, why = the_folder(box)
     if why:
         return refuse(why)
-    print(json.dumps(policy(pile, Path("<scratch, made new for each run>")), indent=1))
+    try:
+        pol = policy(pile, Path("<scratch, made new for each run>"))
+    except ValueError as e:
+        return refuse(str(e))
+    print(json.dumps(pol, indent=1))
     return kernel.ALIVE
 
 
@@ -948,9 +1002,21 @@ def sandboxed(job: str, pile: Path, timeout: int) -> tuple[str, dict]:
         scratch.mkdir()
         home.mkdir()
         conf = Path(tmp) / "policy.json"
-        conf.write_text(json.dumps(policy(pile, scratch)), encoding="utf-8")
+        try:
+            policy_ = policy(pile, scratch)
+        except ValueError as e:
+            return "failed", {"error": str(e)}
+        conf.write_text(json.dumps(policy_), encoding="utf-8")
         task = job.replace("{pile}", shlex.quote(str(pile)))
         task = task.replace("{scratch}", shlex.quote(str(scratch)))
+        # a folder mounted in pieces has the sandbox's own folders above them,
+        # writable and kept nowhere; closed before the job starts, as the
+        # shell's are, so a write there is refused and not lost
+        mounted = [Path(m) for m in policy_["bind_read_only"][1:]]
+        if mounted != [pile]:
+            mounted += [scratch]
+            closed = " ".join(shlex.quote(str(d)) for d in scaffold(mounted))
+            task = f"chmod a-w {closed} 2>/dev/null; {task}"
         # Kartikeya gives a task variables of its own: where it is installed,
         # the Python it runs on, a fleet's sender name. Those are the person's.
         # The job starts again with an empty environment and these three.

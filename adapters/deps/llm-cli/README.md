@@ -3,7 +3,7 @@ section: Assistants
 line: Suggestions through the llm command, so any model its plugins reach (local or hosted) can hand one in, with llm's own log naming the model.
 source: new
 added: 2026-11-05
-version: 0.1.0
+version: 0.1.1
 needs: llm and the plugin for your model; Apache-2.0
 floor: llm 0.28; the rule names 0.1, its first release (2023), but llm up to 0.27.1 has a known advisory (PYSEC-2026-400, code run by --functions, which willow never passes), so 0.28 is the first safe one
 writes: record
@@ -44,6 +44,13 @@ reads your willow key.
 
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42
 nothing served, llm unreachable, or a reply citing nothing; 2 refused.
+
+**What `llm` is sent is scrubbed, always.** Where `llm` sends a prompt is its
+plugin's, which this can't know (a local model, or a cloud one), so the whole
+chat (the rule, passages, question and voice) goes through [privacy](../../stdlib/privacy/)'s
+`scrub` first. It prints what was withheld, by kind (`withheld before sending: email 1, key 1`),
+and the suggestion's claim ends with it (`; scrubbed first, withheld email 1, key 1`).
+There is no option to turn it off.
 
 **Uses:** the kernel's `bite` and `propose`;
 [openai-compatible](../../stdlib/openai-compatible/)'s passage framing and
