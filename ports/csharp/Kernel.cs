@@ -1733,7 +1733,7 @@ public static class Kernel
         if (why0 != null) { Console.Error.WriteLine($"refused: {why0}"); return REFUSED; }
         var found = found0!;
         if (Inside(key, box)) { Console.Error.WriteLine("refused: the key can't live inside the box"); return REFUSED; }
-        if (InReach(key, pile == null ? null : Resolved(pile), found.Values)) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        if (InReach(key, pile == null ? null : Resolved(pile), found.Keys.Select(k => (string)found[k]!))) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
         if (wl != null && ReadWords(wl, box).why is string why) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
         if (!File.Exists(key))
         {
