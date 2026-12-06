@@ -851,7 +851,11 @@ public static class Kernel
         return o;
     }
 
-    static List<Chunk> Chunks(string pile)
+    /** os.path.samefile, for a link: the same real path. (A hard link is not seen: .NET has no
+     *  device and inode without a libc struct per platform.) */
+    static bool SameFile(string a, string b) => File.Exists(a) && File.Exists(b) && Resolved(a) == Resolved(b);
+
+    static List<Chunk> Chunks(string pile, string[]? skip = null)
     {
         var all = new List<List<string>>();
         Walk(pile, new List<string>(), all);
@@ -861,6 +865,7 @@ public static class Kernel
         {
             var p = System.IO.Path.Combine(new[] { pile }.Concat(rel).ToArray());
             if (!File.Exists(p) || rel.Any(x => x.StartsWith('.'))) continue;
+            if (skip != null && skip.Any(k => SameFile(p, k))) continue;
             o.AddRange(Chunked(p, string.Join("/", rel), rel[^1]));
         }
         return o;
@@ -901,7 +906,7 @@ public static class Kernel
         return root == "" ? "/" : root;
     }
 
-    static List<Chunk> ListChunks(string lst)
+    static List<Chunk> ListChunks(string lst, string[]? skip = null)
     {
         var files = Listed(lst);
         var o = new List<Chunk>();
@@ -910,14 +915,15 @@ public static class Kernel
         var rels = files.Select(f => (parts: System.IO.Path.GetRelativePath(root, f).Split('/').ToList(), file: f)).ToList();
         rels.Sort((x, y) => ByParts(x.parts, y.parts));
         foreach (var (parts, file) in rels)
-            if (!parts.Any(x => x.StartsWith('.'))) o.AddRange(Chunked(file, string.Join("/", parts), parts[^1]));
+            if (!parts.Any(x => x.StartsWith('.')) && !(skip != null && skip.Any(k => SameFile(file, k)))) o.AddRange(Chunked(file, string.Join("/", parts), parts[^1]));
         return o;
     }
 
     /** Everything the box reads: its pile folder, then each source in name order, as NAME/path. */
     static (List<Chunk>? pile, string? why) PileOfBox(JObj cfg)
     {
-        var o = cfg.Has("pile") ? Chunks((string)cfg["pile"]!) : new List<Chunk>();
+        var skip = new[] { "key", "old_key" }.Where(k => cfg.Has(k)).Select(k => (string)cfg[k]!).ToArray(); // their keys, never passages
+        var o = cfg.Has("pile") ? Chunks((string)cfg["pile"]!, skip) : new List<Chunk>();
         var tops = new HashSet<string>(o.Select(c => c.Path.Split('/')[0]), StringComparer.Ordinal);
         if (cfg.Get("sources") is JObj srcs)
         {
@@ -927,7 +933,7 @@ public static class Kernel
             {
                 if (tops.Contains(name)) return (null, $"the source {name} has the name of a file or folder at the top of the pile");
                 var at = (string)srcs[name]!;
-                var part = at.StartsWith('@') ? ListChunks(at.Substring(1)) : Chunks(at);
+                var part = at.StartsWith('@') ? ListChunks(at.Substring(1), skip) : Chunks(at, skip);
                 foreach (var c in part) o.Add(new Chunk(name + "/" + c.Path, c.Line, c.Text) { Source = name });
             }
         }
@@ -1464,9 +1470,27 @@ public static class Kernel
         return a == b || a.StartsWith(b.EndsWith('/') ? b : b + "/", StringComparison.Ordinal);
     }
 
+    /** Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as kernel.json holds them) would read `key` as a passage. */
+    static bool InReach(string key, string? pile, IEnumerable<string> srcs)
+    {
+        var k = Resolved(key);
+        if (pile != null && Inside(k, pile)) return true;
+        foreach (var at in srcs)
+            if (at.StartsWith('@') ? Listed(at.Substring(1)).Contains(k) : Inside(k, at)) return true;
+        return false;
+    }
+
     static (byte[]? key, string? why) ReadKey(string file, string box)
     {
         if (Inside(file, box)) return (null, "the key can't live inside the box");
+        var reach = false;
+        try // a box whose settings can't be read has no key to hide in it
+        {
+            var cfg = Config(box);
+            reach = InReach(file, cfg.Get("pile") as string, cfg.Get("sources") is JObj ss ? ss.Keys.Select(n => (string)ss[n]!).ToList() : new List<string>());
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidCastException || e is FormatException) { reach = false; }
+        if (reach) return (null, "the key can't live inside a folder the box reads");
         try
         {
             if (!OperatingSystem.IsWindows() && (Libc.Mode(file) & 0x3F) != 0) // 0o077
@@ -1709,6 +1733,7 @@ public static class Kernel
         if (why0 != null) { Console.Error.WriteLine($"refused: {why0}"); return REFUSED; }
         var found = found0!;
         if (Inside(key, box)) { Console.Error.WriteLine("refused: the key can't live inside the box"); return REFUSED; }
+        if (InReach(key, pile == null ? null : Resolved(pile), found.Values)) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
         if (wl != null && ReadWords(wl, box).why is string why) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
         if (!File.Exists(key))
         {

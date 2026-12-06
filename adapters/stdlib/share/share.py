@@ -17,6 +17,13 @@ passages it cites by fingerprint and place (never their text), the record's
 proposal and seal rows, where your record stood, and your signature over all
 of it. Your record gets a `sent` row naming the package.
 
+`send` refuses, and `forward` for its note, when the answer's text, its
+reason or the note holds anything the privacy add-on's shapes would withhold (a
+key, a password, a card number, an email, ...). It names the kind and the part,
+never the value, and writes nothing: a package can't be taken back, and a
+sealed answer can't be edited, so the way out is a new answer without it,
+sealed by you; a note is changed and sent again. Exit 2, as every refusal.
+
 `receive` checks a package, and says who signed each layer and whether you
 have had that key before; your record gets a `received` row either way, so
 what came in and what didn't hold are both on your chain. It is never your
@@ -62,6 +69,7 @@ package travels (mail, a stick, a shared folder) is yours.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
@@ -72,6 +80,14 @@ import kernel  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ed25519  # noqa: E402
+
+# privacy's scrub, loaded by path as add-ons load another add-on's code
+_spec = importlib.util.spec_from_file_location(
+    "willow_privacy_for_share",
+    Path(__file__).resolve().parents[1] / "privacy" / "privacy.py",
+)
+privacy = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(privacy)
 
 MARK = b"willow-share/1\x1f"  # what a signature is over, before the layer
 TURN = b"willow-share-rotate/1\x1f"  # what a rotation's two signatures are over
@@ -105,6 +121,26 @@ FLAGS = {
 def refuse(why: str) -> int:
     print(f"refused: {why}", file=sys.stderr)
     return kernel.REFUSED
+
+
+def leaks(parts: list[tuple[str, str]]) -> str | None:
+    """Why a package can't be made, or None: each part (`(name, text)`) that
+    holds anything privacy's shapes would withhold, named by its kinds, never
+    the value. A package can't be taken back and a sealed answer can't be
+    edited, so this is said before anything is written."""
+    said = []
+    for name, text in parts:
+        found: dict = {}
+        privacy.scrub(text, found)
+        if found:
+            said.append(f"{name} holds {', '.join(sorted(found))}")
+    if not said:
+        return None
+    return (
+        f"{'; '.join(said)}; a package can't be taken back, so nothing was packed. "
+        "A sealed answer can't be edited: write a new answer without it and seal "
+        "that yourself. A note is yours to change and send again"
+    )
 
 
 def is_hex(s: object, n: int) -> bool:
@@ -514,6 +550,15 @@ def do_send(opts: dict, ts: str) -> int:
         answer.update(bite_key=asked, places={c: places.get(c, "") for c in prop["cites"]},
                       rows=[made[-1], seal])  # fmt: skip
         answers.append(answer)
+    parts = []
+    for subj, a in zip(subjects, answers):
+        parts += [
+            (f"{short(subj)} answer", a["data"]),
+            (f"{short(subj)} reason", a["claim"]),
+        ]
+    why = leaks(parts + [("note", opts.get("--note", ""))])
+    if why:
+        return refuse(why)
     pkg = pack(seed, rows, opts["--for"], ts, opts.get("--note", ""),
                opts.get("--replaces"), answers, None, [])  # fmt: skip
     code = written(box, opts, pkg, ts, subjects=subjects, wraps=None)
@@ -539,6 +584,9 @@ def do_forward(opts: dict, ts: str) -> int:
         return refuse(
             f"{iid} is not a package your record says you received and it held"
         )
+    why = leaks([("note", opts.get("--note", ""))])
+    if why:
+        return refuse(why)
     pkg = pack(seed, rows, opts["--for"], ts, opts.get("--note", ""),
                opts.get("--replaces"), [], inner, [got])  # fmt: skip
     return written(box, opts, pkg, ts, wraps=iid)

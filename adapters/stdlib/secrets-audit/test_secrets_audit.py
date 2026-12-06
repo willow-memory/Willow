@@ -190,3 +190,43 @@ def test_a_bad_command_line_says_how_to_run_it(tmp_path):
         assert got.returncode == 2 and "secrets_audit.py" in got.stderr
     assert "not a kernel box" in run("--box", str(tmp_path)).stderr
     assert "isn't a folder" in run("--from", str(tmp_path / "nope")).stderr
+
+
+AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"  # AWS's documented example
+
+
+@pytest.mark.parametrize("line, kinds", [
+    ("The wifi password is CorrectHorseBatteryStaple", ["password"]),
+    ("router admin password: hunter2example", ["password"]),
+    ("postgres://admin:Tr0ub4dor3xample@db.internal:5432/prod", ["password"]),
+    ("machine example.com login bob password s3cretword", ["password"]),
+    (f"aws_secret_access_key = {AWS_SECRET}", ["key"]),
+    (f"AKIAIOSFODNN7EXAMPLE {AWS_SECRET}", ["key"]),
+    ("Authorization: Bearer abcDEF123456ghiJKL", ["key"]),
+    ('api_key = "abcd1234efgh5678"', ["key"]),
+    ("the password policy is reviewed yearly", []),
+    ("The password is required for guests.", []),
+    ("postgres://user:pass@localhost/db", []),
+    ("secret_name: prod-db-credentials-v2", []),
+    ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", []),
+])  # fmt: skip
+def test_the_shapes_added_to_privacy_are_found_here_too(line, kinds):
+    assert sa.kinds_in(line, PV) == kinds
+
+
+def test_the_audit_names_the_line_of_an_aws_secret_not_only_its_id(tmp_path):
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "creds.txt").write_text(
+        f"[default]\naws_access_key_id = AKIAIOSFODNN7EXAMPLE\naws_secret_access_key = {AWS_SECRET}\n"
+    )
+    got = run("--from", str(pile))
+    assert got.returncode == 42 and "2 places hold" in got.stdout
+    assert "creds.txt:2" in got.stdout and "creds.txt:3" in got.stdout
+    assert "wJalr" not in got.stdout and "EXAMPLEKEY" not in got.stdout
+
+
+def test_without_privacy_a_label_with_a_placeholder_inside_a_real_value_is_found():
+    assert sa.typed_password("router admin password: hunter2example")
+    assert not sa.typed_password("password: changeme")
+    assert not sa.typed_password("password: example-password")

@@ -3,7 +3,7 @@ section: Assistants
 line: Any model scored against the answers you sealed, your own questions as its exam, before you trust its suggestions.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: the endpoint you configure, to ask your sealed questions
 role: suggests
@@ -51,6 +51,12 @@ Exit codes, the kernel's: 0 every marked question passed; 42 one failed,
 none could be marked, or the endpoint didn't answer; 2 refused (a bad
 command line, not a box, a record that doesn't verify, a questions file
 that can't be read).
+
+**Off this machine, what it sends is scrubbed.** When `--url` is not this
+machine (anything but `localhost` or a loopback address), [openai-compatible](../openai-compatible/)'s
+`ask_model` runs [privacy](../privacy/)'s `scrub` over the whole chat, passages and
+question, before it goes, with no option to turn it off. The model then marks
+against what it was sent, not your raw words; a loopback model is sent them as they are.
 
 **Uses:** the kernel's `read`, `sealed`, `standing`, `bite_key`, `config`,
 `read_words`, `chunks`, `rank`, `echo`, `words`, `forms`, `holds` and
