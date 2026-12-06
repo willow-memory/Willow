@@ -1562,7 +1562,22 @@ fn any_same(p: &Path, skip: &[String]) -> bool {
     skip.iter().any(|k| same_file(p, Path::new(k)))
 }
 
-fn chunks(pile: &str, skip: &[String]) -> Vec<Chunk> {
+/// Whether p really is under one of roots, links followed to the end.
+fn lies_in(p: &Path, roots: &[String]) -> bool {
+    let p = p.to_string_lossy();
+    roots.iter().any(|r| inside(&p, r))
+}
+
+fn is_link(p: &Path) -> bool {
+    fs::symlink_metadata(p).map_or(false, |st| st.file_type().is_symlink())
+}
+
+/// A link to a file is read only when the file it comes to lies under pile or
+/// one of the folders in within; one that goes out is left out, and its name
+/// is added to left when it is given.
+fn chunks(pile: &str, skip: &[String], within: &[String], mut left: Option<&mut Vec<String>>) -> Vec<Chunk> {
+    let mut roots = vec![pile.to_string()];
+    roots.extend(within.iter().cloned());
     let mut all = Vec::new();
     walk(Path::new(pile), &[], &mut all);
     all.sort(); // part by part, the shorter first: as Python sorts paths
@@ -1578,6 +1593,12 @@ fn chunks(pile: &str, skip: &[String]) -> Vec<Chunk> {
         {
             continue;
         }
+        if is_link(&p) && !lies_in(&p, &roots) {
+            if let Some(l) = left.as_deref_mut() {
+                l.push(rel.join("/"));
+            }
+            continue;
+        }
         out.extend(chunked(&p, &rel.join("/"), &rel[rel.len() - 1]));
     }
     out
@@ -1585,9 +1606,17 @@ fn chunks(pile: &str, skip: &[String]) -> Vec<Chunk> {
 
 // ── sources: the person's files, read where they are kept (CONST-VI-9) ────
 
-/// The files a list names, in its order, each once.
-fn listed(lst: &str) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = Vec::new();
+/// One line of a list: the line, the path as written made whole with no link
+/// followed, and the file it comes to.
+struct Entry {
+    line: String,
+    lex: PathBuf,
+    real: PathBuf,
+}
+
+/// The files a list names, in its order.
+fn entries(lst: &str) -> Vec<Entry> {
+    let mut out: Vec<Entry> = Vec::new();
     let text = match fs::read(lst).ok().and_then(|r| String::from_utf8(r).ok()) {
         Some(x) => x,
         None => return out,
@@ -1597,13 +1626,26 @@ fn listed(lst: &str) -> Vec<PathBuf> {
         let line = strip(&raw);
         if !line.is_empty() && !line.starts_with('#') {
             let f = if Path::new(&line).is_absolute() {
-                resolved(&line)
+                line.clone()
             } else {
-                resolved(&dir.join(&line).to_string_lossy())
+                dir.join(&line).to_string_lossy().into_owned()
             };
-            if !out.contains(&f) {
-                out.push(f);
-            }
+            let lex = match std::env::current_dir() {
+                Ok(cwd) => normalize(&cwd.join(&f)),
+                Err(_) => normalize(Path::new(&f)),
+            };
+            out.push(Entry { line, lex, real: resolved(&f) });
+        }
+    }
+    out
+}
+
+/// The files a list names, in its order, each once.
+fn listed(lst: &str) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for e in entries(lst) {
+        if !out.contains(&e.real) {
+            out.push(e.real);
         }
     }
     out
@@ -1613,8 +1655,29 @@ fn is_file(p: &Path) -> bool {
     fs::metadata(p).map_or(false, |st| st.is_file())
 }
 
-fn list_chunks(lst: &str, skip: &[String]) -> Vec<Chunk> {
-    let files = listed(lst);
+/// A file named by a link, or by a path through one, is read only when it
+/// really lies under the folder that holds the name or one of the folders in
+/// within; one that goes out is left out, and its line is added to left when
+/// it is given.
+fn list_chunks(lst: &str, skip: &[String], within: &[String], mut left: Option<&mut Vec<String>>) -> Vec<Chunk> {
+    let mut files: Vec<PathBuf> = Vec::new();
+    for e in entries(lst) {
+        if e.real != e.lex && !any_same(&e.real, skip) {
+            let mut roots = vec![e.lex.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()];
+            roots.extend(within.iter().cloned());
+            if !lies_in(&e.real, &roots) {
+                if is_file(&e.real) {
+                    if let Some(l) = left.as_deref_mut() {
+                        l.push(e.line.clone());
+                    }
+                }
+                continue;
+            }
+        }
+        if !files.contains(&e.real) {
+            files.push(e.real);
+        }
+    }
     let mut out = Vec::new();
     if files.is_empty() {
         return out;
@@ -1648,13 +1711,25 @@ fn list_chunks(lst: &str, skip: &[String]) -> Vec<Chunk> {
 }
 
 /// Everything the box reads: its pile folder, then each source in name order, as NAME/path.
-fn pile_of_box(cfg: &Obj) -> Result<Vec<Chunk>, String> {
+fn pile_of_box(cfg: &Obj, mut left: Option<&mut Vec<String>>) -> Result<Vec<Chunk>, String> {
     let skip: Vec<String> = ["key", "old_key"] // their keys, never passages
         .iter()
         .filter_map(|k| cfg.get(k).map(py_str))
         .collect();
+    let mut here: Vec<String> = Vec::new(); // the folders the box reads
+    if let Some(v) = cfg.get("pile") {
+        here.push(py_str(v));
+    }
+    if let Some(srcs) = cfg.obj("sources") {
+        for name in &srcs.keys {
+            let at = srcs.str(name).unwrap_or("");
+            if !at.starts_with('@') {
+                here.push(at.to_string());
+            }
+        }
+    }
     let mut out = match cfg.get("pile") {
-        Some(v) => chunks(&py_str(v), &skip),
+        Some(v) => chunks(&py_str(v), &skip, &here, left.as_deref_mut()),
         None => Vec::new(),
     };
     let tops: std::collections::HashSet<String> = out
@@ -1672,11 +1747,15 @@ fn pile_of_box(cfg: &Obj) -> Result<Vec<Chunk>, String> {
                 ));
             }
             let at = srcs.str(&name).unwrap_or("").to_string();
+            let mut gone: Vec<String> = Vec::new();
             let part = if let Some(l) = at.strip_prefix('@') {
-                list_chunks(l, &skip)
+                list_chunks(l, &skip, &here, Some(&mut gone))
             } else {
-                chunks(&at, &skip)
+                chunks(&at, &skip, &here, Some(&mut gone))
             };
+            if let Some(l) = left.as_deref_mut() {
+                l.extend(gone.iter().map(|n| format!("{}/{}", name, n)));
+            }
             for c in part {
                 let mut x = Chunk::new(&format!("{}/{}", name, c.path), c.line, c.text);
                 x.source = Some(name.clone());
@@ -2947,7 +3026,8 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
             Err(why) => return Ok(refuse(&format!("refused: {}", why))),
         }
     }
-    let pile = match pile_of_box(&cfg) {
+    let mut left: Vec<String> = Vec::new();
+    let pile = match pile_of_box(&cfg, Some(&mut left)) {
         Ok(p) => p,
         Err(why) => return Ok(refuse(&format!("refused: {}", why))),
     };
@@ -2984,6 +3064,10 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
         "empty"
     };
     let mut doc = obj(&[("state", s(state)), ("bite_key", s(&key))]);
+    if !left.is_empty() {
+        // links out of what the box reads, named
+        doc.set("left_out", Value::List(left.iter().map(|n| s(n)).collect()));
+    }
     let shown: Vec<Value> = served
         .iter()
         .zip(refs.iter())
@@ -3510,7 +3594,7 @@ fn vectors(cases: &str, results: &str) -> Res<i32> {
                 };
                 fs::write(&p, body).map_err(io_err)?;
             }
-            let ch = chunks(&root.to_string_lossy(), &[]);
+            let ch = chunks(&root.to_string_lossy(), &[], &[], None);
             chunks_out.push(one(
                 "chunks",
                 Value::List(ch.iter().map(Chunk::json).collect()),

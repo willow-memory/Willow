@@ -1425,7 +1425,27 @@ func anySame(p string, skip []string) bool {
 	return false
 }
 
-func chunks(pile string, skip []string) []*Chunk {
+// liesIn is whether p really is under one of roots, links followed to the end.
+func liesIn(p string, roots []string) bool {
+	for _, r := range roots {
+		if inside(p, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// isLink is whether p itself, the last name of it, is a link.
+func isLink(p string) bool {
+	st, err := os.Lstat(p)
+	return err == nil && st.Mode()&os.ModeSymlink != 0
+}
+
+// chunks reads a folder. A link to a file is read only when the file it
+// comes to lies under pile or one of the folders in inside; one that goes out
+// is left out, and its name is added to left when it is given.
+func chunks(pile string, skip []string, inside []string, left *[]string) []*Chunk {
+	roots := append([]string{pile}, inside...)
 	var all [][]string
 	walk(pile, nil, &all)
 	sort.SliceStable(all, func(i, j int) bool { return byParts(all[i], all[j]) })
@@ -1436,6 +1456,12 @@ func chunks(pile string, skip []string) []*Chunk {
 		if err != nil || !st.Mode().IsRegular() || hiddenPart(rel) || anySame(p, skip) {
 			continue
 		}
+		if isLink(p) && !liesIn(p, roots) {
+			if left != nil {
+				*left = append(*left, strings.Join(rel, "/"))
+			}
+			continue
+		}
 		out = append(out, chunked(p, strings.Join(rel, "/"), rel[len(rel)-1])...)
 	}
 	return out
@@ -1443,9 +1469,13 @@ func chunks(pile string, skip []string) []*Chunk {
 
 // ── sources: the person's files, read where they are kept (CONST-VI-9) ────
 
-// listed is the files a list names, in its order, each once.
-func listed(lst string) []string {
-	out := []string{}
+// entry is one line of a list: the line, the path as written made whole with
+// no link followed, and the file it comes to.
+type entry struct{ line, lex, real string }
+
+// entries is the files a list names, in its order.
+func entries(lst string) []entry {
+	out := []entry{}
 	raw, err := ioutil.ReadFile(lst)
 	if err != nil || !utf8.Valid(raw) {
 		return out
@@ -1460,13 +1490,25 @@ func listed(lst string) []string {
 		if !filepath.IsAbs(f) {
 			f = filepath.Join(dir, f)
 		}
-		f = resolved(f)
+		lex, err := filepath.Abs(f)
+		if err != nil {
+			lex = f
+		}
+		out = append(out, entry{line, lex, resolved(f)})
+	}
+	return out
+}
+
+// listed is the files a list names, in its order, each once.
+func listed(lst string) []string {
+	out := []string{}
+	for _, e := range entries(lst) {
 		seen := false
 		for _, x := range out {
-			seen = seen || x == f
+			seen = seen || x == e.real
 		}
 		if !seen {
-			out = append(out, f)
+			out = append(out, e.real)
 		}
 	}
 	return out
@@ -1497,8 +1539,30 @@ func commonPath(ps []string) string {
 	return root
 }
 
-func listChunks(lst string, skip []string) []*Chunk {
-	files := listed(lst)
+// listChunks reads a list. A file named by a link, or by a path through one,
+// is read only when it really lies under the folder that holds the name or
+// one of the folders in inside; one that goes out is left out, and its line
+// is added to left when it is given.
+func listChunks(lst string, skip []string, inside []string, left *[]string) []*Chunk {
+	files := []string{}
+	for _, e := range entries(lst) {
+		if e.real != e.lex && !anySame(e.real, skip) {
+			roots := append([]string{filepath.Dir(e.lex)}, inside...)
+			if !liesIn(e.real, roots) {
+				if left != nil && isFile(e.real) {
+					*left = append(*left, e.line)
+				}
+				continue
+			}
+		}
+		seen := false
+		for _, x := range files {
+			seen = seen || x == e.real
+		}
+		if !seen {
+			files = append(files, e.real)
+		}
+	}
 	out := []*Chunk{}
 	if len(files) == 0 {
 		return out
@@ -1531,7 +1595,7 @@ func listChunks(lst string, skip []string) []*Chunk {
 
 // pileOfBox is everything the box reads: its pile folder, then each source
 // in name order, each as NAME/path.
-func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
+func pileOfBox(cfg *Obj, left *[]string) ([]*Chunk, *string) {
 	out := []*Chunk{}
 	skip := []string{} // their keys, never passages
 	for _, k := range []string{"key", "old_key"} {
@@ -1539,8 +1603,20 @@ func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
 			skip = append(skip, pyStr(get(cfg, k)))
 		}
 	}
+	here := []string{} // the folders the box reads
 	if cfg.Has("pile") {
-		out = chunks(pyStr(get(cfg, "pile")), skip)
+		here = append(here, pyStr(get(cfg, "pile")))
+	}
+	if v, ok := cfg.Get("sources"); ok {
+		srcs := v.(*Obj)
+		for _, name := range srcs.Keys() {
+			if at := pyStr(get(srcs, name)); !strings.HasPrefix(at, "@") {
+				here = append(here, at)
+			}
+		}
+	}
+	if cfg.Has("pile") {
+		out = chunks(pyStr(get(cfg, "pile")), skip, here, left)
 	}
 	tops := map[string]bool{}
 	for _, c := range out {
@@ -1556,10 +1632,16 @@ func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
 			}
 			at := pyStr(get(srcs, name))
 			var part []*Chunk
+			gone := []string{}
 			if strings.HasPrefix(at, "@") {
-				part = listChunks(at[1:], skip)
+				part = listChunks(at[1:], skip, here, &gone)
 			} else {
-				part = chunks(at, skip)
+				part = chunks(at, skip, here, &gone)
+			}
+			if left != nil {
+				for _, n := range gone {
+					*left = append(*left, name+"/"+n)
+				}
 			}
 			for _, c := range part {
 				x := newChunk(name+"/"+c.path, c.line, c.text)
@@ -2711,7 +2793,8 @@ func bite(box, text, ts string) (int, error) {
 		al = got
 		listed.Set("words_sha256", sha)
 	}
-	pile, why := pileOfBox(cfg)
+	left := []string{}
+	pile, why := pileOfBox(cfg, &left)
 	if why != nil {
 		return refuse("refused: " + *why), nil
 	}
@@ -2739,6 +2822,13 @@ func bite(box, text, ts string) (int, error) {
 		state = "echo"
 	}
 	doc := obj("state", state, "bite_key", *key)
+	if len(left) > 0 { // links out of what the box reads, named; their targets never read
+		names := []interface{}{}
+		for _, n := range left {
+			names = append(names, n)
+		}
+		doc.Set("left_out", names)
+	}
 	shown := []interface{}{}
 	for i, c := range served {
 		m := refs[i].(*Obj).Copy()
@@ -3206,7 +3296,7 @@ func vectors(casesPath, results string) (int, error) {
 				return 0, err
 			}
 		}
-		ch := chunks(root, nil)
+		ch := chunks(root, nil, nil, nil)
 		piles = append(piles, ch)
 		js := []interface{}{}
 		for _, x := range ch {
