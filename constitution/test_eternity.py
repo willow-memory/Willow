@@ -137,6 +137,92 @@ def test_const_0_3_a_box_repointed_at_a_key_inside_it_cannot_seal(box):
     assert not (box.box / "written").exists()
 
 
+WHERE = "the key can't live inside a folder the box reads"
+
+
+def test_const_0_3_the_key_cannot_live_in_a_folder_the_box_reads(tmp_path):
+    """CONST-0-3: a key in the pile, or in a source, is read as a passage and
+    served to whoever is asked an answer. Refused, however the path is
+    spelled, and no key or box is made."""
+    pile, src, lst = tmp_path / "pile", tmp_path / "src", tmp_path / "list.txt"
+    pile.mkdir()
+    (src / "deep").mkdir(parents=True)
+    (tmp_path / "other").mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    lst.write_text("src/deep/me.key\n")  # a list names its key
+    pile_arg, other = ["--pile", str(pile)], tmp_path / "other"
+    cases = [
+        (pile / "me.key", pile_arg),
+        (pile / "sub" / ".." / "me.key", pile_arg),  # a path that comes back in
+        (pile / "me.key", [*pile_arg, "--from", f"s={src}"]),
+        (src / "deep" / "me.key", ["--from", f"s={src}"]),  # a source alone
+        (src / "me.key", ["--from", f"t={other}", "--from", f"s={src}"]),
+    ]
+    for n, (key, extra) in enumerate(cases):
+        box = tmp_path / f"box{n}"
+        got = k("init", "--box", str(box), "--key", str(key), *extra)
+        assert got.returncode == REFUSED and WHERE in got.stderr, (key, extra)
+        assert not key.exists() and not box.exists()
+    # a key a list names is as much read; this one is there already
+    named = src / "deep" / "me.key"
+    named.write_text("ab" * 32 + "\n")
+    named.chmod(0o600)
+    got = k("init", "--box", str(tmp_path / "boxl"), "--key", str(named),
+            "--from", f"s=@{lst}")  # fmt: skip
+    assert got.returncode == REFUSED and WHERE in got.stderr
+    assert not (tmp_path / "boxl").exists()
+    # a key outside everything the box reads is made
+    ok = k("init", "--box", str(tmp_path / "ok"), *pile_arg, "--from", f"s={src}",
+           "--key", str(tmp_path / "keys" / "me.key"))  # fmt: skip
+    assert ok.returncode == ALIVE
+
+
+def test_const_0_3_a_key_moved_into_what_the_box_reads_cannot_seal(box):
+    """CONST-0-3: the same, after init: the key copied into the pile and the
+    box's settings repointed at it. Nothing is sealed with it."""
+    subj = box.propose(box.row()).stdout.split()[1]
+    inside = box.pile / "me.key"
+    inside.write_bytes(box.key.read_bytes())
+    os.chmod(inside, 0o600)
+    cfg = json.loads((box.box / "kernel.json").read_text())
+    (box.box / "kernel.json").write_text(json.dumps({**cfg, "key": str(inside)}))
+    got = box.run("seal", subj)
+    assert got.returncode == REFUSED and WHERE in got.stderr
+    assert not (box.box / "written").exists()
+
+
+def test_const_0_3_a_box_already_holding_its_key_never_serves_it(box):
+    """CONST-0-3: a box made before the refusal, its key in the pile or in a
+    source, or reached by a link or a hard link, serves every passage but
+    that file."""
+    secret = "ab" * 32
+    for where in (box.pile, box.tmp / "src"):
+        where.mkdir(exist_ok=True)
+        key = where / "me.key"
+        key.write_text(secret + "\n")
+        os.chmod(key, 0o600)
+        (where / "link.txt").symlink_to(key)  # a link to it, in what is read
+        os.link(key, where / "hard.txt")  # and a hard link
+        (where / "note.txt").write_text("nothing secret here\n")
+        cfg = {"pile": str(box.pile), "key": str(key)}
+        if where != box.pile:
+            cfg["sources"] = {"s": str(where)}
+        got = {c["path"]: c["text"] for c in kernel.pile_of_box(cfg)}
+        assert secret not in "".join(got.values()), where
+        assert "garden.md" in got
+        assert ("s/note.txt" if where != box.pile else "note.txt") in got
+        for f in ("me.key", "link.txt", "hard.txt", "note.txt"):
+            (where / f).unlink()  # the next place starts bare
+    # a link from the pile to a key kept elsewhere is skipped the same way
+    outside = box.tmp / "elsewhere.key"
+    outside.write_text("cd" * 32 + "\n")
+    (box.pile / "viakey.txt").symlink_to(outside)
+    cfg = {"pile": str(box.pile), "key": str(outside)}
+    got = kernel.pile_of_box(cfg)
+    assert "cd" * 32 not in "".join(c["text"] for c in got)
+    assert "viakey.txt" not in {c["path"] for c in got}
+
+
 def test_const_0_4_no_seal_without_the_human_key(box):
     """CONST-0-4: a reserved decision needs the human key, and the gate defaults
     closed. With the key gone, or readable by others, nothing is sealed."""

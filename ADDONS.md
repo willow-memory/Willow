@@ -122,7 +122,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   The man pages installed on this machine as plain text, so you can ask your own system's docs. \
   *new* `no-install` `offline` · near: rtf, notion, books
 - <a id="markdown"></a>[**markdown**](adapters/stdlib/markdown/) \
-  Any Markdown file as the text it shows, line for line, with no word the file doesn't hold. \
+  Any Markdown file as the text it shows, with no word the file doesn't hold; a long one-line paragraph broken so the kernel reads it all. \
   *new* `no-install` `offline` `markdown` `documents` · near: asciidoc, rtf, rst
 - <a id="mediawiki"></a>[**mediawiki**](adapters/stdlib/mediawiki/) \
   A MediaWiki XML dump: each page's latest text, with its title and when it changed. \

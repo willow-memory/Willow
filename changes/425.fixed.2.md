@@ -1,0 +1,1 @@
+`pdf`, `ocr`: a PDF (and for ocr, a picture) that can't be read is now named on stderr with the reason in plain words, as the plain-text reader does (`skipped old/cut.pdf: damaged or cut short, so it can't be read`; password-protected; not a PDF; empty), and pypdf's own warnings ("EOF marker not found", "invalid pdf header") no longer reach the person's screen
