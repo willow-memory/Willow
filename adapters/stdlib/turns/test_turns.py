@@ -352,3 +352,103 @@ def test_pieces_cut_between_sentences_then_words():
     assert turns.pieces({"said": [(4, "no end here")]}, 100) == [("no end here", 4, 4)]
     assert turns.pieces({"said": [(1, '"Yes." Then')]}, 6) == [('"Yes."', 1, 1),
                                                                ("Then", 1, 1)]  # fmt: skip
+
+
+#: a press conference as a president's papers print it: an editor's number
+#: before a reporter's question, labels ending in a full stop
+PRESS = (
+    "The President's News Conference\nMay 4, 1950\n"
+    "THE PRESIDENT. Please be seated, gentlemen.\n"
+    "[1.] Q. Mr. President, will you go west this summer?\n"
+    "THE PRESIDENT. OK. Then I will tell you: I don't know.\n"
+    "[2.] Q. Mr. President, and the treaty?\n"
+    "THE PRESIDENT. No comment.\n"
+    "Reporter: Thank you, Mr. President.\n"
+)
+#: a court reporter's transcript, read out of its PDF: a cover page of
+#: fields, the page's line numbers and mark, headings in capitals, and an
+#: index of words at the back
+COURT = (
+    "Pages: 1 through 9\nPlace: Washington, D.C.\nDate: April 15, 2024\n"
+    "1\n2\nOfficial\n"
+    "CHIEF JUSTICE ROBERTS: We will hear argument first this morning.\n"
+    "Ms. Fenn.\nORAL ARGUMENT OF HAZEL FENN\nON BEHALF OF THE PETITIONER\n"
+    "MS. FENN: Mr. Chief Justice, and may it please the Court:\n"
+    "3\nOfficial\nThe statute reaches the gift.\n"
+    "JUSTICE ACORN: Why the gift?\n4\nOfficial\n"
+    "MS. FENN: Because it says so, in 1965 and 1966.\n"
+    "JUSTICE ACORN: And the bribe?\nMS. FENN: The bribe too.\n"
+    "CHIEF JUSTICE ROBERTS: Thank you, counsel.\n"
+    "Official\nactus [1] 50:3 add [3] 6:21 7:16 97:9\nsuper-rich [1] 57:22\n"
+    "gift [2] 3:4,9 4:1\n"
+)
+
+
+def test_a_press_conference_its_labels_ending_in_a_full_stop(tmp_path):
+    d = folder(tmp_path, {"press.txt": PRESS})
+    got = run("mirror", "--from", d, "--to", tmp_path / "m")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert (tmp_path / "m" / "press.txt.txt").read_text().splitlines() == [
+        "THE PRESIDENT: Please be seated, gentlemen.",
+        "Q: Mr. President, will you go west this summer?",
+        "THE PRESIDENT: OK. Then I will tell you: I don't know.",
+        "Q: Mr. President, and the treaty?",
+        "THE PRESIDENT: No comment. Reporter: Thank you, Mr. President.",
+    ], "a file written with full stops reads them; its one colon is words"
+
+
+def test_in_a_file_written_with_colons_ok_then_is_no_speaker(tmp_path):
+    talk = WHISPERX + "[SPEAKER_01]: Yes.\nOK. Then we went.\nOK. And came back.\n"
+    d = folder(tmp_path, {"wx.txt": talk})
+    run("mirror", "--from", d, "--to", tmp_path / "m")
+    assert (tmp_path / "m" / "wx.txt.txt").read_text().splitlines()[-1] == (
+        "SPEAKER_01: Yes. OK. Then we went. OK. And came back."
+    )
+
+
+def test_a_court_transcript_its_cover_its_page_marks_and_its_index(tmp_path):
+    d = folder(tmp_path, {"court.txt": COURT})
+    got = run("mirror", "--from", d, "--to", tmp_path / "m")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "court.txt: passed over the opening: Pages, Place, Date" in got.stdout
+    assert (tmp_path / "m" / "court.txt.txt").read_text().splitlines() == [
+        "CHIEF JUSTICE ROBERTS: We will hear argument first this morning. Ms. Fenn.",
+        "MS. FENN: Mr. Chief Justice, and may it please the Court: The statute reaches the gift.",
+        "JUSTICE ACORN: Why the gift?",
+        "MS. FENN: Because it says so, in 1965 and 1966.",
+        "JUSTICE ACORN: And the bribe?",
+        "MS. FENN: The bribe too.",
+        "CHIEF JUSTICE ROBERTS: Thank you, counsel.",
+    ]
+
+
+def test_in_capitals_throughout_no_line_is_taken_for_a_heading(tmp_path):
+    typed = ("INT: WHERE WERE YOU BORN?\nJM: IN CEDAR GROVE,\nNEAR THE MILL.\n"
+             "INT: AND THE FLOOD?\nJM: UP TO THE PORCH.\n")  # fmt: skip
+    d = folder(tmp_path, {"typed.txt": typed})
+    run("mirror", "--from", d, "--to", tmp_path / "m")
+    assert (
+        "JM: IN CEDAR GROVE, NEAR THE MILL."
+        in (tmp_path / "m" / "typed.txt.txt").read_text()
+    )
+
+
+def test_the_opening_keeps_a_speaker_s_full_name(tmp_path):
+    talk = ("RICHARD FENN: Mr. Acorn, where were you born?\n"
+            "HAZEL ACORN: In Cedar Grove.\n" + "FENN: And then?\nACORN: Then the mill.\n" * 3)  # fmt: skip
+    d = folder(tmp_path, {"t.txt": talk})
+    got = run("mirror", "--from", d, "--to", tmp_path / "m")
+    assert "passed over" not in got.stdout
+    lines = (tmp_path / "m" / "t.txt.txt").read_text().splitlines()
+    assert lines[:2] == ["RICHARD FENN: Mr. Acorn, where were you born?",
+                         "HAZEL ACORN: In Cedar Grove."]  # fmt: skip
+
+
+def test_a_title_or_an_initial_ends_no_sentence():
+    t = {"said": [(1, "Ask Mr. Fenn. Ask Dr. S. Acorn. Yes.")]}
+    assert turns.pieces(t, 20) == [("Ask Mr. Fenn.", 1, 1), ("Ask Dr. S. Acorn.", 1, 1),
+                                   ("Yes.", 1, 1)]  # fmt: skip
+    assert turns.index_line("super-rich [1] 57:22")
+    assert turns.index_line("add [3] 6:21 7:16,18,")
+    assert not turns.index_line("In 1965, 1966 and 1967 we went west.")
+    assert not turns.index_line("We left at 10:30 that night.")

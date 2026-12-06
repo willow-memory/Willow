@@ -39,19 +39,33 @@ TS = r"(?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?"
 #: a speaker's label: one to three words, each starting with a capital or a
 #: digit (SPEAKER_00, S01, Speaker 2, Interviewer, Hazel Acorn, Mrs. Fenn)
 LABEL = r"[A-Z0-9][\w.'’-]*(?:[ \t][A-Z0-9][\w.'’-]*){0,2}"
+#: an editor's number for a turn, before it: "[2.] Q. Mr. President"
+ITEM = r"(?:\[\d+\.?\]\s*)?"
 #: a turn on one line: [time] Label: words, Label (time): words, [LABEL]: words
 TURN = re.compile(
-    rf"^\s*(?:\[?(?P<t1>{TS})\]?\s+)?(?:\[(?P<l1>{LABEL})\]|(?P<l2>{LABEL}))"
+    rf"^\s*{ITEM}(?:\[?(?P<t1>{TS})\]?\s+)?(?:\[(?P<l1>{LABEL})\]|(?P<l2>{LABEL}))"
     rf"(?:\s*\(?(?P<t2>{TS})\)?)?\s*:\s+(?P<said>\S.*)$"
 )
 #: a turn's header on a line of its own, its words below: "Speaker 1  0:05"
 HEAD = re.compile(rf"^\s*(?P<l3>{LABEL})\s{{2,}}(?P<t3>{TS})\s*$")
+#: a turn a press conference or a hearing writes, its label ending in a full
+#: stop and its last word in capitals, no other word of it but a title with
+#: a stop of its own: "Q. Mr. President", "THE PRESIDENT. I haven't",
+#: "Mr. SMITH. Thank you"; read only in a file written so, more of
+#: its lines turns this way than with a colon, so "OK. Then" is no speaker
+STOP = re.compile(
+    rf"^\s*{ITEM}(?P<l4>(?:(?:Mr|Mrs|Ms|Dr)\.[ \t]+|[A-Z][\w'’-]*[ \t]+){{0,2}}[A-Z][A-Z'’-]*)\.\s+(?P<said>\S.*)$"
+)
 #: what a page leaves between the words: its number alone or in brackets
 #: (an archive's "[12]"), or a reader's page line ("== page 3")
 PAGE = re.compile(r"^\s*(?:\[\d+\]|== page \d+|\d+)\s*$")
 #: a line met this often, its numbers aside, and ending in no sentence, is
 #: a page's running head or foot ("Oral History Project  Mary L. Cleave")
 RUNNING = 3
+#: a title or an initial, whose full stop ends no sentence ("Mr.", "S.")
+ABBREVIATED = re.compile(
+    r"^[(\"“‘]?(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Mt|Gen|Col|Capt|Lt|Sgt|Adm|Gov|Sen|Rep|Prof|Rev|No|vs|[A-Z])\.$"
+)
 #: the most lines with words a title block may hold before the first turn
 HEADER = 20
 #: a label met this few times may be a typo of one met more ("OHNSON")
@@ -68,11 +82,11 @@ def clock(t: str | None) -> str:
     return f"{h:02}:{m:02}:{s:02}"
 
 
-def furniture(lines: list[str]) -> set[str]:
+def furniture(lines: list[str], form) -> set[str]:
     """The running heads and feet: a line that is no turn, met RUNNING times
     or more once its numbers are set aside, and that ends no sentence (so an
     answer's "Yes." is never one) nor is a note in brackets ("[Laughter]")."""
-    keys = Counter(key(ln) for ln in lines if ln.strip() and not is_turn(ln))
+    keys = Counter(key(ln) for ln in lines if ln.strip() and not form(ln))
     return {
         k
         for k, n in keys.items()
@@ -88,27 +102,68 @@ def is_turn(line: str):
     return TURN.match(line) or HEAD.match(line)
 
 
-def read_turns(text: str) -> list[dict] | str:
+def is_stop_turn(line: str):
+    return STOP.match(line)
+
+
+def form_of(lines: list[str]):
+    """How this file writes a turn: with a colon, or, where more of its
+    lines are turns that way, with a full stop."""
+    colon = sum(bool(is_turn(ln)) for ln in lines)
+    stop = sum(bool(is_stop_turn(ln)) for ln in lines)
+    return is_stop_turn if stop > colon else is_turn
+
+
+def index_line(line: str) -> bool:
+    """A back-of-book index's line, a third or more of it page references
+    ("[3]", "50:3", "45:16,18,"), or a count and a page together ("super-rich
+    [1] 57:22"): "actus [1] 50:3 add [3] 6:21 7:16 97:9". A year or a number
+    alone is no reference, so an answer's dates stay."""
+    toks = line.split()
+    refs = sum(bool(re.fullmatch(r"\[\d+\]|\d+:(?:\d+[,;]?)*", w)) for w in toks)
+    return bool(re.search(r"\[\d+\]\s+\d+:\d", line)) or (
+        len(toks) >= 4 and 3 * refs >= len(toks)
+    )
+
+
+def heading(line: str) -> bool:
+    """A line in capitals alone, two words or more ("ORAL ARGUMENT OF LISA S.
+    BLATT", "P R O C E E D I N G S"): a section's heading."""
+    return not re.search(r"[a-z]", line) and len(re.findall(r"[A-Z]", line)) >= 4
+
+
+def read_turns(text: str) -> tuple[list[dict], list[str]] | str:
     """Each turn: its label, time, and its words a line at a time with each
-    line's number; or why the file isn't a transcript. Before the first turn
-    a title block of up to HEADER lines is passed over, and with one, two
-    speakers must each have two turns; without, one must."""
+    line's number, and the labels of the opening passed over; or why the file
+    isn't a transcript. Before the first turn a title block of up to HEADER
+    lines is passed over, and so are the turns before the first of a speaker
+    met more than FEW times whose labels are never met again after it, nor
+    like a speaker's (a cover page's "Date:", "Place:"); with either, two speakers must each have two turns, and
+    without, one must. Between turns, page numbers, running heads, an
+    index's lines and, in a file not all in capitals, a heading in capitals
+    are passed over."""
     lines = text.splitlines()
-    heads = furniture(lines)
+    form = form_of(lines)
+    heads = furniture(lines, form)
+    worded = [ln for ln in lines if re.search(r"[A-Za-z]", ln)]
+    mixed = 2 * sum(bool(re.search(r"[a-z]", ln)) for ln in worded) >= len(worded)
     out: list[dict] = []
     header = 0
     for n, line in enumerate(lines, 1):
         if not line.strip() or PAGE.match(line) or key(line) in heads:
             continue
-        m = is_turn(line)
+        m = form(line)
         if m:
             g = m.groupdict()
+            label = g.get("l1") or g.get("l2") or g.get("l3") or g.get("l4")
             out.append({
-                "label": " ".join((g.get("l1") or g.get("l2") or g.get("l3")).split()),
+                "label": " ".join(label.split()),
                 "time": clock(g.get("t1") or g.get("t2") or g.get("t3")),
                 "said": [(n, g["said"].strip())] if g.get("said") else [],
             })  # fmt: skip
         elif out:
+            if index_line(line) or (mixed and heading(line)):
+                continue
             out[-1]["said"].append((n, line.strip()))
         else:
             header += 1
@@ -118,13 +173,20 @@ def read_turns(text: str) -> list[dict] | str:
     if not out:
         return "no speaker turns in it"
     counts = Counter(t["label"] for t in out)
-    if sum(n > 1 for n in counts.values()) < (2 if header else 1):
+    opening: list[str] = []
+    first = next((i for i, t in enumerate(out) if counts[t["label"]] > FEW), 0)
+    later = {t["label"] for t in out[first:]}
+    while out and out[0]["label"] not in later and not like(out[0]["label"], counts):
+        opening.append(out.pop(0)["label"])
+    if sum(n > 1 for n in Counter(t["label"] for t in out).values()) < (
+        2 if header or opening else 1
+    ):
         return (
             "no two speakers with two turns each"
-            if header
+            if header or opening
             else "no speaker with two turns"
         )
-    return out
+    return out, list(dict.fromkeys(opening))
 
 
 def words_of(t: dict) -> str:
@@ -156,7 +218,7 @@ def pieces(t: dict, width: int) -> list[tuple[str, int, int]]:
 
     for tok in toks:
         sent.append(tok)
-        if re.search(r"[.?!][\"”’)\]]*$", tok[0]):
+        if re.search(r"[.?!][\"”’)\]]*$", tok[0]) and not ABBREVIATED.match(tok[0]):
             if cur and size(cur + sent) > width:
                 flush()
             place(sent)
@@ -221,30 +283,37 @@ def apart(a: str, b: str) -> int:
     return row[-1]
 
 
+def like(rare: str, counts: Counter) -> str | None:
+    """The label met more than FEW times that `rare` may be a typo or a
+    longer form of: a letter apart (two, past five letters) or its last word
+    the other's ("WILLIS C. ARMSTRONG", "ARMSTRONG"); the one met most. A
+    label with a digit in it is a tool's (SPEAKER_01, Speaker 2) and is
+    never one."""
+    if re.search(r"\d", rare):
+        return None
+    r = rare.lower()
+    found = [
+        (m, other)
+        for other, m in counts.items()
+        if m > FEW
+        and other != rare
+        and not re.search(r"\d", other)
+        and (
+            apart(r, other.lower()) <= (2 if len(r) > 5 else 1)
+            or r.split()[-1] == other.lower().split()[-1]
+        )
+    ]
+    return max(found)[1] if found else None
+
+
 def typos(turns: list[dict]) -> list[tuple[str, str]]:
     """(label, the label it may be a typo of): one met FEW times or fewer,
-    like one met more, a letter apart (two, past five letters) or its last
-    word the other ("WILLIS C. ARMSTRONG", "ARMSTRONG"). Never joined here:
-    said, for --as to join. A label with a digit is a tool's (SPEAKER_01,
-    Speaker 2) and is never one."""
+    like one met more. Never joined here: said, for --as to join."""
     counts = Counter(t["label"] for t in turns)
     out = []
     for rare, n in counts.items():
-        if n > FEW or re.search(r"\d", rare):
-            continue
-        r = rare.lower()
-        like = [
-            (m, other)
-            for other, m in counts.items()
-            if m > FEW
-            and not re.search(r"\d", other)
-            and (
-                apart(r, other.lower()) <= (2 if len(r) > 5 else 1)
-                or r.split()[-1] == other.lower().split()[-1]
-            )
-        ]
-        if like:
-            out.append((rare, max(like)[1]))
+        if n <= FEW and (other := like(rare, counts)):
+            out.append((rare, other))
     return sorted(out)
 
 
@@ -321,14 +390,17 @@ def mirror(src: Path, dst: Path, given: dict, questions, only: str | None) -> tu
     for path in sources(src):
         rel = path.relative_to(src).as_posix()
         try:
-            turns = read_turns(path.read_bytes().decode("utf-8-sig"))
+            got = read_turns(path.read_bytes().decode("utf-8-sig"))
         except (OSError, UnicodeDecodeError):
-            turns = "it can't be read as UTF-8 text"
-        if isinstance(turns, str):
-            print(f"skipped {rel}: {turns}")
+            got = "it can't be read as UTF-8 text"
+        if isinstance(got, str):
+            print(f"skipped {rel}: {got}")
             skipped += 1
             continue
+        turns, opening = got
         turns, notes = named(turns, given, questions)
+        if opening:
+            notes.insert(0, "passed over the opening: " + ", ".join(opening))
         if only is not None:
             turns = [t for t in turns if t["label"] == only]
             if not turns:
