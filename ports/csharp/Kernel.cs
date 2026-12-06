@@ -1463,6 +1463,18 @@ public static class Kernel
         return tail.Count == 0 ? real : System.IO.Path.Combine(new[] { real }.Concat(tail).ToArray());
     }
 
+    /** Whether the box and what it reads overlap: the box inside a folder it
+     * reads, a folder it reads inside the box, or a file a list names inside
+     * the box. `ats` are the pile and the sources' places, a list as @FILE. */
+    static bool BoxReads(string box, IEnumerable<string> ats)
+    {
+        foreach (var at in ats)
+        {
+            if (at.StartsWith('@')) { if (Listed(at.Substring(1)).Any(f => Inside(f, box))) return true; }
+            else if (Inside(box, at) || Inside(at, box)) return true;
+        }
+        return false;
+    }
     static bool Inside(string p, string box)
     {
         var a = Resolved(p);
@@ -1688,6 +1700,13 @@ public static class Kernel
         next.Remove("sources");
         if (pile != null) next["pile"] = Resolved(pile);
         if (found.Count > 0) next["sources"] = found;
+        var given = found.Keys.Select(k => (string)found[k]!).ToList();
+        var pileNow = pile == null ? null : Resolved(pile);
+        foreach (var kk in new[] { "key", "old_key" })
+            if (cfg.Has(kk) && InReach((string)cfg[kk]!, pileNow, given))
+            { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        if (BoxReads(box, (pileNow == null ? new List<string>() : new List<string> { pileNow }).Concat(given)))
+        { Console.Error.WriteLine("refused: the box can't live inside a folder it reads"); return REFUSED; }
         var target = FoldersOf(next);
         var pin = PinsOf(box, r.Rows, cfg);
         var why = pin.Why;
@@ -1733,7 +1752,10 @@ public static class Kernel
         if (why0 != null) { Console.Error.WriteLine($"refused: {why0}"); return REFUSED; }
         var found = found0!;
         if (Inside(key, box)) { Console.Error.WriteLine("refused: the key can't live inside the box"); return REFUSED; }
-        if (InReach(key, pile == null ? null : Resolved(pile), found.Keys.Select(k => (string)found[k]!))) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        var given = found.Keys.Select(k => (string)found[k]!).ToList();
+        if (InReach(key, pile == null ? null : Resolved(pile), given)) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        if (BoxReads(box, (pile == null ? new List<string>() : new List<string> { Resolved(pile) }).Concat(given)))
+        { Console.Error.WriteLine("refused: the box can't live inside a folder it reads"); return REFUSED; }
         if (wl != null && ReadWords(wl, box).why is string why) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
         if (!File.Exists(key))
         {
@@ -1940,6 +1962,10 @@ public static class Kernel
             alias = got!;
             listed = sha;
         }
+        var reads = new List<string>();
+        if (cfg.Has("pile")) reads.Add((string)cfg["pile"]!);
+        if (cfg.Get("sources") is JObj srcs0) foreach (var k in srcs0.Keys) reads.Add((string)srcs0[k]!);
+        if (BoxReads(box, reads)) { Console.Error.WriteLine("refused: the box lives inside a folder it reads; lay it again outside"); return REFUSED; }
         var (pile0, why1) = PileOfBox(cfg);
         if (why1 != null) { Console.Error.WriteLine($"refused: {why1}"); return REFUSED; }
         var pile = pile0!;

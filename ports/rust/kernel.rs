@@ -2690,6 +2690,18 @@ fn inside(p: &str, box_: &str) -> bool {
     a == b || a.starts_with(&b)
 }
 
+/// Whether the box and what it reads overlap: the box inside a folder it
+/// reads, a folder it reads inside the box, or a file a list names inside the
+/// box. `ats` are the pile and the sources' places, a list as @FILE.
+fn box_reads(box_: &str, ats: &[String]) -> bool {
+    ats.iter().any(|at| match at.strip_prefix('@') {
+        Some(l) => listed(l)
+            .iter()
+            .any(|f| inside(&f.to_string_lossy(), box_)),
+        None => inside(box_, at) || inside(at, box_),
+    })
+}
+
 fn py_err(e: &std::io::Error) -> &'static str {
     match e.kind() {
         std::io::ErrorKind::NotFound => "FileNotFoundError",
@@ -2914,6 +2926,14 @@ fn init_box(
             return Ok(refuse("refused: the key can't live inside a folder the box reads"));
         }
     }
+    let mut ats: Vec<String> = Vec::new();
+    if let Some(p) = pile {
+        ats.push(resolved(p).to_string_lossy().into_owned());
+    }
+    ats.extend(found.iter().map(|(_, at)| at.clone()));
+    if box_reads(box_, &ats) {
+        return Ok(refuse("refused: the box can't live inside a folder it reads"));
+    }
     if let Some(w) = wl {
         if let Err(why) = read_words(w, box_) {
             return Ok(refuse(&format!("refused: {}", why)));
@@ -3059,6 +3079,22 @@ fn move_box(box_: &str, pile: Option<&str>, froms: &[String], ts: &str) -> Res<i
         Err(why) => return Ok(refuse(&format!("refused: {}", why))),
     };
     let cfg = config(bp)?;
+    {
+        let rp = pile.map(|p| resolved(p).to_string_lossy().into_owned());
+        let at: Vec<String> = found.iter().map(|(_, a)| a.clone()).collect();
+        for kk in ["key", "old_key"] {
+            if let Some(k) = cfg.get(kk).map(py_str) {
+                if in_reach(&k, rp.as_deref(), &at) {
+                    return Ok(refuse("refused: the key can't live inside a folder the box reads"));
+                }
+            }
+        }
+        let mut ats: Vec<String> = rp.into_iter().collect();
+        ats.extend(at);
+        if box_reads(box_, &ats) {
+            return Ok(refuse("refused: the box can't live inside a folder it reads"));
+        }
+    }
     let mut new = cfg.clone();
     new.del("pile");
     new.del("sources");
@@ -3321,6 +3357,20 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
             }
             Err(why) => return Ok(refuse(&format!("refused: {}", why))),
         }
+    }
+    let mut ats: Vec<String> = Vec::new();
+    if let Some(v) = cfg.get("pile") {
+        ats.push(py_str(v));
+    }
+    if let Some(srcs) = cfg.obj("sources") {
+        for k in &srcs.keys {
+            ats.push(srcs.str(k).unwrap_or("").to_string());
+        }
+    }
+    if box_reads(box_, &ats) {
+        return Ok(refuse(
+            "refused: the box lives inside a folder it reads; lay it again outside",
+        ));
     }
     let pile = match pile_of_box(&cfg) {
         Ok(p) => p,

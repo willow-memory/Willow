@@ -450,6 +450,23 @@ def sources(root: Path, step) -> None:
     step("init", *alone, "--from", f"law={law}", "--key", str(key))
     step("bite", *alone, "when is the shed painted")
     step("bite", *alone, "--from", f"x={law}", "when is the shed painted")
+    # a box can't live inside a folder it reads, nor hold one it reads
+    for at, extra in ((pile / "box", ["--pile", str(pile)]),
+                      (law / "box", ["--from", f"law={law}"]),
+                      (root / "law-and-box", ["--from", f"law={root / 'law-and-box' / 'in'}"]),
+                      (root / "holds", ["--from", f"x=@{root / 'holds' / 'l.txt'}"])):  # fmt: skip
+        (root / "law-and-box" / "in").mkdir(parents=True, exist_ok=True)
+        (root / "holds").mkdir(exist_ok=True)
+        (root / "holds" / "n.md").write_text("The pump failed in June.\n")
+        (root / "holds" / "l.txt").write_text("n.md\n")
+        step("init", "--box", str(at), "--now", TS, *extra, "--key", str(key))
+    # and a box laid inside its pile before init refused it is not read
+    old = ["--box", str(root / "old"), "--now", TS]
+    step("init", *old, "--pile", str(pile), "--key", str(key))
+    cfg = json.loads((root / "old" / "kernel.json").read_text())
+    cfg["pile"] = str(root)
+    (root / "old" / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+    step("bite", *old, "when is the shed painted")
 
 
 def keyed(root: Path, step) -> None:
@@ -559,7 +576,8 @@ def pinned(root: Path, step, shown: list) -> None:
     step("bite", *b, "when is the shed painted")  # refused: another source
     for bad in ([], ["--pile", str(root / "none")], ["--pile"], ["stray"],
                 ["--pile", str(pile), "--from", "law"],
-                ["--pile", str(pile), "--from", f"garden.md={law}"]):  # fmt: skip
+                ["--pile", str(pile), "--from", f"garden.md={law}"],
+                ["--pile", str(root / "keys")], ["--pile", str(root)]):  # fmt: skip
         step("move", *b, *bad)
     step("move", *b, "--pile", str(pile), "--from", f"law={law}")  # back: no row
     step("move", *b, "--pile", str(pile), "--from", f"law={law}")  # already
@@ -585,7 +603,7 @@ def pinned(root: Path, step, shown: list) -> None:
     step("verify", *b)
     shown.append([["rows"], 0, rows_without_self(box)])
     # a box from before: its boot row with no key and no folders pinned
-    old = root / "old"
+    old = root / "pinned-before"
     o = ["--box", str(old), "--now", TS]
     step("init", *o, "--pile", str(pile), "--key", str(key))
     rows = k.read(old / "record.jsonl")[0]
