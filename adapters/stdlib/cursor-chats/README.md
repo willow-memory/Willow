@@ -49,7 +49,7 @@ then store.db.2.txt, store.db.3.txt, named as
 in order. Parts are cut between turns; a turn longer than a part is cut at a
 line end, and a line longer than a part between characters. Every part opens
 with the chat's header and a line `part 2 of 3`, so a passage still says which
-chat it is and when it ran, and the turn numbers go on across parts. A chat
+chat it is and when it ran, and the turn numbers go on across parts. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it. A chat
 that fits is one file with no `part` line. A rerun removes a store.db.N.txt
 left by a longer run, and nothing else. A `store.db` that is not a Cursor chat (not SQLite, no `meta`, no spoken turns)
 is skipped and counted. Point the kernel at MIRROR to ask questions of it.

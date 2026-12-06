@@ -65,3 +65,5 @@ skip.
 **Uses:** the kernel's exit codes.
 
 **Never:** writes inside your folder, changes an original, or goes online.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.

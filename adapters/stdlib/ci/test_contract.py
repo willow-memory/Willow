@@ -6,7 +6,10 @@ against a real box, it refuses the same way, so the refusal is the command
 line's and nothing else's.
 
 The readers: each that writes a mirror (`mirror --from FOLDER --to MIRROR`)
-keeps the one contract the readers share, whatever it reads. It says
+keeps the one contract the readers share, whatever it reads. What it writes
+fits what the kernel reads (no file over MAX_FILE, no line over MAX_CHUNK):
+`check_fits` runs it again on its own sample with both limits shrunk, and BIG
+makes a file of its kind that is really too big. It says
 `wrote N files to MIRROR; skipped M`; the same folder gives the same bytes;
 originals are never changed; hidden files and folders are never read; a
 folder with nothing to read is 42; a mirror inside the folder, or the folder
@@ -1062,6 +1065,103 @@ MIRRORS = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(MIRRORS)
 
 
+#: runs a reader with the kernel's two limits shrunk, in the one process: the
+#: reader imports the kernel by name, so it reads the small numbers and
+#: nothing else about it differs. argv: this, the script, the reader's own
+SMALL = """
+import runpy, sys
+sys.path.insert(0, {root!r})
+import kernel
+kernel.MAX_CHUNK, kernel.MAX_FILE = {chunk}, {file}
+sys.path.insert(0, {here!r})
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+#: readers that head each part of a long file with the file's own header
+#: ("part 2 of 5", whose session it is): a file limit smaller than that header
+#: can't be kept by any of them, so their shrunk run shrinks the chunk only,
+#: and BIG makes the file that is really too long for them
+HEADED = {"agent-transcript", "ai-code-tracking", "codebase-memory", "cursor-chats"}
+#: readers that choose what to say by the chunk (json-paths heads each
+#: passage with its path, equations and notation cut the lines around an
+#: equation to fit one): with a chunk smaller than what they head it with, they
+#: say less, so what they say is held to the limits and not to every word
+REPACKS = {"equations", "json-paths", "notation"}
+#: readers that open every passage with a citation line (a path and a line
+#: number, "main.tex line 4, label eq:tide") need a chunk that holds it
+FLOORS = {"equations": 40, "notation": 40}
+
+
+def mirror_text(mirror: Path, rel: str) -> str:
+    """What the kernel reads of one source's mirror: its file, then its parts
+    in order (`<rel>.part2.txt`; a few readers name them `<rel>.2.txt`, or
+    count from `<rel>.part0.txt`)."""
+    here = (mirror / rel).parent
+    name = re.compile(re.escape(Path(rel).name) + r"(?:\.part(\d+)|\.(\d+))?\.txt")
+    found = []
+    for p in here.iterdir() if here.is_dir() else []:
+        if m := name.fullmatch(p.name):
+            found.append((int(m[1] or m[2] or -1), p))
+    return "".join(p.read_text(encoding="utf-8") for _, p in sorted(found))
+
+
+def kept(whole: str, small: str) -> bool:
+    """Whether every letter and digit of `whole` is in `small`, in order: what a reader had to say is still there when its lines and files
+    were made to fit, and nothing was cut off. `small` may say more (a
+    reader that heads each of a long record's pieces says its head again)."""
+    rest = iter(re.sub(r"\W", "", small))
+    return all(c in rest for c in re.sub(r"\W", "", whole))
+
+
+def kernel_limits() -> tuple[int, int]:
+    """The kernel's own (MAX_FILE, MAX_CHUNK)."""
+    return MIRRORS.kernel.MAX_FILE, MIRRORS.kernel.MAX_CHUNK
+
+
+def limits_for(mirror: Path, name: str = "") -> tuple[int, int]:
+    """Limits small enough for a reader's sample to break: half its longest
+    line (no fewer than 16 characters, so a path and a line number still
+    fit in one), and a third of its biggest file."""
+    files = MIRRORS.mirror_files(mirror)
+    longest = max((len(ln) for p in files for ln in p.read_text(encoding="utf-8").splitlines()), default=0)  # fmt: skip
+    chunk = max(FLOORS.get(name, 16), longest // 2)
+    return chunk, max(2 * chunk + 2, max(p.stat().st_size for p in files) // 3)
+
+
+def check_fits(
+    script: Path, sample: dict[str, bytes], folder: Path, mirror: Path, tmp: Path
+) -> None:
+    """The rule every reader is held to: what it writes, the kernel reads
+    whole (no file past MAX_FILE bytes, no line past MAX_CHUNK characters),
+    whatever its input. A sample is small, so the kernel's limits are shrunk
+    to the sample's own size (`limits_for`) and the reader run again: it
+    must break its long lines and cut its long files at the new limits, and
+    say as much as it did at the real ones. That reaches readers whose input
+    is a database, an archive or a spreadsheet, where a long line or a big
+    file is hard to make and a short one is easy."""
+    assert MIRRORS.fits(mirror) == [], "at the kernel's limits"
+    chunk, file = limits_for(mirror, script.parent.name)
+    if script.parent.name in HEADED:
+        file = kernel_limits()[0]
+    small = tmp / "small"
+    code = SMALL.format(root=str(ROOT), here=str(script.parent), chunk=chunk, file=file)
+    got = subprocess.run([sys.executable, "-c", code, str(script), "mirror", "--from", str(folder), "--to", str(small)],
+                         stdin=subprocess.DEVNULL, capture_output=True, text=True)  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    broke = MIRRORS.fits(small, file, chunk)
+    if MIRRORS.keeps(script.parent / "README.md"):
+        broke = MIRRORS.check(folder, small, file, chunk)
+    assert broke == [], (
+        f"{script.parent.name}, with MAX_CHUNK {chunk} and MAX_FILE {file}"
+    )
+    for rel in sample if script.parent.name not in REPACKS else []:
+        assert kept(mirror_text(mirror, rel), mirror_text(small, rel)), (
+            f"{script.parent.name} lost some of {rel} when the kernel's limits were {chunk} and {file}"
+        )
+
+
 def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
     """The contract every reader keeps, run on one folder of its own files."""
     folder, mirror = tmp / "folder", tmp / "mirror"
@@ -1087,6 +1187,7 @@ def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
     again = tmp / "again"
     run(script, "mirror", "--from", str(folder), "--to", str(again))
     assert snapshot(again) == snapshot(mirror), "the same folder, the same bytes"
+    check_fits(script, sample, folder, mirror, tmp)
     assert snapshot(folder) == before, "originals are never changed"
 
     empty = tmp / "empty"
@@ -1106,6 +1207,166 @@ def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
 def test_every_reader_keeps_the_readers_contract(name, tmp_path):
     script, sample = READERS[name]
     check_reader(STDLIB / name / script, sample, tmp_path)
+
+
+def prose(n: int = 620, size: int = 1870) -> list[str]:
+    """`n` lines of about `size` characters, each of numbered words (`w7x`), so
+    a word lost anywhere shows: a clipped article is one such line, and a
+    book is hundreds."""
+    out, i = [], 0
+    for _ in range(n):
+        words = []
+        while sum(len(w) + 1 for w in words) < size:
+            words.append(f"w{i}x")
+            i += 1
+        out.append(" ".join(words))
+    return out
+
+
+def _chat() -> bytes:
+    return "".join(
+        f"[13/12/2024, 08:{i % 60:02d}:00] Dev Raman: {line}\n"
+        for i, line in enumerate(prose())
+    ).encode()
+
+
+def _transcript() -> bytes:
+    rows = []
+    for i, line in enumerate(prose(300)):
+        who = "user" if i % 2 == 0 else "assistant"
+        body = (
+            {"role": who, "content": line}
+            if who == "user"
+            else {"role": who, "content": [{"type": "text", "text": line}]}
+        )
+        rows.append(json.dumps({"type": who, "sessionId": "s1", "message": body}))
+    return ("\n".join(rows) + "\n").encode()
+
+
+#: a file of its kind big enough to show what the reader does with a long line
+#: and a long file, at the kernel's own limits: about 1.2 MB of numbered
+#: words in lines of 1,870 characters. The kinds whose input makes that hard
+#: (a database, an archive, a spreadsheet) are held by the shrunk limits in
+#: `check_fits` alone, which need no big input.
+BIG: dict[str, tuple[str, bytes]] = {
+    "agent-transcript": ("big.jsonl", _transcript()),
+    "asciidoc": ("big.adoc", "\n\n".join(prose()).encode()),
+    "chats": ("big.txt", _chat()),
+    "latex": ("big.tex", "\n\n".join(prose()).encode()),
+    "markdown": ("big.md", "\n\n".join(prose()).encode()),
+    "notes": ("big.md", "\n\n".join(prose()).encode()),
+    "org": ("big.org", "\n\n".join(prose()).encode()),
+    "rst": ("big.rst", "\n\n".join(prose()).encode()),
+    "text": ("big.txt", "\n".join(prose()).encode()),
+    "web-pages": ("big.html", ("<html><body>" + "".join(f"<p>{p}</p>" for p in prose()) + "</body></html>").encode()),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("name", only(BIG))
+def test_a_reader_writes_a_big_file_in_pieces_the_kernel_reads_whole(name, tmp_path):
+    """A 300-page PDF, a clipped article of one long line, a book-length
+    .txt: each is read whole or it is not, so no reader's mirror of one is
+    past the kernel's limits, and every word of it is still in the mirror."""
+    script, _ = READERS[name]
+    file, data = BIG[name]
+    folder, mirror = tmp_path / "folder", tmp_path / "mirror"
+    folder.mkdir()
+    (folder / file).write_bytes(data)
+    got = run(
+        STDLIB / name / script, "mirror", "--from", str(folder), "--to", str(mirror)
+    )
+    assert got.returncode == 0, got.stderr
+    assert MIRRORS.fits(mirror) == [], name
+    if MIRRORS.keeps(STDLIB / name / "README.md"):
+        assert MIRRORS.check(folder, mirror) == [], name
+    words = re.findall(r"w\d+x", data.decode())
+    seen = re.findall(r"w\d+x", mirror_text(mirror, file))
+    assert seen[: len(words)] == words, (
+        f"{name}: a word of the big file is missing from its mirror"
+    )
+
+
+def _reader(name: str):
+    """A reader's module, to try its own copy of the shared functions."""
+    path = next(p for p in sorted((STDLIB / name).glob("*.py")) if not p.name.startswith("test_"))  # fmt: skip
+    spec = importlib.util.spec_from_file_location(
+        "reader_" + name.replace("-", "_"), path
+    )
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod  # a dataclass finds its module here
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_every_reader_keeps_the_same_wrap_fit_and_write_parts():
+    """Each reader holds alone, so each keeps its own copy of the functions
+    that make what it writes fit the kernel; they are one text, and copies.py
+    says when one drifts. Here, that none has."""
+    spec = importlib.util.spec_from_file_location(
+        "copies_for_contract", STDLIB / "ci" / "copies.py"
+    )
+    copies = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copies)
+    found = copies.functions(ROOT)
+    holders = {rel for rel, *_ in found.get("write_parts", [])}
+    assert len(holders) > 60, "the readers that write through write_parts"
+    for fn in ("fit", "write_parts", "wrap"):
+        bodies = {text for rel, _, text, _ in found[fn] if rel in holders}
+        assert len(bodies) == 1, f"{fn} has {len(bodies)} versions among the readers"
+
+
+def test_fit_breaks_a_long_line_at_spaces_and_a_long_file_into_parts():
+    mod = _reader("notes")
+    assert mod.fit("short\n\nlines\n") == [("short\n\nlines\n", {})], "as it was"
+    assert mod.fit("no newline") == [("no newline", {})]
+    long = " ".join(f"word{i}" for i in range(200))
+    ((piece, _),) = mod.fit(long + "\n")
+    assert all(len(ln) <= mod.kernel.MAX_CHUNK for ln in piece.split("\n"))
+    assert piece.split() == long.split(), "broken at spaces, nothing cut off"
+    text = "\n\n".join(f"passage {i} has some words in it" for i in range(40)) + "\n"
+    got = [p for p, _ in mod.fit(text, limit=300)]
+    assert len(got) > 3 and all(len(p.encode()) <= 300 for p in got)
+    assert all(p.endswith("\n") and not p.startswith("\n") and not p.endswith("\n\n") for p in got)  # fmt: skip
+    assert "\n\n".join(p[:-1] for p in got) + "\n" == text, "cut between passages"
+    assert mod.fit("x" * 1300 + "\n") == [("\n".join(["x" * 500] * 2 + ["x" * 300]) + "\n", {})]  # fmt: skip
+
+
+def test_fit_gives_each_part_its_own_places_and_a_wrapped_line_its_first_piece():
+    mod = _reader("notes")
+    long = " ".join(f"word{i}" for i in range(200))
+    text = f"first\n\n{long}\n\nlast\n"
+    places = {"1": "line 1", "3": "line 3", "5": "line 5"}
+    ((piece, got),) = mod.fit(text, places)
+    n = piece.count("\n") + 1
+    assert got["1"] == "line 1" and got["3"] == "line 3" and got[str(n - 1)] == "line 5"
+    assert len(got) == 3, "a wrapped line's later pieces are not placed again"
+    parts = mod.fit(text, places, limit=60)
+    assert len(parts) > 3
+    for part, found in parts:
+        lines = part.splitlines()
+        assert "1" in found, "a part opens with a place"
+        assert all(lines[int(k) - 1].strip() for k in found)
+    assert parts[0][1]["1"] == "line 1" and parts[-1][0].endswith("last\n")
+    assert parts[-1][1][str(parts[-1][0].count("\n"))] == "line 5"
+
+
+def test_write_parts_writes_each_part_and_its_map_and_removes_the_stale(tmp_path):
+    mod = _reader("notes")
+    text = "\n\n".join(f"passage {i} has some words in it" for i in range(40)) + "\n"
+    places = {str(1 + 2 * i): f"line {1 + 2 * i}" for i in range(40)}
+    mod.write_parts(tmp_path, "d/a.md", text)
+    assert [p.name for p in (tmp_path / "d").iterdir()] == ["a.md.txt"]
+    for n in (2, 3):
+        (tmp_path / "d" / f"a.md.part{n}.txt").write_text("old")
+        (tmp_path / ".places" / "d").mkdir(parents=True, exist_ok=True)
+        (tmp_path / ".places" / "d" / f"a.md.part{n}.txt.json").write_text("{}")
+    mod.write_parts(tmp_path, "d/a.md", text, places)
+    assert sorted(p.name for p in (tmp_path / "d").iterdir()) == ["a.md.txt"]
+    doc = json.loads((tmp_path / ".places" / "d" / "a.md.txt.json").read_text())
+    assert doc["source"] == "d/a.md" and doc["places"]["1"] == "line 1"
+    assert sorted(p.name for p in (tmp_path / ".places" / "d").iterdir()) == [
+        "a.md.txt.json"
+    ]
 
 
 # ── what an add-on leans on is on its card ──────────────────────────────────

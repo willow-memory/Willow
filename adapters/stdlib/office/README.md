@@ -37,6 +37,8 @@ than 64 MB) is skipped and counted, never a crash. Folders and files whose name
 starts with `.` are not read. Files that are not one of the five formats are
 not counted either way.
 
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused. A refusal says
 why: FOLDER is not a folder, or MIRROR is inside FOLDER (or FOLDER inside
 MIRROR).

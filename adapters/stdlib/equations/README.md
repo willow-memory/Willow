@@ -72,6 +72,8 @@ Point the kernel at MIRROR, or at a folder holding it and latex's mirror, to
 ask questions of both the prose and the math: `kernel.py init --pile MIRROR`,
 or `scan index --from MIRROR`.
 
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).
 

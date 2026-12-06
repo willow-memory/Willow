@@ -43,7 +43,8 @@ no answer yet). Each file goes to MIRROR at the same relative path with .txt
 added; a file that isn't either shape is skipped and counted. One the kernel
 would leave out for its size (more than its `MAX_FILE`, as a real store is)
 goes in parts it reads whole, store.db.1.txt, store.db.2.txt and on, cut
-only between nuggets. Point the kernel at MIRROR to ask what Jeles knows.
+between nuggets, at a blank line, and a line over the kernel's 500 characters
+broken at spaces. Point the kernel at MIRROR to ask what Jeles knows.
 
 ## export
 

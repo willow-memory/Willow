@@ -47,7 +47,7 @@ the mirror contract asks.
   quadrant).
 - **A long file in parts.** The kernel reads no more than a megabyte of a
   file, so the Atlantic file (7 MB) is written as six parts,
-  `<name>.part0.txt` and on, cut between storms.
+  `<name>.part0.txt` and on, cut between storms. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 - **Skipped and counted, never repaired:** a text file that isn't UTF-8, whose
   first line isn't a storm header, or whose header counts rows that aren't
   the rows that follow. Any other text file in the folder is left to

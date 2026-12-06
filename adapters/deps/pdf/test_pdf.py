@@ -364,3 +364,44 @@ def test_the_kernel_finds_a_form_value_with_its_label(tmp_path):
 def test_a_pdf_without_a_form_is_read_as_before(tmp_path):
     text = mirrored(tmp_path, "plain.pdf", make_pdf(["Just text"]))
     assert text == "== page 1\nJust text\n"
+
+
+def _kernel():
+    spec = importlib.util.spec_from_file_location("kernel_for_pdf", KERNEL)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_a_book_is_written_in_parts_the_kernel_reads_whole(tmp_path):
+    """A 317-page book came out as one 1.3 MB file, and the kernel, which
+    drops a file over MAX_FILE without a word, found nothing on its last page."""
+    kernel = _kernel()
+    words = iter(f"w{i}x" for i in range(10**6))
+    pages = [" ".join(next(words) for _ in range(900)) for _ in range(300)]
+    src, dst = tmp_path / "papers", tmp_path / "mirror"
+    src.mkdir()
+    (src / "book.pdf").write_bytes(make_pdf(pages))
+    got = run(str(HERE / "pdf.py"), "mirror", "--from", str(src), "--to", str(dst))
+    assert got.returncode == 0, got.stderr
+    made = sorted((p for p in dst.iterdir() if p.is_file()), key=lambda p: (len(p.name), p.name))  # fmt: skip
+    assert len(made) >= 2 and made[0].name == "book.pdf.txt"
+    assert all(p.stat().st_size <= kernel.MAX_FILE for p in made)
+    text = "".join(p.read_text() for p in made)
+    assert max(map(len, text.splitlines())) <= kernel.MAX_CHUNK
+    assert "== page 300" in text and "w269999x" in text
+    assert [w for w in text.split() if w.startswith("w")] == [f"w{i}x" for i in range(270000)]  # fmt: skip
+    served = " ".join(c["text"] for c in kernel.chunks(dst))
+    assert "w269999x" in served, "the last page is read by the kernel"
+
+
+def test_it_keeps_the_readers_contract_and_the_kernels_limits(tmp_path):
+    """The contract every reader shares, in adapters/stdlib/ci/test_contract.py:
+    it runs `check_reader`, which also runs the reader again with the kernel's
+    limits shrunk, so a line or a file it would leave long shows."""
+    path = HERE.parents[1] / "stdlib" / "ci" / "test_contract.py"
+    spec = importlib.util.spec_from_file_location("contract_for_pdf", path)
+    contract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contract)
+    sample = {"a.pdf": make_pdf(["Notice of determination " * 4, "You may file a response within 180 days"])}  # fmt: skip
+    contract.check_reader(HERE / "pdf.py", sample, tmp_path)

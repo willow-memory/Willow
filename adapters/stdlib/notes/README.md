@@ -41,6 +41,8 @@ What changes:
 
 Running it again adds and overwrites mirror files. It does not remove a mirror file whose note has since been deleted.
 
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused. A refusal names what is wrong: FOLDER is not a folder, or MIRROR is inside FOLDER (or FOLDER inside MIRROR).
 
 **Uses:** the kernel's exit codes, from `kernel.py`. The mirror is plain text, so the kernel reads it like any other folder. Its tests run the kernel's `init` and `bite` on a mirror.

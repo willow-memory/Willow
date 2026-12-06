@@ -305,7 +305,10 @@ def test_a_page_past_max_page_is_cut_and_the_cut_is_said_on_the_files_line_not_i
     body = b"".join(b"<p>" + b"x" * 999 + b"</p>" for _ in range(30))
     got, out = mirror_of(tmp_path, {"c.warc": response("https://example.org/big", "2024-03-02T08:00:00Z", body)})  # fmt: skip
     text = (out / "c.warc.txt").read_text()
-    assert text.count("x" * 999) == 20 and text.rstrip().endswith("x" * 999)
+    assert text.split("\n", 1)[1].count("x") == 20 * 999, (
+        "a run with no space is cut at the chunk, whole"
+    )
+    assert max(map(len, text.splitlines())) <= kernel.MAX_CHUNK
     assert "c.warc: 1 pages; left out 1 cut short" in got.stdout
 
 
@@ -319,7 +322,7 @@ def test_a_mirror_past_the_kernels_max_file_goes_on_in_a_second_file(tmp_path):
     )
     assert len(first) <= kernel.MAX_FILE and len(second) <= kernel.MAX_FILE
     assert first.decode().count("https://example.org/") + second.decode().count("https://example.org/") == 60  # fmt: skip
-    assert second.startswith(b"2024-03-02 08:00 https://example.org/")
+    assert first.endswith(b"\n") and second.startswith(b"y"), "cut between paragraphs"
     assert "wrote 2 files" in got.stdout and len(kernel.chunks(out)) > 1000
 
 
