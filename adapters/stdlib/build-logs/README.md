@@ -15,6 +15,9 @@ Your CI run logs, searchable by failing step and its last lines.
 
     python adapters/stdlib/build-logs/build_logs.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each step that failed is a short passage: its name, the time of its error, the
 last lines it printed and the error itself:
 

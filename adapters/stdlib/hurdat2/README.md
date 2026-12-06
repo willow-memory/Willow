@@ -17,6 +17,9 @@ is: the Atlantic file with 1,988 storms since 1851, or the Pacific one.
 
     python adapters/stdlib/hurdat2/hurdat2.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 HURDAT2 names a storm once, on a header line, and the rows under it are
 numbers and codes. A question naming "Maria" finds none of Maria's rows, and
 the rows a question about "landfall" does find belong to no one. Here the

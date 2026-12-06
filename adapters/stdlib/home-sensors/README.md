@@ -15,6 +15,9 @@ Your Home Assistant sensors, as a table of daily numbers the readings add-on can
 
     python adapters/stdlib/home-sensors/home_sensors.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 What Home Assistant's history API returns (a list with one list of states for
 each entity) is written as a comma-separated table with a header and one row
 for each day, oldest first, which is the form [readings](../readings/) reads for

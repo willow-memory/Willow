@@ -17,6 +17,9 @@ transcription, a seed log, a ledger, a list of readings.
 
     python adapters/stdlib/csv-rows/csv_rows.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel reads a raw CSV as runs of 500 characters, since a table has no
 blank lines: one passage holds parts of several rows. Here the header row is
 the first passage, and each row after it is one passage of its values:

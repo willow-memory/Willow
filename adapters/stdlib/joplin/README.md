@@ -15,6 +15,9 @@ Your Joplin notes, searchable with their notebook and dates.
 
     python adapters/stdlib/joplin/joplin.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each note in the archive is written with its title, its notebook path and its
 dates, then its text:
 

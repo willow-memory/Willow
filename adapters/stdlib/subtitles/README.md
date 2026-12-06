@@ -23,6 +23,9 @@ python adapters/stdlib/subtitles/subtitles.py mirror --from FOLDER --to MIRROR
 00:00:04  Ada: And the harbour keeps the tide's.
 ```
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 **What is read.** .srt files, and .vtt files, which open with WEBVTT. A
 cue's lines are joined with a space; styling tags are taken off, and a
 WebVTT voice tag becomes the speaker's name with a colon. Times are written

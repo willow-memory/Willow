@@ -15,6 +15,9 @@ Your lockfiles, searchable by package and version.
 
     python adapters/stdlib/lockfiles/lockfiles.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Seven lockfiles are read, by their names: package-lock.json, yarn.lock,
 pnpm-lock.yaml, Cargo.lock, poetry.lock, uv.lock and go.sum. Each is a heading
 and a line for each locked package, in name order:

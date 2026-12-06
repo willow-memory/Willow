@@ -15,6 +15,9 @@ Your Evernote notes, searchable, from a .enex export.
 
     python adapters/stdlib/evernote/evernote.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each note is a paragraph with its title, notebook, dates and tags, then its
 text:
 

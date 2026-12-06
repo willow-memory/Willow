@@ -15,6 +15,9 @@ Your LinkedIn messages, posts, comments and connections, searchable by day and p
 
     python adapters/stdlib/linkedin/linkedin.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Four of the export's CSV files are read, each told by its header, and their
 rows are written, oldest first, as dated lines:
 

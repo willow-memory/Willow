@@ -23,6 +23,9 @@ the notes on it.
     python adapters/deps/sheets/sheets.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 Each .xlsx or .xlsm becomes `MIRROR/<same path>.txt`, one passage a sheet,
 one line a row:
 

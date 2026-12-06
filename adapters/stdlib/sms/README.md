@@ -16,6 +16,9 @@ per message, so the kernel can answer from them.
 
     python adapters/stdlib/sms/sms.py mirror --from FOLDER --to MIRROR [--me NAME] [--tz ZONE]
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     # Dev Raman
 
     2024-12-03 08:10  Dev Raman: I can do 600 tonight

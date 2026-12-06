@@ -14,6 +14,9 @@ Answers a person has checked in Nestor, from a copy of its store.
 
     python adapters/stdlib/nestor/nestor.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     tomatoes want sun
     checked by: ada
     when: 2026-10-01

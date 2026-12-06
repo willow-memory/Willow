@@ -15,6 +15,9 @@ Your IRC logs, searchable by day, channel and nick.
 
     python adapters/stdlib/irc/irc.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each message is a dated line with the channel it was said in:
 
     2024-03-02 08:15  #garden  ana: Six hours of sun, I read.

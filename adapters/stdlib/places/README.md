@@ -15,6 +15,9 @@ Your saved places, searchable by name and by what you wrote about them.
 
     python adapters/stdlib/places/places.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each place becomes a paragraph, so a question about a place finds its name,
 your note on it, and where it is. Three kinds of file are read, by extension:
 .kml, .geojson and .gpx.

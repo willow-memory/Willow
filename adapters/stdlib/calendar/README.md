@@ -17,6 +17,9 @@ mirror folder of text files; the kernel reads that folder, not the calendars.
 
     python adapters/stdlib/calendar/cal.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Then point a box at the mirror: `kernel.py init --pile MIRROR`.
 
 Each calendar event becomes one paragraph, the date (and time, if it has one)

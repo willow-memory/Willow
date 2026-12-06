@@ -17,6 +17,9 @@ for by the words around it.
 
     python adapters/stdlib/equations/equations.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The [latex](../latex/) add-on keeps a paper's prose and drops its math. This
 keeps the math: one passage for each displayed equation, a blank line between
 them, so the kernel serves an equation when a question holds the words its

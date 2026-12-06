@@ -16,6 +16,9 @@ plain text the kernel can ask questions of.
 
     python adapters/stdlib/almanac/almanac.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 An Almanac is a catalog, not a host: each vertical (climate, health, civic,
 education and the rest) is a repository of reviewed entries pointing at
 public datasets where their publishers keep them, and publishes a generated

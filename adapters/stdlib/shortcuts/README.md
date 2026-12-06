@@ -16,6 +16,9 @@ findable by what you called them.
 
     python adapters/stdlib/shortcuts/shortcuts.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each link file becomes one passage: the title its file name gives, and the
 address inside it. "Allotment rules.url" gives:
 

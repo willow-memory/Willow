@@ -15,6 +15,9 @@ Your Matrix rooms, searchable by day, room and who said it.
 
     python adapters/stdlib/matrix/matrix.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each message is a dated line, oldest first, with the room and who said it:
 
     2024-03-02 08:15  Garden Club  @ana:example.org: Six hours of sun.

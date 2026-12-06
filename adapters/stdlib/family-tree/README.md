@@ -15,6 +15,9 @@ Your family tree, searchable by who, where and when, each passage naming its own
 
     python adapters/stdlib/family-tree/family_tree.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each person is a paragraph that names the record it came from:
 
     John Smith (@I1@): born 2 Mar 1850 in Leeds; died 1920 in York; father

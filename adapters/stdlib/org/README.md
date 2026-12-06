@@ -16,6 +16,9 @@ Your Emacs Org files (agenda, journal, notes) as the plain lines they say.
 
     python adapters/stdlib/org/org.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel reads an .org file as it is, stars, drawers, `#+` lines, link
 brackets and all, and an agenda with no blank lines is a few long passages,
 each dated by the latest date anywhere in it. The mirror has the same number

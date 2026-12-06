@@ -22,6 +22,9 @@ python adapters/stdlib/shell-history/shell_history.py mirror --from FOLDER --to 
 2024-03-03 10:16:40 UTC  rsync -a photos/ /mnt/backup/
 ```
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 **Copy your history in without its dot.** Hidden files are never read, so
 `cp ~/.bash_history FOLDER/bash_history`, and the same for `zsh_history`
 and fish's `~/.local/share/fish/fish_history`. A file is known by its name,

@@ -15,6 +15,9 @@ Your system and web-server logs, searchable by time, host, program and message.
 
     python adapters/stdlib/logs/logs.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each entry of a log is a dated line:
 
     2024-03-02 08:15  host sshd: Accepted publickey for ana from 10.0.0.2

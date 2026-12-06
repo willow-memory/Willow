@@ -17,6 +17,9 @@ plain text the kernel can ask questions of.
 
     python adapters/stdlib/oakenscroll/oakenscroll.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The office keeps its ledger in one SQLite file, `office.db`: a `predictions`
 table (each claim as first stated, with its confidence, due date and tags) and
 an append-only `events` table (revised, resolved, voided, reopened). Every

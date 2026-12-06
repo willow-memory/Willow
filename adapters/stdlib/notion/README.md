@@ -15,6 +15,9 @@ Your Notion workspace, searchable by page, path and database row.
 
     python adapters/stdlib/notion/notion.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Point it at the zip Notion's export gives you: it is read as the zip it is,
 without unpacking it, and so is a zip nested inside it (large exports come in
 parts). Each page and database is written with its path:

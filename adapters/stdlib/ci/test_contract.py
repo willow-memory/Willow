@@ -1166,6 +1166,43 @@ def check_fits(
         )
 
 
+def check_links(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
+    """A link in the folder a reader reads is read only when the file it comes
+    to lies in that folder: a clone or an unpacked archive can hold a link to
+    a key or a history, and the mirror, which is copied and kept, must not.
+    One that goes out, by a full path or a relative one, is named on stderr
+    and has no mirror file; one that stays in is read, as a file is; a link to
+    a folder is never entered; and a folder given by a link is read the same."""
+    folder, away, mirror = tmp / "linked", tmp / "away", tmp / "linked-mirror"
+    for rel, data in sample.items():
+        for where in (folder / rel, away / rel):
+            where.parent.mkdir(parents=True, exist_ok=True)
+            where.write_bytes(data)
+        for kind, target in (
+            ("in", folder / rel),
+            ("out", away / rel),
+            ("relout", away / rel),
+        ):
+            link = folder / kind / rel
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(target if kind == "out" else os.path.relpath(target, link.parent))  # fmt: skip
+    (folder / "dirlink").symlink_to(away, target_is_directory=True)
+    got = run(script, "mirror", "--from", str(folder), "--to", str(mirror))
+    assert got.returncode == 0, got.stderr
+    shown = [p for p in snapshot(mirror) if not p.startswith(MIRRORS.PLACES + "/")]
+    want = [f"{rel}.txt" for rel in sample] + [f"in/{rel}.txt" for rel in sample]
+    assert sorted(shown) == sorted(want), "a link out is read, or a link in is not"
+    if MIRRORS.keeps(script.parent / "README.md"):
+        assert MIRRORS.check(folder, mirror) == []
+    for rel in sample:
+        for kind in ("out", "relout"):
+            assert f"{kind}/{rel}" in got.stderr, f"a link out of the folder is named: {kind}/{rel}"  # fmt: skip
+    via, again = tmp / "via", tmp / "via-mirror"
+    via.symlink_to(folder, target_is_directory=True)
+    run(script, "mirror", "--from", str(via), "--to", str(again))
+    assert snapshot(again) == snapshot(mirror), "a folder given by a link is read the same"  # fmt: skip
+
+
 def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
     """The contract every reader keeps, run on one folder of its own files."""
     folder, mirror = tmp / "folder", tmp / "mirror"
@@ -1193,6 +1230,7 @@ def check_reader(script: Path, sample: dict[str, bytes], tmp: Path) -> None:
     assert snapshot(again) == snapshot(mirror), "the same folder, the same bytes"
     check_fits(script, sample, folder, mirror, tmp)
     assert snapshot(folder) == before, "originals are never changed"
+    check_links(script, sample, tmp)
 
     empty = tmp / "empty"
     empty.mkdir()
@@ -1317,6 +1355,21 @@ def test_every_reader_keeps_the_same_wrap_fit_and_write_parts():
     for fn in ("fit", "write_parts", "wrap"):
         bodies = {text for rel, _, text, _ in found[fn] if rel in holders}
         assert len(bodies) == 1, f"{fn} has {len(bodies)} versions among the readers"
+
+
+def test_every_reader_keeps_the_same_goes_out():
+    """The check that leaves out a link out of the folder is one text in each
+    reader that walks a folder, as the fit is; copies.py says when one drifts."""
+    spec = importlib.util.spec_from_file_location(
+        "copies_for_links", STDLIB / "ci" / "copies.py"
+    )
+    copies = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copies)
+    found = copies.functions(ROOT)["_goes_out"]
+    holders = {rel.split("/")[-2] for rel, *_ in found}
+    walkers = set(READERS) - {"notation"}  # notation walks by equations' own
+    assert walkers <= holders, sorted(walkers - holders)
+    assert len({text for _, _, text, _ in found}) == 1, "_goes_out has two versions"
 
 
 def test_fit_breaks_a_long_line_at_spaces_and_a_long_file_into_parts():

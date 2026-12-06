@@ -15,6 +15,9 @@ The books you've read, searchable by title, author, day, rating and what you sai
 
     python adapters/stdlib/goodreads/goodreads.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each book of a Goodreads or StoryGraph library export is a dated line, oldest
 first:
 

@@ -15,6 +15,9 @@ Rich Text Format files, as the plain text they show.
 
     python adapters/stdlib/rtf/rtf.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 A .rtf file is text wrapped in control words. This writes the text it
 displays: paragraphs and line breaks kept, and everything that only styles it
 dropped.

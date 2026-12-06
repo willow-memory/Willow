@@ -18,6 +18,9 @@ file, in the file's own words, so "where did I set my editor" finds
 
     python adapters/stdlib/dotfiles/dotfiles.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 **Point it at a dotfiles repository or a copy, not your home folder.** Hidden
 files and folders are never read, by this reader or any other here, and your
 home folder's hidden ones include ~/.ssh, ~/.aws and others that hold keys.

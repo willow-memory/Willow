@@ -15,6 +15,9 @@ The films you've watched, searchable by title, year, rating and what you said.
 
     python adapters/stdlib/letterboxd/letterboxd.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each row of a Letterboxd export's CSV files is a dated line, oldest first:
 
     2024-03-02  watched Heat (1995)  4.5/5  rewatch  [crime, night]

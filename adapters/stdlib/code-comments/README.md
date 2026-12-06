@@ -16,6 +16,9 @@ Your code's comments and docstrings, searchable and cited by the source's own li
 
     python adapters/stdlib/code-comments/code_comments.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each source file is written as a file of **the same number of lines**: line N holds
 the comment text that was on line N of the source and is blank where there was
 none. The kernel cites a passage by file and line, so a hit in the mirror is the

@@ -15,6 +15,9 @@ Your software bills of materials, searchable by component, version and licence.
 
     python adapters/stdlib/sbom/sbom.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each bill is written as a heading and a line for each component, in name order:
 
     sbom: garden-app 1.0 (CycloneDX 1.5)

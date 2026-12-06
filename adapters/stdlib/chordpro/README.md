@@ -15,6 +15,9 @@ Your song sheets, searchable by a line of the lyrics.
 
     python adapters/stdlib/chordpro/chordpro.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each song is a title line, its chords listed once, and its lyrics with the
 chords taken out of the lines, so a question about a lyric finds the song.
 

@@ -15,6 +15,9 @@ What you bought, searchable by item, day and price.
 
     python adapters/stdlib/orders/orders.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each item of an order-history CSV is a dated line, oldest first:
 
     2024-03-02  Basil seeds, 3 packets  GBP 4.50  (order 026-1234567-8901234)

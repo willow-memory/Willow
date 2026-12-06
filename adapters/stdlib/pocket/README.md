@@ -15,6 +15,9 @@ What you saved to Pocket, and when, searchable now that Pocket has closed.
 
     python adapters/stdlib/pocket/pocket.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each saved article becomes one line, the day you saved it first, then only
 what Pocket held:
 

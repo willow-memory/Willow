@@ -17,6 +17,9 @@ per message, so the kernel can answer from them.
 
     python adapters/stdlib/chats/chats.py mirror --from FOLDER --to MIRROR [--day-first | --month-first]
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     2024-12-03 08:10  Dev Raman: I can do 600 tonight
 
 Each message is one line: its day, its time, who sent it and the text. A

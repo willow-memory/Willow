@@ -46,6 +46,7 @@ changed; 2 refused.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -355,6 +356,19 @@ def write_parts(
         n += 1
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def mirror(src: Path, dst: Path) -> int:
     src, dst = src.resolve(), dst.resolve()
     if not src.is_dir():
@@ -370,6 +384,9 @@ def mirror(src: Path, dst: Path) -> int:
         if not p.is_file() or p.suffix.lower() not in READS:
             continue
         if any(part.startswith(".") for part in rel.parts):
+            continue
+        if _goes_out(p, src):
+            skipped += 1
             continue
         text = read(p)
         if text is None:

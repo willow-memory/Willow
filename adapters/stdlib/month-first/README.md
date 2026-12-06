@@ -20,6 +20,9 @@ gaps, coming-up) can place it.
 
     python adapters/stdlib/month-first/month_first.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     Hearing moved to 11/03/2026 [2026-11-03]; filed Oct. 2nd, 2026 [2026-10-02].
 
 **What it reads:** 11/03/2026, 11/03/26, Nov 3, 2026, November 3 2026 and

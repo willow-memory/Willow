@@ -15,6 +15,9 @@ Your bank statements, searchable by day, payee and amount, with the months added
 
     python adapters/stdlib/bank/bank.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each transaction of a statement is a dated line, oldest first, and the months
 are added up under them:
 

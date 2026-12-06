@@ -22,6 +22,9 @@ a mirror folder the kernel can search.
     python adapters/deps/ocr/ocr.py mirror --from FOLDER --to MIRROR [--lang LANGS]
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 Each picture (.png, .jpg, .jpeg, .tif, .tiff, .bmp, .gif, .webp) becomes
 `MIRROR/<same path>.txt`, its paragraphs kept; a TIFF of several pages, and
 a PDF, have each page headed `== page N`.

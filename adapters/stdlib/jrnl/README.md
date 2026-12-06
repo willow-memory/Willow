@@ -24,6 +24,9 @@ The hinge wanted oil, not force.
 2024-03-04 09:00  Rain all day.
 ```
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 **A journal is known by its own stamp.** A .txt file whose first line that
 says anything opens with jrnl's `[YYYY-MM-DD HH:MM]` is a journal; any
 other .txt is someone else's and is skipped, counted, never guessed at.

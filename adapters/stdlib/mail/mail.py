@@ -268,6 +268,19 @@ def places(found: list[tuple[str, str]]) -> dict[str, str]:
     return out
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def sources(folder: Path):
     """(path, relative path) of each .eml or .mbox under folder, sorted."""
     for dirpath, dirnames, filenames in os.walk(folder):
@@ -276,7 +289,8 @@ def sources(folder: Path):
             if name.startswith(".") or not name.lower().endswith((".eml", ".mbox")):
                 continue
             path = Path(dirpath) / name
-            yield path, path.relative_to(folder)
+            if not _goes_out(path, folder):
+                yield path, path.relative_to(folder)
 
 
 def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:

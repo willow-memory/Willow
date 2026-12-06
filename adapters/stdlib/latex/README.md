@@ -16,6 +16,9 @@ Your papers and notes in LaTeX, as the prose they say.
 
     python adapters/stdlib/latex/latex.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The mirror has the same number of lines as the source, and each line is the
 source's line with its commands taken off, so a passage found in the mirror is
 on that same line of the .tex file:

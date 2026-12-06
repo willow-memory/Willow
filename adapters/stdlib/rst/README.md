@@ -17,6 +17,9 @@ reStructuredText. This reads them as the text they show.
 
     python adapters/stdlib/rst/rst.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Reads .rst and .rest files. The mirror has the same number of lines as the
 source, and each line is the source's line with its markup taken off, so a
 passage found in the mirror is on that same line of the .rst file:

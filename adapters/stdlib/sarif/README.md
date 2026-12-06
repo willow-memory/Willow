@@ -15,6 +15,9 @@ Your scanners' findings, searchable by rule, file and line.
 
     python adapters/stdlib/sarif/sarif.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each finding is a short passage:
 
     CodeQL: py/sql-injection (error) at src/db.py:42

@@ -314,6 +314,19 @@ READERS = {
 }
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def _candidates(folder: Path):
     """Every file under FOLDER, sorted by relative path; any path part starting
     with '.' is skipped (its folder and the file alike)."""
@@ -326,7 +339,7 @@ def _candidates(folder: Path):
                 continue
             path = base / name
             rel = path.relative_to(folder).parts
-            if path.is_file():
+            if path.is_file() and not _goes_out(path, folder):
                 found.append((rel, path))
     found.sort()
     return [path for _, path in found]

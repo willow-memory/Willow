@@ -15,6 +15,9 @@ Your runs, rides and walks, each as one line you can ask about.
 
     python adapters/stdlib/strava/strava.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 It reads Strava's bulk export (its activities.csv and the activity files
 beside it) and any GPX or TCX file, from Strava, a watch or another app. Each
 activity is a paragraph of its own, opening with its line: when it started

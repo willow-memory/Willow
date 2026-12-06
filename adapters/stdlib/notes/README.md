@@ -15,6 +15,9 @@ An Obsidian or Logseq vault, written out as plain text beside it, so the kernel 
 
     python adapters/stdlib/notes/notes.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     wrote 12 files to MIRROR; skipped 1
 
 Each .md note becomes MIRROR/<same path>.txt: daily/2024-03-03.md becomes MIRROR/daily/2024-03-03.md.txt. Folders whose name starts with a dot, such as .obsidian and .trash, are not walked. Nor are these, because they are the apps' own and not what a person wrote:

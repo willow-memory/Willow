@@ -16,6 +16,9 @@ were and when they were captured.
 
     python adapters/stdlib/warc/warc.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 A WARC file is what Heritrix, wget's `--warc-file`, the Internet Archive and
 Webrecorder (ArchiveWeb.page, Browsertrix, pywb) save a crawl in: every
 request, response and note of a session, one record after another. For each

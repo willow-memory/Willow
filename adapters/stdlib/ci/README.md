@@ -211,7 +211,8 @@ records.
 what they all promise alike. Run with nothing, or with one argument too many
 against a real box, an add-on refuses (exit 2) and names itself; every reader
 keeps the readers' contract (the summary line, the same bytes twice,
-originals untouched, hidden files unread, 42 for nothing to read, refusals
+originals untouched, hidden files unread, a link to a file outside the folder
+named and left out, 42 for nothing to read, refusals
 that write nothing, and nothing the kernel would drop or cut: see "The mirror
 fits the kernel" below). A new add-on with a command line has to be listed there.
 

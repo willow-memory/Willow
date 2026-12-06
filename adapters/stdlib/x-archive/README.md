@@ -15,6 +15,9 @@ Your X posts and direct messages, searchable by day.
 
     python adapters/stdlib/x-archive/x_archive.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 An X archive keeps its data in .js files: JSON after an assignment, such as
 `window.YTD.tweets.part0 = [ ... ]`. The two that are your words are written,
 oldest first, as dated lines:

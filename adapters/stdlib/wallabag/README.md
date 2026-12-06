@@ -15,6 +15,9 @@ Your wallabag articles, searchable with their tags and highlights.
 
     python adapters/stdlib/wallabag/wallabag.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each entry is written, oldest first by the day it was saved, with its title,
 URL, tags and highlights, then the article's text:
 

@@ -21,6 +21,9 @@ add-on in `adapters/deps/`: it needs one package, pinned in
     python adapters/deps/pdf/pdf.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 Each .pdf becomes `MIRROR/<same path>.txt`, one paragraph per page, headed
 `== page N`, so an answer says which page it came from.
 

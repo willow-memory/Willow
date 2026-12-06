@@ -17,6 +17,9 @@ Saved web pages as their readable text, with the address they came from.
     python adapters/stdlib/web-pages/web_pages.py mirror --from FOLDER --to MIRROR [--body-only] [--data]
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel reads a web page as the words it shows, but a page saved from a
 browser is often one long line of markup, so its paragraphs run together,
 and an .mhtml is a whole message of parts the kernel doesn't open. For each

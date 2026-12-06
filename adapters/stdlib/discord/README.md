@@ -15,6 +15,9 @@ Your Discord messages, searchable by day, server and channel.
 
     python adapters/stdlib/discord/discord.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Point it at the zip Discord's data package gives you: it is read as the zip it
 is, without unpacking it. The messages you sent are dated lines, oldest first:
 

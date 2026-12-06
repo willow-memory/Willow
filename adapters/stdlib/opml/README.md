@@ -16,6 +16,9 @@ OmniOutliner, Workflowy, Dynalist, Logseq or Bike, as lines you can ask about.
 
     python adapters/stdlib/opml/opml.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 It reads .opml files, and .xml files whose root is `<opml>`; any other .xml
 (a plist, an RSS feed) is left alone and not counted. Only the file's own
 words are written, never a label of this reader's: a word in passage after

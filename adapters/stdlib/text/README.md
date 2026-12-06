@@ -15,6 +15,9 @@ Every .txt file in a folder, as text the kernel reads whole.
 
     python adapters/stdlib/text/text.py mirror --from FOLDER --to MIRROR [--encoding NAME | --encoding GLOB=NAME ...]
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel reads a file only when it is UTF-8, has no NUL byte in its first
 8192 bytes and is 1 MB or less, and it keeps only the first 500 characters of
 a line. Anything else is left out without a word:

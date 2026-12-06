@@ -19,6 +19,9 @@ versions of it.
     python adapters/stdlib/clauses/clauses.py diff --old FILE --new FILE [--to FOLDER]
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel reads a paragraph at a time, and one paragraph of a privacy
 policy can hold ten promises. Asked "do they use my email for ads?", the
 answer should be the one sentence that says so, not the paragraph around it.

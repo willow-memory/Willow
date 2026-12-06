@@ -17,6 +17,9 @@ This reads them as passages, and writes your approved answers out as nuggets.
     python adapters/stdlib/jeles/jeles.py mirror --from FOLDER --to MIRROR
     python adapters/stdlib/jeles/jeles.py export --box DIR --questions FILE --to OUT.json
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 ## mirror
 
 Walks FOLDER, skipping hidden folders and files, for Jeles' two shapes:

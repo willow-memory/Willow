@@ -15,6 +15,9 @@ Any JSON file, read as it is: a value to a line, a record to a passage.
 
     python adapters/stdlib/json-paths/json_paths.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel reads a .json file as raw text. Minified, it is one long line, cut
 every 500 characters with keys torn from their values; pretty-printed, one
 record is spread over lines of brackets and runs into the next. This writes

@@ -16,6 +16,9 @@ Your Markdown notes and documents, as the text they show.
 
     python adapters/stdlib/markdown/markdown.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The kernel already reads a .md file, but it reads it raw: the pipes of a
 table, the stars round a bold word, a link's whole address, a heading's hashes.
 The mirror is the same file with the markup taken off, line for line: each

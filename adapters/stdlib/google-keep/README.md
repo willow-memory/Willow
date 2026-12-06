@@ -15,6 +15,9 @@ Your Keep notes and lists, searchable with their day and labels.
 
     python adapters/stdlib/google-keep/google_keep.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Takeout gives one JSON file for each note. Each is written as:
 
     note: Shopping (2024-03-02)

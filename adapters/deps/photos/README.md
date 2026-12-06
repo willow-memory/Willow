@@ -20,6 +20,9 @@ writes into it, into a mirror folder the kernel can search.
     python adapters/deps/photos/photos.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 Each photo (.jpg, .jpeg, .tif, .tiff, .png, .webp) becomes
 `MIRROR/<same path>.txt`, one passage:
 

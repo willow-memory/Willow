@@ -18,6 +18,9 @@ Pages Safari saved as .webarchive, as the words they show, read the same way
     python adapters/stdlib/webarchive/webarchive.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 Safari's "Web Archive" save is a property list, not a page: the page's own
 bytes sit inside it beside its pictures, styles and scripts, so the kernel
 can't read it at all. For each .webarchive under FOLDER this writes

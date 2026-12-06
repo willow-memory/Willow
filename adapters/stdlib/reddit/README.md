@@ -15,6 +15,9 @@ Your Reddit posts, comments and saved items, searchable by day and subreddit.
 
     python adapters/stdlib/reddit/reddit.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Three kinds of CSV in a Reddit data request are read, told by their headers,
 and their rows written oldest first as dated lines:
 

@@ -15,6 +15,9 @@ A directory of man pages as text, so you can ask your own system's documentation
 
     python adapters/stdlib/man-pages/man_pages.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Point it at your system's man directory (the system keeps pages gzipped,
 `ls.1.gz`) or any folder of pages named like `ls.1`, `printf.3` or `intro.7`.
 Each is written as the text a reader sees:

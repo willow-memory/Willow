@@ -15,6 +15,9 @@ A wiki's export, searchable page by page.
 
     python adapters/stdlib/mediawiki/mediawiki.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 A page is a block: its title and the day of its latest revision, then its text
 with the wiki markup taken off.
 

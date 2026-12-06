@@ -16,6 +16,9 @@ with the citation that says whose it is.
 
     python adapters/stdlib/zotero/zotero.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Put a copy of `zotero.sqlite` (from your Zotero data folder, with Zotero
 closed) in FOLDER. Each item, note and PDF annotation becomes one passage
 that begins with the item's citation, so a question about a paper, a note

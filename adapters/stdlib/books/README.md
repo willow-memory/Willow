@@ -16,6 +16,9 @@ questions of.
 
     python adapters/stdlib/books/books.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 A highlight or note from a Kindle "My Clippings.txt" becomes one paragraph,
 dated by its "Added on" day, with its page (or location, if it has no page):
 

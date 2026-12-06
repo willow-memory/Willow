@@ -15,6 +15,9 @@ Your Day One journal, searchable with its dates, places and weather.
 
     python adapters/stdlib/day-one/day_one.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each entry is a dated passage, oldest first, with the place, weather and tags
 Day One kept:
 

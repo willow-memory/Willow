@@ -15,6 +15,9 @@ Your Jira issues, searchable by key, status, person and comment.
 
     python adapters/stdlib/jira/jira.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each issue is a dated passage, oldest first:
 
     GARDEN-12 (Open, Bug) 2024-03-02 ana -> ben: Tomatoes want more sun [garden, urgent]

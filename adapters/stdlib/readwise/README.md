@@ -15,6 +15,9 @@ Your highlights, searchable by book, article, day and what you wrote beside them
 
     python adapters/stdlib/readwise/readwise.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each highlight of a Readwise export is a dated line, oldest first:
 
     2024-03-02  The Hobbit by J.R.R. Tolkien, location 120: "In a hole in the ground there lived a hobbit."  (note: the best opening)  [fantasy]

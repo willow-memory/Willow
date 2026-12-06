@@ -15,6 +15,9 @@ Your Facebook and Instagram messages, posts and comments, searchable by day.
 
     python adapters/stdlib/meta-archive/meta_archive.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 The three kinds of JSON file that are your words are written, oldest first, as
 dated lines:
 

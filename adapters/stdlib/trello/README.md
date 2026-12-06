@@ -15,6 +15,9 @@ Your Trello boards, searchable by list, card and comment.
 
     python adapters/stdlib/trello/trello.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 A board is written as its name, then each open list with its open cards:
 
     board: Garden

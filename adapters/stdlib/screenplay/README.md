@@ -15,6 +15,9 @@ Your scripts, searchable by scene, character and line.
 
     python adapters/stdlib/screenplay/screenplay.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Each script is written as its scenes:
 
     title: Garden Party

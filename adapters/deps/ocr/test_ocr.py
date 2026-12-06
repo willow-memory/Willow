@@ -224,3 +224,20 @@ def test_without_pypdf_it_refuses_and_names_the_install(tmp_path):
     )
     got = run("-c", script, "mirror", "--from", str(src), "--to", str(tmp_path / "m"))
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_a_link_to_a_picture_outside_the_folder_is_named_and_not_read(tmp_path):
+    src = folder(tmp_path / "a")
+    away = tmp_path / "away"
+    away.mkdir()
+    page("Private words").save(away / "private.png")
+    (src / "out.png").symlink_to(away / "private.png")
+    (src / "letters" / "in.png").symlink_to("county.png")
+    got = mirror(src, tmp_path / "mirror")
+    assert got.returncode == 0, got.stderr
+    assert got.stderr.splitlines() == [
+        "skipped broken.jpg: damaged or cut short, so the picture can't be read",
+        "skipped out.png: a link to a file outside the folder",
+    ]
+    assert sorted(p.name for p in (tmp_path / "mirror").rglob("*") if p.is_file()) == [
+        "county.png.txt", "in.png.txt", "scan.pdf.txt", "two.tif.txt"]  # fmt: skip

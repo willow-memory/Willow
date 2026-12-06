@@ -16,6 +16,9 @@ for each.
 
     python adapters/stdlib/takeout/takeout.py mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
 Point it at the unpacked Takeout folder. It reads every My Activity file
 (`My Activity/<Product>/MyActivity.json`, or `.html`) and YouTube's watch and
 search history (`YouTube and YouTube Music/history/<watch or search>-history`,

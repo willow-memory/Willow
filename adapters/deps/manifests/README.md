@@ -23,6 +23,9 @@ answer, into a mirror folder the kernel can search.
     python adapters/deps/manifests/manifests.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
 
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
+
 Each .yml or .yaml that is a Compose file (it has `services:`) or holds
 Kubernetes objects (each with `apiVersion` and `kind`) becomes
 `MIRROR/<same path>.txt`:

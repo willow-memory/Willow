@@ -17,6 +17,9 @@ its file and line.
     python adapters/stdlib/codebase-memory/codebase_memory.py \
         mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     vendor_sync_check (function)
     file: tools/vendor_sync_check.py:129
     name: tools.vendor_sync_check.vendor_sync_check

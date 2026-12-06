@@ -17,6 +17,9 @@ writes the code.
     python adapters/stdlib/corpus-lens/corpus_lens.py \
         mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     # corpuslens report
 
     > This run read 21 events (dropped 0, counted not hidden)...

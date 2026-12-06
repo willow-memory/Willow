@@ -16,6 +16,9 @@ Cursor agent chats as numbered turns, so you can ask what the agent was told.
     python adapters/stdlib/cursor-chats/cursor_chats.py \
         mirror --from FOLDER --to MIRROR
 
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
+
     chat 1b2c3d4e-0000-4000-8000-000000000001
     name: Dentist
     started: 2026-10-31T09:00:00Z
