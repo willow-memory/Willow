@@ -208,6 +208,11 @@ def test_the_pieces():
     assert not turns.asks(
         "After the flood, I remember.", "What do you remember of the flood?"
     )
+    # half the question's content words asks it; one fewer doesn't
+    four = "Tell me about the ferry, the bridge and the mill?"
+    assert turns.asks("The ferry, and the mill?", four)
+    assert not turns.asks("The ferry?", four)
+    assert turns.asks("The flood?", "What do you remember of the flood?")
     assert turns.asked("# x\nevery: 1\nA?\nthen: B?\n\n") == ["A?", "B?"]
     assert turns.names_of(" S0 = Ann ; S1=Bo ") == {"S0": "Ann", "S1": "Bo"}
     assert turns.names_of("S0=") is None and turns.names_of("") == {}
