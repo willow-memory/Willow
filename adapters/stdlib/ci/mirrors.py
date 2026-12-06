@@ -58,7 +58,7 @@ import kernel  # noqa: E402
 USAGE = "usage: mirrors.py check --from FOLDER --mirror MIRROR"
 PLACES = ".places"
 LINE = re.compile(r"line (\d+)|lines (\d+)-(\d+)")
-PART = re.compile(r"(.+)\.part([2-9]|[1-9]\d+)\.txt")
+PART = re.compile(r"(.+)\.part\d+\.txt")
 NAMED = re.compile(r"[a-z]+ \S.*")
 
 
@@ -172,7 +172,7 @@ def check(folder: Path, mirror: Path, max_file: int = kernel.MAX_FILE,
             out.append(f"{rel}: no map in {PLACES}/ that reads")
             continue
         part = PART.fullmatch(rel)
-        named = (part[1] if part and (mirror / (part[1] + ".txt")).is_file() else rel[: -len(".txt")])  # fmt: skip
+        named = part[1] if part else rel[: -len(".txt")]
         if not isinstance(doc, dict) or doc.get("source") not in (named, rel[: -len(".txt")]):  # fmt: skip
             out.append(f"{rel}: its map doesn't name {named} as its source")
             continue

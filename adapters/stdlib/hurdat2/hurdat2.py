@@ -69,7 +69,7 @@ RECORD = {
     "C": "closest approach", "S": "status change", "G": "genesis",
     "W": "maximum wind", "T": "additional track point",
 }  # fmt: skip
-PART = 900_000  # bytes of a mirror file: under the kernel's megabyte
+PART = kernel.MAX_FILE * 9 // 10  # bytes of a mirror file: under what the kernel reads
 
 EXT = ".txt"
 USAGE = "usage: hurdat2.py mirror --from FOLDER --to MIRROR"
@@ -131,6 +131,19 @@ def storms(text: str) -> list[tuple[str, list[tuple[int, str]]]] | None:
     return [(f"[{ln}] {h}", rows) for h, ln, rows in out]
 
 
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
+
+
 def parts(
     found: list[tuple[str, list[tuple[int, str]]]],
 ) -> list[list[tuple[str, int]]]:
@@ -141,12 +154,17 @@ def parts(
     size = 0
     for head, rows in found:
         group = [(head, int(head[1 : head.index("]")]))] + [(p, ln) for ln, p in rows]
-        need = sum(len(p.encode("utf-8")) + 2 for p, _ in group)
+        need = sum(len("\n".join(wrap(p)).encode("utf-8")) + 2 for p, _ in group)
         if cur and size + need > PART:
             out.append(cur)
             cur, size = [], 0
-        cur += group
-        size += need
+        for item in group:  # a storm too long for a part goes on in the next
+            n = len("\n".join(wrap(item[0])).encode("utf-8")) + 2
+            if cur and size + n > PART:
+                out.append(cur)
+                cur, size = [], 0
+            cur.append(item)
+            size += n
     if cur:
         out.append(cur)
     return out
@@ -155,7 +173,11 @@ def parts(
 def places(part: list[tuple[str, int]]) -> dict[str, str]:
     """The mirror contract's places (adapters/stdlib/ci/README.md): each
     passage's mirror line to its line in the file."""
-    return {str(2 * i + 1): f"line {ln}" for i, (_, ln) in enumerate(part)}
+    out, line = {}, 1
+    for p, ln in part:
+        out[str(line)] = f"line {ln}"
+        line += len(wrap(p)) + 1
+    return out
 
 
 def write_places(dst: Path, rel: str, source: str, found: dict[str, str]) -> None:
@@ -200,7 +222,8 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
             name = rel.name + (f".part{k}" if len(grouped) > 1 else "") + ".txt"
             target = dst.joinpath(rel.parent, name)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(("\n\n".join(p for p, _ in part) + "\n").encode("utf-8"))
+            text = "\n\n".join("\n".join(wrap(p)) for p, _ in part) + "\n"
+            target.write_bytes(text.encode("utf-8"))
             write_places(
                 dst, rel.parent.joinpath(name).as_posix(), rel.as_posix(), places(part)
             )

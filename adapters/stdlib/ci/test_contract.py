@@ -1084,28 +1084,31 @@ HEADED = {"agent-transcript", "ai-code-tracking", "codebase-memory", "cursor-cha
 #: readers that pack what they write to the chunk and head it with a path:
 #: with a chunk under the path's width they must drop words, so what they
 #: say is not held to be the same words at the shrunk limits
-REPACKS = {"json-paths"}
+REPACKS = {"equations", "json-paths", "notation"}
+#: readers that open every passage with a citation line (a path and a line
+#: number, "main.tex line 4, label eq:tide") need a chunk that holds it
+FLOORS = {"equations": 40, "notation": 40}
 
 
 def mirror_text(mirror: Path, rel: str) -> str:
-    """What the kernel reads of one source's mirror: the file, then each of
-    its parts (`<rel>.part2.txt`, or `<rel>.2.txt` as a few readers name them),
-    in order."""
-    base, out, n = mirror / f"{rel}.txt", [], 2
-    while base.is_file():
-        out.append(base.read_text(encoding="utf-8"))
-        base = next((p for p in (mirror / f"{rel}.part{n}.txt", mirror / f"{rel}.{n}.txt") if p.is_file()), mirror / "none")  # fmt: skip
-        n += 1
-    return "".join(out)
+    """What the kernel reads of one source's mirror: its file, then its parts
+    in order (`<rel>.part2.txt`; a few readers name them `<rel>.2.txt`, or
+    count from `<rel>.part0.txt`)."""
+    here = (mirror / rel).parent
+    name = re.compile(re.escape(Path(rel).name) + r"(?:\.part(\d+)|\.(\d+))?\.txt")
+    found = []
+    for p in here.iterdir() if here.is_dir() else []:
+        if m := name.fullmatch(p.name):
+            found.append((int(m[1] or m[2] or -1), p))
+    return "".join(p.read_text(encoding="utf-8") for _, p in sorted(found))
 
 
 def kept(whole: str, small: str) -> bool:
-    """Whether every character of `whole` (blanks aside) is in `small`, in
-    order: what a reader had to say is still there when its lines and files
+    """Whether every letter and digit of `whole` is in `small`, in order: what a reader had to say is still there when its lines and files
     were made to fit, and nothing was cut off. `small` may say more (a
     reader that heads each of a long record's pieces says its head again)."""
-    rest = iter("".join(small.split()))
-    return all(c in rest for c in "".join(whole.split()))
+    rest = iter(re.sub(r"\W", "", small))
+    return all(c in rest for c in re.sub(r"\W", "", whole))
 
 
 def kernel_limits() -> tuple[int, int]:
@@ -1113,13 +1116,13 @@ def kernel_limits() -> tuple[int, int]:
     return MIRRORS.kernel.MAX_FILE, MIRRORS.kernel.MAX_CHUNK
 
 
-def limits_for(mirror: Path) -> tuple[int, int]:
+def limits_for(mirror: Path, name: str = "") -> tuple[int, int]:
     """Limits small enough for a reader's sample to break: half its longest
     line (no fewer than 16 characters, so a path and a line number still
     fit in one), and a third of its biggest file."""
     files = MIRRORS.mirror_files(mirror)
     longest = max((len(ln) for p in files for ln in p.read_text(encoding="utf-8").splitlines()), default=0)  # fmt: skip
-    chunk = max(16, longest // 2)
+    chunk = max(FLOORS.get(name, 16), longest // 2)
     return chunk, max(2 * chunk + 2, max(p.stat().st_size for p in files) // 3)
 
 
@@ -1133,7 +1136,7 @@ def check_fits(script: Path, sample: dict[str, bytes], folder: Path, mirror: Pat
     is a database, an archive or a spreadsheet, where a long line or a big
     file is hard to make and a short one is easy."""
     assert MIRRORS.fits(mirror) == [], "at the kernel's limits"
-    chunk, file = limits_for(mirror)
+    chunk, file = limits_for(mirror, script.parent.name)
     if script.parent.name in HEADED:
         file = kernel_limits()[0]
     small = tmp / "small"

@@ -446,7 +446,10 @@ def fit(
             elif line.strip() and (n == 1 or not part[n - 2][0].strip()):
                 before = [int(x) for x in found if int(x) <= k]
                 if before:
-                    mine[str(n)] = found[str(max(before))]
+                    at = max(before)
+                    mine[str(n)] = found[str(at)]
+                    if mine[str(n)] == f"line {at}":  # a line its own place
+                        mine[str(n)] = f"line {k}"
         body = "\n".join(line for line, _, _ in part)
         done.append((body + ("\n" if ends or i < len(out) - 1 else ""), mine))
     return done
