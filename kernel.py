@@ -76,6 +76,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 import tempfile
 import unicodedata
@@ -476,13 +477,39 @@ def in_reach(key: Path, pile: str | None, srcs: dict[str, str]) -> bool:
     return False
 
 
-def same_file(a: Path, b: Path) -> bool:
-    """Whether two paths are one file (a link or a hard link to it), not only
-    one place; False when either is not there."""
+def identities(paths: tuple[Path, ...]) -> set[tuple[int, int]]:
+    """Each file's (device, inode), taken once before a folder is read: a file
+    there with one of these is that file, by any name, link or hard link.
+    One not there is left out."""
+    out = set()
+    for k in paths:
+        try:
+            st = os.stat(k)
+        except (OSError, ValueError):
+            continue
+        out.add((st.st_dev, st.st_ino))
+    return out
+
+
+def one_of(p: Path, ids: set[tuple[int, int]]) -> bool:
+    """Whether `p` is one of the files `ids` names; no stat when there are none."""
+    if not ids:
+        return False
     try:
-        return os.path.samefile(a, b)
+        st = p.stat()
     except (OSError, ValueError):
         return False
+    return (st.st_dev, st.st_ino) in ids
+
+
+def regular(p: Path, ids: set[tuple[int, int]]) -> bool:
+    """Whether `p` is a regular file (through a link) and none of `ids`, by
+    the one stat `is_file` would have made."""
+    try:
+        st = p.stat()
+    except (OSError, ValueError):
+        return False
+    return stat.S_ISREG(st.st_mode) and (st.st_dev, st.st_ino) not in ids
 
 
 def read_key(path: Path, box: Path) -> tuple[bytes | None, str | None]:
@@ -799,12 +826,10 @@ def chunks(pile: Path, skip: tuple[Path, ...] = ()) -> list[dict]:
     chunk holding every word, served for any bite): where it starts, its text,
     its SHA-256. Hidden folders, binaries and anything not UTF-8 are left out,
     and so is any file `skip` names (their keys, read by no one)."""
-    out = []
+    out, ids = [], identities(skip)
     for p in sorted(pile.rglob("*")):
         rel = p.relative_to(pile)
-        if not p.is_file() or any(part.startswith(".") for part in rel.parts):
-            continue
-        if any(same_file(p, k) for k in skip):
+        if any(part.startswith(".") for part in rel.parts) or not regular(p, ids):
             continue
         out += _chunked(p, str(rel))
     return out
@@ -835,11 +860,9 @@ def list_chunks(lst: Path, skip: tuple[Path, ...] = ()) -> list[dict]:
     if not files:
         return []
     root = Path(os.path.commonpath([str(f.parent) for f in files]))
-    out = []
+    out, ids = [], identities(skip)
     for rel, f in sorted((f.relative_to(root), f) for f in files):
-        if not any(part.startswith(".") for part in rel.parts) and not any(
-            same_file(f, k) for k in skip
-        ):
+        if not any(part.startswith(".") for part in rel.parts) and not one_of(f, ids):
             out += _chunked(f, str(rel))
     return out
 
