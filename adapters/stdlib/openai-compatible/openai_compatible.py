@@ -20,6 +20,13 @@ before that rule: a voice, a persona, never a way around the rule.
 answers, as `reasoning_effort` in the request; without it, the request says
 nothing about reasoning. It is a request setting, and a server may ignore it.
 
+A passage that leaves this machine is scrubbed first, always: when URL is not
+this machine (anything but localhost or a loopback address), each passage goes
+through the privacy add-on's `scrub`, so an email, a key, a password and the
+rest of its shapes reach the endpoint as `[withheld: KIND]`, with no option to
+turn that off. What was withheld is printed, by kind and count, and said in the
+suggestion's claim. A model on this machine is sent the passages as they are.
+
 The reply goes to `kernel.py propose` as one suggestion, citing the passages
 its brackets name. A reply that names none is printed and proposed to no one:
 an answer with no passage under it isn't one. The suggestion then waits for
@@ -35,18 +42,29 @@ served, the endpoint unreachable, or a reply citing nothing; 2 refused.
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
+import ipaddress
 import json
 import os
 import re
 import sys
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import kernel  # noqa: E402
+
+# privacy's scrub, loaded by path as add-ons load another add-on's code
+_spec = importlib.util.spec_from_file_location(
+    "willow_privacy_for_openai_compatible",
+    Path(__file__).resolve().parents[1] / "privacy" / "privacy.py",
+)
+privacy = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(privacy)
 
 USAGE = (
     "usage: openai_compatible.py ask --box DIR --url URL --model NAME"
@@ -77,6 +95,40 @@ CLAIM = re.compile(
     r"|via (?P<via>[^()]+?)(?= \())"
     r"(?: \((?P<settings>[a-z]+ [^,()]+(?:, [a-z]+ [^,()]+)*)\))? (?P<did>\S.*)"
 )
+
+
+def on_this_machine(url: str) -> bool:
+    """True only for `localhost` or a loopback address, the one line this
+    add-on, local-model and sent-log draw: a host that is anything else, or
+    that can't be read, is off this machine, so a passage sent there is
+    scrubbed."""
+    try:
+        host = urllib.parse.urlsplit(url).hostname or ""
+    except ValueError:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def withheld_says(found: dict) -> str:
+    """What was withheld as a line: `email 2, key 1`, or `nothing`."""
+    return ", ".join(f"{k} {n}" for k, n in sorted(found.items())) or "nothing"
+
+
+def scrubbed(served: list[dict]) -> tuple[list[dict], dict]:
+    """The served passages with privacy's scrub applied, and the counts of
+    what it withheld by kind. The ids and places are kept: only the text
+    changes."""
+    found: dict = {}
+    out = []
+    for s in served:
+        listed = privacy.password_list(s["where"].rsplit(":", 1)[0])
+        out.append({**s, "text": privacy.scrub(s["text"], found, listed)})
+    return out, found
 
 
 def parse(argv: list[str]) -> tuple[dict, str] | None:
@@ -210,6 +262,10 @@ def ask(opts: dict, question: str) -> int:
     if not served:
         print("nothing in your folder holds that; no model was asked")
         return kernel.ESCALATE
+    found: dict | None = None  # None: the endpoint is this machine, nothing left
+    if not on_this_machine(opts["--url"]):
+        served, found = scrubbed(served)
+        print(f"withheld before sending: {withheld_says(found)}")
     try:
         chat = messages(question, served, voice)
         # the reasoning is passed only when asked for, so a call without
@@ -234,7 +290,12 @@ def ask(opts: dict, question: str) -> int:
             opts["--model"],
             f"at {opts['--url']}",
             settings(SEED, opts.get("--reasoning", ""), voice),
-            f"answered from {len(cites)} of the {len(served)} passages served",
+            f"answered from {len(cites)} of the {len(served)} passages served"
+            + (
+                ""
+                if found is None
+                else f"; scrubbed first, withheld {withheld_says(found)}"
+            ),
         ),
     }
     with tempfile.TemporaryDirectory() as tmp:

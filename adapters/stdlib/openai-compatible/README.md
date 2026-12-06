@@ -3,10 +3,11 @@ section: Assistants
 line: Suggestions from any OpenAI-compatible endpoint you choose (LM Studio, vLLM, LocalAI, OpenRouter, Groq, Mistral...), citing your passages.
 source: new
 added: 2026-10-31
-version: 0.1.1
+version: 0.1.2
 writes: record
 network: the endpoint you configure, to ask for suggestions
 role: suggests
+uses: privacy
 output: suggestions
 -->
 # openai-compatible
@@ -29,6 +30,28 @@ other, and only the passages it served go to the model, numbered, under
 one rule: answer only from them, and cite each one used as [1], [2]. When
 the kernel serves nothing, the model is never asked. A model with no
 passage under it has nothing to say, and is not given the chance.
+
+**What leaves this machine is scrubbed first.** When `--url` is not this
+machine (anything but `localhost` or a loopback address; a host that can't be
+read counts as off it), every passage goes through [privacy](../privacy/)'s
+`scrub` before it is sent, so an email, a key, a password, a card number and
+the rest of that add-on's shapes reach the endpoint as `[withheld: KIND]`. There
+is no option to turn this off, and no admin's `--let` changes it. It prints
+what it took out, by kind, before it asks:
+
+```
+withheld before sending: email 1, key 1
+```
+
+and ends its claim with it (`; scrubbed first, withheld email 1, key 1`, or
+`withheld nothing`), which [sent-log](../sent-log/) shows. The model cites
+passages by number, so a scrubbed passage is cited as the same one, and the
+suggestion cites the same ids. A model on this machine (a loopback URL, as
+[local-model](../local-model/) asks) is sent the passages as they are, since
+nothing leaves. privacy lists what its shapes miss (a street address, a name on
+its own); those go as they are. The other add-ons that reuse this one's
+`messages` and `ask_model` (sort-ask, model-exam and the like) are not covered
+by this; only `ask` is.
 
 **A reply is a suggestion, never an answer.** It goes to `kernel.py
 propose`, citing the passages its brackets name, and waits there for your
@@ -64,8 +87,9 @@ Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42
 nothing served, the endpoint unreachable, or a reply citing nothing; 2
 refused (a bad command line, a `--system` file that can't be read).
 
-**Uses:** the kernel's `bite` and `propose`, as the kernel's own commands.
+**Uses:** the kernel's `bite` and `propose`, as the kernel's own commands;
+privacy's `scrub`.
 
-**Never:** seals, declines or reads your key; sends the model a passage
+**Never:** sends an off-machine endpoint a passage unscrubbed; seals, declines or reads your key; sends the model a passage
 the bite didn't serve; proposes a reply that cites nothing; asks a model
 when your folder holds nothing.

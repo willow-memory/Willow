@@ -196,3 +196,23 @@ def test_it_reads_and_never_writes(tmp_path):
     run(b)
     after = {p: p.read_bytes() for p in b.rglob("*") if p.is_file()}
     assert before == after
+
+
+def test_what_was_scrubbed_before_it_left_is_shown(tmp_path):
+    b = box(tmp_path)
+    done = "answered from 1 of the 1 passages served"
+    propose(b, tmp_path, bite(b), f"m at https://api.example.com/v1 (temperature 0, seed 0) {done}; scrubbed first, withheld email 2, key 1")  # fmt: skip
+    r = run(b)
+    assert r.returncode == 0
+    assert "sent scrubbed, withheld: email 2, key 1" in r.stdout
+    assert "went: garden.md:1" in r.stdout and "as they were" not in r.stdout
+    propose(b, tmp_path, bite(b), f"m at https://api.example.com/v1 {done}", 1)
+    assert "sent as they were: its claim does not say" in run(b).stdout
+    propose(b, tmp_path, bite(b), f"m at http://127.0.0.1:1/v1 {done}", 2)
+    assert run(b).stdout.count("as they were") == 1
+
+
+def test_a_host_that_only_starts_like_loopback_is_online(tmp_path):
+    b = box(tmp_path)
+    propose(b, tmp_path, bite(b), "m at http://127.0.0.1.example.com/v1 answered from 1 of the 1 passages served")  # fmt: skip
+    assert "(online: 127.0.0.1.example.com)" in run(b).stdout

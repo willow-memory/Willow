@@ -14,6 +14,11 @@ the bytes the subject names), takes the model and endpoint from that claim,
 and lists the passages its bite served, from the bite row. A claim that does
 not say so is shown as unnamed, never guessed.
 
+A claim ending "; scrubbed first, withheld email 2, key 1" (openai-compatible's,
+for an endpoint off this machine) is shown with what was withheld: the text
+that left had those shapes taken out. An off-machine claim without it is shown
+as sent as it was. The record holds the passages by fingerprint, never their text.
+
     row 4  2026-10-23T00:00:00Z  proposal:eb63d0addbe2…
            gemma-3-4b-it at http://127.0.0.1:8080/v1 (this machine)
            asked at: temperature 0, seed 0, reasoning low
@@ -50,17 +55,20 @@ _spec = importlib.util.spec_from_file_location(
 oc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(oc)
 #: what a claim's `did` says when it counts the passages it was served
-COUNTED = re.compile(r"answered from \d+ of the (\d+) passages served")
-LOCAL = ("localhost", "::1")
+COUNTED = re.compile(
+    r"answered from \d+ of the (\d+) passages served"
+    r"(?:; scrubbed first, withheld (?P<withheld>.+))?"
+)
 
 
 def where_to(url: str) -> str:
-    """ "this machine" for a loopback address, else "online" with the host."""
+    """ "this machine" for localhost or a loopback address (openai-compatible's
+    line, so 127.0.0.1.example.com is online), else "online" with the host."""
     try:
         host = urlsplit(url).hostname or ""
     except ValueError:
         return "unreadable address"
-    if host in LOCAL or host.startswith("127."):
+    if oc.on_this_machine(url):
         return "this machine"
     return f"online: {host}" if host else "unreadable address"
 
@@ -118,6 +126,8 @@ def check(box: Path) -> tuple[int, list[dict]]:
             )
             n = COUNTED.fullmatch(c["did"])
             e["counted"] = bool(n) and int(n.group(1)) == len(passages)
+            if n and n["withheld"]:
+                e["scrubbed"] = n["withheld"]
         out.append(e)
     silent = sum(
         r["kind"] == "bite"
@@ -150,6 +160,10 @@ def show(e: dict) -> None:
         if e["counted"]
         else "served, may have gone (the claim counts another number, or none)"
     )
+    if "scrubbed" in e:
+        print(f"       sent scrubbed, withheld: {e['scrubbed']}")
+    elif e["to"].startswith("online"):
+        print("       sent as they were: its claim does not say they were scrubbed")
     places = " ".join(f"{p['where']} {p['id'][:12]}" for p in e["passages"])
     print(f"       {note}: {places or 'none'}")
 
