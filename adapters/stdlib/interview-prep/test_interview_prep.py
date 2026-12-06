@@ -11,7 +11,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parents[2] / "kernel.py"
-MEMOIR = HERE.parent / "memoir" / "memoir.py"
 NARRATOR = "Hazel Acorn"
 
 
@@ -257,26 +256,17 @@ def test_the_record_holds_no_narrator_s_name(tmp_path):
     assert "Acorn" not in chain and "acorn" not in chain
 
 
-def test_memoir_asks_from_the_sealed_list_as_it_is(tmp_path):
-    box = boxed(tmp_path)
-    assert kernel("seal", "--box", box, proposed(box)).returncode == 0
-    written = box / "written" / "interview-prep" / "hazel-acorn" / "questions.txt"
-    hers = tmp_path / "hazel"
-    hers.mkdir()
-    got = subprocess.run(
-        [
-            sys.executable,
-            str(MEMOIR),
-            "ask",
-            "--to",
-            str(hers),
-            "--questions",
-            str(written),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    assert "question 1 of 6" in got.stdout and "picnic.jpg" in got.stdout, got
+def test_the_most_named_come_first_then_by_name_and_eight_at_most(tmp_path):
+    d = tmp_path / "gathered"
+    d.mkdir()
+    names = ["Wren", "Abel", "Odile", "Mabel", "Ezra", "Ida", "Cyrus", "Ruth",
+             "Ulla", "Gus"]  # fmt: skip
+    lines = [f"{n} said the harvest came in late that year." for n in names]
+    lines.append("Ruth said the barn burned the next spring.")
+    (d / "notes.md").write_text("\n".join(lines) + "\n")
+    text = run("draft", "--box", boxed(tmp_path, d), "--narrator", NARRATOR).stdout
+    told = [q.split("about ")[1].rstrip("?") for q in asked(text)]
+    assert told == ["Ruth", "Abel", "Cyrus", "Ezra", "Gus", "Ida", "Mabel", "Odile"]
 
 
 def test_a_box_that_isn_t_one_is_refused(tmp_path):
