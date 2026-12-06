@@ -381,7 +381,14 @@ def test_a_mirror_bigger_than_the_kernel_reads_is_cut_into_parts_it_can(tmp_path
     made = sorted(p.name for p in out.iterdir())
     assert made == ["watch-history.json.part2.txt", "watch-history.json.txt"]
     texts = [
-        (out / ("watch-history.json.txt" if n == 1 else f"watch-history.json.part{n}.txt")).read_text()
+        (
+            out
+            / (
+                "watch-history.json.txt"
+                if n == 1
+                else f"watch-history.json.part{n}.txt"
+            )
+        ).read_text()
         for n in (1, 2)
     ]
     assert all(len(t.encode()) <= kernel.MAX_FILE for t in texts)

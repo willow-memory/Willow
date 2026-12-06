@@ -259,7 +259,11 @@ def test_a_line_longer_than_a_chunk_is_cut_at_a_space():
     lines = clauses.one_line(words).splitlines()
     assert len(lines) > 1 and all(len(s) <= clauses.kernel.MAX_CHUNK for s in lines)
     assert " ".join(lines) == words
-    assert clauses.one_line("x" * 1200).splitlines() == ["x" * 500, "x" * 500, "x" * 200]
+    assert clauses.one_line("x" * 1200).splitlines() == [
+        "x" * 500,
+        "x" * 500,
+        "x" * 200,
+    ]
     assert clauses.one_line("Short\nand  wrapped.") == "Short and wrapped."
     once = clauses.as_text(clauses.clauses(CHAT + "\n" + words + "\n", "c.txt"))
     assert clauses.as_text(clauses.clauses(once, "c.txt")) == once

@@ -56,7 +56,7 @@ record headed `#12`, its line in the file).
   how many more there were; a file over 50 MB is not read. A mirror bigger
   than the kernel reads from one file (1 MB) is cut between passages into
   `<name>.txt`, `<name>.part2.txt` and on; parts a shorter earlier run left
-  behind are removed.
+  behind are removed. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 
 The readers for one program's export (day-one, trello, karakeep, sbom,
 gh-json and the rest) read their own files with meaning: whose post, which

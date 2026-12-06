@@ -132,7 +132,9 @@ def mirror_files(mirror: Path) -> list[Path]:
                   and not any(s.startswith(".") for s in p.relative_to(mirror).parts))  # fmt: skip
 
 
-def fits(mirror: Path, max_file: int = kernel.MAX_FILE, max_chunk: int = kernel.MAX_CHUNK) -> list[str]:
+def fits(
+    mirror: Path, max_file: int = kernel.MAX_FILE, max_chunk: int = kernel.MAX_CHUNK
+) -> list[str]:
     """What in a mirror the kernel would not read whole, as `path: what`: a
     file of more than `max_file` bytes, which it drops without a word, and a
     line of more than `max_chunk` characters, whose rest it cuts unread."""

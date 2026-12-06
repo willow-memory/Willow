@@ -80,6 +80,8 @@ web-pages reads the page saved as .html; the demo folders hold no web pages.
 isn't there; or keep its pictures. A page's menus and footers come out as
 paragraphs too, as they do in web-pages.
 
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 **Exit codes:** 0 wrote at least one file; 42 nothing to read; 2 refused
 (FOLDER is not a folder, or the two are inside one another).
 

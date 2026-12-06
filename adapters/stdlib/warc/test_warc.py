@@ -305,7 +305,9 @@ def test_a_page_past_max_page_is_cut_and_the_cut_is_said_on_the_files_line_not_i
     body = b"".join(b"<p>" + b"x" * 999 + b"</p>" for _ in range(30))
     got, out = mirror_of(tmp_path, {"c.warc": response("https://example.org/big", "2024-03-02T08:00:00Z", body)})  # fmt: skip
     text = (out / "c.warc.txt").read_text()
-    assert text.split("\n", 1)[1].count("x") == 20 * 999, "a run with no space is cut at the chunk, whole"
+    assert text.split("\n", 1)[1].count("x") == 20 * 999, (
+        "a run with no space is cut at the chunk, whole"
+    )
     assert max(map(len, text.splitlines())) <= kernel.MAX_CHUNK
     assert "c.warc: 1 pages; left out 1 cut short" in got.stdout
 

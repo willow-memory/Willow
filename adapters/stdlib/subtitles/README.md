@@ -39,6 +39,8 @@ a talk at talks/ep1.srt becomes `MIRROR/<same path>.txt`. FOLDER is only read:
 originals are never modified and nothing is written inside it. It keeps
 [the readers' contract](../ci/test_contract.py): the same folder gives the
 same bytes, and `wrote N files to MIRROR; skipped M` says what happened.
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 Exit codes, the kernel's: 0 wrote some; 42 nothing readable; 2 refused
 (FOLDER is not a folder, or MIRROR and FOLDER are inside one another).
 

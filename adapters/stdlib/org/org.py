@@ -365,7 +365,9 @@ def write_parts(
         (dst / name).write_bytes(piece.encode("utf-8", "replace"))
         if places is not None:
             doc = {"source": rel, "places": found}
-            (dst / ".places" / (name + ".json")).parent.mkdir(parents=True, exist_ok=True)
+            (dst / ".places" / (name + ".json")).parent.mkdir(
+                parents=True, exist_ok=True
+            )
             (dst / ".places" / (name + ".json")).write_bytes(
                 (json.dumps(doc, ensure_ascii=False) + "\n").encode("utf-8")
             )

@@ -38,6 +38,8 @@ crash:
 
 Point the kernel at MIRROR to ask questions of it: `kernel.py init --pile MIRROR`.
 
+A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
+
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).
 

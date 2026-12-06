@@ -49,6 +49,8 @@ Files that are not phone backups are not counted; a backup it cannot read
 (not valid XML, no message or call in it, a message with no date) is skipped
 and counted.
 
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (MIRROR inside
 FOLDER or the other way round, FOLDER not a folder, or a zone it doesn't
 know).

@@ -113,6 +113,8 @@ as paragraphs too unless `--body-only` leaves them out; that rule reads the
 page's own markup, so a menu a page draws from a plain div with no role
 stays, and so does a "Skip to content" link.
 
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
+
 **Exit codes:** 0 wrote at least one file; 42 nothing to read; 2 refused.
 
 **Uses:** the clauses add-on's `blocks_of_html` and `inside`, which read a

@@ -53,6 +53,8 @@ database, `unreachable`.
 The original is opened read-only through SQLite's own `mode=ro` and never
 written.
 
+A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
+
 Exit codes, the kernel's: 0 wrote some, or reported; 42 nothing readable
 (or unreachable); 2 refused (a bad command line, MIRROR and FROM inside one
 another).
