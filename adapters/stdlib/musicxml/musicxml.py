@@ -239,6 +239,10 @@ def fit(
     out.append(piece)
     done = []
     for i, part in enumerate(out):
+        while i and part and not part[0][0].strip():
+            part = part[1:]
+        while i < len(out) - 1 and part and not part[-1][0].strip():
+            part = part[:-1]
         mine = {}
         for n, (line, k, j) in enumerate(part, 1):
             if j == 0 and str(k) in found:

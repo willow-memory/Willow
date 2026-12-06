@@ -152,7 +152,7 @@ def test_a_mirror_bigger_than_the_kernel_reads_is_cut_into_parts_it_can(tmp_path
     assert len(made) >= 3
     assert all((out / m).stat().st_size <= mod.kernel.MAX_FILE for m in made)
     text = "".join(
-        (out / mod._part_name("steward.log", n)).read_text()
+        (out / ("steward.log.txt" if n == 1 else f"steward.log.part{n}.txt")).read_text()
         for n in range(1, len(made) + 1)
     )
     assert text == mod.convert(_journal(12000))
@@ -167,10 +167,13 @@ def test_a_shorter_run_removes_the_parts_a_longer_one_left(tmp_path):
     assert sorted(p.name for p in out.iterdir()) == ["steward.log.txt"]
 
 
-def test_a_line_longer_than_a_part_is_shortened_to_fit():
-    got = mod.parts("a\n" + "é" * 40 + "\nb\n", limit=20)
-    assert all(len(p.encode()) <= 20 for p in got)
-    assert got[0] == "a\n" and got[-1].endswith("b\n") and got[1].endswith("\n")
+def test_a_line_longer_than_a_part_is_kept_whole_and_a_long_one_is_broken():
+    got = [p for p, _ in mod.fit("a\n" + "é" * 40 + "\nb\n", limit=20)]
+    assert got == ["a\n", "é" * 40 + "\n", "b\n"]
+    long = ("word " * 300).strip()
+    broken = [p for p, _ in mod.fit(long + "\n")]
+    assert len(broken) == 1 and all(len(x) <= mod.kernel.MAX_CHUNK for x in broken[0].split("\n"))  # fmt: skip
+    assert broken[0].split() == long.split(), "broken at spaces, nothing cut off"
 
 
 def test_hidden_files_and_folders_are_not_read(tmp_path):
