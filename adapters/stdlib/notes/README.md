@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Obsidian and Logseq vaults, with [[links]] and #tags kept and backlinks listed.
 source: new
 added: 2026-10-23
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -17,7 +17,14 @@ An Obsidian or Logseq vault, written out as plain text beside it, so the kernel 
 
     wrote 12 files to MIRROR; skipped 1
 
-Each .md note becomes MIRROR/<same path>.txt: daily/2024-03-03.md becomes MIRROR/daily/2024-03-03.md.txt. Folders whose name starts with a dot, such as .obsidian and .trash, are not walked.
+Each .md note becomes MIRROR/<same path>.txt: daily/2024-03-03.md becomes MIRROR/daily/2024-03-03.md.txt. Folders whose name starts with a dot, such as .obsidian and .trash, are not walked. Nor are these, because they are the apps' own and not what a person wrote:
+
+- A Logseq graph's own logseq folder (its bak copies of old pages, config and custom files). It counts as Logseq's when it holds `config.edn` or a bak folder; a folder that happens to be called logseq in an Obsidian vault is read.
+- Obsidian templates, where the vault's own settings name them: the folder in `templates.json` (in .obsidian), Templater's `templates_folder`, and the file named as the Daily notes template. A folder merely called Templates is read unless a setting names it.
+- In a Logseq graph, a block with a `template::` property, and the blocks nested under it.
+- An Excalidraw drawing (its front matter says `excalidraw-plugin`), which is compressed data, not words.
+
+These are not counted as skipped; that count is for files that could not be read.
 
 What changes:
 
@@ -29,7 +36,7 @@ What changes:
 - **Tags.** #tags in the text, a front-matter tags list (a YAML list or a comma list) and Logseq tags:: properties are collected into one line at the top of the note, such as tags: garden, Ideas, writing.
 - **Front matter** is removed, except its tags and a date or created value that is an ISO date, which is written at the top as date: 2024-03-03.
 - **Logseq** leading "- " bullets and id:: lines are dropped, and the indentation in front of a bullet goes with it.
-- **Backlinks.** The end of each note has linked from: (the notes that link to it) and links to: (the notes it links to). Names are file names without .md, matched without regard to case, and a note's link to itself is not counted. A note with none says so (linked from: none): absence is recorded, not left out.
+- **Backlinks.** The end of each note has linked from: (the notes that link to it) and links to: (the notes it links to). Names are file names without .md, matched without regard to case or to composed and decomposed accents (a Mac's file name and a typed link agree). A link with a path, such as [[Projects/Garden/Index]], credits only the note whose path ends that way; a bare name that two notes share credits both, since the vault does not say which is meant. In a Logseq graph a page is matched by its whole name (Projects___Garden.md is Projects/Garden). A note's link to itself is not counted. A note with none says so (linked from: none): absence is recorded, not left out.
 - **Everything else** is kept as written. Lines inside a code fence are not touched at all.
 
 Running it again adds and overwrites mirror files. It does not remove a mirror file whose note has since been deleted.
