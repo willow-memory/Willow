@@ -39,8 +39,8 @@ is `Shell`, or `beforeShellExecution`, which sends the command alone).
 | a Write's content, an Edit's or MultiEdit's new text, a notebook cell, a Bash command | the text an Edit takes out, so a secret can still be removed; every other tool; an email, a phone number, an address |
 
 The shapes are [privacy](../privacy/)'s: the key formats of the model
-providers, GitHub, AWS, Slack, Google and Stripe, a private key block, a JWT,
-a password after its label, and a card number that passes the Luhn check. It
+providers, GitHub, AWS (secret access keys too), Slack, Google and Stripe, a private key block, a JWT,
+a bearer token, a password after its label or in a URL, and a card number that passes the Luhn check. It
 catches what has a shape; a secret with none gets through. Input that is not
 a JSON object is refused as well, since a hook that can't read the call can't
 say it is safe; [hook-fail-closed](../hook-fail-closed/) puts that rule round

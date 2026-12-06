@@ -277,3 +277,140 @@ def test_a_card_that_fails_the_check_is_left_grouped_too():
     number = a_card("4")
     wrong = number[:-1] + str((int(number[-1]) + 1) % 10)
     assert pv.scrub(grouped(wrong), {}) == grouped(wrong)
+
+
+AWS_ID = "AKIA" + "IOSFODNN7EXAMPLE"
+AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"  # AWS's documented example
+
+
+@pytest.mark.parametrize(
+    "text, kept",
+    [
+        # a password said in a sentence, or labelled in prose
+        ("The wifi password is CorrectHorseBatteryStaple", "The wifi password is "),
+        ("router admin password: hunter2example", "router admin password: "),
+        ("the password for the guest wifi is Lemon7Tree!", "the password for the guest wifi is "),
+        ('my pwd was "Tr0ub4dor&3"', "my pwd was "),
+        ("passphrase: purple monkey dishwasher", "passphrase: "),
+        ("pwd=Zebra9", "pwd="),
+        # a credential in a URL: the scheme and who it is for stay
+        ("postgres://admin:Tr0ub4dor3xample@db.internal:5432/prod", "postgres://admin:"),
+        ("mongodb+srv://app:s3cr3tPw@cluster0.example.net/x", "mongodb+srv://app:"),
+        ("redis://:p4ssw0rdx@cache:6379", "redis://:"),
+        # an AWS secret access key, by its label or beside its id
+        (f"aws_secret_access_key = {AWS_SECRET}", "aws_secret_access_key = "),
+        (f"AWS_SECRET_ACCESS_KEY={AWS_SECRET}", "AWS_SECRET_ACCESS_KEY="),
+        (f'"SecretAccessKey": "{AWS_SECRET}"', '"SecretAccessKey": "'),
+        (f"{AWS_ID} {AWS_SECRET}", ""),
+        (f"{AWS_ID},{AWS_SECRET}", ""),
+        # headers, config, netrc, connection strings
+        ("Authorization: Bearer abcDEF123456ghiJKL", "Authorization: Bearer "),
+        ("curl -H 'Authorization: Basic dXNlcjpwYXNzd29yZA==' x", "Authorization: Basic "),
+        ('api_key = "abcd1234efgh5678"', 'api_key = "'),
+        ("client_secret: 9fA2bC7dE1gH4jK8", "client_secret: "),
+        ("STRIPE_API_KEY=Zk39sd8f7a6s5d4f3", "STRIPE_API_KEY="),
+        ("machine example.com login bob password s3cretword", "password "),
+        ("Server=db;User Id=sa;Password=Pa55w0rd!;", "Password="),
+        ("PIN: 4821", "PIN: "),
+    ],
+)
+def test_a_password_or_secret_in_the_ways_people_write_one_is_withheld(text, kept):
+    found = {}
+    got = pv.scrub(text, found)
+    assert kept in got and "[withheld: " in got, got
+    for value in ("CorrectHorse", "hunter2example", "Lemon7Tree", "Tr0ub4dor", "Zebra9",
+                  "dishwasher", "monkey", "wJalr", "EXAMPLEKEY", "AKIA", "abcDEF", "dXNlcj",
+                  "abcd1234", "9fA2bC7", "Zk39sd8", "s3cretword", "Pa55w0rd", "s3cr3tPw",
+                  "p4ssw0rdx", "4821"):  # fmt: skip
+        assert value not in got, (value, got)
+    assert found, "and it is counted"
+
+
+def test_the_label_stays_so_the_line_still_reads():
+    found = {}
+    got = pv.scrub("wifi password is CorrectHorseBatteryStaple. Ask Ana.", found)
+    assert got == "wifi password is [withheld: password]. Ask Ana."
+    assert found == {"password": 1}
+    found = {}
+    got = pv.scrub(f"aws_secret_access_key = {AWS_SECRET}", found)
+    assert got == "aws_secret_access_key = [withheld: key]" and found == {"key": 1}
+    found = {}
+    got = pv.scrub("url postgres://admin:Tr0ub4dor3xample@db.internal:5432/prod", found)
+    assert got == "url postgres://admin:[withheld: password]@db.internal:5432/prod"
+    assert found == {"password": 1}, "not counted as an email too"
+    found = {}
+    got = pv.scrub(f"{AWS_ID} {AWS_SECRET}", found)
+    assert got == "[withheld: key] [withheld: key]" and found == {"key": 2}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password policy is reviewed yearly",
+        "The password is required for guests.",
+        "the password is a secret",
+        "password is optional",
+        "password reset steps are on the wiki",
+        "Her password was changed last week",
+        "the password for the staging server is reviewed monthly",
+        "a password is Wendouree",  # a plain word: a said miss, not a guess
+        "the PIN is on the card",
+        "pin is required",
+        "PIN code as a topic",
+        "passphrases are reviewed",
+        "passphrase: none",
+        "passphrase: env:SSH_PASS",
+        "Authorization: Bearer token",
+        "Authorization: Bearer YOUR_TOKEN_HERE",
+        "Authorization: Bearer <token>",
+        "the Authorization header is sent with each request",
+        "api_key = os.environ['API_KEY']",
+        "api_key: your-api-key-here",
+        "api_key = get_api_key_from_config()",
+        "token: the lexer's token stream",
+        "secret: true",
+        "secret_name: prod-db-credentials-v2",
+        "token_count: 12345678901234567890",
+        "client_secret = ${CLIENT_SECRET}",
+        "aws_secret_access_key = YOUR_SECRET_ACCESS_KEY",
+        "the secret key to success is practice",
+        "secret access key rotation is yearly",
+        "machine example.com login bob",
+        "postgres://localhost:5432/prod",
+        "http://localhost:8080/api",
+        "postgres://user:pass@localhost/db",
+        "postgres://user:${DB_PASS}@db/prod",
+        "https://example.com/path?x=1&y=2",
+        # a long base64 image, a hash, a commit: long, but labelled nothing
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "commit 3f786850e387550fdab836ed7e6dc881de23001b",
+        "40 characters, wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY, alone",
+    ],
+)
+def test_ordinary_words_and_lookalikes_are_left_untouched(text):
+    found = {}
+    assert pv.scrub(text, found) == text and found == {}
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "xapp-1-A0123456789-0123456789-abcdef0123456789",
+        "glpat-abcdefghij0123456789",
+        "npm_" + "a1B2c3D4e5" * 3 + "a1B2c3",
+        "SG." + "abcdefghijklmnop" + "." + "qrstuvwxyz012345",
+        "https://hooks.slack.com/services/T0123ABCD/B0123ABCD/abcdefghijklmnop0123",
+    ],
+)
+def test_more_token_shapes_are_keys(token):
+    found = {}
+    got = pv.scrub(f"saved {token} here", found)
+    assert "[withheld: key]" in got and got.endswith(" here"), got
+    assert found == {"key": 1}
+
+
+def test_a_placeholder_is_a_value_that_is_one_not_one_that_holds_the_word():
+    assert pv.scrub("password: hunter2example", {}) != "password: hunter2example"
+    assert pv.scrub("password: example-password", {}) == "password: example-password"
+    assert pv.scrub("password: yourpasswordhere", {}) == "password: yourpasswordhere"
