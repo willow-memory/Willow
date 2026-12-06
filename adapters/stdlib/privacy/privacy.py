@@ -384,12 +384,16 @@ def scrub(text: str, found: dict, listed: bool = False) -> str:
 
         return sub
 
-    def secret(kind: str, keep=lambda v: False):
+    def withheld_as(kind: str, keep=lambda v: False):
         """A labelled value hidden, the label kept; `keep` says it is no secret."""
 
         def sub(m: re.Match) -> str:
-            pw = m.group("pw")
-            if pw.startswith("[withheld") or PLACEHOLDER.search(pw) or keep(pw):
+            value = m.group("pw")
+            if (
+                value.startswith("[withheld")
+                or PLACEHOLDER.search(value)
+                or keep(value)
+            ):
                 return m.group(0)
             found[kind] = found.get(kind, 0) + 1
             return m.group("label") + MARK.format(kind=kind)
@@ -397,20 +401,20 @@ def scrub(text: str, found: dict, listed: bool = False) -> str:
         return sub
 
     for rx in AWS_SECRET:  # before KEYS, which would take the id out from beside it
-        text = rx.sub(secret("key"), text)
+        text = rx.sub(withheld_as("key"), text)
     for rx in KEYS:  # first: a key can hold digits that look like a phone
         text = rx.sub(hide("key"), text)
     text = URL_CRED.sub(
-        secret("password", names_a_source), text
+        withheld_as("password", names_a_source), text
     )  # before the email it looks like
-    text = AUTH.sub(secret("key"), text)
-    text = NAMED_KEY.sub(secret("key", lambda v: v.startswith(("/", "."))), text)
+    text = AUTH.sub(withheld_as("key"), text)
+    text = NAMED_KEY.sub(withheld_as("key", lambda v: v.startswith(("/", "."))), text)
     text = EMAIL.sub(hide("email"), text)
-    text = NETRC.sub(secret("password"), text)
-    text = PROSE.sub(secret("password", lambda v: not looks_typed(v)), text)
-    text = PASSPHRASE.sub(secret("password", lambda v: v.startswith("env:")), text)
+    text = NETRC.sub(withheld_as("password"), text)
+    text = PROSE.sub(withheld_as("password", lambda v: not looks_typed(v)), text)
+    text = PASSPHRASE.sub(withheld_as("password", lambda v: v.startswith("env:")), text)
     for rx in (TYPED, SPACED, PAIR, *((LISTED,) if listed else ())):
-        text = rx.sub(secret("password"), text)
+        text = rx.sub(withheld_as("password"), text)
     text = IBAN.sub(hide("iban", lambda v: not iban_ok(v)), text)
 
     def account(m: re.Match) -> str:
