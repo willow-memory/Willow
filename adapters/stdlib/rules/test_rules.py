@@ -196,3 +196,14 @@ def test_a_bad_command_line_or_box_is_refused(tmp_path):
     rec.write_text(rec.read_text().replace('"bite"', '"bitt"', 1))
     got = run("list", "--box", b)
     assert got.returncode == 2 and "doesn't verify" in got.stderr
+
+
+def test_a_heading_with_control_characters_is_printed_escaped(tmp_path):
+    box = make(
+        tmp_path, "## Hand\x1b]0;OWNED\x07limit\n\nSeven cards.\n\n## Empty\x1b[2J\n"
+    )
+    got = propose(box)
+    assert got.returncode == 42, got.stderr
+    assert "Hand\\x1b]0;OWNED\\x07limit" in got.stdout
+    assert "Empty\\x1b[2J: the section is empty" in got.stdout
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

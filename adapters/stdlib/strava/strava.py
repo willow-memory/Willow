@@ -486,6 +486,22 @@ def mirror(src: Path, dst: Path) -> tuple[int, int, list[str]]:
 
 
 # differs on purpose: it says the .fit files it doesn't read
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts = dict(zip(argv[1::2], argv[2::2])) if argv[:1] == ["mirror"] else {}
     if len(argv) != 5 or sorted(opts) != ["--from", "--to"]:
@@ -503,7 +519,7 @@ def main(argv: list[str]) -> int:
         return kernel.REFUSED
     wrote, skipped, fits = mirror(src, dst)
     if fits:
-        print(f"note: {len(fits)} .fit files are binary and not read, first {fits[0]}",
+        print(f"note: {len(fits)} .fit files are binary and not read, first {escaped(fits[0])}",
               file=sys.stderr)  # fmt: skip
     print(f"wrote {wrote} files to {opts['--to']}; skipped {skipped}")
     return kernel.ALIVE if wrote else kernel.ESCALATE
