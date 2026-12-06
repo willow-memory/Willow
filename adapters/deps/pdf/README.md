@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Text out of PDFs.
 source: new
 added: 2026-10-23
-version: 0.1.0
+version: 0.1.1
 needs: pypdf; BSD-3-Clause
 floor: pypdf 3.1.0; the 2020 rule names 1.9 from 2014, a Python 2 release under the same name, and 3.1.0 is the first since it was revived
 writes: to
@@ -29,6 +29,12 @@ folders are skipped; nothing is written inside FOLDER and no original changes;
 MIRROR inside FOLDER, or the other way round, is refused; the same PDF always
 gives the same bytes; a corrupt or password-protected PDF is skipped and
 counted, never a crash.
+
+**What was left out is said.** Each skipped PDF is named on stderr with the
+reason in plain words, as the plain-text reader does:
+`skipped old/cut.pdf: damaged or cut short, so it can't be read`, or
+`password-protected`, `not a PDF (it does not start with %PDF)` (an HTML page
+saved as .pdf), `empty file`. pypdf's own warnings are kept out.
 
 **Can't:** read a scanned page, which is a picture with no text in it (the
 planned `ocr` add-on is for that). Columns and tables come out in the order

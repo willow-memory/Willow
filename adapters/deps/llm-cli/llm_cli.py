@@ -120,7 +120,10 @@ def ask(opts: dict, question: str) -> int:
         return kernel.ESCALATE
     model = opts.get("--model") or None
     try:
-        reply = ask_llm(model, oc.messages(question, served, voice))
+        # where `llm` sends it is its plugin's, never known here: scrubbed always
+        chat, found = oc.scrub_chat(oc.messages(question, served, voice))
+        print(f"withheld before sending: {oc.withheld_says(found)}")
+        reply = ask_llm(model, chat)
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"unreachable: llm ({e.__class__.__name__})")
         return kernel.ESCALATE
@@ -135,7 +138,7 @@ def ask(opts: dict, question: str) -> int:
         "data": reply.strip() + "\n",
         "cites": cites,
         "claim": f"{who} via llm answered from"
-        f" {len(cites)} of the {len(served)} passages served",
+        f" {len(cites)} of the {len(served)} passages served" + oc.note(found),
     }
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "suggestion.jsonl"

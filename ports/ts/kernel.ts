@@ -766,7 +766,18 @@ function chunked(p: string, relPath: string, name: string): Chunk[] {
   return out;
 }
 
-function chunks(pile: string): Chunk[] {
+/** os.path.samefile: one file by two paths (a link, a hard link); false when either is not there. */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const x = fs.statSync(a);
+    const y = fs.statSync(b);
+    return x.ino === y.ino && x.dev === y.dev;
+  } catch {
+    return false;
+  }
+}
+
+function chunks(pile: string, skip: string[] = []): Chunk[] {
   const all: string[][] = [];
   walk(pile, [], all);
   all.sort(byParts);
@@ -780,6 +791,7 @@ function chunks(pile: string): Chunk[] {
       continue;
     }
     if (!st.isFile() || rel.some((part) => part.startsWith("."))) continue;
+    if (skip.some((k) => sameFile(p, k))) continue;
     out.push(...chunked(p, rel.join("/"), rel[rel.length - 1]));
   }
   return out;
@@ -816,7 +828,7 @@ function commonPath(ps: string[]): string {
   return first.slice(0, n).join(path.sep) || path.sep;
 }
 
-function listChunks(lst: string): Chunk[] {
+function listChunks(lst: string, skip: string[] = []): Chunk[] {
   const files = listed(lst);
   if (!files.length) return [];
   const root = commonPath(files.map((f) => path.dirname(f)));
@@ -824,20 +836,22 @@ function listChunks(lst: string): Chunk[] {
   rels.sort((a, b) => byParts(a[0], b[0]));
   const out: Chunk[] = [];
   for (const [rel, f] of rels) {
-    if (!rel.some((part) => part.startsWith("."))) out.push(...chunked(f, rel.join("/"), rel[rel.length - 1]));
+    if (!rel.some((part) => part.startsWith(".")) && !skip.some((k) => sameFile(f, k)))
+      out.push(...chunked(f, rel.join("/"), rel[rel.length - 1]));
   }
   return out;
 }
 
 /** Everything the box reads: its pile folder, then each source in name order, each as NAME/path. */
 function pileOfBox(cfg: JMap): Chunk[] {
-  const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string) : [];
+  const skip = ["key", "old_key"].filter((k) => cfg.has(k)).map((k) => cfg.get(k) as string); // their keys, never passages
+  const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string, skip) : [];
   const tops = new Set(out.map((c) => c.path.split("/")[0]));
   const srcs = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
   for (const name of [...srcs.keys()].sort(byCodePoint)) {
     if (tops.has(name)) throw new Error(`the source ${name} has the name of a file or folder at the top of the pile`);
     const at = srcs.get(name) as string;
-    const part = at.startsWith("@") ? listChunks(at.slice(1)) : chunks(at);
+    const part = at.startsWith("@") ? listChunks(at.slice(1), skip) : chunks(at, skip);
     out.push(...part.map((c) => ({ ...c, path: `${name}/${c.path}`, source: name })));
   }
   return out;
@@ -1257,8 +1271,26 @@ function pyErrName(e: unknown): string {
   return "OSError";
 }
 
+/** Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as kernel.json holds them) would read `key` as a passage. */
+function inReach(key: string, pile: string | null, srcs: Map<string, string>): boolean {
+  const k = resolved(key);
+  if (pile !== null && inside(k, pile)) return true;
+  for (const at of srcs.values()) {
+    if (at.startsWith("@") ? listed(at.slice(1)).includes(k) : inside(k, at)) return true;
+  }
+  return false;
+}
+
 function readKey(file: string, box: string): [Buffer | null, string | null] {
   if (inside(file, box)) return [null, "the key can't live inside the box"];
+  let reach = false;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(box, "kernel.json"), "utf8"));
+    reach = inReach(file, cfg.pile ?? null, new Map(Object.entries(cfg.sources ?? {}) as [string, string][]));
+  } catch {
+    reach = false; // a box whose settings can't be read has no key to hide in it
+  }
+  if (reach) return [null, "the key can't live inside a folder the box reads"];
   try {
     if (process.platform !== "win32" && fs.statSync(file).mode & 0o077)
       return [null, `${file} is readable beyond its owner; chmod 600 it`];
@@ -1302,6 +1334,10 @@ function init(box: string, pile: string | null, key: string, ts: string, wl: str
   }
   if (inside(key, box)) {
     console.error("refused: the key can't live inside the box");
+    return REFUSED;
+  }
+  if (inReach(key, pile !== null ? resolved(pile) : null, found)) {
+    console.error("refused: the key can't live inside a folder the box reads");
     return REFUSED;
   }
   if (wl !== null) {

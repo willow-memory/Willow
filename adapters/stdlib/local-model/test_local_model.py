@@ -306,3 +306,9 @@ def test_a_reasoning_effort_not_on_the_list_is_refused_before_any_server(box, se
               "what goes in biscochitos")  # fmt: skip
     assert got.returncode == 2 and "local_model.py" in got.stderr
     assert server.sent == [] and kinds(box) == ["boot"]
+
+
+def test_the_line_is_openai_compatibles_own():
+    """local-model draws the line where openai-compatible draws it: the
+    function itself, so the two can't part."""
+    assert lm.on_this_machine is lm.oc.on_this_machine
