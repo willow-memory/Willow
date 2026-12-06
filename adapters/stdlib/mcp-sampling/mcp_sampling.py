@@ -115,12 +115,22 @@ def reply_text(result: dict) -> str:
 
 
 def sample(
-    stdout, lines, question: str, served: list[dict], *, next_id: list
+    stdout,
+    lines,
+    question: str,
+    served: list[dict],
+    *,
+    next_id: list,
+    withheld: dict | None = None,
 ) -> tuple[str, str]:
-    """Ask the client for one completion; returns (reply text, model name)."""
+    """Ask the client for one completion; returns (reply text, model name).
+    What the client is sent is scrubbed whole, always (where its model runs is
+    the client's, never known here); `withheld`, when given, takes the counts."""
     next_id[0] += 1
     mid = f"willow-sample-{next_id[0]}"
-    chat = oc.messages(question, served)
+    chat, found = oc.scrub_chat(oc.messages(question, served))
+    if withheld is not None:
+        withheld.update(found)
     system = chat[0]["content"]
     user = chat[1]["content"]
     req = {
@@ -178,7 +188,10 @@ def draft(box: Path, question: str, stdout, lines, next_id: list) -> dict:
             "reason": "nothing in your folder holds that; no model was asked",
         }
     try:
-        text, model = sample(stdout, lines, question, served, next_id=next_id)
+        withheld: dict = {}
+        text, model = sample(
+            stdout, lines, question, served, next_id=next_id, withheld=withheld
+        )
     except SampleFailed as why:
         return {"state": "unreachable", "sampled": False, "reason": str(why)}
     text = text.strip()
@@ -196,7 +209,7 @@ def draft(box: Path, question: str, stdout, lines, next_id: list) -> dict:
         "data": text + "\n",
         "cites": cites,
         "claim": f"{model} via MCP sampling answered from"
-        f" {len(cites)} of the {len(served)} passages served",
+        f" {len(cites)} of the {len(served)} passages served" + oc.note(withheld),
     }
     line = call(kernel.propose, box, [json.dumps(row)], kernel.now()).strip()
     if line.startswith("refused"):
@@ -213,6 +226,7 @@ def draft(box: Path, question: str, stdout, lines, next_id: list) -> dict:
         "waiting": waiting,
         "cites": cites,
         "served": len(served),
+        "withheld": dict(sorted(withheld.items())),
         "for": "the person's approval",
     }
 
