@@ -798,6 +798,10 @@ willow/
 ### adapters/stdlib/: Your own words: Tools you run yourself
 
 ```
+│   │   ├── fuzzy-people/
+│   │   │   ├── fuzzy_people.py Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn), births weighed with their doubt; you seal which are
+│   │   │   ├── test_fuzzy_people.py
+│   │   │   └── README.md     its card
 │   │   ├── interview-prep/
 │   │   │   ├── interview_prep.py Questions for an interview drawn from a curator's folder (its photos, places, people and disagreements), sealed by the curator before they're asked, and a sheet for the interviewer
 │   │   │   ├── test_interview_prep.py

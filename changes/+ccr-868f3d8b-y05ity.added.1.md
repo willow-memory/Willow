@@ -1,0 +1,1 @@
+`fuzzy-people`: names in your files that may be one person (a first name only one full name has, a family word or title before a name, an initial, née, one letter apart), births beside them weighed with their doubt so two that cannot meet are never joined; written as consent-register's `known --from` file for the keeper to cut and seal, and `apart` seals two names as two people
