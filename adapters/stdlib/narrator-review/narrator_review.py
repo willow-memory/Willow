@@ -5,18 +5,20 @@ stays. Python 3.9+.
     python adapters/stdlib/narrator-review/narrator_review.py fix    --box DIR --file PATH --line N --was TEXT --to TEXT --by WHO [--why TEXT] [--now TS]
     python adapters/stdlib/narrator-review/narrator_review.py list   --box DIR [--json]
     python adapters/stdlib/narrator-review/narrator_review.py mirror --box DIR --from FOLDER --to MIRROR
+    python adapters/stdlib/narrator-review/narrator_review.py forget --box DIR --file PATH [--json]
 
 `fix` proposes one correction: in the file PATH (as the box names its
 passages, `narrators/ada/tape-1.txt`), line N, the words TEXT given to
 `--was` become those given to `--to` (empty takes them out). The line must
 hold `--was` once, so a correction names exactly what it changes. It asks
-the kernel about the line's own words first, so the proposal cites the
-passage it fixes, and hands the kernel the correction, which waits on the
-seal of the box's keeper. Lay the box over the narrator's own folder and
+the kernel about the file (`review narrators/ada/tape-1.txt`), never the
+line's words, and hands the kernel the correction, with a random `Salt:`
+line, which waits on the seal of the box's keeper. Lay the box over the narrator's own folder and
 the keeper is the narrator: each correction stands only by their seal.
 Who asked for it (`--by`: the narrator, or the volunteer who read it back
 to them) and why are kept with it. A correction already waiting, sealed
-or declined is offered once, as the kernel offers everything.
+or declined is offered once, as the kernel offers everything: the same
+file, line and words, whoever asks.
 
 `list` prints every correction: sealed, waiting on the seal, or declined.
 
@@ -29,9 +31,18 @@ one line in the file says it once; otherwise it is not made, and said.
 Corrections to files not under FOLDER are left for their own mirror.
 A reader that follows (turns) reads MIRROR.
 
+`forget` lists the files to delete so the record no longer holds a
+narrator's corrections: each correction's proposal, and where the seal
+wrote it, for every file PATH names (a file, or a folder and all under
+it). The chain keeps each correction's hash, never its words; one with a
+salt can't be matched to guessed words once its files are gone, and one
+made before salts were can, and is counted. The transcript itself, and
+any mirror made from it, are the keeper's to delete as well. It writes
+nothing and deletes nothing.
+
 Exit codes, the kernel's: `fix` 42, a correction waits on the seal; `list`
 0, or 42 when one waits; `mirror` 0, or 42 when a sealed correction could
-not be made; 2 refused. It writes the record only through the kernel (a
+not be made; `forget` 0; 2 refused. It writes the record only through the kernel (a
 bite and a proposal), and MIRROR; it never seals, and never reads the key.
 """
 
@@ -41,6 +52,7 @@ import contextlib
 import io
 import json
 import re
+import secrets
 import sys
 from pathlib import Path
 
@@ -51,16 +63,20 @@ NAME = "narrator-review"
 USAGE = (
     "usage: narrator_review.py fix --box DIR --file PATH --line N --was TEXT --to TEXT --by WHO [--why TEXT] [--now TS]\n"
     "       narrator_review.py list --box DIR [--json]\n"
-    "       narrator_review.py mirror --box DIR --from FOLDER --to MIRROR"
+    "       narrator_review.py mirror --box DIR --from FOLDER --to MIRROR\n"
+    "       narrator_review.py forget --box DIR --file PATH [--json]"
 )
-#: a correction as the record keeps it; Why only when given
-FIELDS = ("File", "Line", "Was", "Now", "By", "Why")
+#: a correction as the record keeps it; Why only when given, and Salt on
+#: each made since salts were, so its hash can't be matched to guessed words
+SALT = "Salt"
+FIELDS = ("File", "Line", "Was", "Now", "By", "Why", SALT)
 ROOT = "review/"
 TAKES = {
     "fix": ({"--file", "--line", "--was", "--to", "--by", "--why", "--now"},
             {"--file", "--line", "--was", "--to", "--by"}),
     "list": (set(), set()),
     "mirror": ({"--from", "--to"}, {"--from", "--to"}),
+    "forget": ({"--file"}, {"--file"}),
 }  # fmt: skip
 
 
@@ -137,7 +153,8 @@ def corrections(box: Path, rows: list[dict]) -> list[dict]:
         state = (
             "sealed" if seal else "declined" if subj in no else "waiting on your seal"
         )
-        out.append({**c, "subject": subj, "state": state, "seal": seal})
+        out.append({**c, "subject": subj, "state": state, "seal": seal,
+                    "path": prop["path"]})  # fmt: skip
     return out
 
 
@@ -189,22 +206,22 @@ def fix(box: Path, cfg: dict, o: dict, ts: str) -> int:
             else f"says it {held} times: give more of the line"
         )
         return refuse(f"line {n} {said}; it reads: {lines[n - 1]}")
-    asked = lines[n - 1] if kernel.bite_key(lines[n - 1]) else f"review {rel}"
-    got, said = quiet(kernel.bite, box, asked, ts)
+    rows, _ = kernel.read(box / "record.jsonl")
+    for c in corrections(box, rows):
+        if (c["File"], c["Line"], c["Was"], c["Now"]) == (rel, n, was, now):
+            return refuse(f"this correction is already {c['state']}: {c['subject']}")
+    # the file, never the line's words: the chain keeps the question's hash
+    got, said = quiet(kernel.bite, box, f"review {rel}", ts)
     if got == kernel.REFUSED:
         return refuse(f"the kernel wouldn't take the bite: {said.strip()}")
-    cites = []
-    for s in json.loads(said).get("served", []):
-        path, _, start = s["where"].rpartition(":")
-        if path == rel and int(start) <= n < int(start) + s["text"].count("\n") + 1:
-            cites.append(s["id"])
     c = {"File": rel, "Line": str(n), "Was": was, "Now": now, "By": by}
     if o.get("--why", "").strip():
         c["Why"] = o["--why"].strip()
+    c[SALT] = secrets.token_hex(16)
     prop = {
-        "path": f"{ROOT}{slug(rel)}/{n}-{kernel.h256(was + chr(0) + now)[:12]}.md",
+        "path": f"{ROOT}{slug(rel)}/{n}-{c[SALT][:12]}.md",
         "data": text_of(c),
-        "cites": cites,
+        "cites": [],
         "claim": f"{by}'s correction to {rel}, line {n}: {change(parse(text_of(c)))}",
     }
     got, said = quiet(kernel.propose, box, [json.dumps(prop)], ts)
@@ -314,6 +331,37 @@ def mirror(box: Path, cfg: dict, cs: list[dict], o: dict) -> int:
     return kernel.ESCALATE if missed else kernel.ALIVE
 
 
+def forget(box: Path, cs: list[dict], o: dict, as_json: bool) -> int:
+    """What to delete so the record no longer holds the corrections to the
+    files PATH names, for the keeper to do: each one's proposal, and where
+    the seal wrote it. Writes nothing, deletes nothing."""
+    at = o["--file"].strip().strip("/")
+    if not at or ".." in Path(at).parts:
+        return refuse(
+            "--file is a file or folder as the box names it: plain and relative"
+        )
+    rows, salt_n = [], 0
+    for c in cs:
+        if c["File"] != at and not c["File"].startswith(at + "/"):
+            continue
+        files = [f"proposals/{c['subject'][9:]}.json", f"written/{c['path']}"]
+        files = [f for f in files if (box / f).is_file()]
+        rows += [
+            (f, f"delete: {c['File']} line {c['Line']}, {c['state']}") for f in files
+        ]
+        salt_n += SALT not in c
+    if not rows:
+        doc = report(NAME, "empty", f"the record holds no correction to {at}", [])
+    else:
+        said = f"{at}: {len(rows)} files to delete"
+        if salt_n:
+            said += (f"; {salt_n} corrections made before salts, whose hash could "
+                     "still be matched to guessed words")  # fmt: skip
+        doc = report(NAME, "populated", said, [(None, rows)])
+    print(json.dumps(doc, ensure_ascii=False) if as_json else report_text(doc))
+    return kernel.ALIVE
+
+
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in TAKES:
         print(USAGE, file=sys.stderr)
@@ -325,7 +373,7 @@ def main(argv: list[str]) -> int:
     as_json, i = False, 0
     while i < len(rest):
         a = rest[i]
-        if a == "--json" and verb == "list" and not as_json:
+        if a == "--json" and verb in ("list", "forget") and not as_json:
             as_json, i = True, i + 1
         elif a in takes and a not in o and i + 1 < len(rest):
             o[a], i = rest[i + 1], i + 2
@@ -349,6 +397,8 @@ def main(argv: list[str]) -> int:
     cs = corrections(box, rows)
     if verb == "list":
         return listing(cs, as_json)
+    if verb == "forget":
+        return forget(box, cs, o, as_json)
     return mirror(box, cfg, cs, o)
 
 

@@ -19,6 +19,7 @@ wrote down.
     python adapters/stdlib/narrator-review/narrator_review.py fix    --box DIR --file PATH --line N --was TEXT --to TEXT --by WHO [--why TEXT] [--now TS]
     python adapters/stdlib/narrator-review/narrator_review.py list   --box DIR [--json]
     python adapters/stdlib/narrator-review/narrator_review.py mirror --box DIR --from FOLDER --to MIRROR
+    python adapters/stdlib/narrator-review/narrator_review.py forget --box DIR --file PATH [--json]
 
 **A correction is one line's words.** `fix` names the file as the box names
 its passages, the line, the words it says now and the words it should
@@ -32,12 +33,13 @@ the transcript back to them), and `--why` their reason, kept with it:
     waiting  Ada Okafor's correction to narrators/ada/tape-1.txt, line 3:
              “joined an 80” → “joined the Navy”: python kernel.py seal --box ada-box proposal:…
 
-It asks the kernel about the line's own words first, so the proposal cites
-the passage it fixes, then hands the kernel the correction, which waits on
-the seal like any other suggestion. **Lay the box over the narrator's own
+It asks the kernel about the file (`review narrators/ada/tape-1.txt`),
+never the line's words, then hands the kernel the correction, which waits
+on the seal like any other suggestion. **Lay the box over the narrator's own
 folder**, with their key, and the one who seals each correction is them:
 nothing anyone else proposes changes their words until they say yes. A
-correction already waiting, sealed or declined is offered once.
+correction already waiting, sealed or declined is offered once: the same
+file, line and words, whoever asks.
 
 **`list`** prints each correction, sealed, waiting on the seal, or declined,
 with who asked and why.
@@ -59,12 +61,27 @@ it, or more than one does, it is not made, and said, and nothing is
 guessed. Corrections to files outside FOLDER are left for their own
 mirror.
 
+**Forgetting a narrator.** A narrator may ask for their words to go (in
+Europe, the GDPR's right to erasure). The box's chain keeps each
+correction's hash, never its words: the words are in the correction's own
+files, its proposal and the copy the seal wrote, and deleting those leaves
+the chain whole. Each correction carries a random `Salt:` line, so its hash
+can't be rebuilt from guessed words once its files are gone, and the
+question asked for it names the file, not the line. `forget --file PATH`
+lists those files for every correction to PATH (a file, or a folder and
+all under it), sealed, waiting or declined; it deletes nothing, the keeper
+does. A correction made before salts were is counted, since its hash could
+still be matched; a box laid again beside, without it, is the way past.
+The transcript itself, and any mirror made from it, are the keeper's to
+delete too, and the box's file names stay in the chain wherever a question
+served them: name files by number, not by person.
+
 **Not a find-and-replace.** A name the machine always mishears is better
 given to Whisper beforehand (transcripts' `--words`); this is for what a
 person heard wrong in their own words, line by line, on their word.
 
 Exit codes, the kernel's: `fix` 42, a correction waits on the seal; `list`
 0, or 42 while one waits; `mirror` 0, or 42 when a sealed correction
-could not be made; 2 refused. It writes the record only through the kernel
-(a bite and a proposal), and MIRROR; it never seals, and never reads the
+could not be made; `forget` 0; 2 refused. It writes the record only through the kernel
+(a bite and a proposal), and MIRROR; `forget` writes nothing; it never seals, and never reads the
 key.
