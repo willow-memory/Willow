@@ -216,7 +216,8 @@ def tested(
     repo: Path, files: list[Path], python: str, timeout: int, ids: tuple = ()
 ) -> tuple[bool, str]:
     """(passed, what to say): pytest on FILES in REPO, writing nothing; or,
-    given IDS, on those tests alone, stopped at the first that fails."""
+    given IDS, on those tests alone. IDS pytest can't find pass, unsaid:
+    the files are run next."""
     rels = list(ids) or [str(f.relative_to(repo)) for f in files]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     argv = [
@@ -227,7 +228,6 @@ def tested(
         "--tb=short",
         "-p",
         "no:cacheprovider",
-        *(["-x"] if ids else []),
         "--",
         *rels,
     ]
@@ -253,6 +253,8 @@ def tested(
     if proc.returncode == 0:
         last = [s for s in out.splitlines() if s.strip()][-1:] or ["passed"]
         return True, re.sub(r"\s+in [\d.]+s.*$", "", last[0].strip("= "))
+    if ids and proc.returncode == 4:  # a test of IDS not found
+        return True, ""
     if proc.returncode == 5:
         return True, "no test was collected"
     return False, failures(out)
@@ -277,12 +279,12 @@ def checked(
         tail = "; no test file imports it" if path.suffix == ".py" else ""
         return True, f"{said}{tail}."
     more = f", the first {FILES} of {len(files)}" if len(files) > FILES else ""
+    reach = {f.relative_to(repo).as_posix() for f in files}
     files = files[:FILES]
     names = ", ".join(f.relative_to(repo).as_posix() for f in files)
     n = f"{len(files)} test file{'' if len(files) == 1 else 's'} reach{'es' if len(files) == 1 else ''} it"
     head = f"{said}; {n}" if said else n[0].upper() + n[1:]
-    rels = {f.relative_to(repo).as_posix() for f in files}
-    ids = tuple(i for i in first if i.split("::")[0] in rels)
+    ids = tuple(i for i in first if i.split("::")[0] in reach)
     if ids:
         ok, what = tested(repo, files, python, timeout, ids)
         if not ok:

@@ -54,11 +54,12 @@ check, print nothing.
 exit 42 when any failed.
 
 `--first TEST` (a pytest id, `tests/test_net.py::test_retry_limit`, given
-again for each) runs those tests alone first, stopped at the first that
-fails, and the files that reach FILE only when they pass: a fixer trying
-one change after another learns a try left its own test failing in that
-test's time, not the whole file's. A TEST in no file that reaches FILE is
-left out. Only `check` takes it.
+again for each) runs those tests alone first, and the files that reach FILE
+only when they all pass: a fixer trying one change after another learns a
+try left its own test failing in that test's time, not the whole file's.
+A TEST in no file that reaches FILE is left out, and one pytest can't find
+in its file is passed over, the files run as without it. `--timeout` holds
+for each of the two runs. Only `check` takes it.
 
 Exit codes: 0 allowed (or `check` found nothing failing); 42 `check` found
 a failure; 2 refused (a bad command line, a call that isn't a JSON object,

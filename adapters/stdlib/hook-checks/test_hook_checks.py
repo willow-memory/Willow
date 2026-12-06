@@ -263,6 +263,11 @@ def test_first_runs_the_tests_named_alone_and_the_rest_only_when_they_pass(repo)
     assert got.returncode == 42, "it passed, so the file ran"
     assert "FAILED tests/test_net.py::test_slow" in got.stdout
     assert "test_retry_limit" not in got.stdout
+    got = run(
+        "check", "--repo", repo, "--first", "tests/test_net.py::test_gone", "net.py"
+    )
+    assert got.returncode == 42, "a test it can't find: the file runs as without it"
+    assert "FAILED tests/test_net.py::test_slow" in got.stdout
 
 
 @pytest.mark.parametrize("argv", [

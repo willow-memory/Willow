@@ -279,6 +279,20 @@ def test_a_common_shape_s_many_places_don_t_crowd_out_a_rarer_one(box, tmp_path)
     assert said[: len(set(said))] == list(dict.fromkeys(said)), "each shape once first"
 
 
+def test_a_place_a_kept_row_already_gave_isn_t_one_of_a_shape_s_three(box, tmp_path):
+    """A kept `1 to 0` gives its five places first; the starter `1 to 0`
+    still gets three of its own, the sixth to the eighth."""
+    keep(box, tmp_path, "E   AssertionError\n", "x = 1\n", "x = 0\n")
+    code = "def f():\n" + "".join(f"    x{i} = 1\n" for i in range(8))
+    got = candidates(
+        tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True)
+    )
+    rows = [g["code"] for g in got if g["row"] is not None]
+    mine = [g["code"] for g in got if g.get("starter") == "1 to 0"]
+    assert len(rows) == 5 and len(mine) == 3
+    assert not set(rows) & set(mine)
+
+
 def test_a_shape_whose_nearest_place_is_wrong_gets_its_next(box, tmp_path):
     """base64's `acc = -1`, planted from `0`: a `1` nearer the failing line
     took the one place `1 to 0` had while twelve other shapes took theirs."""

@@ -295,11 +295,16 @@ def leading(code: str, line: int) -> set[int]:
 
 
 def replayed(
-    row: dict, failure: str, code: str, uses: str = "", line: int | None = None
+    row: dict,
+    failure: str,
+    code: str,
+    uses: str = "",
+    line: int | None = None,
+    most: int | None = MOST,
 ) -> list[str]:
     """CODE with a kept fix replayed on it: one candidate per place its first
-    edit fits, the nearest LINE first when it's given, every later edit at its
-    first place. [] when any can't."""
+    edit fits, at most MOST, the nearest LINE first when it's given, every
+    later edit at its first place. [] when any can't."""
     missing, scale = missing_of(failure), scale_of(failure)
     nears = near(missing, code + "\n" + uses) if missing else []
     toks = tokens(code)
@@ -314,7 +319,7 @@ def replayed(
             return n not in led, abs(n - line)
 
         where.sort(key=key)
-    for at in where[:MOST]:
+    for at in where[:most]:
         spans = [(first, at)]
         for e in rest:
             p = places(e, toks, missing)
@@ -437,19 +442,20 @@ def tried(box: Path, o: dict) -> int:
             # crowd out the rarer ones, and a shape whose nearest place is
             # the wrong one still gets its next
             each = [
-                (st, replayed(st["shape"], failure, code, uses, line))
+                (st, replayed(st["shape"], failure, code, uses, line, most=None))
                 for st in starters()
             ]
-            first = len(got)
-            for k in range(PLACES):
-                for st, cs in each:
-                    if (
-                        k < len(cs)
-                        and cs[k] not in [g["code"] for g in got]
-                        and len(got) - first < STARTERS
-                    ):
+            first, at = len(got), [0] * len(each)
+            for _ in range(PLACES):
+                for j, (st, cs) in enumerate(each):
+                    # a place that repeats a candidate already given isn't
+                    # one of its three: on to its next
+                    while at[j] < len(cs) and cs[at[j]] in [g["code"] for g in got]:
+                        at[j] += 1
+                    if at[j] < len(cs) and len(got) - first < STARTERS:
                         got.append({"row": None, "starter": st["said"],
-                                    "count": st["count"], "code": cs[k]})  # fmt: skip
+                                    "count": st["count"], "code": cs[at[j]]})  # fmt: skip
+                        at[j] += 1
     if "--json" in o:
         print(json.dumps(got, ensure_ascii=False))
     else:
