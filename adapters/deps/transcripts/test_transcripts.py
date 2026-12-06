@@ -163,6 +163,16 @@ def test_a_line_a_sentence_at_its_own_time_and_none_past_the_kernel_s_line(tmp_p
     assert lines[4:] == ["00:06:40  no times here.", "00:06:40  Two."]
 
 
+def test_a_title_or_an_initial_ends_no_line(tmp_path):
+    """A public interview's "named for Mr. E .W. Brandon." was three lines."""
+    code, _ = go(
+        tmp_path,
+        files={"a.wav": {"mono": [[1, "Named for Mr. E .W. Brandon. So we lived."]]}},
+    )
+    assert (tmp_path / "m" / "a.wav.txt").read_text().splitlines() == [
+        "00:00:01  Named for Mr. E .W. Brandon.", "00:00:07  So we lived."]  # fmt: skip
+
+
 def test_what_isnt_read_is_skipped_and_said(tmp_path, capsys):
     files = {"quiet.wav": {"mono": [[0, "   "]]}, "notes.txt": {"mono": [[0, "No."]]},
              ".hidden.wav": TWO}  # fmt: skip
@@ -234,6 +244,11 @@ def test_the_pieces():
     assert tr.hints("A; B\n# c\nA\n") == "A, B"
     assert tr.differ([1, 2], [1, 3]) and not tr.differ([1, 2], [1, 2])
     assert tr.differ([1, 2], [1, 2, 3])
+    # one tape saved lossy: its sides differ by the coding's noise, not a voice
+    tape = [0.5, -0.25, 0.75, -0.5]
+    assert not tr.differ(tape, [x + 0.001 for x in tape])
+    assert tr.differ(tape, [x * 0.3 for x in tape]), "a voice faint on the other mic"
+    assert not tr.differ([0, 0], [0, 0]) and tr.differ([0, 0], [0, 0.1])
 
 
 def test_the_reader_contract(tmp_path, capsys):

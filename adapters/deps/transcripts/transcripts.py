@@ -34,6 +34,10 @@ SOUND = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".aac")
 SIDES = ("left", "right")
 #: a sentence's end: its stop, and any quote or bracket closing after it
 END = re.compile(r"[.?!][\"”’)\]]*$")
+#: a title or an initial, whose full stop ends no sentence: "Mr.", "E", ".W."
+ABBREVIATED = re.compile(
+    r"^[(\"“‘]?(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Mt|Gen|Col|Capt|Lt|Sgt|Adm|Gov|Sen|Rep|Prof|Rev|No|vs|\.?[A-Z])\.$"
+)
 TAKES = {"--from", "--to", "--model", "--channels", "--words", "--language"}
 
 
@@ -72,15 +76,27 @@ def hints(text: str) -> str:
     return ", ".join(names)
 
 
+#: two tracks are one copied when what differs between them carries less
+#: than this share of their sound: a lossy file's two sides of one tape
+#: differ by a thousandth of a percent, two mics by tens of percent
+COPIED = 0.01
+
+
 def differ(a, b) -> bool:
     """Two tracks that aren't one copied: a mono recording split gives the
-    same samples twice."""
+    same samples twice, and one saved lossy (an MP3 of a tape) the same
+    sound with its coding's noise on each side."""
     if len(a) != len(b):
         return True
     try:
-        return bool((a != b).any())
-    except AttributeError:
-        return any(x != y for x, y in zip(a, b))
+        sound, apart = float((a * a).sum()), float(((a - b) ** 2).sum())
+    except TypeError:
+        try:
+            sound = sum(x * x for x in a)
+            apart = sum((x - y) ** 2 for x, y in zip(a, b))
+        except TypeError:  # tracks that aren't samples: one copied only when equal
+            return a != b
+    return apart > COPIED * sound if sound else apart > 0
 
 
 def spoken(model, audio, prompt: str, language: str | None, alone: bool, width: int):
@@ -117,7 +133,7 @@ def spoken(model, audio, prompt: str, language: str | None, alone: bool, width: 
             if cur and len(" ".join(x for _, x in cur)) + 1 + len(word) > width:
                 flush()
             cur.append((float(w.start), word))
-            if END.search(word):
+            if END.search(word) and not ABBREVIATED.match(word):
                 flush()
     flush()
     return out
