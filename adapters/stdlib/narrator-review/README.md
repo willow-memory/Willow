@@ -36,7 +36,8 @@ the transcript back to them), and `--why` their reason, kept with it:
 It asks the kernel about the file (`review narrators/ada/tape-1.txt`),
 never the line's words, then hands the kernel the correction, which waits
 on the seal like any other suggestion. **Lay the box over the narrator's own
-folder**, with their key, and the one who seals each correction is them:
+folder**, with their key (kept outside that folder, never in it), and the one
+who seals each correction is them:
 nothing anyone else proposes changes their words until they say yes. A
 correction already waiting, sealed or declined is offered once: the same
 file, line and words, whoever asks.
