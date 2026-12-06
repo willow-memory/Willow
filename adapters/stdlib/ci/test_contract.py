@@ -749,7 +749,8 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "hook-handoff": ("hook_handoff.py", ["check", "--box", "{box}"]),
     "hook-impact": ("hook_impact.py", ["check", "--box", "{box}", "{pile}/garden.md"]),
     "hook-leaks": ("hook_leaks.py", ["check", "--from", "{pile}/garden.md"]),
-    "hook-pin": ("hook_pin.py", ["--box", "{box}", "approve", "{pile}/garden.md", *NOW]),
+    "hook-pin": ("hook_pin.py", ["--box", "{box}", "approve", "--file", "{pile}/garden.md",
+                                 "--hook", "sh {pile}/garden.md", *NOW]),  # fmt: skip
     "hook-read-first": (
         "hook_read_first.py",
         ["check", "--box", "{box}", "{pile}/garden.md"],
