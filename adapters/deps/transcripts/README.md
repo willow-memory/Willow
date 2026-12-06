@@ -41,18 +41,28 @@ transcribes each side on its own, and merges the lines by time under each
 side's name. No model guesses who spoke, so a short "uh-huh" is never put
 in the wrong mouth. A recording whose two sides are the same samples (a
 mono recording, or one mic copied to both) is skipped and said: one track
-is not one a speaker. Each side's speech is found before it's transcribed
-(faster-whisper's own voice detection), so the quiet side of a track isn't
-heard as words. Without `--channels`, a recording is one voice's or many,
-its lines with no speaker, and a pause of 0.7 seconds ends a line, so a
-question and the answer a beat after it fall on lines of their own, for
-the speakers to be marked on a read-through:
+is not one a speaker. On each side's own track, speech is found before it's
+transcribed (faster-whisper's voice detection), so the other voice, faint
+on that mic, isn't heard as words. Without `--channels`, a recording is one
+voice's or many, its lines with no speaker, and speech is not found first:
+on a public interview it took the narrator, quieter than the interviewer,
+for silence, and none of his answers was heard. A long silence may then be
+heard as words now and then; that is the narrator's read-through to catch.
 [turns](../../stdlib/turns/) reads a transcript whose speakers are labelled.
+
+**A line a sentence.** Each word is placed in time, and a line is a
+sentence, at its first word's time, so a question and the answer after it
+are lines of their own whatever stretch Whisper heard them in; a sentence
+longer than the kernel reads of a line is cut between words. That costs
+about two and a half times the plain transcription (34 seconds for eight
+minutes of speech, on four cores with base.en).
 
 **The names the folder knows.** `--words FILE` gives Whisper the names to
 spell as the papers do, shown to it before it listens: one a line, or by
 `;`, a `#` line a note. So a list fuzzy-people writes (`find --to`), or a
-listing for consent-register's `known`, is a words file as it stands. What
+listing for consent-register's `known`, is a words file as it stands. On a
+public interview it turned "Great way to Illinois" into Great Lakes and
+"core school" into corps school. What
 it still gets wrong is the narrator's to correct, never a find-and-replace
 over their words.
 

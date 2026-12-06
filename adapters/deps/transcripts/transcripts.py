@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import kernel  # noqa: E402
@@ -30,9 +32,8 @@ USAGE = (
 INSTALL = "pip install -r adapters/deps/transcripts/requirements.txt"
 SOUND = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".aac")
 SIDES = ("left", "right")
-#: one track of many voices: a pause this long (ms) ends a line, so a
-#: question and its answer, a beat apart, fall on lines of their own
-PAUSE = 700
+#: a sentence's end: its stop, and any quote or bracket closing after it
+END = re.compile(r"[.?!][\"”’)\]]*$")
 TAKES = {"--from", "--to", "--model", "--channels", "--words", "--language"}
 
 
@@ -82,35 +83,60 @@ def differ(a, b) -> bool:
         return any(x != y for x, y in zip(a, b))
 
 
-def spoken(
-    model, audio, prompt: str, language: str | None, pause: int | None = None
-) -> list[tuple[float, str]]:
-    """(start in seconds, words) for each stretch of speech; with a pause,
-    a silence that long ends one."""
-    kw = {"vad_parameters": {"min_silence_duration_ms": pause}} if pause else {}
+def spoken(model, audio, prompt: str, language: str | None, alone: bool, width: int):
+    """(start in seconds, words) for each sentence heard, its time its first
+    word's, so a question and the answer after it are lines of their own
+    whatever stretch Whisper heard them in; a sentence longer than `width`
+    is cut between words. With `alone` (a track of one speaker's mic) speech
+    is found first, so the other voice, faint on this mic, isn't heard as
+    words; on one track of many voices it isn't, since it takes a quiet
+    speaker for silence."""
     segments, _ = model.transcribe(
-        audio, language=language, initial_prompt=prompt or None, vad_filter=True, **kw
+        audio,
+        language=language,
+        initial_prompt=prompt or None,
+        vad_filter=alone,
+        word_timestamps=True,
     )
-    out = []
+    out: list[tuple[float, str]] = []
+    cur: list[tuple[float, str]] = []
+
+    def flush():
+        if cur:
+            out.append((cur[0][0], " ".join(w for _, w in cur)))
+            cur.clear()
+
     for s in segments:
-        words = " ".join(s.text.split())
-        if words:
-            out.append((float(s.start), words))
+        words = s.words or [
+            SimpleNamespace(start=s.start, word=w) for w in s.text.split()
+        ]
+        for w in words:
+            word = w.word.strip()
+            if not word:
+                continue
+            if cur and len(" ".join(x for _, x in cur)) + 1 + len(word) > width:
+                flush()
+            cur.append((float(w.start), word))
+            if END.search(word):
+                flush()
+    flush()
     return out
 
 
 def lines_of(path: Path, model, decode, sides, prompt, language) -> list[str] | str:
     """The mirror's lines for one recording, or why it was skipped."""
     if sides is None:
-        said = spoken(model, decode(str(path)), prompt, language, PAUSE)
+        said = spoken(model, decode(str(path)), prompt, language, False,
+                      kernel.MAX_CHUNK - len("00:00:00  "))  # fmt: skip
         return [f"{clock(t)}  {w}" for t, w in said] or "no speech in it"
     left, right = decode(str(path), split_stereo=True)
     if not differ(left, right):
         return "one track, not one a speaker"
     merged = []
     for i, (side, audio) in enumerate((("left", left), ("right", right))):
+        width = kernel.MAX_CHUNK - len(f"00:00:00  {sides[side]}: ")
         merged += [(t, i, f"{clock(t)}  {sides[side]}: {w}")
-                   for t, w in spoken(model, audio, prompt, language)]  # fmt: skip
+                   for t, w in spoken(model, audio, prompt, language, True, width)]  # fmt: skip
     return [line for _, _, line in sorted(merged)] or "no speech in it"
 
 

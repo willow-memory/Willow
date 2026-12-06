@@ -40,8 +40,14 @@ class Whisper:
         self.asked: list[dict] = []
 
     def transcribe(self, audio, **kw):
+        """A segment's words a second apart, as word_timestamps gives them;
+        a segment written [start, words, "no words"] has none."""
         self.asked.append(kw)
-        return (SimpleNamespace(start=t, text=w) for t, w in audio), None
+        return (
+            SimpleNamespace(start=t, text=w, words=None if rest else [
+                SimpleNamespace(start=t + i, word=" " + x) for i, x in enumerate(w.split())])
+            for t, w, *rest in audio
+        ), None  # fmt: skip
 
 
 def decode(path: str, split_stereo: bool = False):
@@ -115,27 +121,46 @@ def test_a_mono_recording_is_never_split_into_two_speakers(tmp_path, capsys):
     assert "skipped 1" in out
 
 
-def test_the_names_the_folder_knows_are_the_prompt_and_speech_is_found_first(tmp_path):
+def test_the_names_the_folder_knows_are_the_prompt(tmp_path):
     words = tmp_path / "known.txt"
     words.write_text(
         "# from fuzzy-people\nHazel Acorn; Hazel; Aunt Hazel\n\nTobias Fenn\nHazel\n"
     )
     code, whisper = go(tmp_path, "--words", words, "--language", "en")
     assert code == 0
-    assert whisper.asked == [{"language": "en", "vad_filter": True,
-                              "initial_prompt": "Hazel Acorn, Hazel, Aunt Hazel, Tobias Fenn",
-                              "vad_parameters": {"min_silence_duration_ms": 700}}]  # fmt: skip
+    assert whisper.asked == [{"language": "en", "vad_filter": False, "word_timestamps": True,
+                              "initial_prompt": "Hazel Acorn, Hazel, Aunt Hazel, Tobias Fenn"}]  # fmt: skip
+
+
+def test_speech_is_found_first_only_on_a_track_of_one_mic(tmp_path):
+    """On one track of many voices, finding speech first took a quiet
+    narrator for silence (a public interview: none of his answers heard), so
+    it is only done on a track of one speaker's own mic, where the other
+    voice is faint and isn't theirs."""
     code, whisper = go(tmp_path / "x", files={"a.wav": {"mono": [[0, "Hi."]]}})
-    assert whisper.asked == [{"language": None, "vad_filter": True, "initial_prompt": None,
-                              "vad_parameters": {"min_silence_duration_ms": 700}}]  # fmt: skip
+    assert [kw["vad_filter"] for kw in whisper.asked] == [False]
     code, whisper = go(tmp_path / "y", "--channels", "A=left; B=right")
-    assert (
-        whisper.asked
-        == 2
-        * [  # a track a speaker: its own silences end nothing early
-            {"language": None, "vad_filter": True, "initial_prompt": None}
-        ]
+    assert [kw["vad_filter"] for kw in whisper.asked] == [True, True]
+
+
+def test_a_line_a_sentence_at_its_own_time_and_none_past_the_kernel_s_line(tmp_path):
+    """A stretch Whisper heard as one, a question and its answer, is a line
+    a sentence, each at its first word's time; a sentence longer than the
+    kernel reads of a line is cut between words; a segment with no words
+    given is its text at its start."""
+    long = " ".join(["word"] * 150) + "."
+    files = {"a.wav": {"mono": [[10, "Where were you born? In Cedar Grove."],
+                                [20, long], [400, "no times here. Two.", "no words"]]}}  # fmt: skip
+    code, _ = go(tmp_path, files=files)
+    assert code == 0
+    lines = (tmp_path / "m" / "a.wav.txt").read_text().splitlines()
+    assert lines[:2] == ["00:00:10  Where were you born?", "00:00:14  In Cedar Grove."]
+    assert len(lines) == 6 and all(len(ln) <= 500 for ln in lines)
+    assert lines[2].startswith("00:00:20  word") and lines[3].startswith(
+        "00:01:58  word"
     )
+    assert lines[3].endswith("word.") and len(lines[2]) == 499
+    assert lines[4:] == ["00:06:40  no times here.", "00:06:40  Two."]
 
 
 def test_what_isnt_read_is_skipped_and_said(tmp_path, capsys):
