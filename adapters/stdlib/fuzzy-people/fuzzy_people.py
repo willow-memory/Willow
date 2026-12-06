@@ -53,10 +53,9 @@ APART = ("Names", "Said by")
 MARGIN = 5
 WORD = r"[A-ZÀ-Ö][a-zà-öø-ÿ'’]+"
 INITIAL = r"[A-Z]\."
-#: a run of two or three capitalised words, the first maybe an initial
-FULL = re.compile(
-    rf"(?<![\w.'’-])(?:{INITIAL}|{WORD})(?:[ \t]+{WORD}){{1,2}}(?![\w'’-])"
-)
+#: a run of capitalised words, the first maybe an initial: a name is two or
+#: three of them, never part of a longer run (a list of names, a heading)
+FULL = re.compile(rf"(?<![\w.'’-])(?:{INITIAL}|{WORD})(?:[ \t]+{WORD})+(?![\w'’-])")
 #: the family words and titles a name is written after
 TITLES = (
     "aunt auntie uncle cousin grandma grandpa granny gran grandmother "
@@ -64,6 +63,17 @@ TITLES = (
 ).split()
 TITLED = re.compile(
     rf"(?<![\w'’-])(?P<title>(?i:{'|'.join(TITLES)}))\.?[ \t]+(?P<name>{WORD}(?:[ \t]+{WORD})?)(?![\w'’-])"
+)
+#: what a family calls someone, never the first word of a full name ("Dad Weds")
+FAMILY = "dad daddy mum mummy mom mommy mother father mama papa ma pa".split()
+#: what never ends or fills a person's name: "I'm" after a name, a month's or a
+#: weekday's short form, and the words that make a name a business's or a place's
+NOT_A_NAME = frozenset(
+    "i'm i’m i'll i’ll i've i’ve i'd i’d "
+    "jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thurs fri "
+    "sat sun inc ltd llc co corp company bank fund health bookkeeping club society "
+    "church school hospital street road avenue lane county city park hall group "
+    "services trust".split()
 )
 NEE = re.compile(rf"^\s*\(?\s*(?:née|nee)\s+(?P<maiden>{WORD})")
 #: what follows a name to give its birth: born or b., or (1902-1979)
@@ -169,7 +179,11 @@ class Names:
 
 def nobody(words: list[str]) -> bool:
     return any(
-        w.lower() in people.NEVER or w.lower() in kernel.FUNCTION or w.lower() in TITLES
+        w.lower() in people.NEVER
+        or w.lower() in kernel.FUNCTION
+        or w.lower() in TITLES
+        or w.lower() in FAMILY
+        or w.lower() in NOT_A_NAME
         for w in words
     )
 
@@ -182,6 +196,8 @@ def gathered(pile: list[dict]) -> Names:
     single = {w for w in found if " " not in w}
     ns = Names()
     for path, rows in people.file_lines(pile).items():
+        if Path(path).suffix.lower() in people.CODE:
+            continue
         for n, line in rows:
             where = f"{path}:{n}"
             taken: set[int] = set()
@@ -197,6 +213,10 @@ def gathered(pile: list[dict]) -> Names:
                 parts = m.group().split()
                 if taken & set(range(m.start(), m.end())) or nobody(parts):
                     continue
+                if len(parts) > 3 or (
+                    len(parts) == 3 and all(p.lower() in single for p in parts)
+                ):
+                    continue  # a list of names, or a heading, not one name
                 rest = line[m.end() :]
                 if not (
                     {parts[0].lower(), parts[-1].lower()} & single

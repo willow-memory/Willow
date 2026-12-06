@@ -228,3 +228,16 @@ def test_the_pieces():
         fp.birth_after(" came home, and then much later a child was born 1902") is None
     )
     assert fp.birth_after(" said so") is None
+
+
+def test_a_list_of_names_code_and_a_family_word_are_no_full_name(tmp_path):
+    box = boxed(tmp_path, {
+        "a.md": "Harriet said hello.\nMarisol said hi.\nWendell said so.\n"
+                "Harriet Marisol Wendell came to tea.\nHarriet Marisol Wendell Ruth Ames.\n"
+                "Dad said no.\nNell said I'm late.\nNell I'm here.\nHamish said so.\n"
+                "Hamish Feb rent.\nLakeside said yes.\nLakeside Health Fund paid.\n"
+                "Dad Weds at noon.\n",
+        "make.py": "Harriet Lindahl = 1  # Harriet said\n",
+    })  # fmt: skip
+    got = run("find", "--box", box)
+    assert got.returncode == 42, got.stdout

@@ -39,7 +39,15 @@ three capitalised words that starts or ends with one of them, a run with a
 birth after it (a family tree's lines), and a name after a family word or a
 title (Aunt, Uncle, Gran, Grandpa, Cousin, Mrs, Dr and their kin). It takes
 what people takes, so a name people misses ("Alder" where a line has two
-speakers and people reads the first) is missed here too.
+speakers and people reads the first) is missed here too, and a place people
+takes for a person is here too, for the keeper to cut.
+
+A run is not a name when it is longer than three words, or three people
+one after another (a list of names); when a word in it is a month's or a
+weekday's, or its short form ("Hamish Feb"), "I'm" ("Nell I'm here"), a
+family word ("Dad Weds"), or one that names a business or a place (Fund,
+Bank, Health, Street, County, Club and a few more); or in a file of code,
+as people leaves those out.
 
 **Two names may be one person** when:
 
