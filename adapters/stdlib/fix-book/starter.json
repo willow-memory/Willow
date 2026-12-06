@@ -432,6 +432,58 @@
    }
   },
   {
+   "said": "None to True",
+   "count": 31,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "True"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "0 to False",
+   "count": 23,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "False"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
    "said": "- 1 to 0",
    "count": 19,
    "shape": {
@@ -462,6 +514,32 @@
    }
   },
   {
+   "said": "0 to 2",
+   "count": 19,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "2"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
    "said": "+ to -",
    "count": 17,
    "shape": {
@@ -480,6 +558,58 @@
        {
         "part": "is",
         "text": "-"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "2 to 0",
+   "count": 16,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "2"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "True to None",
+   "count": 15,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "True"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "None"
        }
       ],
       "spaced": []

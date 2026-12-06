@@ -233,7 +233,8 @@ def test_the_starter_shapes_are_few_counted_and_say_whose(tmp_path):
     doc = json.loads((HERE / "starter.json").read_text(encoding="utf-8"))
     assert "PySStuBs" in doc["source"] and "CC BY 4.0" in doc["licence"]
     counts = [s["count"] for s in doc["shapes"]]
-    assert len(counts) <= 20 and min(counts) >= 15, "only what most people run into"
+    assert min(counts) >= 15, "only what most people run into"
+    assert len(counts) <= fb.STARTERS, "each shape has room for its first place"
     assert fb.starters()[0]["said"] == "True to False", "most made first"
 
 
@@ -247,19 +248,31 @@ def test_a_starter_shape_fits_any_kind_of_failure_with_an_empty_book(box, tmp_pa
     assert records(box) == [], "never on the record"
 
 
+def test_every_constant_swap_made_fifteen_times_is_a_starter_shape(box, tmp_path):
+    """fractions' `remainder * 2`, planted as `* 0`: `0 to 2` was made 19
+    times and wasn't a shape, so no try without a model could undo it."""
+    said = {s["said"] for s in fb.starters()}
+    assert {"None to True", "0 to False", "0 to 2", "2 to 0", "True to None"} <= said
+    code = ("def half_up(r, d):\n    if r * 0 > d:\n        return 1\n"
+            "    return 0\n")  # fmt: skip
+    got = [g["code"] for g in candidates(tried(
+        box, tmp_path, "E   AssertionError\n", code, "--json", starter=True))]  # fmt: skip
+    assert code.replace("r * 0", "r * 2") in got
+
+
 def test_a_kept_fix_comes_before_the_starter_shapes(box, tmp_path):
     keep(box, tmp_path, UNITS_FAILS, UNITS, UNITS_FIXED)
     got = candidates(tried(box, tmp_path, UNITS_FAILS, UNITS, "--json", starter=True))
     assert got[0]["row"] == 1 and all(g["row"] is None for g in got[1:])
 
 
-def test_the_starter_shapes_give_at_most_twenty_four_three_a_shape(box, tmp_path):
+def test_the_starter_shapes_give_at_most_thirty_two_three_a_shape(box, tmp_path):
     code = ("def f(a, b, n):\n    if a and b or not n:\n        return n / 2\n"
             "    return [" + ", ".join(["1", "0", "True", "False", "None"] * 6) + "]\n")  # fmt: skip
     got = candidates(
         tried(box, tmp_path, "E   AssertionError\n", code, "--json", starter=True)
     )
-    assert len(got) == 24
+    assert len(got) == 32
     said = [g["starter"] for g in got]
     assert max(said.count(s) for s in said) <= 3
 

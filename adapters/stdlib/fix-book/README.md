@@ -53,9 +53,9 @@ suggestion: whoever asked compiles it, tests it, and shows it to you, and a
 failing test ends it the same as any other answer.
 
 **The starter shapes: what most people run into.** A box with no kept fix
-isn't empty-handed. After your own fixes, `try` replays the eighteen fixes
+isn't empty-handed. After your own fixes, `try` replays the twenty-three fixes
 human-written fixes in popular Python projects made most often, on any kind
-of failure, at most twenty-four candidates of them, each shape's first place
+of failure, at most thirty-two candidates of them, each shape's first place
 before any shape's second, and no shape at more than three places: `True` to `False` (534 human
 fixes), `0` to `1` and the rest of the off-by-ones, `/` to `//` (169), `if`
 to `if not` and back, `False` to `None`, `and` to `or`. They were counted,

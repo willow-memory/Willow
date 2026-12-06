@@ -24,7 +24,7 @@ row it came from, or with `--json` printed as a list of {"row", "code"}.
 Then, unless `--no-starter`, the starter shapes on any kind of failure:
 the one-token fixes human-written fixes in popular Python projects made
 most often (starter.json says whose, under what licence, and how they were
-counted), at most twelve candidates of them, each shape's first place
+counted), at most thirty-two candidates of them, each shape's first place
 before any shape's second. They are never on the record;
 one you allow is kept like any other.
 Nothing here runs the code: a candidate is a suggestion, and whoever asked
@@ -57,7 +57,8 @@ WHO = "fix-book"
 FIX = "fix"
 AROUND = 1  # tokens kept on each side of an edit
 MOST = 5  # candidates from one row
-STARTERS = 24  # candidates from the starter shapes, all told
+STARTERS = 32  # candidates from the starter shapes, all told: each shape's
+# first place, and room for the second places after them
 PLACES = 3  # places one starter shape is tried at, at most
 STARTER = Path(__file__).resolve().with_name("starter.json")
 SKIP = {tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT,
