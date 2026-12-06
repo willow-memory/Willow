@@ -2300,17 +2300,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "turns",
-  "kind": "stdlib",
-  "section": "Reading more kinds of files",
-  "line": "An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart.",
-  "source": "new",
-  "writes": "to",
-  "network": "none",
-  "role": "reads",
-  "version": "0.0.1"
- },
- {
   "name": "umami-clicks",
   "kind": "stdlib",
   "section": "Reading more kinds of files",

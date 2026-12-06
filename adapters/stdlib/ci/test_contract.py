@@ -594,6 +594,11 @@ READERS: dict[str, tuple[str, dict[str, bytes]]] = {
         b'"actions":[{"type":"commentCard","date":"2024-03-02T08:00:00.000Z","data":{"text":"Borrow Ben\'s.","card":{"id":"c1"}},"memberCreator":{"fullName":"Ana"}},'
         b'{"type":"updateCard","data":{"card":{"id":"c1"}}}]}'
     )}),
+    "turns": ("turns.py", {"talk.txt": (
+        "[00:00:04] Interviewer: Where were you born?\n"
+        "[00:00:09] Narrator: In Cedar Grove.\n"
+        "[00:00:15] Interviewer: And the flood?\n"
+    ).encode()}),
     "wallabag": ("wallabag.py", {"wallabag.json": (
         b'[{"title":"Tomato growing guide","url":"https://example.org/tomatoes","created_at":"2024-03-02T10:00:00+0000","tags":["garden",{"label":"veg"},5],'
         b'"content":"<p>Plant   after <b>frost</b>.</p><script>x()</script><p>Stake early.</p>","annotations":[{"quote":"Stake early.","text":"do this in April"}]},'

@@ -419,8 +419,11 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 ### Other readers
 
+- <a id="turns"></a>[**turns**](adapters/stdlib/turns/) \
+  An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
+  *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
 
-#### Other readers: ideas, not built yet, a to l
+#### Other readers: ideas, not built yet, a to j
 
 - <a id="apple-notes"></a>**apple-notes** (idea) \
   Apple Notes, read from a copy of its database: each note as plain text with its folder and dates. \
@@ -461,12 +464,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="journiv"></a>**journiv** (idea) \
   Journiv journal entries, with their moods, as dated lines, once its export format is settled. \
   *new* `no-install` `offline` `journal` `entry` · near: day-one, mood, jrnl
-- <a id="lessons"></a>**lessons** (idea) \
-  Lesson plans from the Emerging Rule community library, by grade and subject, as passages a teacher can ask. \
-  *new* `no-install` `offline` `lesson` `plan` · near: my-lessons, lesson-time, support-plan
 
 #### Other readers: ideas, not built yet, l to s
 
+- <a id="lessons"></a>**lessons** (idea) \
+  Lesson plans from the Emerging Rule community library, by grade and subject, as passages a teacher can ask. \
+  *new* `no-install` `offline` `lesson` `plan` · near: my-lessons, lesson-time, support-plan
 - <a id="linkedin-analytics"></a>**linkedin-analytics** (idea) \
   LinkedIn's analytics export: each post's impressions, reactions and comments as dated lines, kept past LinkedIn's 90 days. \
   Uses office. *new* `no-install` `offline` `posts` `comments` · near: linkedin, tiktok-studio, reddit-pro
@@ -504,12 +507,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Dashboard screenshots read into dated numbers (views, ratio, upvotes, country shares), each line citing its image. \
   Needs Pillow and the tesseract program, run not linked; MIT-CMU, Apache-2.0. Uses ocr. *new* `needs-install` `offline` `views` `upvotes` · near: post-stats,
   issue-answer, reddit-pro
-- <a id="scripture"></a>**scripture** (idea) \
-  A scripture or other canonical text with your study notes beside it, cited by book, chapter and verse. \
-  *new* `no-install` `offline` `book` `verse` · near: readwise, books, gutenberg
 
 #### Other readers: ideas, not built yet, s to y
 
+- <a id="scripture"></a>**scripture** (idea) \
+  A scripture or other canonical text with your study notes beside it, cited by book, chapter and verse. \
+  *new* `no-install` `offline` `book` `verse` · near: readwise, books, gutenberg
 - <a id="scrivener"></a>**scrivener** (idea) \
   Scrivener projects: each document in the binder as plain text, by its place in the manuscript. \
   *new* `no-install` `offline` `documents` · near: rtf, apple-notes, sigmap
@@ -538,9 +541,6 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Dictation, calls and lectures transcribed into dated text. \
   Needs faster-whisper; MIT. Goes online: the model, downloaded once. *new* `needs-install` `online` `transcribed` `transcript` · near: wis, writefreely,
   subtitles
-- <a id="turns"></a>**turns** (idea) \
-  An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
-  *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
 - <a id="umami-clicks"></a>**umami-clicks** (idea) \
   Link clicks and UTM sources exported from Umami or Plausible, as dated lines: which post sent the visits. \
   *new* `no-install` `offline` `posts` `visits` · near: deep-links, bluesky, linkedin-analytics
@@ -916,7 +916,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses consent-register, fuzzy-dates, people, place-names. *new* `no-install` `offline` `person` · near: consent-register, retire, readings
 - <a id="interview-prep"></a>[**interview-prep**](adapters/stdlib/interview-prep/) \
   Questions for an interview from a curator's folder (its photos, places, people, disagreements), sealed by the curator before they're asked. \
-  Uses contradictions, fuzzy-people, people, place-names. *new* `no-install` `offline` `people` · near: consent-register, retire, memoir
+  Uses contradictions, fuzzy-people, people, place-names. *new* `no-install` `offline` `interview` `narrator` · near: consent-register, retire, memoir
 
 #### Tools you run yourself: ideas, not built yet
 

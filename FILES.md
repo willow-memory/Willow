@@ -496,6 +496,15 @@ willow/
 │   │   │   └── README.md
 ```
 
+### adapters/stdlib/: Reading more kinds of files: Other readers
+
+```
+│   │   ├── turns/
+│   │   │   ├── turns.py      An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart
+│   │   │   ├── test_turns.py
+│   │   │   └── README.md     its card
+```
+
 ### adapters/stdlib/: Reading more kinds of files: What it makes for elsewhere
 
 ```
