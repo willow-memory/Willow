@@ -179,3 +179,14 @@ def test_a_long_line_is_cut_at_120_characters_in_the_report(tmp_path):
         "  A: " + "p" * 120,
         "  B: " + "q" * 120,
     ]
+
+
+def test_a_kernel_json_that_isnt_one_is_named_and_nothing_of_it_shown(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for d, text in ((a, '["secret-a"]'), (b, '{"place_key": "secret-b"}')):
+        d.mkdir()
+        (d / "kernel.json").write_text(text + "\n")
+    said = dv.compare(dv.load(a), dv.load(b))
+    assert said == ["differ:     kernel.json"]
+    (a / "kernel.json").write_text('{"place_key": "secret-a"}\n')
+    assert dv.compare(dv.load(a), dv.load(b)) == ["differ:     kernel.json (place_key)"]
