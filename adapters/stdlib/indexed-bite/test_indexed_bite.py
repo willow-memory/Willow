@@ -309,7 +309,9 @@ def forge(at: Path, old: str, new: str, id_too: bool = False) -> None:
     assert raw.count(old) == 1
     raw = raw.replace(old, new)
     if id_too:
-        raw = raw.replace(ib.kernel.h256(old.strip('"')), ib.kernel.h256(new.strip('"')))
+        raw = raw.replace(
+            ib.kernel.h256(old.strip('"')), ib.kernel.h256(new.strip('"'))
+        )
     f.write_text(raw, encoding="utf-8")
 
 
@@ -354,7 +356,9 @@ def test_an_index_older_than_an_edited_file_is_never_served_even_when_called_cur
     b, pile = init(tmp_path, **HERONS)
     at = index(b, tmp_path / "index")
     old = (pile / "n.md").stat()
-    (pile / "n.md").write_text("The heron0 wades in pool 8.\n\nNothing else lives here.\n")
+    (pile / "n.md").write_text(
+        "The heron0 wades in pool 8.\n\nNothing else lives here.\n"
+    )
     os.utime(pile / "n.md", ns=(old.st_atime_ns, old.st_mtime_ns))
     # the manifest holds the old hash and the old details, as a forged or
     # stale one would: it says current, and only the file can say it is not

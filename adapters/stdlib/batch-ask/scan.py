@@ -75,6 +75,8 @@ FORMAT = "willow-scan/1"
 class Changed(ValueError):
     """A passage an index would serve is not what it says it is: its text
     doesn't hash to its id, so the index was altered after it was made."""
+
+
 #: index.json last: it means done. offsets.bin (where each passage's line
 #: starts, eight bytes each, little-endian) and copies.tsv (each text held
 #: more than once, by its id, and the passages holding it) let a question

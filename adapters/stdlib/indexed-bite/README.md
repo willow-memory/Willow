@@ -3,7 +3,7 @@ section: Finding things
 line: The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network.
 source: new
 added: 2026-12-02
-version: 0.1.0
+version: 0.1.1
 writes: record
 network: none
 role: ways

@@ -47,6 +47,7 @@ HERE = Path(__file__).resolve()
 STDLIB = HERE.parents[1]
 USAGE = "usage: indexed_bite.py --box DIR [--index INDEX [--keep]] QUESTION"
 
+
 class Damaged(Exception):
     """The index would serve a passage that isn't in the file it names, or
     whose text isn't the text its id names: it was changed after it was
