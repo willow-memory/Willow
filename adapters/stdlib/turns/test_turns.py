@@ -212,6 +212,7 @@ def test_the_pieces():
     four = "Tell me about the ferry, the bridge and the mill?"
     assert turns.asks("The ferry, and the mill?", four)
     assert not turns.asks("The ferry?", four)
+    assert not turns.asks("The ferry?", "Tell me about the ferry and the bridge?")
     assert turns.asks("The flood?", "What do you remember of the flood?")
     assert turns.asked("# x\nevery: 1\nA?\nthen: B?\n\n") == ["A?", "B?"]
     assert turns.names_of(" S0 = Ann ; S1=Bo ") == {"S0": "Ann", "S1": "Bo"}
