@@ -459,11 +459,45 @@ def config(box: Path) -> dict:
     return json.loads((box / "kernel.json").read_text(encoding="utf-8"))
 
 
+def in_reach(key: Path, pile: str | None, srcs: dict[str, str]) -> bool:
+    """Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as
+    kernel.json holds them) would read `key` as a passage: it lies in the pile
+    folder or a source folder, or a source list names it. Where it lies is
+    judged by where it really is, so a link or a `..` doesn't hide it. A
+    hidden folder is not read, but a key kept there is refused all the same:
+    the folder is theirs, and that rule of reading is not a place to hide."""
+    k = key.resolve()
+    for at in ([pile] if pile else []) + list(srcs.values()):
+        if at.startswith("@"):
+            if k in listed(Path(at[1:])):
+                return True
+        elif k.is_relative_to(Path(at).resolve()):
+            return True
+    return False
+
+
+def same_file(a: Path, b: Path) -> bool:
+    """Whether two paths are one file (a link or a hard link to it), not only
+    one place; False when either is not there."""
+    try:
+        return os.path.samefile(a, b)
+    except (OSError, ValueError):
+        return False
+
+
 def read_key(path: Path, box: Path) -> tuple[bytes | None, str | None]:
-    """Their key: hex in a file outside the box, readable only by them. It is
-    the human key the constitution requires (CONST-0-4)."""
+    """Their key: hex in a file outside the box and outside every folder the
+    box reads, readable only by them. It is the human key the constitution
+    requires (CONST-0-4)."""
     if path.resolve().is_relative_to(box.resolve()):
         return None, "the key can't live inside the box"
+    try:  # a box whose settings can't be read has no key to hide in it
+        cfg = config(box)
+        reach = in_reach(path, cfg.get("pile"), cfg.get("sources", {}))
+    except (OSError, ValueError, AttributeError):
+        reach = False
+    if reach:
+        return None, "the key can't live inside a folder the box reads"
     try:
         if os.name == "posix" and path.stat().st_mode & 0o077:
             return None, f"{path} is readable beyond its owner; chmod 600 it"
@@ -566,6 +600,9 @@ def init(
         return REFUSED
     if key.resolve().is_relative_to(box.resolve()):
         print("refused: the key can't live inside the box", file=sys.stderr)
+        return REFUSED
+    if in_reach(key, str(pile.resolve()) if pile is not None else None, found):
+        print("refused: the key can't live inside a folder the box reads", file=sys.stderr)  # fmt: skip
         return REFUSED
     if wl is not None and (why := read_words(wl, box)[2]) is not None:
         print(f"refused: {why}", file=sys.stderr)
@@ -755,16 +792,19 @@ def _chunked(p: Path, rel: str) -> list[dict]:
     return out
 
 
-def chunks(pile: Path) -> list[dict]:
+def chunks(pile: Path, skip: tuple[Path, ...] = ()) -> list[dict]:
     """Every paragraph of every text file under `pile` (any name; UTF-8 with no
     NUL byte in its first `SNIFF` bytes), cut into runs of at most
     `MAX_CHUNK` characters (a file with no blank lines would otherwise be one
     chunk holding every word, served for any bite): where it starts, its text,
-    its SHA-256. Hidden folders, binaries and anything not UTF-8 are left out."""
+    its SHA-256. Hidden folders, binaries and anything not UTF-8 are left out,
+    and so is any file `skip` names (their keys, read by no one)."""
     out = []
     for p in sorted(pile.rglob("*")):
         rel = p.relative_to(pile)
         if not p.is_file() or any(part.startswith(".") for part in rel.parts):
+            continue
+        if any(same_file(p, k) for k in skip):
             continue
         out += _chunked(p, str(rel))
     return out
@@ -787,7 +827,7 @@ def listed(lst: Path) -> list[Path]:
     return out
 
 
-def list_chunks(lst: Path) -> list[dict]:
+def list_chunks(lst: Path, skip: tuple[Path, ...] = ()) -> list[dict]:
     """A list's files read where they are, each named by its path from the
     folder the listed files share, in that name's order, as `chunks` orders a
     folder's; a file not there now is read as nothing, as a deleted one is."""
@@ -797,7 +837,9 @@ def list_chunks(lst: Path) -> list[dict]:
     root = Path(os.path.commonpath([str(f.parent) for f in files]))
     out = []
     for rel, f in sorted((f.relative_to(root), f) for f in files):
-        if not any(part.startswith(".") for part in rel.parts):
+        if not any(part.startswith(".") for part in rel.parts) and not any(
+            same_file(f, k) for k in skip
+        ):
             out += _chunked(f, str(rel))
     return out
 
@@ -815,14 +857,16 @@ def pile_of_box(cfg: dict) -> list[dict]:
     them, then each source's in name order, each named NAME/ and its path.
     ValueError when a source's name is a name at the top of the pile folder,
     since their passages could not be told apart."""
-    out = chunks(Path(cfg["pile"])) if "pile" in cfg else []
+    key = tuple(Path(cfg[k]) for k in ("key", "old_key") if k in cfg)  # never passages
+    out = chunks(Path(cfg["pile"]), key) if "pile" in cfg else []
     tops = {Path(c["path"]).parts[0] for c in out}
     for name, at in sorted(sources(cfg).items()):
         if name in tops:
             raise ValueError(
                 f"the source {name} has the name of a file or folder at the top of the pile"
             )
-        part = list_chunks(at) if cfg["sources"][name].startswith("@") else chunks(at)
+        listy = cfg["sources"][name].startswith("@")
+        part = list_chunks(at, key) if listy else chunks(at, key)
         out += [{**c, "path": f"{name}/{c['path']}", "source": name} for c in part]
     return out
 
@@ -1471,6 +1515,9 @@ def pair(box: Path, key: Path, ts: str) -> int:
         return REFUSED
     if key.resolve().is_relative_to(box.resolve()):
         print("refused: the key can't live inside the box", file=sys.stderr)
+        return REFUSED
+    if in_reach(key, cfg.get("pile"), cfg.get("sources", {})):
+        print("refused: the key can't live inside a folder the box reads", file=sys.stderr)  # fmt: skip
         return REFUSED
     if key.exists():
         print(f"refused: {key} is already there; a private half is made new", file=sys.stderr)  # fmt: skip
