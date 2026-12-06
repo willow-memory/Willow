@@ -452,3 +452,24 @@ def test_a_title_or_an_initial_ends_no_sentence():
     assert turns.index_line("add [3] 6:21 7:16,18,")
     assert not turns.index_line("In 1965, 1966 and 1967 we went west.")
     assert not turns.index_line("We left at 10:30 that night.")
+
+
+def test_what_it_writes_fits_the_kernel_in_lines_and_parts(tmp_path):
+    long = " ".join(f"word{i}" for i in range(200))
+    got = turns.wrap(long)
+    assert all(len(p) <= turns.kernel.MAX_CHUNK for p in got)
+    assert " ".join(got).split() == long.split(), "broken at spaces, nothing lost"
+    assert turns.wrap("x" * 30, 10) == ["x" * 10] * 3
+    text = "".join(f"Kit: turn {i} has a few words in it.\n" for i in range(1, 41))
+    places = {str(i): f"00:{i:02d}" for i in range(1, 41)}
+    parts = turns.fit(text, places, limit=300)
+    assert len(parts) > 3 and all(len(p.encode()) <= 300 for p, _ in parts)
+    assert "".join(p for p, _ in parts) == text
+    assert parts[1][1]["1"] == "00:" + parts[1][0].split()[2].zfill(2)
+    turns.write_parts(tmp_path, "a/talk.txt", text * 800, places)
+    assert (tmp_path / "a" / "talk.txt.part2.txt").is_file()
+    assert (tmp_path / ".places" / "a" / "talk.txt.part2.txt.json").is_file()
+    turns.write_parts(tmp_path, "a/talk.txt", text, places)
+    assert not (tmp_path / "a" / "talk.txt.part2.txt").exists(), "a stale part goes"
+    assert not (tmp_path / ".places" / "a" / "talk.txt.part2.txt.json").exists()
+    assert (tmp_path / "a" / "talk.txt.txt").read_text() == text

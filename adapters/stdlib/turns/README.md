@@ -56,7 +56,9 @@ capitals (`ORAL ARGUMENT OF HAZEL FENN`). A turn is
 written as one line, or, when it is longer than the kernel reads of a
 line, as several, cut between its sentences (between words, for a sentence
 longer than that), each under its speaker and time, so an answer pages
-long is read to its end. Times are written
+long is read to its end. A mirror bigger than the kernel reads of a file
+is written in parts (its name and part2, part3 and on), each
+with its own places, as every reader writes. Times are written
 HH:MM:SS, hours added where a transcript leaves them off and fractions
 dropped, as [subtitles](../subtitles/) writes them; a turn without one is
 written without.
