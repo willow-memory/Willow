@@ -116,6 +116,15 @@ def test_a_64_bit_header_and_a_large_box_are_read():
 
 
 @pytest.mark.parametrize(
+    "seconds, said",
+    [(0.4, ""), (59.6, "runs 1 min"), (3600, "runs 1 h"), (3660, "runs 1 h 1 min"),
+     (3719, "runs 1 h 1 min 59 s"), (7262, "runs 2 h 1 min 2 s")],
+)  # fmt: skip
+def test_how_long_it_runs_across_the_hour(seconds, said):
+    assert videos.runs(seconds) == said
+
+
+@pytest.mark.parametrize(
     "raw, said",
     [
         ("+40.7128-074.0060/", "at 40.712800 N, 74.006000 W"),
