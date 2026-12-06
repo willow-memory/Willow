@@ -480,6 +480,15 @@ def test_a_rerun_after_the_session_shortens_removes_only_the_stale_part(
     assert "part " not in (to / "sess.jsonl.txt").read_text(encoding="utf-8")
 
 
+def test_a_part_is_nine_tenths_of_what_the_kernel_reads():
+    """A part fills most of a file the kernel reads, and leaves a tenth for
+    the session's header and the part line, so none is cut short."""
+    mod = load()
+    limit = mod.kernel.MAX_FILE
+    assert mod.PART + len(mod.PART_LINE) < limit
+    assert limit - mod.PART == limit // 10
+
+
 def test_a_line_is_cut_only_between_characters():
     spec = importlib.util.spec_from_file_location("agent_transcript_cut", SCRIPT)
     at = importlib.util.module_from_spec(spec)
