@@ -405,6 +405,10 @@ READERS: dict[str, tuple[str, dict[str, bytes]]] = {
     "markdown": ("markdown.py", {"progress.md": (
         b"---\ndate: 2024-03-03\ntags: [study]\n---\n# AAT Level 4\n\n| unit | mark |\n|---|---|\n| APMA | 71% |\n\n"
         b"## Next\n- [ ] book **BSTX**, see [the portal](https://aat.example/book) and [[Exam plan]]\n"
+        # a paragraph saved as one line, and a table row, past the kernel's
+        # 500 characters: their pieces are each placed on the source line
+        + b" ".join(b"revision%d" % i for i in range(80)) + b"\n\n"
+        + b"| " + b" | ".join(b"cell%d " % n + b"word " * 30 for n in range(6)) + b" |\n"
     )}),
     "mastodon": ("mastodon.py", {"outbox.json": (
         b'{"type":"OrderedCollection","orderedItems":['

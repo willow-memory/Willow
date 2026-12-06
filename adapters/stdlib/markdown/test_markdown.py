@@ -498,13 +498,6 @@ def served(mirror: Path, question: str) -> bool:
     )
 
 
-def contract(src: Path, out: Path) -> list[str]:
-    sys.path.insert(0, str(HERE.parent / "ci"))
-    import mirrors
-
-    return mirrors.check(src, out)
-
-
 def test_a_paragraph_saved_as_one_line_is_found_past_its_500th_character(tmp_path):
     para = long_paragraph()
     assert len(para) > 3 * kernel.MAX_CHUNK
@@ -531,7 +524,6 @@ def test_a_long_lines_pieces_are_all_placed_on_its_own_source_line(tmp_path):
         assert doc["places"][str(i)] == "line 3"
     # the line after the paragraph is numbered by the mirror, placed by the source
     assert doc["places"][str(last + 1)] == "line 5"
-    assert contract(tmp_path / "src", out) == []
 
 
 def test_the_line_after_a_long_one_is_placed_though_no_blank_line_comes_between(
@@ -551,7 +543,6 @@ def test_a_long_table_row_is_wrapped_too(tmp_path):
     text = (out / "t.md.txt").read_text()
     assert all(len(line) <= kernel.MAX_CHUNK for line in text.split("\n"))
     assert "cell5" in text
-    assert contract(tmp_path / "src", out) == []
 
 
 def test_a_file_with_short_lines_keeps_the_sources_numbering_exactly():
