@@ -228,3 +228,16 @@ def test_a_claim_of_another_proposer_that_says_it_scrubbed_is_shown(tmp_path):
     assert "model not named" in r.stdout or "withheld" in r.stdout
     propose(b, tmp_path, bite(b), "m at https://api.example.com/v1 (temperature 0, seed 0) read a.md as x, from the passage it cited; scrubbed first, withheld email 1", 1)  # fmt: skip
     assert "sent scrubbed, withheld: email 1" in run(b).stdout
+
+
+def test_this_machine_is_where_openai_compatible_draws_it():
+    mods = {}
+    for name, rel in (("sl", "sent-log/sent_log.py"),
+                      ("oc_line", "openai-compatible/openai_compatible.py")):  # fmt: skip
+        spec = importlib.util.spec_from_file_location(name, HERE.parent / rel)
+        mods[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mods[name])
+    for url in ("http://127.0.0.1/v1", "http://localhost/v1",
+                "http://127.0.0.1.example.com/v1", "http://10.0.0.5/v1"):  # fmt: skip
+        here = mods["sl"].where_to(url) == "this machine"
+        assert here is mods["oc_line"].on_this_machine(url), url

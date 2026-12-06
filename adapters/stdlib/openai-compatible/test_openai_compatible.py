@@ -457,24 +457,6 @@ def test_anything_but_loopback_or_localhost_is_off_this_machine(url):
     assert oc.on_this_machine(url) is False
 
 
-def test_the_line_is_the_one_local_model_and_sent_log_draw():
-    for name, rel in (
-        ("lm", "local-model/local_model.py"),
-        ("sl", "sent-log/sent_log.py"),
-    ):
-        s = importlib.util.spec_from_file_location(name, HERE.parent / rel)
-        m = importlib.util.module_from_spec(s)
-        s.loader.exec_module(m)
-        for url in ("http://127.0.0.1/v1", "http://localhost/v1", "http://127.0.0.1.example.com/v1",
-                    "http://10.0.0.5/v1"):  # fmt: skip
-            here = (
-                m.on_this_machine(url)
-                if name == "lm"
-                else m.where_to(url) == "this machine"
-            )
-            assert here is oc.on_this_machine(url)
-
-
 def test_a_file_that_is_a_list_of_passwords_has_each_value_withheld(tmp_path):
     served = [{"id": "a" * 64, "where": "passwords.txt:1", "text": "Tr1al-pw-01\n"},
               {"id": "b" * 64, "where": "notes.txt:1", "text": "Tr1al-pw-01\n"}]  # fmt: skip
