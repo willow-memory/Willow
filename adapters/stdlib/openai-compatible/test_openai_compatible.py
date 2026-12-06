@@ -486,3 +486,44 @@ def test_a_file_that_is_a_list_of_passwords_has_each_value_withheld(tmp_path):
     assert odd["text"] == "Tr1al-pw-01"
     assert [s["id"] for s in out] == ["a" * 64, "b" * 64]
     assert [s["where"] for s in out] == ["passwords.txt:1", "notes.txt:1"]
+
+
+def test_ask_model_scrubs_the_whole_chat_for_any_caller_off_this_machine(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        oc.urllib.request, "urlopen",
+        lambda req, timeout=None: sent.append(req.data.decode()) or FakeReply("ok"),
+    )  # fmt: skip
+    chat = [{"role": "system", "content": f"voice, call ana@example.org {KEY_LIKE}"},
+            {"role": "user", "content": "Passages: [1] (a.md:1)\nlard\n\nQuestion: mail bo@example.org"}]  # fmt: skip
+    oc.ask_model("https://api.example.com/v1", "m", chat)
+    oc.ask_model("http://127.0.0.1:9/v1", "m", chat)
+    off, here = sent
+    for v in ("ana@example.org", "bo@example.org", KEY_LIKE):
+        assert v not in off and v in here
+    assert off.count("[withheld: email]") == 2 and "[withheld: key]" in off
+    # scrubbed: True is for a caller that has done it, so nothing is done twice
+    sent.clear()
+    oc.ask_model("https://api.example.com/v1", "m", chat, scrubbed=True)
+    assert "ana@example.org" in sent[0]
+
+
+def test_the_question_and_voice_off_this_machine_are_scrubbed_and_counted_once(
+    tmp_path, monkeypatch, capsys
+):
+    box = secret_box(tmp_path)
+    voice = tmp_path / "voice.txt"
+    voice.write_text("Speak plainly. Mail bo@example.org.\n")
+    sent = []
+
+    def fake(req, timeout=None):
+        sent.append(req.data.decode())
+        return FakeReply("The wifi is in the notes [1].")
+
+    monkeypatch.setattr(oc.urllib.request, "urlopen", fake)
+    code = oc.main(["ask", "--box", str(box), "--url", "https://api.example.com/v1",
+                    "--model", "m", "--system", str(voice), *NOW, "what is the wifi"])  # fmt: skip
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "bo@example.org" not in sent[0] and "ana@example.org" not in sent[0]
+    assert "withheld before sending: email 2, key 1, password 1" in out

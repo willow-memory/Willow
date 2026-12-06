@@ -137,7 +137,9 @@ def test_the_claim_openai_compatible_writes_is_the_claim_this_reads(
     )
     oc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(oc)
-    monkeypatch.setattr(oc, "ask_model", lambda url, model, chat: "Six hours [1].")
+    monkeypatch.setattr(
+        oc, "ask_model", lambda url, model, chat, **kw: "Six hours [1]."
+    )
     b = box(tmp_path)
     url = "https://models.example.org/v1"
     assert oc.main(["ask", "--box", str(b), "--url", url, "--model", "qwen", *NOW, Q]) == 0  # fmt: skip
@@ -146,6 +148,7 @@ def test_the_claim_openai_compatible_writes_is_the_claim_this_reads(
     assert f"qwen at {url} (online: models.example.org)" in r.stdout
     assert "asked at: temperature 0, seed 0\n" in r.stdout
     assert "went: garden.md:1" in r.stdout
+    assert "sent scrubbed, withheld: nothing" in r.stdout
 
 
 def test_every_proposer_in_the_contracts_form_is_named(tmp_path):
@@ -216,3 +219,12 @@ def test_a_host_that_only_starts_like_loopback_is_online(tmp_path):
     b = box(tmp_path)
     propose(b, tmp_path, bite(b), "m at http://127.0.0.1.example.com/v1 answered from 1 of the 1 passages served")  # fmt: skip
     assert "(online: 127.0.0.1.example.com)" in run(b).stdout
+
+
+def test_a_claim_of_another_proposer_that_says_it_scrubbed_is_shown(tmp_path):
+    b = box(tmp_path)
+    propose(b, tmp_path, bite(b), "m via llm answered from 1 of the 1 passages served; scrubbed first, withheld key 1")  # fmt: skip
+    r = run(b)
+    assert "model not named" in r.stdout or "withheld" in r.stdout
+    propose(b, tmp_path, bite(b), "m at https://api.example.com/v1 (temperature 0, seed 0) read a.md as x, from the passage it cited; scrubbed first, withheld email 1", 1)  # fmt: skip
+    assert "sent scrubbed, withheld: email 1" in run(b).stdout

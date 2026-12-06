@@ -49,9 +49,13 @@ passages by number, so a scrubbed passage is cited as the same one, and the
 suggestion cites the same ids. A model on this machine (a loopback URL, as
 [local-model](../local-model/) asks) is sent the passages as they are, since
 nothing leaves. privacy lists what its shapes miss (a street address, a name on
-its own); those go as they are. The other add-ons that reuse this one's
-`messages` and `ask_model` (sort-ask, model-exam and the like) are not covered
-by this; only `ask` is.
+its own); those go as they are. The whole chat is scrubbed, not only the passages: the question and a
+`--system` voice too. `ask_model`, the function every add-on that asks a model by
+URL goes through (sort-ask, model-exam, model-drift, model-quantized, same-way,
+translate), does the same for any URL off this machine, so none of them can send
+a passage unscrubbed; `scrub_chat` and `note` are there for a caller that
+reaches a model some other way (llm-cli, mcp-sampling) and wants its claim to say
+what was withheld.
 
 **A reply is a suggestion, never an answer.** It goes to `kernel.py
 propose`, citing the passages its brackets name, and waits there for your

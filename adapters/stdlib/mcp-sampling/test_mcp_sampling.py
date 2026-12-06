@@ -22,11 +22,11 @@ spec.loader.exec_module(ms)
 NOW = ["--now", "2026-11-05T00:00:00Z"]
 
 
-def box(tmp_path: Path) -> Path:
+def box(tmp_path: Path, extra: str = "") -> Path:
     pile = tmp_path / "pile"
     pile.mkdir()
     (pile / "recipes.txt").write_text(
-        "Biscochitos: lard, not butter, and a spoonful of anise seed.\n\n"
+        "Biscochitos: lard, not butter, and a spoonful of anise seed." + extra + "\n\n"
         "The gate by the acequia sticks in winter.\n"
     )
     b = tmp_path / "box"
@@ -207,3 +207,24 @@ def test_a_bad_command_line_or_box_is_refused(tmp_path, capsys):
     assert "mcp_sampling.py" in err or "--box" in err
     assert ms.main(["--box", str(tmp_path)]) == 2
     assert "not a kernel box" in capsys.readouterr().err
+
+
+def test_what_the_client_is_sampled_with_is_scrubbed_and_the_claim_says_so(tmp_path):
+    key = "AKIA" + "ABCDEFGHIJKLMNOP"  # made up
+    b = box(tmp_path, f" Mail ana@example.org, key {key}.")
+    replies = run_with_sampler(
+        b, [call(1, "draft", question="what goes in biscochitos")]
+    )
+    sample = next(r for r in replies if r.get("method") == "sampling/createMessage")
+    sent = json.dumps(sample)
+    assert "Biscochitos" in sent and "[withheld: key]" in sent
+    assert key not in sent and "ana@example.org" not in sent
+    doc = next(r for r in replies if r.get("id") == 1)["result"]["structuredContent"]
+    assert "withheld" in doc
+    (prop,) = (b / "proposals").glob("*.json")
+    assert json.loads(prop.read_text())["claim"].endswith(oc_note(doc["withheld"]))
+
+
+def oc_note(found: dict) -> str:
+    said = ", ".join(f"{k} {n}" for k, n in sorted(found.items())) or "nothing"
+    return f"; scrubbed first, withheld {said}"

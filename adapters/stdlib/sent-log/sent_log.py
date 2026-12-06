@@ -56,9 +56,10 @@ oc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(oc)
 #: what a claim's `did` says when it counts the passages it was served
 COUNTED = re.compile(
-    r"answered from \d+ of the (\d+) passages served"
-    r"(?:; scrubbed first, withheld (?P<withheld>.+))?"
+    r"answered from \d+ of the (\d+) passages served(?:; scrubbed first, .+)?"
 )
+#: the end of a claim that says what was scrubbed, whatever the claim says before
+SCRUBBED = re.compile(r"; scrubbed first, withheld (?P<withheld>.+)$")
 
 
 def where_to(url: str) -> str:
@@ -126,8 +127,8 @@ def check(box: Path) -> tuple[int, list[dict]]:
             )
             n = COUNTED.fullmatch(c["did"])
             e["counted"] = bool(n) and int(n.group(1)) == len(passages)
-            if n and n["withheld"]:
-                e["scrubbed"] = n["withheld"]
+            if (w := SCRUBBED.search(c["did"])) is not None:
+                e["scrubbed"] = w["withheld"]
         out.append(e)
     silent = sum(
         r["kind"] == "bite"

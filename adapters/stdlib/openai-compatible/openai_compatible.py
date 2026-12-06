@@ -25,7 +25,11 @@ this machine (anything but localhost or a loopback address), each passage goes
 through the privacy add-on's `scrub`, so an email, a key, a password and the
 rest of its shapes reach the endpoint as `[withheld: KIND]`, with no option to
 turn that off. What was withheld is printed, by kind and count, and said in the
-suggestion's claim. A model on this machine is sent the passages as they are.
+suggestion's claim. The whole chat is scrubbed, the question and a `--system`
+voice with the passages. A model on this machine is sent them as they are.
+`ask_model`, which every add-on that asks a model by URL goes through, does the
+same for any URL off this machine, so a caller that forgets still sends nothing
+unscrubbed.
 
 The reply goes to `kernel.py propose` as one suggestion, citing the passages
 its brackets name. A reply that names none is printed and proposed to no one:
@@ -131,6 +135,29 @@ def scrubbed(served: list[dict]) -> tuple[list[dict], dict]:
     return out, found
 
 
+def scrub_chat(chat: list[dict]) -> tuple[list[dict], dict]:
+    """The chat with privacy's scrub applied to every message (the rule, the
+    voice, the passages and the question alike), and the counts of what it
+    withheld by kind."""
+    found: dict = {}
+    return [{**m, "content": privacy.scrub(m["content"], found)} for m in chat], found
+
+
+def outgoing(url: str, chat: list[dict]) -> tuple[list[dict], dict | None]:
+    """What may be sent to URL: the chat as it is for a model on this machine
+    (and None for what was withheld, since nothing was), else scrubbed with
+    the counts. `ask_model` does this itself, so no caller can skip it."""
+    if on_this_machine(url):
+        return chat, None
+    return scrub_chat(chat)
+
+
+def note(found: dict | None) -> str:
+    """The end of a claim that says what was scrubbed before sending: empty
+    when nothing left this machine's reach (`found` is None)."""
+    return "" if found is None else f"; scrubbed first, withheld {withheld_says(found)}"
+
+
 def parse(argv: list[str]) -> tuple[dict, str] | None:
     """The options and the question, or None for a command line to refuse."""
     if argv[:1] != ["ask"]:
@@ -206,12 +233,22 @@ def cited(reply: str, served: list[dict]) -> list[str]:
 
 
 def ask_model(
-    url: str, model: str, chat: list[dict], reasoning: str = "", *, seed: int = SEED
+    url: str,
+    model: str,
+    chat: list[dict],
+    reasoning: str = "",
+    *,
+    seed: int = SEED,
+    scrubbed: bool = False,
 ) -> str:
     """The reply's text from URL's /chat/completions, at temperature 0 and
     `seed` (this add-on's own unless another's is given: sort-ask's). With
     `reasoning`, the request asks for that `reasoning_effort`; without, it
     names none."""
+    # always, whoever calls; `scrubbed` is only for a caller that has just done
+    # it itself (privacy's scrub is not meant to run on its own output)
+    if not scrubbed:
+        chat, _ = outgoing(url, chat)
     body = {"model": model, "messages": chat, "temperature": 0, "seed": seed}
     if reasoning:
         body["reasoning_effort"] = reasoning
@@ -263,17 +300,27 @@ def ask(opts: dict, question: str) -> int:
         print("nothing in your folder holds that; no model was asked")
         return kernel.ESCALATE
     found: dict | None = None  # None: the endpoint is this machine, nothing left
-    if not on_this_machine(opts["--url"]):
-        served, found = scrubbed(served)
-        print(f"withheld before sending: {withheld_says(found)}")
+    done = False  # whether the chat was scrubbed here, so ask_model needn't
     try:
         chat = messages(question, served, voice)
+        if not on_this_machine(opts["--url"]):
+            # each part once (privacy's scrub is not meant to run on its own
+            # output): the passages by their file's name, then the question
+            # and the voice; ask_model is told it has been done
+            served, found = scrubbed(served)
+            words = {"question": question, "voice": voice}
+            for k, v in words.items():
+                words[k] = privacy.scrub(v, found)
+            chat = messages(words["question"], served, words["voice"])
+            done = True
+            print(f"withheld before sending: {withheld_says(found)}")
         # the reasoning is passed only when asked for, so a call without
         # --reasoning is the call it always was, down to ask_model's arguments
         if opts.get("--reasoning"):
-            reply = ask_model(opts["--url"], opts["--model"], chat, opts["--reasoning"])
+            reply = ask_model(opts["--url"], opts["--model"], chat, opts["--reasoning"],
+                              scrubbed=done)  # fmt: skip
         else:
-            reply = ask_model(opts["--url"], opts["--model"], chat)
+            reply = ask_model(opts["--url"], opts["--model"], chat, scrubbed=done)
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         print(f"unreachable: {opts['--url']} ({e.__class__.__name__})")
         return kernel.ESCALATE
@@ -291,11 +338,7 @@ def ask(opts: dict, question: str) -> int:
             f"at {opts['--url']}",
             settings(SEED, opts.get("--reasoning", ""), voice),
             f"answered from {len(cites)} of the {len(served)} passages served"
-            + (
-                ""
-                if found is None
-                else f"; scrubbed first, withheld {withheld_says(found)}"
-            ),
+            + note(found),
         ),
     }
     with tempfile.TemporaryDirectory() as tmp:
