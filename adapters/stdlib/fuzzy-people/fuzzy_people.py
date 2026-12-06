@@ -36,12 +36,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
-for _dep in ("people", "fuzzy-dates", "consent-register"):
+for _dep in ("people", "fuzzy-dates", "consent-register", "place-names"):
     sys.path.insert(0, str(HERE.parent / _dep))
 import consent_register as cr  # noqa: E402
 import fuzzy_dates  # noqa: E402
 import kernel  # noqa: E402
 import people  # noqa: E402
+import place_names  # noqa: E402
 
 USAGE = (
     "usage: fuzzy_people.py find --box DIR [--to FILE] | "
@@ -192,7 +193,8 @@ def gathered(pile: list[dict]) -> Names:
     """The names: each person the people add-on finds; each run of two or
     three capitalised words that starts with one, or has a birth after it;
     each name written after a family word or a title; a maiden name."""
-    found = people.persons(pile)
+    where = place_names.places(pile)
+    found = people.persons(pile) - where
     single = {w for w in found if " " not in w}
     ns = Names()
     for path, rows in people.file_lines(pile).items():
@@ -213,6 +215,8 @@ def gathered(pile: list[dict]) -> Names:
                 parts = m.group().split()
                 if taken & set(range(m.start(), m.end())) or nobody(parts):
                     continue
+                if fold(m.group()) in where or parts[0].lower() in where:
+                    continue  # a place, or named for one (Seward Independent)
                 if len(parts) > 3 or (
                     len(parts) == 3 and all(p.lower() in single for p in parts)
                 ):
@@ -251,7 +255,7 @@ def links(ns: Names) -> tuple[list[tuple[str, str, str]], list[str]]:
         if len(have) == 1:
             out.append((have[0], k, f"only {ns.form[have[0]]} has that first name"))
         elif have:
-            which.append(f"{ns.form[k]}: {' or '.join(ns.form[h] for h in have)}")
+            which.append((ns.form[k], [ns.form[h] for h in have], ns.at[k]))
     for k, bare in ns.titled.items():
         title = ns.form[k].split()[0]
         if bare in ns.form:
@@ -394,6 +398,7 @@ def grouped(ns: Names, ls: list, lists: list[set[str]], apart: set[frozenset]) -
         lead = max(ms, key=lambda k: (k not in ns.titled, len(k.split()), len(k), k))
         rest = sorted(ms - {lead}, key=lambda k: (k in ns.titled, -len(k.split()), k))
         groups.append({"names": [ns.form[lead]] + [ns.form[k] for k in rest],
+                       "at": [ns.at[lead]] + [ns.at[k] for k in rest],
                        "why": why[r], "fits": fits[r]})  # fmt: skip
     twice = []
     for k, bs in ns.births.items():
@@ -417,20 +422,31 @@ def file_of(groups: list[dict]) -> str:
     return "\n".join(out) + "\n"
 
 
-def find(box: Path, cfg: dict, rows: list[dict], to: str | None) -> int:
-    pile = kernel.pile_of_box(cfg)
+def suggested(box: Path, rows: list[dict], pile: list[dict]) -> dict:
+    """Everything find says, as data: the groups that may each be one person
+    (names, where each is first, why, births that fit), pairs that can't be,
+    names with two births, (first name, the full names it could be, where),
+    and names written two ways; none the keeper's seals settled."""
     ns = gathered(pile)
     ls, which = links(ns)
     lists, apart = settled(box, rows)
-    got = grouped(ns, ls, lists, apart)
-    two = accents(pile, ns)
+    return {
+        **grouped(ns, ls, lists, apart),
+        "which": which,
+        "spelled": accents(pile, ns),
+    }
+
+
+def find(box: Path, cfg: dict, rows: list[dict], to: str | None) -> int:
+    got = suggested(box, rows, kernel.pile_of_box(cfg))
+    which, two = got["which"], got["spelled"]
     lines = []
     for g in got["groups"]:
         lines.append(f"maybe one  {'; '.join(g['names'])}")
         lines += [f"           {w}" for w in g["why"] + g["fits"]]
     lines += [f"not one    {c}" for c in got["cant"]]
     lines += [f"two named  {t}" for t in got["twice"]]
-    lines += [f"which      {w}" for w in which]
+    lines += [f"which      {w}: {' or '.join(opts)}" for w, opts, _ in which]
     lines += [f"spelled    {s}" for s in two]
     if not lines:
         print(

@@ -276,3 +276,43 @@ def test_a_box_that_isn_t_one_is_refused(tmp_path):
     assert run("list", "--box", box).returncode == 42
     got = run("draft", "--box", box, "--narrator", "  ")
     assert got.returncode == 2 and "--narrator names who" in got.stderr
+
+
+def test_names_that_may_be_one_person_are_asked_but_never_the_narrator_s(tmp_path):
+    d = tmp_path / "gathered"
+    d.mkdir()
+    (d / "farm.md").write_text(
+        "Tobias Fenn came up from the farm.\n"
+        "Uncle Tobias said the bridge went out.\n"
+        "Nell Acorn came home. Nell Fenn came too.\n"
+        "Nell said the well ran dry.\n"
+        "Aunt Hazel, born about 1900, wrote.\n"
+        "Hazel said so.\n"
+    )
+    box = boxed(tmp_path, d)
+    got = run("draft", "--box", box, "--narrator", NARRATOR)
+    assert got.returncode == 0, got.stderr
+    asked = [
+        ln for ln in got.stdout.splitlines() if ln and not ln.startswith(("#", "every"))
+    ]
+    assert asked[-2:] == [
+        "Are Tobias Fenn, Tobias and Uncle Tobias one person, or more than one?",
+        "Where the papers say only Nell, is it Nell Acorn or Nell Fenn?",
+    ], asked
+    assert "# from: gathered/farm.md:1, gathered/farm.md:2\nAre Tobias" in got.stdout
+    assert not any("Hazel" in q for q in asked[-2:]), "the narrator's own names"
+    got = run("propose", "--box", box, "--narrator", NARRATOR)
+    subj = re.search(r"proposal:[0-9a-f]{64}", got.stdout)[0]
+    assert kernel("seal", "--box", box, subj).returncode == 0
+    sheet = tmp_path / "sheet.md"
+    assert (
+        run("sheet", "--box", box, "--narrator", NARRATOR, "--to", sheet).returncode
+        == 0
+    )
+    text = sheet.read_text()
+    assert (
+        "## Names that may be one person\n\n- Tobias Fenn; Tobias; Uncle Tobias:\n"
+        in text
+    )
+    assert "  - Uncle Tobias: Tobias, with Uncle before (gathered/farm.md:2)\n" in text
+    assert "- Nell: Nell Acorn or Nell Fenn (gathered/farm.md:3)\n" in text

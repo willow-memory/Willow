@@ -14,6 +14,7 @@ file it came from:
 - a photo the photos reader dated: who is in it, what was happening;
 - each place the folder names most: what they remember of it;
 - each person it names most, the narrator aside: who they are to them;
+- names that may be one person (fuzzy-people): are they, or which is meant;
 - two lines that give one thing a different date or amount: which is right.
 
 `propose` puts the list, or the curator's own edit of it (`--from FILE`), to
@@ -41,9 +42,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
-for _dep in ("people", "place-names", "contradictions"):
+for _dep in ("people", "place-names", "contradictions", "fuzzy-people"):
     sys.path.insert(0, str(HERE.parent / _dep))
 import contradictions  # noqa: E402
+import fuzzy_people  # noqa: E402
 import kernel  # noqa: E402
 import people  # noqa: E402
 import place_names  # noqa: E402
@@ -134,12 +136,20 @@ def ranked(found: dict[str, list[dict]], but: set[str]) -> list[tuple[str, list]
     return sorted(keep, key=lambda x: (-len(x[1]), x[0]))[:TOP]
 
 
-def findings(cfg: dict, pile: list[dict], narrator: str) -> dict:
+def mine(names: list[str], but: set[str]) -> bool:
+    """A name of these is the narrator's own: all its words are theirs."""
+    return any(set(kernel.words(n)) <= but for n in names)
+
+
+def findings(box: Path, cfg: dict, rows: list, pile: list[dict], narrator: str) -> dict:
     """What the folder holds that the narrator could speak to."""
     but = set(kernel.words(narrator))
     found, _, _ = contradictions.disagreements(contradictions.passages(pile)[0])
     where = place_names.places(pile)
+    same = fuzzy_people.suggested(box, rows, pile)
     return {
+        "same": [g for g in same["groups"] if not mine(g["names"], but)][:TOP],
+        "which": [w for w in same["which"] if not mine([w[0], *w[1]], but)][:TOP],
         "unread": unread(cfg),
         "taken": taken(pile),
         "places": ranked(people.mentions(pile, where), but),
@@ -159,8 +169,8 @@ def short(text: str, n: int = 100) -> str:
 
 def questions(f: dict) -> list[tuple[str, str]]:
     """(where it came from, the question), in the order they're asked: what
-    is in front of them first, then places, people, and last what the
-    papers disagree on."""
+    is in front of them first, then places, people, names that may be one
+    person, and last what the papers disagree on."""
     out = []
     for p in f["unread"]:
         who = "who is speaking" if kind(p) == "recording" else "who is in it"
@@ -176,6 +186,15 @@ def questions(f: dict) -> list[tuple[str, str]]:
         out.append((at(ms[0]), f"What do you remember of {people.shown(w)}?"))
     for w, ms in f["people"]:
         out.append((at(ms[0]), f"What can you tell me about {people.shown(w)}?"))  # fmt: skip
+    for g in f["same"]:
+        names = g["names"]
+        both = ", ".join(names[:-1]) + f" and {names[-1]}"
+        out.append((", ".join(dict.fromkeys(g["at"])),
+                    f"Are {both} one person, or more than one?"))  # fmt: skip
+    for w, opts, where in f["which"]:
+        out.append(
+            (where, f"Where the papers say only {w}, is it {' or '.join(opts)}?")
+        )
     for x in f["disagree"]:
         (a, va), (b, vb) = x["sides"]
         out.append(
@@ -255,8 +274,8 @@ def opened(o: dict) -> tuple[Path, dict, list[dict]] | str:
     return box, kernel.config(box), rows
 
 
-def draft(box: Path, cfg: dict, narrator: str, to: str | None) -> int:
-    qs = questions(findings(cfg, kernel.pile_of_box(cfg), narrator))
+def draft(box: Path, cfg: dict, rows: list, narrator: str, to: str | None) -> int:
+    qs = questions(findings(box, cfg, rows, kernel.pile_of_box(cfg), narrator))
     if not qs:
         print("nothing in this folder to ask about yet", file=sys.stderr)
         return kernel.ESCALATE
@@ -279,7 +298,7 @@ def propose(box: Path, cfg: dict, rows: list, narrator: str, o: dict) -> int:
         except (OSError, UnicodeDecodeError) as e:
             return refuse(f"the list could not be read: {type(e).__name__}")
     else:
-        qs = questions(findings(cfg, kernel.pile_of_box(cfg), narrator))
+        qs = questions(findings(box, cfg, rows, kernel.pile_of_box(cfg), narrator))
         text = text_of(narrator, qs) if qs else ""
     n = len(asked(text))
     if not n:
@@ -327,7 +346,7 @@ def sheet(box: Path, cfg: dict, rows: list, narrator: str, to: str) -> int:
     out = Path(to)
     if not out.parent.is_dir():
         return refuse(f"{out.parent} is not a folder")
-    f = findings(cfg, kernel.pile_of_box(cfg), narrator)
+    f = findings(box, cfg, rows, kernel.pile_of_box(cfg), narrator)
     lines = [
         f"# Interview prep: {narrator}",
         "",
@@ -352,6 +371,14 @@ def sheet(box: Path, cfg: dict, rows: list, narrator: str, to: str) -> int:
                 f"first {at(ms[0])}: {short(ms[0]['text'])}"
                 for w, ms in got
             ]
+    if f["same"] or f["which"]:
+        lines += ["", "## Names that may be one person", ""]
+        for g in f["same"]:
+            lines += [f"- {'; '.join(g['names'])}:"]
+            lines += [f"  - {w}" for w in g["why"] + g["fits"]]
+        lines += [
+            f"- {w}: {' or '.join(opts)} ({where})" for w, opts, where in f["which"]
+        ]
     if f["disagree"]:
         lines += ["", "## Where the papers disagree", ""]
         for x in f["disagree"]:
@@ -388,7 +415,7 @@ def main(argv: list[str]) -> int:
         return refuse("--narrator names who the interview is with")
     try:
         if verb == "draft":
-            return draft(box, cfg, narrator, o.get("--to"))
+            return draft(box, cfg, rows, narrator, o.get("--to"))
         if verb == "propose":
             return propose(box, cfg, rows, narrator, o)
         if verb == "list":

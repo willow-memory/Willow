@@ -4,7 +4,7 @@ line: Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn
 source: new
 added: 2026-12-06
 version: 0.1.0
-uses: consent-register, fuzzy-dates, people
+uses: consent-register, fuzzy-dates, people, place-names
 writes: record, to
 network: none
 role: tools
@@ -40,7 +40,9 @@ birth after it (a family tree's lines), and a name after a family word or a
 title (Aunt, Uncle, Gran, Grandpa, Cousin, Mrs, Dr and their kin). It takes
 what people takes, so a name people misses ("Alder" where a line has two
 speakers and people reads the first) is missed here too, and a place people
-takes for a person is here too, for the keeper to cut.
+takes for a person is here too, for the keeper to cut, unless
+[place-names](../place-names/) reads it as a place: a place, and a run that
+starts with one ("Seward Independent", a paper), is no one's name.
 
 A run is not a name when it is longer than three words, or three people
 one after another (a list of names); when a word in it is a month's or a
@@ -110,6 +112,8 @@ suggest, or `apart` waiting on the seal; 2 refused.
 
 **Uses:** the kernel's `bite`, `propose`, `sealed`, `standing`,
 `subject_of`, `pile_of_box`, `words`; people's `persons`, `file_lines`,
-`shown`, `NEVER`; fuzzy-dates' `SHAPES`, `edtf`; consent-register's
+`shown`, `NEVER`, `CODE`; place-names' `places`; fuzzy-dates'
+`SHAPES`, `edtf`; consent-register's
 `grants`, `parse_known`, `names_of`, `fields`, `salted`, `offered`,
-`death_text`, `slug`, `refuse`.
+`death_text`, `slug`, `refuse`. `suggested` gives all of `find` as data,
+for another add-on to use (interview-prep asks the narrator about them).

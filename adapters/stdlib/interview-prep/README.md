@@ -4,7 +4,7 @@ line: Questions for an interview from a curator's folder (its photos, places, pe
 source: new
 added: 2026-12-06
 version: 0.1.0
-uses: contradictions, people, place-names
+uses: contradictions, fuzzy-people, people, place-names
 writes: record, to
 network: none
 role: tools
@@ -44,6 +44,11 @@ In the order they're asked:
   finds them, up to eight: what they remember of each;
 - **the people it names most**, as [people](../people/) finds them, the
   narrator left out, up to eight;
+- **names that may be one person**, as [fuzzy-people](../fuzzy-people/)
+  finds them, up to eight ("Are Tobias Fenn, Tobias and Uncle Tobias one
+  person, or more than one?"), and a first name two full names have ("Where
+  the papers say only Nell, is it Nell Acorn or Nell Fenn?"); none with the
+  narrator's own name, and none a sealed listing or `apart` already settled;
 - **two lines that give one thing a different date or amount**, as
   [contradictions](../contradictions/) finds them: which is right. That
   reads written dates only as the kernel does (1931-06-02, or 09/06/1931),
@@ -72,7 +77,8 @@ question after another. osier's interview and memoir take it as it is:
 **The sheet is the interviewer's page.** `sheet` writes it from the list
 sealed last, and refuses while none is: the approved questions, numbered;
 the photos and recordings to have in front of you; each place and person
-with how often the folder names them and where first; and where the papers
+with how often the folder names them and where first; the names that may
+be one person, and why; and where the papers
 disagree, both lines side by side. It says at its top that it is for the
 interviewer only, drawn from the curator's folder and not from anything
 the narrator said.
@@ -91,4 +97,4 @@ waiting on the seal; 2 refused.
 **Uses:** the kernel's `bite`, `propose`, `offered`, `sealed`, `declined`,
 `standing`, `pile_of_box`, `sources`, `listed`, `words`; people's
 `persons`, `mentions`, `shown`; place-names' `places`; contradictions'
-`passages`, `disagreements`.
+`passages`, `disagreements`; fuzzy-people's `suggested`.
