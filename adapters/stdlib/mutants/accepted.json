@@ -61,8 +61,5 @@
   },
   "unpinned": {
     "0c539d7b4204": "Which of --box and --from were given: of two options, exactly one given and exactly one not given are the same test, and the source is read from the options themselves after."
-  },
-  "web-pages": {
-    "0abe737e5954": "The test in Chrome.handle_endtag that a closing '>' was found: it is searched for from the end tag's own place, which always follows its opening tag, so it is never at 0 and >= 0 and >= 1 hold alike."
   }
 }

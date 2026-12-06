@@ -489,3 +489,9 @@ def test_a_table_at_the_top_is_placed_on_its_header_and_rule(tmp_path):
     assert got.returncode == 0, got.stderr
     doc = json.loads((out / ".places" / "t.org.txt.json").read_text())
     assert doc == {"source": "t.org", "places": {"2": "lines 1-2"}}
+
+
+def test_a_table_of_only_a_header_and_its_rule_moves_the_header_down():
+    """Two rows, a header and the rule under it: the header still moves down
+    onto the rule, as it does when rows follow."""
+    assert mod.table(["| Plant | Sown |", "|-------+------|"]) == ["", "Plant; Sown"]

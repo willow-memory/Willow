@@ -247,3 +247,12 @@ def test_each_passage_is_placed_as_the_mirror_contract_says(tmp_path):
         "1": "line 3",
         "4": "lines 5-9",
     }
+
+
+def test_a_paper_that_opens_on_a_blank_line_places_its_prose_on_its_own_line():
+    """The paragraph before an equation is placed from the line it starts
+    on, counted from the file's first character: a newline there is line 1."""
+    paper = b"\nBefore it comes a sentence.\n\\[ x = y \\]\nafter.\n"
+    ((text, first, _),) = mod.placed(paper, "x.tex", {})
+    assert text.split("\n")[1] == "Before it comes a sentence."
+    assert first == 2

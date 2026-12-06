@@ -166,3 +166,8 @@ def test_a_bad_command_line_says_how_to_run_it():
     ):
         got = run(*argv)
         assert got.returncode == 2 and "mediawiki.py" in got.stderr
+
+
+def test_a_media_link_goes_up_to_its_closing_brackets_and_no_further():
+    assert mod.without_media("[[File:y.png|thumb|[[z]] cap]]kept") == "kept"
+    assert mod.without_media("a [[Category:x]]b") == "a b"

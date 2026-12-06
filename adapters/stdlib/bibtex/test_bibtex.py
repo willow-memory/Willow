@@ -202,3 +202,9 @@ def test_a_bad_command_line_says_how_to_run_it():
     ):
         got = run(*argv)
         assert got.returncode == 2 and "bibtex.py" in got.stderr
+
+
+def test_a_field_right_after_the_key_with_no_space_keeps_its_whole_name():
+    assert mod.entries("@misc{only,title={One}}") == [
+        ("misc", "only", {"title": "One"})
+    ]
