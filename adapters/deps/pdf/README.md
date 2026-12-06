@@ -43,11 +43,11 @@ form's own XFA data (a different, older kind of form) is not read.
 **Ligatures:** a writer like Chrome's "print to PDF" puts fi, fl, ff, ffi, ffl
 and st in as single characters (U+FB00 to U+FB06), so "financial" is in the
 file as "ﬁnancial" and a search for it finds nothing. Those characters are
-read as their letters. The glyph names some fonts give them
-(`/f_inancing`, `/uniFB00`), which are bug #112, are read as their letters
-too: `/uniFB00` anywhere, and a font's `/f_i`-style name only at the start of
-a word and before a letter, so a path like `a.com/f_irst` stays as it is.
-Nothing else in the text is changed.
+read as their letters. The glyph names some fonts give them, which come
+through as a slash and a name like f_inancing or uniFB00 and are bug #112, are
+read as their letters too: the uniFB00 kind anywhere, and a font's f_i-style
+name only at the start of a word and before a letter, so a web address with
+f_ in its path stays as it is. Nothing else in the text is changed.
 
 **Can't:** read a scanned page, which is a picture with no text in it (the
 planned `ocr` add-on is for that). Columns and tables come out in the order
