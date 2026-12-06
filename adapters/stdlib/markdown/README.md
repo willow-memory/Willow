@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Any Markdown file as the text it shows, with no word the file doesn't hold; a long one-line paragraph broken so the kernel reads it all.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads

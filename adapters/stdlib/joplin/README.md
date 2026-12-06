@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Joplin's .jex export, read without unpacking it: each note as plain text with its title and dates.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads

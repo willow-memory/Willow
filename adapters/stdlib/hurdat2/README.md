@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: NOAA's hurricane track file (HURDAT2) with each storm's name and id on every track row, so 'Maria' finds Maria's rows.
 source: new
 added: 2026-11-12
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads

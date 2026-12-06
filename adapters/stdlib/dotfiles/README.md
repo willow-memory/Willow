@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Your dotfiles as passages: which file sets what, for 'where did I set my editor?'
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads

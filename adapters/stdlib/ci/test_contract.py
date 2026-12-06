@@ -1350,17 +1350,41 @@ def test_fit_gives_each_part_its_own_places_and_a_wrapped_line_its_first_piece()
     assert parts[-1][1][str(parts[-1][0].count("\n"))] == "line 5"
 
 
+#: a reader's write_parts, run as a reader runs: in a process of its own whose
+#: --to names the mirror it writes, so the guard holds it to `writes: to`
+WRITE_PARTS = """
+import importlib.util, json, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("reader", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+sys.modules["reader"] = mod
+spec.loader.exec_module(mod)
+a = json.loads(sys.stdin.read())
+mod.write_parts(Path(sys.argv[3]), a["rel"], a["text"], a["places"])
+"""
+
+
+def _write_parts(name: str, dst: Path, rel: str, text: str, places=None) -> None:
+    path = next(p for p in sorted((STDLIB / name).glob("*.py")) if not p.name.startswith("test_"))  # fmt: skip
+    got = subprocess.run(
+        [sys.executable, "-c", WRITE_PARTS, str(path), "--to", str(dst)],
+        input=json.dumps({"rel": rel, "text": text, "places": places}),
+        capture_output=True,
+        text=True,
+    )
+    assert got.returncode == 0, got.stderr
+
+
 def test_write_parts_writes_each_part_and_its_map_and_removes_the_stale(tmp_path):
-    mod = _reader("notes")
     text = "\n\n".join(f"passage {i} has some words in it" for i in range(40)) + "\n"
     places = {str(1 + 2 * i): f"line {1 + 2 * i}" for i in range(40)}
-    mod.write_parts(tmp_path, "d/a.md", text)
+    _write_parts("notes", tmp_path, "d/a.md", text)
     assert [p.name for p in (tmp_path / "d").iterdir()] == ["a.md.txt"]
     for n in (2, 3):
         (tmp_path / "d" / f"a.md.part{n}.txt").write_text("old")
         (tmp_path / ".places" / "d").mkdir(parents=True, exist_ok=True)
         (tmp_path / ".places" / "d" / f"a.md.part{n}.txt.json").write_text("{}")
-    mod.write_parts(tmp_path, "d/a.md", text, places)
+    _write_parts("notes", tmp_path, "d/a.md", text, places)
     assert sorted(p.name for p in (tmp_path / "d").iterdir()) == ["a.md.txt"]
     doc = json.loads((tmp_path / ".places" / "d" / "a.md.txt.json").read_text())
     assert doc["source"] == "d/a.md" and doc["places"]["1"] == "line 1"

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Any JSON or JSON Lines file as plain lines, one passage per record, each value beside its key.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
