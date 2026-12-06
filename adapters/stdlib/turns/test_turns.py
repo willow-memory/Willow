@@ -454,7 +454,7 @@ def test_a_title_or_an_initial_ends_no_sentence():
     assert not turns.index_line("We left at 10:30 that night.")
 
 
-def test_what_it_writes_fits_the_kernel_in_lines_and_parts(tmp_path):
+def test_what_it_writes_fits_the_kernel_in_lines_and_parts(tmp_path, monkeypatch):
     long = " ".join(f"word{i}" for i in range(200))
     got = turns.wrap(long)
     assert all(len(p) <= turns.kernel.MAX_CHUNK for p in got)
@@ -471,6 +471,8 @@ def test_what_it_writes_fits_the_kernel_in_lines_and_parts(tmp_path):
     assert len(got) > 3 and all(len(p.encode()) <= 300 for p in got)
     assert not any(p.startswith("\n") for p in got), "no part opens on a blank line"
     assert not any(p.endswith("\n\n") for p in got), "nor ends on one"
+    # called as its mirror is, so CI's guard holds the write to its --to
+    monkeypatch.setattr(sys, "argv", ["turns.py", "mirror", "--to", str(tmp_path)])
     turns.write_parts(tmp_path, "a/talk.txt", text * 800, places)
     assert (tmp_path / "a" / "talk.txt.part2.txt").is_file()
     assert (tmp_path / ".places" / "a" / "talk.txt.part2.txt.json").is_file()

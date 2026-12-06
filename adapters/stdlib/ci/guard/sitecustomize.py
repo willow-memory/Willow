@@ -214,9 +214,12 @@ def box_fields(box: str | None) -> dict:
         return {}
     try:
         with open(os.path.join(box, "kernel.json"), encoding="utf-8") as f:
-            return json.load(f)
+            got = json.load(f)
     except (OSError, ValueError):
         return {}
+    return (
+        got if isinstance(got, dict) else {}
+    )  # settings that aren't an object name nothing
 
 
 def originals() -> list[str]:
