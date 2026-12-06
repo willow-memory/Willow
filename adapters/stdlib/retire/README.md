@@ -3,7 +3,7 @@ section: Trust and proof
 line: Proposes setting aside approved answers that no longer hold, each one gone only when you seal it.
 source: bot
 added: 2026-11-21
-version: 0.1.1
+version: 0.1.2
 writes: record
 network: none
 role: tools

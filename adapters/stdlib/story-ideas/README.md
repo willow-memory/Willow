@@ -3,7 +3,7 @@ section: Play
 line: Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open.
 source: box
 added: 2026-11-23
-version: 0.1.0
+version: 0.1.1
 writes: record
 network: none
 role: tools

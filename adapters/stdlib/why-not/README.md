@@ -3,7 +3,7 @@ section: Finding things
 line: When the answer is 'not enough to say', which words found nothing, and what kind of file would have answered.
 source: new
 added: 2026-10-29
-version: 0.2.0
+version: 0.2.1
 writes: nothing
 network: none
 role: tools
