@@ -209,3 +209,19 @@ def test_a_bad_command_line_is_refused(tmp_path):
     got = mirror(tmp_path / "f", tmp_path / "f" / "m")
     assert got.returncode == 2 and "inside one another" in got.stderr
     assert not (tmp_path / "m").exists()
+
+
+def test_a_part_holds_every_function_that_fits_and_no_more():
+    """Two functions fill a part to the byte: a third goes to the next."""
+    head, para = "call graph of a.py: 4 functions", "f (function)\n" + "z" * 27
+    text = head + "\n\n" + "\n\n".join([para] * 4)
+    most = len(head) + 64 + 2 * (len(para) + 2)
+    ps = call_graph.parts(text, most=most)
+    assert [p.count("f (function)") for p in ps] == [2, 2], ps
+    assert all(len(p.encode()) <= most for p in ps)
+    assert [p.count("f (function)") for p in call_graph.parts(text, most=most - 1)] == [
+        1,
+        1,
+        1,
+        1,
+    ]
