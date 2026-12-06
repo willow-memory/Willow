@@ -500,6 +500,15 @@ willow/
 │   │   │   └── README.md     its card
 ```
 
+### adapters/stdlib/: Reading more kinds of files: Other readers
+
+```
+│   │   ├── videos/
+│   │   │   ├── videos.py     When and where each video clip was recorded, and how long it runs, as dated lines
+│   │   │   ├── test_videos.py
+│   │   │   └── README.md     its card
+```
+
 ### adapters/stdlib/: Reading more kinds of files: What it makes for elsewhere
 
 ```

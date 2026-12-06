@@ -603,6 +603,12 @@ READERS: dict[str, tuple[str, dict[str, bytes]]] = {
         "[00:00:09] Narrator: In Cedar Grove.\n"
         "[00:00:15] Interviewer: And the flood?\n"
     ).encode()}),
+    "videos": ("videos.py", {"rally.mp4": bytes.fromhex(  # a header: mvhd, ©xyz
+        "000000146674797069736f6d0000000069736f6d0000009a6d6f6f760000006c6d76686400000000d921749000000000"
+        "000002580000afc800000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000002675647461"
+        "0000001ea978797a001215c72b34312e323536352d3039352e393334352f"
+    )}),
     "wallabag": ("wallabag.py", {"wallabag.json": (
         b'[{"title":"Tomato growing guide","url":"https://example.org/tomatoes","created_at":"2024-03-02T10:00:00+0000","tags":["garden",{"label":"veg"},5],'
         b'"content":"<p>Plant   after <b>frost</b>.</p><script>x()</script><p>Stake early.</p>","annotations":[{"quote":"Stake early.","text":"do this in April"}]},'

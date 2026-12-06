@@ -426,6 +426,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 ### Other readers
 
+- <a id="videos"></a>[**videos**](adapters/stdlib/videos/) \
+  When and where each video clip was recorded, and how long it runs, as dated lines. \
+  *new* `no-install` `offline` · near: photos, pdf, ocr
 
 #### Other readers: ideas, not built yet, a to j
 
