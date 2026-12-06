@@ -1730,7 +1730,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   A PreToolUse hook that refuses a write or command holding a key, password or card number, by the privacy add-on's shapes, naming the kind. \
   Uses privacy. *box* `no-install` `offline` `pretooluse` `refuses` `hooks` · near: hook-read-first, hook-ask-first, hook-impact
 - <a id="hook-pin"></a>[**hook-pin**](adapters/stdlib/hook-pin/) \
-  Each hook's SHA-256 kept on the record when you approve it, so a hook that changed since is named before it runs, never trusted silently. \
+  A hook's SHA-256 and command, pinned once you seal them, so a hook that changed since is named before it runs, never trusted silently. \
   *new* `no-install` `offline` `sha` `pin` `hooks` · near: hook-replay, removed, ci-memo
 - <a id="hook-read-first"></a>[**hook-read-first**](adapters/stdlib/hook-read-first/) \
   A PreToolUse hook that refuses an edit to a file the assistant hasn't read this session, or that changed since, each read kept as a hash. \

@@ -1485,7 +1485,7 @@ willow/
 
 ```
 │   │   ├── hook-pin/
-│   │   │   ├── hook_pin.py       a hook runs only as the bytes you approved, pinned on the record
+│   │   │   ├── hook_pin.py       a hook runs only as the bytes and command you sealed
 │   │   │   ├── test_hook_pin.py
 │   │   │   └── README.md
 │   │   ├── hook-read-first/
