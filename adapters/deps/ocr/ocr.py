@@ -24,8 +24,11 @@ The contract every file reader shares: FOLDER is walked in sorted order,
 skipping hidden files and folders; nothing is written inside FOLDER and no
 original is changed; MIRROR inside FOLDER, or FOLDER inside MIRROR, is
 refused; the same file always gives the same bytes from the same tesseract;
-a file that can't be read (corrupt, or a picture too big to open safely) is
-skipped and counted, never a crash, and so is one with no text in it.
+a file that can't be read (corrupt, password-protected, not the kind of file
+its name says, or a picture too big to open safely) is skipped, named on
+stderr with the reason in plain words (`skipped a/b.pdf: password-protected`),
+and counted, never a crash, and so is one with no text in it. The libraries'
+own warnings are kept out of the output: one line per skipped file, ours.
 
 OCR guesses: a word it misreads is in the mirror misread. What it wrote is
 the mirror's, never the original's; the kernel cites the mirror's line.
@@ -38,6 +41,7 @@ wrote at least one file; 42 nothing readable; 2 refused.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import shutil
 import subprocess
@@ -51,6 +55,10 @@ import kernel  # noqa: E402
 INSTALL = "pip install -r adapters/deps/ocr/requirements.txt"
 PROGRAM = "the tesseract program: apt install tesseract-ocr, or brew install tesseract"
 PICTURES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp")
+
+
+class Skip(ValueError):
+    """A file that is not read, with the reason in plain words."""
 
 
 def tidy(text: str) -> str:
@@ -97,7 +105,7 @@ def scanned(tess: str, path: Path, lang: str) -> list[tuple[int, str]] | None:
 
     reader = PdfReader(str(path))
     if reader.is_encrypted and not reader.decrypt(""):
-        raise ValueError("encrypted")
+        raise Skip("password-protected; it can't be read without the password")
     out, any_scan = [], False
     for n, page in enumerate(reader.pages, 1):
         if (page.extract_text() or "").strip():
@@ -108,10 +116,44 @@ def scanned(tess: str, path: Path, lang: str) -> list[tuple[int, str]] | None:
     return out if any_scan else None
 
 
+def unreadable(path: Path, e: Exception) -> Skip:
+    """Why `path` could not be read, in plain words."""
+    from PIL import Image
+
+    if isinstance(e, Skip):
+        return e
+    if isinstance(e, (Image.DecompressionBombWarning, Image.DecompressionBombError)):
+        return Skip("a picture too big to open safely")
+    if isinstance(e, (PermissionError, FileNotFoundError)):
+        return Skip(f"can't be opened: {e.strerror}")
+    if isinstance(e, RuntimeError):  # tesseract's own refusal
+        return Skip(
+            f"tesseract could not read it: {e}"
+            if str(e)
+            else "tesseract could not read it"
+        )
+    kind = "PDF" if path.suffix.lower() == ".pdf" else "picture"
+    return Skip(f"damaged or cut short, so the {kind} can't be read")
+
+
 def as_text(tess: str, path: Path, lang: str) -> str | None:
     """The mirror file's text; "" when there is none to write, None for a
-    PDF whose every page has text of its own (the pdf add-on's to read)."""
+    PDF whose every page has text of its own (the pdf add-on's to read).
+    Skip, saying why, for a file that can't be read."""
+    try:
+        return _as_text(tess, path, lang)
+    except Exception as e:  # PIL, pypdf and tesseract raise many kinds
+        raise unreadable(path, e) from e
+
+
+def _as_text(tess: str, path: Path, lang: str) -> str | None:
+    with open(path, "rb") as f:
+        head = f.read(1024)
+    if not head:
+        raise Skip("empty file")
     if path.suffix.lower() == ".pdf":
+        if b"%PDF-" not in head:
+            raise Skip("not a PDF (it does not start with %PDF)")
         pages = scanned(tess, path, lang)
         if pages is None:
             return None
@@ -169,6 +211,8 @@ def mirror(src: Path, dst: Path, lang: str) -> int:
             file=sys.stderr,
         )
         return kernel.REFUSED
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)  # its chatter, not ours
+    warnings.filterwarnings("ignore", module=r"pypdf(\.|$)")
     wrote = blank = typed = skipped = 0
     for p in sorted(src.rglob("*")):
         rel = p.relative_to(src)
@@ -180,7 +224,8 @@ def mirror(src: Path, dst: Path, lang: str) -> int:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", bomb())  # too big: skipped
                 text = as_text(tess, p, lang)
-        except Exception:  # a damaged file, or one too big to open safely
+        except (OSError, Skip) as e:  # a damaged file, or one too big to open
+            print(f"skipped {rel.as_posix()}: {e}", file=sys.stderr)
             skipped += 1
             continue
         if text is None:
