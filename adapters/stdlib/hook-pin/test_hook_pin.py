@@ -3,6 +3,7 @@ checked, and the gate that runs it only while they still match."""
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import subprocess
@@ -218,3 +219,18 @@ def test_a_bad_command_line_is_refused(tmp_path):
                  ["--box", str(b), "run", "--file", str(hook), "--hook", "'unclosed"]):  # fmt: skip
         got = run(*argv)
         assert got.returncode == 2 and "hook_pin.py" in got.stderr, argv
+
+
+def test_approve_stamps_the_time_given_or_else_now(tmp_path):
+    b, hook = make(tmp_path)
+
+    def last_bite() -> str:
+        rows = map(json.loads, (b / "record.jsonl").read_text().splitlines())
+        return [r for r in rows if r.get("kind") == "bite"][-1]["ts"]
+
+    approve(b, hook)
+    assert last_bite() == NOW[1], "the time given"
+    hook.write_text("print(2)\n")
+    got = run("--box", str(b), "approve", "--file", str(hook), "--hook", cmd_of(hook))
+    assert got.returncode == 42, got.stderr
+    assert last_bite() > NOW[1], "the clock's time, none being given"
