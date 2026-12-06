@@ -113,6 +113,22 @@ def diff(before: dict[str, dict], now: dict[str, dict]) -> dict[str, list[str]]:
     }
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -152,7 +168,7 @@ def main(argv: list[str]) -> int:
     print("Fixity needs you:")
     for label in ("rot", "edited", "gone", "new"):
         for path in d[label]:
-            print(f"  {label:<8} {path}")
+            print(f"  {label:<8} {escaped(path)}")
     return kernel.ESCALATE
 
 

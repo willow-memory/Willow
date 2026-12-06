@@ -128,6 +128,22 @@ def state(x: dict) -> str:
     return "PART BACK" if x["back"] else "OUT"
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show(x: dict) -> list[str]:
     first, last = x["lines"][0], x["lines"][-1]
     head = f"{state(x):<10} {x['name']}  to {x['who']}"
@@ -147,7 +163,7 @@ def show(x: dict) -> list[str]:
         both = r["filed"] and r["said"] and r["filed"] != r["said"]
         tail = f"  (filed {day(r['filed'])})" if both else ""
         rows.append(
-            f"{'':<10} {day(r['said'])}  {r['where']}   {r['text'][:100]}{tail}"
+            f"{'':<10} {day(r['said'])}  {escaped(r['where'])}   {r['text'][:100]}{tail}"
         )
     return rows
 

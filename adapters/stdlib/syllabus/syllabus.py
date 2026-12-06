@@ -93,12 +93,28 @@ def distance(day: date, today: date) -> str:
     return f"in {n} day{s}" if n > 0 else f"{-n} day{s} ago"
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show(found: list[dict], today: date) -> list[str]:
     out = []
     for d in found:
         text = d["line"] if len(d["line"]) <= WIDTH else d["line"][: WIDTH - 1] + "…"
         out.append(
-            f"{d['day']}  {d['kind']:<10}  {text:<{WIDTH}}  ({d['where']}, {distance(d['day'], today)})"
+            f"{d['day']}  {d['kind']:<10}  {text:<{WIDTH}}  ({escaped(d['where'])}, {distance(d['day'], today)})"
         )
     counts = {k: sum(1 for d in found if d["kind"] == k) for k, _ in KINDS[::-1]}
     said = ", ".join(f"{n} {k}{'s' if n != 1 else ''}" for k, n in counts.items() if n)

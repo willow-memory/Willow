@@ -178,7 +178,9 @@ def check(folder: Path) -> int:
         else:
             state = "CHANGED"
         worst = worst if state == "holds" else kernel.ESCALATE
-        print(f"{state:<9} {name}   {r['url']}   fetched {r['fetched']}")
+        print(
+            f"{state:<9} {escaped(name)}   {escaped(r['url'])}   fetched {r['fetched']}"
+        )
     for p in sorted(folder.rglob("*")):
         rel = p.relative_to(folder).as_posix()
         if (
@@ -186,9 +188,25 @@ def check(folder: Path) -> int:
             and rel not in listed
             and not any(s.startswith(".") for s in rel.split("/"))
         ):
-            print(f"unlisted  {rel}")
+            print(f"unlisted  {escaped(rel)}")
             worst = kernel.ESCALATE
     return worst
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
 
 
 def main(argv: list[str]) -> int:

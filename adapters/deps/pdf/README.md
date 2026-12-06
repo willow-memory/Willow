@@ -34,7 +34,9 @@ counted, never a crash.
 reason in plain words, as the plain-text reader does:
 `skipped old/cut.pdf: damaged or cut short, so it can't be read`, or
 `password-protected`, `not a PDF (it does not start with %PDF)` (an HTML page
-saved as .pdf), `empty file`. pypdf's own warnings are kept out.
+saved as .pdf), `empty file`. pypdf's own warnings are kept out. A name with a
+control character in it (an escape sequence, say) is shown with each one as
+`\x1b`-style text, never sent to the terminal as one.
 
 **A filled-in form** (AcroForm): what a person typed lives in the form's
 fields, not the page text, so each field's value is added as a `label: value`

@@ -44,6 +44,22 @@ def refuse(why: str) -> int:
     return kernel.REFUSED
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, names, stray, it = {}, [], False, iter(argv)
     for a in it:
@@ -105,7 +121,7 @@ def main(argv: list[str]) -> int:
     ts = opts.get("--now") or kernel.now()
     row = kernel.append(box, ts, KIND, who=KIND, how=how, files=files, to=to, what=what)
     for name, f in files.items():
-        print(f"removed  {name}  {f['size']} bytes  {f['sha256'][:12]}…")
+        print(f"removed  {escaped(name)}  {f['size']} bytes  {f['sha256'][:12]}…")
     said = f"{len(files)} file{'s' if len(files) != 1 else ''}, {how}"
     print(f"row {row['n']}: {said}" + (f" to {to['name']}" if to else ""))
     return kernel.ALIVE

@@ -136,3 +136,13 @@ def test_the_kernel_reads_a_date_it_would_not_guess(tmp_path):
     text = "Hearing moved to 11/03/2026.\n"
     assert kernel.newest(text) == ""
     assert kernel.newest(one(tmp_path, text)) == "20261103"
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    folder, to = tmp_path / "notes", tmp_path / "mirror"
+    put(folder, "y\x1b]52;c;Wk==\x07.md", b"\xff\xfe not utf-8")
+    put(folder, "z\x9b31m.md", "3/4/2026 was a Friday.\n13/4/2026 too.\n")
+    got = mirror(folder, to)
+    assert "skipped y\\x1b]52;c;Wk==\\x07.md: not UTF-8" in got.stderr
+    assert "day first: z\\x9b31m.md" in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07\x9b")

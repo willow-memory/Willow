@@ -305,6 +305,22 @@ def choose(rel: str, rules: list[Rule], default: str | None) -> tuple[str | None
     return default, False
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def mirror(
     src: Path,
     dst: Path,
@@ -340,7 +356,9 @@ def mirror(
             elif lines_map.is_file():
                 lines_map.unlink()
         except (OSError, Skip) as e:
-            print(f"skipped {rel.as_posix()}: {e}", file=sys.stderr)
+            print(
+                f"skipped {escaped(rel.as_posix())}: {escaped(str(e))}", file=sys.stderr
+            )
             skipped += 1
             continue
         wrote += 1

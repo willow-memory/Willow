@@ -317,7 +317,9 @@ def mirror(src: Path, dst: Path, lang: str) -> int:
                 warnings.simplefilter("error", bomb())  # too big: skipped
                 text = as_text(tess, p, lang)
         except (OSError, Skip) as e:  # a damaged file, or one too big to open
-            print(f"skipped {rel.as_posix()}: {e}", file=sys.stderr)
+            print(
+                f"skipped {escaped(rel.as_posix())}: {escaped(str(e))}", file=sys.stderr
+            )
             skipped += 1
             continue
         if text is None:
@@ -331,6 +333,22 @@ def mirror(src: Path, dst: Path, lang: str) -> int:
     print(f"wrote {wrote} files to {dst}; {blank} with no text to read; "
           f"{typed} PDFs with text of their own, the pdf add-on's; skipped {skipped}")  # fmt: skip
     return kernel.ALIVE if wrote else kernel.ESCALATE
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
 
 
 def main(argv: list[str]) -> int:

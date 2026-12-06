@@ -100,10 +100,26 @@ def named(data: bytes) -> list[str]:
     return [f"  {swhid(data)}", f"  {got}" if got else "  too big for a one-chunk CID"]
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show_all(files: list[tuple[str, Path]]) -> list[str]:
     out = []
     for rel, p in files:
-        out.append(rel)
+        out.append(escaped(rel))
         out += named(p.read_bytes())
     out.append(f"{len(files)} file{'s' if len(files) != 1 else ''} named")
     return out
@@ -113,10 +129,10 @@ def show_one(cfg: dict, files: list[tuple[str, Path]], rel: str) -> list[str] | 
     p = dict(files).get(Path(rel).as_posix())
     if p is None:
         return None
-    out = [rel, *named(p.read_bytes())]
+    out = [escaped(rel), *named(p.read_bytes())]
     for c in kernel.pile_of_box(cfg):
         if c["path"] == rel:
-            out.append(f"{rel}:{c['line']}")
+            out.append(f"{escaped(rel)}:{c['line']}")
             out += named(c["text"].encode("utf-8"))
     return out
 
@@ -144,7 +160,7 @@ def main(argv: list[str]) -> int:
             print(f"refused: {e}", file=sys.stderr)
             return kernel.REFUSED
         if lines is None:
-            print(f"{args[0]} isn't a file of your folder.")
+            print(f"{escaped(args[0])} isn't a file of your folder.")
             return kernel.ESCALATE
     else:
         lines = show_all(files)

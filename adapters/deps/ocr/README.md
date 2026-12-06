@@ -54,7 +54,8 @@ reason in plain words, as the plain-text reader does:
 `skipped scan.pdf: password-protected; it can't be read without the password`,
 or `damaged or cut short`, `not a PDF (it does not start with %PDF)`,
 `empty file`, `a picture too big to open safely`. pypdf's own warnings are
-kept out.
+kept out. A name with a control character in it (an escape sequence, say) is
+shown with each one as `\x1b`-style text, never sent to the terminal as one.
 
 **Without Pillow, pypdf or tesseract** it refuses and names the
 install: exit 2, never a quiet skip.

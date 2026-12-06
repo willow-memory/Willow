@@ -83,9 +83,9 @@ def do_scope(box: Path, ts: str) -> int:
     print(f"scope: {len(served)} passages in {len(grouped)} pool"
           f"{'s' if len(grouped) != 1 else ''}, peaks first")  # fmt: skip
     for where, refs in grouped:
-        print(f"\n## {where}  ({len(refs)})")
+        print(f"\n## {escaped(where)}  ({len(refs)})")
         for r in refs:
-            print(f"    {r['where']}")
+            print(f"    {escaped(r['where'])}")
     prop = scope_of(served)
     code = kernel.propose(box, [kernel.canon(prop)], ts)
     subj = kernel.subject_of(prop)
@@ -164,6 +164,22 @@ def served_page(refs: list[dict], subj: str, key: str) -> str:
             out.append("  ```")
         out.append("")
     return "\n".join(out) + "\n"
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
 
 
 def main(argv: list[str]) -> int:

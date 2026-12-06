@@ -59,6 +59,10 @@ file is named on stderr with the reason:
     skipped minutes.txt: not UTF-8; name its encoding with --encoding
     wrote 4 files to MIRROR; skipped 1
 
+A name with a control character in it (an escape sequence that sets the
+window title or writes the clipboard, say) is shown with each one as
+`\x1b`-style text, never sent to the terminal as one.
+
 ### A folder that mixes code pages
 
 Old Windows files (cp1252) and old Mac files (Mac Roman) can sit in one

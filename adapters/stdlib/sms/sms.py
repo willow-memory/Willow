@@ -386,7 +386,10 @@ def mirror(folder: Path, to: Path, me: str, zone: str | None) -> int:
             text = convert(src / rel, me, tz)
         except (OSError, Unreadable) as why:
             skipped += 1
-            print(f"skipped {rel.as_posix()}: {why}", file=sys.stderr)
+            print(
+                f"skipped {escaped(rel.as_posix())}: {escaped(str(why))}",
+                file=sys.stderr,
+            )
             continue
         if text is None:
             continue
@@ -394,6 +397,22 @@ def mirror(folder: Path, to: Path, me: str, zone: str | None) -> int:
         written += 1
     print(f"wrote {written} files to {to}; skipped {skipped}")
     return kernel.ALIVE if written else kernel.ESCALATE
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
 
 
 def main(argv: list[str]) -> int:

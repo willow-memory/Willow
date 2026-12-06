@@ -224,3 +224,12 @@ def test_without_pypdf_it_refuses_and_names_the_install(tmp_path):
     )
     got = run("-c", script, "mirror", "--from", str(src), "--to", str(tmp_path / "m"))
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    """A name that holds an escape sequence never reaches the terminal as one."""
+    src = folder(tmp_path / "a")
+    (src / "z\x1b]0;PDF\x07.pdf").write_bytes(b"<html>Not found</html>")
+    got = mirror(src, tmp_path / "mirror")
+    assert "skipped z\\x1b]0;PDF\\x07.pdf: not a PDF" in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

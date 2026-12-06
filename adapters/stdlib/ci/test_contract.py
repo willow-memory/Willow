@@ -1213,6 +1213,32 @@ def test_every_reader_keeps_the_readers_contract(name, tmp_path):
     check_reader(STDLIB / name / script, sample, tmp_path)
 
 
+#: what a terminal acts on: C0 (but for the newline), DEL and C1
+CONTROLS = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")
+
+
+@pytest.mark.parametrize("name", only(READERS))
+def test_a_reader_never_prints_a_control_character_from_a_name(name, tmp_path):
+    """A name taken from the person's files may hold an escape sequence (OSC 52
+    writes the clipboard, OSC 0 sets the window title) and a reader's own lines
+    name files: none of it reaches stdout or stderr but as text (`\\x1b`)."""
+    script, sample = READERS[name]
+    folder = tmp_path / "folder"
+    for rel, data in sample.items():
+        ext = "".join(Path(rel).suffixes)
+        for where, body in (
+            (f"d\x1b]0;DIR\x07/{rel}", data),  # a folder named so
+            (f"y\x1b]52;c;ZWNobyBwd25lZA==\x07{ext}", b"\xff\xfe\x00\x80 not readable\x1b["),
+            (f"z\x9b31m{ext}", data[: len(data) // 2]),  # a file cut short
+        ):  # fmt: skip
+            (folder / where).parent.mkdir(parents=True, exist_ok=True)
+            (folder / where).write_bytes(body)
+    got = run(STDLIB / name / script, "mirror", "--from", str(folder), "--to", str(tmp_path / "mirror"))  # fmt: skip
+    assert "Traceback" not in got.stderr, got.stderr[-400:]
+    for stream in (got.stdout, got.stderr):
+        assert not CONTROLS.search(stream), repr(CONTROLS.search(stream).group())
+
+
 def prose(n: int = 620, size: int = 1870) -> list[str]:
     """`n` lines of about `size` characters, each of numbered words (`w7x`), so
     a word lost anywhere shows: a clipped article is one such line, and a
@@ -1317,6 +1343,20 @@ def test_every_reader_keeps_the_same_wrap_fit_and_write_parts():
     for fn in ("fit", "write_parts", "wrap"):
         bodies = {text for rel, _, text, _ in found[fn] if rel in holders}
         assert len(bodies) == 1, f"{fn} has {len(bodies)} versions among the readers"
+
+
+def test_every_add_on_keeps_the_same_escaped():
+    """What an add-on prints of a file's name goes through `escaped`, which
+    each keeps its own copy of (stack's is the one reports are held to): one
+    text, and none has drifted."""
+    spec = importlib.util.spec_from_file_location(
+        "copies_for_escaped", STDLIB / "ci" / "copies.py"
+    )
+    copies = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copies)
+    found = copies.functions(ROOT)["escaped"]
+    assert len(found) > 60, "the add-ons that print names through escaped"
+    assert len({text for _, _, text, _ in found}) == 1, "escaped drifted"
 
 
 def test_fit_breaks_a_long_line_at_spaces_and_a_long_file_into_parts():
@@ -1576,7 +1616,7 @@ _RENAMED = json.loads((ROOT / "adapters" / "renamed.json").read_text(encoding="u
 KEPT_AS = {_RENAMED["names"][old]: old for old in _RENAMED.get("kept_files", [])}
 
 
-@pytest.mark.parametrize("files", ["plain", "findings"])
+@pytest.mark.parametrize("files", ["plain", "findings", "named"])
 @pytest.mark.parametrize("name", only(REPORTS))
 def test_every_report_keeps_the_report_contract(name, files, tmp_path):
     """Its text is what stack prints from its JSON; the first line, the
@@ -1589,7 +1629,12 @@ def test_every_report_keeps_the_report_contract(name, files, tmp_path):
     sample = {"garden.md": b"Tomatoes want sun.\n"}
     if files == "findings":
         sample.update(FINDINGS)
+    if files == "named":  # names that hold an escape sequence: shown, never sent
+        for rel, data in list(sample.items()):
+            sample[f"y\x1b]52;c;Wk==\x07{rel}"] = data
+            sample[f"d\x1b]0;T\x07/{rel}"] = data
     for rel, data in {**sample, **PILE_EXTRA.get(name, {})}.items():
+        (pile / rel).parent.mkdir(parents=True, exist_ok=True)
         (pile / rel).write_bytes(data)
     box = tmp_path / "box"
     subprocess.run([sys.executable, str(KERNEL), "init", "--box", str(box), "--pile",
@@ -1605,6 +1650,7 @@ def test_every_report_keeps_the_report_contract(name, files, tmp_path):
     assert set(doc) == {"addon", "state", "said", "groups"} and doc[
         "addon"
     ] == KEPT_AS.get(name, name)
+    assert not CONTROLS.search(text.stdout + text.stderr), "names are shown escaped"
     head, *body = text.stdout.rstrip("\n").splitlines()
     assert HEAD.fullmatch(head) and "\n" not in doc["said"], head
     rows = [r for g in doc["groups"] for r in g["rows"]]

@@ -242,11 +242,14 @@ def mirror(folder: Path, to: Path) -> int:
             text = (src / rel).read_bytes().decode("utf-8-sig")
         except UnicodeDecodeError:
             skipped += 1
-            print(f"skipped {rel.as_posix()}: not UTF-8", file=sys.stderr)
+            print(f"skipped {escaped(rel.as_posix())}: not UTF-8", file=sys.stderr)
             continue
         except OSError as why:
             skipped += 1
-            print(f"skipped {rel.as_posix()}: {why}", file=sys.stderr)
+            print(
+                f"skipped {escaped(rel.as_posix())}: {escaped(str(why))}",
+                file=sys.stderr,
+            )
             continue
         if suffix in PAGE:
             text = kernel.html_text(text)
@@ -254,7 +257,7 @@ def mirror(folder: Path, to: Path) -> int:
         dates += n
         if says:
             dmy += 1
-            print(f"day first: {rel.as_posix()}, its numbered dates left as they are", file=sys.stderr)  # fmt: skip
+            print(f"day first: {escaped(rel.as_posix())}, its numbered dates left as they are", file=sys.stderr)  # fmt: skip
         write_parts(to, rel.as_posix(), text)
         written += 1
     print(f"{dates} month-first dates given their ISO form")
@@ -262,6 +265,22 @@ def mirror(folder: Path, to: Path) -> int:
         print(f"{dmy} files whose own dates say day first: their numbered dates left")
     print(f"wrote {written} files to {to}; skipped {skipped}")
     return kernel.ALIVE if written else kernel.ESCALATE
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
 
 
 def main(argv: list[str]) -> int:

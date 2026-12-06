@@ -462,3 +462,12 @@ def test_no_word_the_reader_adds_holds_a_question_about_something_absent(tmp_pat
     assert "Kowalski" in kernel.rank(pile, "who fixed the roof")[0]["text"]
     assert "Thursday" in kernel.rank(pile, "when do bins go out")[0]["text"]
     assert "tomatoes" in kernel.rank(pile, "what is planted in the garden")[0]["text"]
+
+
+def test_a_name_with_control_characters_is_printed_escaped(tmp_path):
+    got, _ = mirror_of(
+        tmp_path, {"y\x1b]0;T\x07/a.warc": WARC, "z\x1b]52;c;Wk==\x07.warc": b"hello\n"}
+    )
+    assert "y\\x1b]0;T\\x07/a.warc: 2 pages" in got.stdout
+    assert "z\\x1b]52;c;Wk==\\x07.warc: 0 pages" in got.stdout
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

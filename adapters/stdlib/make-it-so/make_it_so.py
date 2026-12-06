@@ -54,8 +54,24 @@ def inside(inner: Path, outer: Path) -> bool:
     return inner == outer or outer in inner.parents
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def refuse(why: str) -> int:
-    print(f"refused: {why}", file=sys.stderr)
+    print(f"refused: {escaped(why)}", file=sys.stderr)
     return kernel.REFUSED
 
 
@@ -176,7 +192,7 @@ def plan(argv: list[str]) -> int:
     print(f"command (not run): {order['command']}")
     for p, c in zip(found, cited):
         first = next((x for x in p["text"].splitlines() if x.strip()), "")
-        print(f"  {c['path']}:{c['line']}  {' '.join(first.split())[:SHOWN]}")
+        print(f"  {escaped(c['path'])}:{c['line']}  {' '.join(first.split())[:SHOWN]}")
     print(f"wrote {opts['--to']}; nothing was run. The command is yours to run.")
     return kernel.ALIVE
 
@@ -212,11 +228,11 @@ def check(argv: list[str]) -> int:
         try:
             now = h256(path.read_bytes())
         except OSError:
-            print(f"gone: {rel}")
+            print(f"gone: {escaped(rel)}")
             stale += 1
             continue
         if now != sha:
-            print(f"changed: {rel}")
+            print(f"changed: {escaped(rel)}")
             stale += 1
     if stale:
         print(f"the plan no longer holds: {stale} of {len(paths)} files differ")
