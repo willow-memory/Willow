@@ -289,12 +289,18 @@ AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"  # AWS's documented exam
         # a password said in a sentence, or labelled in prose
         ("The wifi password is CorrectHorseBatteryStaple", "The wifi password is "),
         ("router admin password: hunter2example", "router admin password: "),
-        ("the password for the guest wifi is Lemon7Tree!", "the password for the guest wifi is "),
+        (
+            "the password for the guest wifi is Lemon7Tree!",
+            "the password for the guest wifi is ",
+        ),
         ('my pwd was "Tr0ub4dor&3"', "my pwd was "),
         ("passphrase: purple monkey dishwasher", "passphrase: "),
         ("pwd=Zebra9", "pwd="),
         # a credential in a URL: the scheme and who it is for stay
-        ("postgres://admin:Tr0ub4dor3xample@db.internal:5432/prod", "postgres://admin:"),
+        (
+            "postgres://admin:Tr0ub4dor3xample@db.internal:5432/prod",
+            "postgres://admin:",
+        ),
         ("mongodb+srv://app:s3cr3tPw@cluster0.example.net/x", "mongodb+srv://app:"),
         ("redis://:p4ssw0rdx@cache:6379", "redis://:"),
         # an AWS secret access key, by its label or beside its id
@@ -305,7 +311,10 @@ AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"  # AWS's documented exam
         (f"{AWS_ID},{AWS_SECRET}", ""),
         # headers, config, netrc, connection strings
         ("Authorization: Bearer abcDEF123456ghiJKL", "Authorization: Bearer "),
-        ("curl -H 'Authorization: Basic dXNlcjpwYXNzd29yZA==' x", "Authorization: Basic "),
+        (
+            "curl -H 'Authorization: Basic dXNlcjpwYXNzd29yZA==' x",
+            "Authorization: Basic ",
+        ),
         ('api_key = "abcd1234efgh5678"', 'api_key = "'),
         ("client_secret: 9fA2bC7dE1gH4jK8", "client_secret: "),
         ("STRIPE_API_KEY=Zk39sd8f7a6s5d4f3", "STRIPE_API_KEY="),

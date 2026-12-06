@@ -106,7 +106,9 @@ KEYS = [
     re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),  # a fine-grained GitHub token
     re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
     re.compile(r"xapp-\d-[A-Za-z0-9-]{10,}"),  # a Slack app-level token
-    re.compile(r"hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{16,}"),
+    re.compile(
+        r"hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{16,}"
+    ),
     re.compile(r"glpat-[A-Za-z0-9_-]{20,}"),  # GitLab
     re.compile(r"npm_[A-Za-z0-9]{36}"),
     re.compile(r"SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"),  # SendGrid
@@ -398,7 +400,9 @@ def scrub(text: str, found: dict, listed: bool = False) -> str:
         text = rx.sub(secret("key"), text)
     for rx in KEYS:  # first: a key can hold digits that look like a phone
         text = rx.sub(hide("key"), text)
-    text = URL_CRED.sub(secret("password", names_a_source), text)  # before the email it looks like
+    text = URL_CRED.sub(
+        secret("password", names_a_source), text
+    )  # before the email it looks like
     text = AUTH.sub(secret("key"), text)
     text = NAMED_KEY.sub(secret("key", lambda v: v.startswith(("/", "."))), text)
     text = EMAIL.sub(hide("email"), text)

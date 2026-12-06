@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Hides phone numbers, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid.
 source: bot
 added: 2026-10-23
-version: 0.1.3
+version: 0.1.4
 writes: record
 network: none
 role: guards
@@ -33,7 +33,7 @@ What a question prints, with personal data and keys withheld.
 | location | a latitude and longitude to four places |
 | discord | a Discord mention, `<@` and the person's id |
 | key | a private key block; AWS, GitHub (fine-grained too), GitLab, npm, SendGrid, Slack, Google, Stripe, Groq, Hugging Face, Cerebras, xAI and model-provider API keys; a JWT; a Discord bot token; an AWS secret access key (40 characters, after its label or beside its key id); a bearer or basic token after `Authorization:`; a long value of letters and digits after `api_key`, `secret`, `token` and the like. The label stays: `api_key = "[withheld: key]"` |
-| password | a value typed after its label (`password: hunter2`, `pw = widgets1998`, `DB_PASSWORD=…`, `Password=…;` in a connection string); one said in a sentence (`the wifi password is CorrectHorse7Staple`: it must look typed, with a digit, a capital inside, or a symbol); the words of a `passphrase:`; the password in a URL (`postgres://admin:[withheld: password]@db/prod`) or a .netrc line; the second half of a login pair (`ana@example.org / Tide2024!`); in a file named `passwords.txt` or `logins.md`, every value that looks like one. The label stays. `password policy`, `password is required`, `changeme`, `env:WIFI`, `${DB_PASS}` are left |
+| password | a value typed after its label (`password: hunter2`, `pw = widgets1998`, `DB_PASSWORD=…`, `Password=…;` in a connection string); one said in a sentence (`the wifi password is CorrectHorse7Staple`: it must look typed, with a digit, a capital inside, or a symbol); the words of a `passphrase:`; the password in a URL (`postgres://admin:[withheld: password]@db/prod`) or a .netrc line; the second half of a login pair (`ana@example.org / Tide2024!`); in a file whose name says it is a list of them, every value that looks like one. The label stays. `password policy`, `password is required`, `changeme`, `env:WIFI`, `${DB_PASS}` are left |
 
 Each becomes `[withheld: KIND]`, and the output counts them
 (`"withheld": {"phone": 2}`). The checksums keep it from crying wolf on order

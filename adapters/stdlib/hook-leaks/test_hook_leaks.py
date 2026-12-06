@@ -197,7 +197,11 @@ def test_a_connection_string_a_bearer_header_and_a_secret_access_key_are_refused
     got = call("Bash", command="curl -H 'Authorization: Bearer abcDEF123456ghiJKL' x")
     assert got.returncode == 2 and "this Bash holds a key" in got.stderr
     assert "abcDEF" not in got.stderr
-    got = call("Write", file_path="c", content="aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+    got = call(
+        "Write",
+        file_path="c",
+        content="aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    )
     assert got.returncode == 2 and "holds a key" in got.stderr
     assert "wJalr" not in got.stderr
 
