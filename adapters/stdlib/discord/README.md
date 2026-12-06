@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Discord's data package: your messages, one dated line each, by server and channel.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads

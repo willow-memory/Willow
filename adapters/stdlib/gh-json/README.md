@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: What gh prints with --json, or GitHub's API answers (issues, pull requests, runs), saved to a file and read as dated passages.
 source: new
 added: 2026-10-29
-version: 0.2.1
+version: 0.2.2
 writes: to
 network: none
 role: reads

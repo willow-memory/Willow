@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: The man pages installed on this machine as plain text, so you can ask your own system's docs.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads

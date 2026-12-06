@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Facebook and Instagram's Download Your Information files: posts, comments and messages as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads

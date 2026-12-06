@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Jupyter notebooks: Markdown cells, code and text outputs as passages, cited by cell.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads

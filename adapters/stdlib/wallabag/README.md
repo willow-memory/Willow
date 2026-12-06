@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: wallabag's JSON or HTML export: saved entries as plain text, with their tags.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads

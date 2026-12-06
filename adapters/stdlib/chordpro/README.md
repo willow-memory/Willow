@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: ChordPro song sheets: titles, lyrics and chords, so you can ask which song had that line.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
