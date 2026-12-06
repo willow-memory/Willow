@@ -18,7 +18,8 @@ the diff, and code tells it what broke, the same words for the same file.
 
 ```
 python adapters/stdlib/hook-checks/hook_checks.py run [--repo DIR] [--python PY] [--timeout S]
-python adapters/stdlib/hook-checks/hook_checks.py check [--repo DIR] [--python PY] [--timeout S] FILE...
+python adapters/stdlib/hook-checks/hook_checks.py check [--repo DIR] [--python PY] [--timeout S]
+    [--first TEST ...] FILE...
 ```
 
 `run` is a PostToolUse hook. It reads the JSON Claude Code, Gemini CLI and
@@ -51,6 +52,13 @@ check, print nothing.
 
 `check` is the same for a person: each FILE checked, its words printed, and
 exit 42 when any failed.
+
+`--first TEST` (a pytest id, `tests/test_net.py::test_retry_limit`, given
+again for each) runs those tests alone first, stopped at the first that
+fails, and the files that reach FILE only when they pass: a fixer trying
+one change after another learns a try left its own test failing in that
+test's time, not the whole file's. A TEST in no file that reaches FILE is
+left out. Only `check` takes it.
 
 Exit codes: 0 allowed (or `check` found nothing failing); 42 `check` found
 a failure; 2 refused (a bad command line, a call that isn't a JSON object,

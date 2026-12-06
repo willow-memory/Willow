@@ -3,7 +3,8 @@ reach it run, and only what failed handed back, the same for the same file.
 Python 3.9+.
 
     python adapters/stdlib/hook-checks/hook_checks.py run [--repo DIR] [--python PY] [--timeout S]
-    python adapters/stdlib/hook-checks/hook_checks.py check [--repo DIR] [--python PY] [--timeout S] FILE...
+    python adapters/stdlib/hook-checks/hook_checks.py check [--repo DIR] [--python PY] [--timeout S]
+        [--first TEST ...] FILE...
 
 `run` is a PostToolUse hook. It reads what the assistant just did (the JSON
 Claude Code, Gemini CLI and Cursor send on standard input). After a Write,
@@ -58,7 +59,7 @@ import kernel  # noqa: E402
 
 USAGE = (
     "usage: hook_checks.py run [--repo DIR] [--python PY] [--timeout S]\n"
-    "       hook_checks.py check [--repo DIR] [--python PY] [--timeout S] FILE..."
+    "       hook_checks.py check [--repo DIR] [--python PY] [--timeout S] [--first TEST ...] FILE..."
 )
 EDITS = ("Write", "Edit", "MultiEdit")
 #: folders never looked in for tests
@@ -74,7 +75,12 @@ TIMEOUT = 120
 def options(argv: list[str]) -> tuple[dict, list[str]] | None:
     o, rest, it = {}, [], iter(argv)
     for a in it:
-        if a in ("--repo", "--python", "--timeout"):
+        if a == "--first":
+            v = next(it, None)
+            if not v or "::" not in v:
+                return None
+            o.setdefault(a, []).append(v)
+        elif a in ("--repo", "--python", "--timeout"):
             v = next(it, None)
             if v is None or a in o or not v:
                 return None
@@ -207,10 +213,11 @@ def failures(out: str) -> str:
 
 
 def tested(
-    repo: Path, files: list[Path], python: str, timeout: int
+    repo: Path, files: list[Path], python: str, timeout: int, ids: tuple = ()
 ) -> tuple[bool, str]:
-    """(passed, what to say): pytest on FILES in REPO, writing nothing."""
-    rels = [str(f.relative_to(repo)) for f in files]
+    """(passed, what to say): pytest on FILES in REPO, writing nothing; or,
+    given IDS, on those tests alone, stopped at the first that fails."""
+    rels = list(ids) or [str(f.relative_to(repo)) for f in files]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     argv = [
         python,
@@ -220,6 +227,7 @@ def tested(
         "--tb=short",
         "-p",
         "no:cacheprovider",
+        *(["-x"] if ids else []),
         "--",
         *rels,
     ]
@@ -250,8 +258,11 @@ def tested(
     return False, failures(out)
 
 
-def checked(repo: Path, path: Path, python: str, timeout: int) -> tuple[bool, str]:
-    """(passed, the words); "" for a file with nothing to check."""
+def checked(
+    repo: Path, path: Path, python: str, timeout: int, first: tuple = ()
+) -> tuple[bool, str]:
+    """(passed, the words); "" for a file with nothing to check. FIRST, tests
+    of the files that reach it, run first: when one fails, the rest aren't."""
     rel = path.relative_to(repo).as_posix()
     if not path.is_file():
         return True, ""
@@ -270,6 +281,12 @@ def checked(repo: Path, path: Path, python: str, timeout: int) -> tuple[bool, st
     names = ", ".join(f.relative_to(repo).as_posix() for f in files)
     n = f"{len(files)} test file{'' if len(files) == 1 else 's'} reach{'es' if len(files) == 1 else ''} it"
     head = f"{said}; {n}" if said else n[0].upper() + n[1:]
+    rels = {f.relative_to(repo).as_posix() for f in files}
+    ids = tuple(i for i in first if i.split("::")[0] in rels)
+    if ids:
+        ok, what = tested(repo, files, python, timeout, ids)
+        if not ok:
+            return False, f"{head} ({names}{more}), and failed:\n{what}"
     ok, what = tested(repo, files, python, timeout)
     if ok:
         return True, f"{head} ({names}{more}): {what}."
@@ -278,7 +295,11 @@ def checked(repo: Path, path: Path, python: str, timeout: int) -> tuple[bool, st
 
 def main(argv: list[str]) -> int:
     got = options(argv[1:]) if argv[:1] in (["run"], ["check"]) else None
-    if got is None or (argv[0] == "run") == bool(got[1]):
+    if (
+        got is None
+        or (argv[0] == "run") == bool(got[1])
+        or (argv[0] == "run" and "--first" in got[0])
+    ):
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
     o, files = got
@@ -297,7 +318,7 @@ def main(argv: list[str]) -> int:
             if p is None:
                 print(f"{f}: not in {repo}")
                 continue
-            ok, said = checked(repo, p, python, timeout)
+            ok, said = checked(repo, p, python, timeout, tuple(o.get("--first", ())))
             print(said or f"{p.relative_to(repo).as_posix()}: nothing to check.")
             bad = bad or not ok
         return kernel.ESCALATE if bad else kernel.ALIVE

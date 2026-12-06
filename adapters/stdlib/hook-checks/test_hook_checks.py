@@ -241,10 +241,35 @@ def test_check_is_the_same_for_a_person(repo, tmp_path):
     assert run("check", "notes.md", cwd=repo).stdout == "notes.md: nothing to check.\n"
 
 
+def test_first_runs_the_tests_named_alone_and_the_rest_only_when_they_pass(repo):
+    """A fixer's try that leaves its own test failing is known in that
+    test's time, not the file's: the slow test isn't run for it."""
+    (repo / "tests" / "test_net.py").write_text(
+        (repo / "tests" / "test_net.py").read_text()
+        + "\n\ndef test_slow():\n    import time\n    time.sleep(3)\n    assert 0\n"
+    )
+    first = (
+        "--first",
+        "tests/test_net.py::test_retry_limit",
+        "--first",
+        "away.py::test_x",
+    )
+    got = run("check", "--repo", repo, *first, "net.py")
+    assert got.returncode == 42
+    assert "test_retry_limit" in got.stdout and "test_slow" not in got.stdout
+    assert "test file reaches it (tests/test_net.py), and failed:" in got.stdout
+    (repo / "net.py").write_text(NET.replace("3", "5"))
+    got = run("check", "--repo", repo, *first, "net.py")
+    assert got.returncode == 42, "it passed, so the file ran"
+    assert "FAILED tests/test_net.py::test_slow" in got.stdout
+    assert "test_retry_limit" not in got.stdout
+
+
 @pytest.mark.parametrize("argv", [
     [], ["look"], ["run", "net.py"], ["check"], ["run", "--repo"], ["run", "--repo", ""],
     ["run", "--timeout", "0"], ["run", "--timeout", "x"], ["run", "--python", "a", "--python", "b"],
-    ["run", "--fast"],
+    ["run", "--fast"], ["run", "--first", "tests/test_net.py::test_x"],
+    ["check", "--first", "tests/test_net.py", "net.py"], ["check", "--first"],
 ])  # fmt: skip
 def test_a_bad_command_line_is_refused_and_names_the_script(argv):
     got = run(*argv, call="{}")
