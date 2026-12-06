@@ -11,6 +11,20 @@ every row, every approval and every No:
 $ python kernel.py verify --box my-record
 ```
 
+**Your folders, moved.** The log holds which folders a record reads and
+which key it was made with, so a record whose settings are edited to name
+another folder or another key refuses until they are put back. When you
+really move your files, say so with your key:
+
+```
+$ python kernel.py move --box my-record --pile ~/new/notes
+```
+
+A record made before this holds its folders from its next question, and its
+key from your next approval. A log rewritten whole can't be told this way: a
+pin of its end kept elsewhere ([tip-pin](../../adapters/stdlib/tip-pin/README.md)) is
+what catches that.
+
 **Your own words.** A words list reads your word as the words your files
 use, one line a word (`owes = invoice, outstanding`), kept like the key:
 readable only by you, outside the record folder. Name it at `init` with

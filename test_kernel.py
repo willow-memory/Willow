@@ -1484,11 +1484,17 @@ def test_the_crossing_vouches_for_old_seals_and_retires_the_old_key(tmp_path):
 def test_a_crossing_refuses_to_vouch_for_a_forgery(tmp_path):
     p = Paired(tmp_path)
     cli("pair", *p.b, "--key", str(p.new))
+    mine = p.key.read_text()
     p.key.write_text("00" * 32 + "\n")  # not the secret the old seals were made with
     p.key.chmod(0o600)
+    got = cli("rekey", *p.b)  # nor the one the box was made with (#436)
+    assert got.returncode == 2 and "another key than the one this box was made with" in got.stderr  # fmt: skip
+    p.key.write_text(mine)
+    k.append(p.box, "2026-11-27T00:00:00Z", "seal", who="human",
+             subject="proposal:" + "0" * 64, proof="0" * 64)  # fmt: skip
     got = cli("rekey", *p.b)
     assert got.returncode == 2 and "don't prove under your old key" in got.stderr
-    assert p.rows()[-1]["kind"] == "pair" and "old_key" in p.cfg()
+    assert p.rows()[-1]["kind"] == "seal" and "old_key" in p.cfg()
 
 
 def test_a_check_is_remembered_within_a_run_and_never_on_disk(tmp_path, monkeypatch):
@@ -1732,3 +1738,252 @@ def test_a_box_made_before_places_were_marked_gets_its_secret_once(tmp_path):
     rows = k.read(box / "record.jsonl")[0]
     assert rows[-1]["served"][0]["place"] == rows[-2]["served"][0]["place"]
     assert k.where_of(rows[-1]["served"][0], k.places(box)) == "garden.md:1"
+
+
+# ── #436: what a box was made with, pinned on its record ────────────────────
+def _own_key(at: Path) -> Path:
+    """A key of someone else's: 32 bytes, readable by its owner alone."""
+    at.parent.mkdir(parents=True, exist_ok=True)
+    at.write_text("ab" * 32 + "\n")
+    at.chmod(0o600)
+    return at
+
+
+def _settings(box: Path, **changed) -> None:
+    cfg = k.config(box)
+    cfg.update(changed)
+    (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+
+
+def test_the_boot_row_pins_the_key_by_an_id_that_does_not_say_it(tmp_path):
+    p = Paired(tmp_path)
+    boot = p.rows()[0]
+    secret = bytes.fromhex(p.key.read_text().strip())
+    assert boot["key_id"] == k.key_id(secret) and secret.hex() not in json.dumps(boot)
+    assert boot["pile_sha256"] == k.h256(p.cfg()["pile"])
+
+
+def test_a_key_swapped_in_proves_nothing_and_verify_says_so(tmp_path):
+    """The issue's attack: settings pointed at a key of one's own, a seal row
+    proved under it, the chain still whole."""
+    p = Paired(tmp_path)
+    theirs = _own_key(tmp_path / "elsewhere" / "theirs.key")
+    _settings(p.box, key=str(theirs))
+    planted = p.offer("planted.md", "Leave the door open.")
+    assert cli("seal", *p.b, planted).returncode == 2  # the kernel won't do it
+    secret = bytes.fromhex(theirs.read_text().strip())
+    k.append(p.box, "2026-11-27T00:00:00Z", "seal", who="human", subject=planted,
+             bite_key=k.proposed_under(p.rows(), planted),
+             proof=k.proof(secret, planted, "seal", k.proposed_under(p.rows(), planted)))  # fmt: skip
+    assert planted not in k.sealed(p.box, p.rows())
+    code, said = p.verify()
+    assert code == 42 and "another key than the one this box was made with" in said
+    got = cli("seal", *p.b, p.offer("other.md", "Nine."))
+    assert got.returncode == 2 and "another key than the one" in got.stderr
+    served = cli("bite", *p.b, "leave the door open")
+    assert served.returncode == 42 and "Leave the door open." not in served.stdout
+
+
+def test_a_pile_swapped_in_is_refused_until_the_person_moves_it(tmp_path):
+    p = Paired(tmp_path)
+    ssh = tmp_path / "home" / ".ssh-like"
+    ssh.mkdir(parents=True)
+    (ssh / "id_ed25519").write_text("openssh private key block\n")
+    was = p.cfg()["pile"]
+    _settings(p.box, pile=str(ssh))
+    got = cli("bite", *p.b, "openssh private key")
+    assert (
+        got.returncode == 2
+        and "other folders than the record holds (row 0)" in got.stderr
+    )
+    assert "private key block" not in got.stdout
+    assert p.verify()[0] == 42
+    # back to the folders the record holds: no key needed, no row written
+    n = len(p.rows())
+    back = cli("move", *p.b, "--pile", was)
+    assert back.returncode == 0 and "again" in back.stdout and len(p.rows()) == n
+    assert cli("bite", *p.b, "when does the bus leave the square").returncode == 0
+
+
+def test_a_move_is_the_persons_proved_with_their_key(tmp_path):
+    p = Paired(tmp_path)
+    new = tmp_path / "moved"
+    new.mkdir()
+    (new / "notes.md").write_text("The bus leaves at eight from the square.\n")
+    secret = p.key.read_text()
+    p.key.write_text("cd" * 32 + "\n")  # someone else's key, where theirs was
+    got = cli("move", *p.b, "--pile", str(new))
+    assert got.returncode == 2 and "another key than the one" in got.stderr
+    p.key.write_text(secret)
+    got = cli("move", *p.b, "--pile", str(new))
+    assert got.returncode == 0 and got.stdout.startswith("moved:"), got.stderr
+    row = p.rows()[-1]
+    assert row["kind"] == "move" and row["who"] == "human" and "proof" in row
+    assert row["pile_sha256"] == k.h256(str(new.resolve()))
+    said = json.loads(cli("bite", *p.b, "when does the bus leave").stdout)
+    assert "eight" in said["served"][0]["text"]
+    assert p.verify()[0] == 0
+    # a move row nobody proved is passed over: the folders stay pinned
+    k.append(p.box, "2026-11-27T00:00:00Z", "move", who="human",
+             pile_sha256=k.h256(str(tmp_path)), proof="0" * 64)  # fmt: skip
+    _settings(p.box, pile=str(tmp_path))
+    assert cli("bite", *p.b, "bus").returncode == 2
+
+
+def test_sources_swapped_in_are_refused_too(tmp_path):
+    pile, law = tmp_path / "pile", tmp_path / "law"
+    for d in (pile, law):
+        d.mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    (law / "charter.md").write_text("The shed is painted every fourth spring.\n")
+    box = tmp_path / "box"
+    cli("init", "--box", str(box), "--pile", str(pile), "--from", f"law={law}",
+        "--key", str(tmp_path / "k"))  # fmt: skip
+    other = tmp_path / "other"
+    other.mkdir()
+    _settings(box, sources={"law": str(other)})
+    got = cli("bite", "--box", str(box), "when is the shed painted")
+    assert got.returncode == 2 and "other folders" in got.stderr
+    _settings(box, sources={"law": str(law.resolve())})
+    assert cli("bite", "--box", str(box), "when is the shed painted").returncode == 0
+
+
+def test_a_box_from_before_is_pinned_at_its_first_use(tmp_path):
+    """Its first bite pins its folders, its first seal its key; from then on
+    a swap is refused. Until then it is only as safe as it was."""
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "notes.md").write_text("The bus leaves at seven from the square.\n")
+    box, key = tmp_path / "box", tmp_path / "keys" / "me.key"
+    b = ["--box", str(box), "--now", "2026-11-27T00:00:00Z"]
+    cli("init", *b, "--pile", str(pile), "--key", str(key))
+    lines = (box / "record.jsonl").read_text().splitlines()
+    boot = json.loads(lines[0])
+    for f in ("key_id", "pile_sha256"):
+        del boot[f]
+    boot["hash"] = k.h256(k.canon({x: v for x, v in boot.items() if x != "hash"}))
+    (box / "record.jsonl").write_text(k.canon(boot) + "\n")
+    assert k.read(box / "record.jsonl")[1] == []
+    assert k.pins(box, k.read(box / "record.jsonl")[0], k.config(box))[0] == {}
+    cite = json.loads(cli("bite", *b, "when does the bus leave").stdout)["served"][0]["id"]  # fmt: skip
+    rows = k.read(box / "record.jsonl")[0]
+    assert rows[1]["kind"] == "pin" and rows[1]["pile_sha256"] == boot.get(
+        "pile_sha256", k.h256(str(pile.resolve()))
+    )
+    assert "key_id" not in rows[1], "a bite never reads the key"
+    f = tmp_path / "rows.jsonl"
+    prop = {"path": "bus.md", "data": "Seven.", "cites": [cite], "claim": "notes.md"}
+    f.write_text(json.dumps(prop) + "\n")
+    cli("propose", *b, "--file", str(f))
+    assert cli("seal", *b, k.subject_of(prop)).returncode == 0
+    rows = k.read(box / "record.jsonl")[0]
+    pinned = [r for r in rows if r["kind"] == "pin" and "key_id" in r]
+    assert len(pinned) == 1 and rows[rows.index(pinned[0]) + 1]["kind"] == "seal"
+    _settings(box, key=str(_own_key(tmp_path / "x" / "theirs.key")))
+    assert cli("verify", *b).returncode == 42
+
+
+def test_a_pair_is_pinned_only_when_the_key_it_replaces_proves_it(tmp_path):
+    p = Paired(tmp_path)
+    cli("pair", *p.b, "--key", str(p.new))
+    row = next(r for r in p.rows() if r["kind"] == "pair")
+    secret = bytes.fromhex(p.key.read_text().strip())
+    assert row["proof"] == k.proof(secret, row["pub"], "pair")
+    assert k.pins(p.box, p.rows(), p.cfg())[0]["pub"] == row["pub"]
+    # a second box: a pair row the key never proved, and settings to match
+    (tmp_path / "q").mkdir()
+    q = Paired(tmp_path / "q")
+    seed = bytes(range(32))
+    theirs = tmp_path / "q" / "elsewhere" / "theirs.pair"
+    theirs.parent.mkdir()
+    theirs.write_text(seed.hex() + "\n")
+    theirs.chmod(0o600)
+    pub = k.ed_public(seed).hex()
+    k.append(
+        q.box, "2026-11-27T00:00:00Z", "pair", who="human", pub=pub, proof="0" * 64
+    )
+    _settings(q.box, pub=pub, key=str(theirs), old_key=str(q.key))
+    planted = q.offer("planted.md", "Leave it.")
+    asked = k.proposed_under(q.rows(), planted)
+    k.append(q.box, "2026-11-27T00:00:00Z", "seal", who="human", subject=planted,
+             bite_key=asked, sig=k.ed_sign(seed, k.said(planted, "seal", asked)).hex())  # fmt: skip
+    assert planted not in k.sealed(q.box, q.rows())
+    code, said = q.verify()
+    assert code == 42 and "a public key the record never paired" in said
+    assert cli("rekey", *q.b).returncode == 2
+
+
+def test_a_crossed_box_stands_on_its_crossing_once_the_old_key_is_put_away(tmp_path):
+    p = Paired(tmp_path)
+    cli("pair", *p.b, "--key", str(p.new))
+    assert cli("rekey", *p.b).returncode == 0
+    p.key.unlink()  # put away, as rekey says it can be
+    assert "old_key" not in p.cfg()
+    assert k.pins(p.box, p.rows(), p.cfg())[0]["pub"] == p.cfg()["pub"]
+    assert p.verify()[0] == 0
+    assert p.old in k.sealed(p.box, p.rows())
+
+
+def test_a_key_the_box_can_not_read_when_made_is_pinned_by_its_first_act(tmp_path):
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "notes.md").write_text("The bus leaves at seven.\n")
+    key = tmp_path / "keys" / "me.key"
+    key.parent.mkdir()
+    key.write_text("ef" * 32 + "\n")
+    key.chmod(0o644)  # readable beyond its owner: not read, so not pinned
+    box = tmp_path / "box"
+    assert cli("init", "--box", str(box), "--pile", str(pile), "--key", str(key)).returncode == 0  # fmt: skip
+    assert "key_id" not in k.read(box / "record.jsonl")[0][0]
+
+
+def test_settings_edited_to_nonsense_or_a_proof_of_any_text_are_refused_not_raised(
+    tmp_path,
+):
+    p = Paired(tmp_path)
+    pile = p.cfg()["pile"]
+    for bad in (None, 7, ["a"]):
+        _settings(p.box, pile=bad)
+        got = cli("bite", *p.b, "when does the bus leave")
+        assert got.returncode == 2 and "other folders" in got.stderr, got.stderr
+        assert "Traceback" not in got.stderr
+    _settings(p.box, pile=pile)
+    k.append(p.box, "2026-11-27T00:00:00Z", "move", who="human",
+             pile_sha256=k.h256(str(tmp_path)), proof="é" * 64)  # fmt: skip
+    k.append(p.box, "2026-11-27T00:00:00Z", "seal", who="human",
+             subject="proposal:" + "1" * 64, proof="é" * 64)  # fmt: skip
+    got = cli("verify", *p.b)
+    assert got.returncode == 42 and "don't prove under your key" in got.stdout
+    assert "Traceback" not in got.stderr
+    assert cli("bite", *p.b, "when does the bus leave").returncode == 0
+
+
+def test_a_pair_made_where_the_old_key_cant_be_read_is_proved_at_rekey(tmp_path):
+    """The Model-Context-Provider's keyholder: its own account runs `pair`
+    and can't read the person's key; root runs `rekey`, which reads both."""
+    p = Paired(tmp_path)
+    p.key.chmod(0o644)  # as good as out of reach: read_key won't read it
+    got = cli("pair", *p.b, "--key", str(p.new))
+    assert got.returncode == 0 and "rekey proves this pairing" in got.stdout
+    row = next(r for r in p.rows() if r["kind"] == "pair")
+    assert "proof" not in row
+    assert "pub" not in k.pins(p.box, p.rows(), p.cfg())[0], "not yet proved"
+    p.key.chmod(0o600)
+    assert cli("rekey", *p.b).returncode == 0
+    crossed = p.rows()[-1]
+    secret = bytes.fromhex(p.key.read_text().strip())
+    assert crossed["pair_proof"] == k.proof(secret, row["pub"], "pair")
+    assert k.pins(p.box, p.rows(), p.cfg())[0]["pub"] == row["pub"]
+    assert p.verify()[0] == 0
+    # one the old key never proved can't cross: rekey refuses it
+    (tmp_path / "q").mkdir()
+    q = Paired(tmp_path / "q")
+    seed = bytes(range(32))
+    theirs = tmp_path / "q" / "elsewhere" / "theirs.pair"
+    theirs.parent.mkdir()
+    theirs.write_text(seed.hex() + "\n")
+    theirs.chmod(0o600)
+    pub = k.ed_public(seed).hex()
+    k.append(q.box, "2026-11-27T00:00:00Z", "pair", who="human", pub=pub)
+    _settings(q.box, pub=pub, key=str(theirs), old_key=str(_own_key(tmp_path / "q" / "x.key")))  # fmt: skip
+    assert cli("rekey", *q.b).returncode == 2

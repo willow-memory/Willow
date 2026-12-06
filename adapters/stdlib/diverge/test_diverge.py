@@ -81,11 +81,12 @@ def test_a_box_and_its_backup_are_the_same_until_the_box_moves_on(tmp_path):
 def test_records_that_part_say_at_which_row(tmp_path):
     a, b = willow(tmp_path, "a") / "box", willow(tmp_path, "b") / "box"
     said = dv.compare(dv.load(a), dv.load(b))
-    # the same files at the same time: each box marks the places it served
-    # under its own secret, so their records part at the bite, and of their
-    # kernel.json only which fields differ is said, never the secret (#424)
+    # the same files at the same time, each box with a key of its own: their
+    # boot rows pin each its own key (#436), so their records part at once,
+    # and of their kernel.json only which fields differ is said, never the
+    # secret it marks places under (#424)
     assert said == [
-        "records: the same for 1 rows, then part at row 1",
+        "records: the same for 0 rows, then part at row 0",
         "differ:     kernel.json (key, place_key)",
     ]
     secret = json.loads((a / "kernel.json").read_text())["place_key"]

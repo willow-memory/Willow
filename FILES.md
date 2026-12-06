@@ -12,7 +12,7 @@ makes the cuts; they're never written by hand.
 
 ```
 willow/
-├── kernel.py                 the whole program (about 1,980 lines)
+├── kernel.py                 the whole program (about 2,250 lines)
 ├── test_kernel.py            its tests
 ├── test_docs.py              holds every doc to the files that exist, and the trees to the repo
 ├── test_docs_fires.py        plants a violation for each docs check and makes sure it fails
@@ -807,7 +807,7 @@ willow/
 │   │   │   ├── test_fuzzy_people.py
 │   │   │   └── README.md     its card
 │   │   ├── interview-prep/
-│   │   │   ├── interview_prep.py Questions for an interview drawn from a curator's folder (its photos, places, people and disagreements), sealed by the curator before they're asked, and a sheet for the interviewer
+│   │   │   ├── interview_prep.py Interview questions drawn from a curator's folder, sealed by the curator before they're asked, and a sheet for the interviewer
 │   │   │   ├── test_interview_prep.py
 │   │   │   └── README.md     its card
 ```
@@ -1092,7 +1092,7 @@ willow/
 
 ```
 │   │   ├── narrator-review/
-│   │   │   ├── narrator_review.py A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays
+│   │   │   ├── narrator_review.py A narrator's corrections to their transcript, each against the line it fixes and sealed by them; the original stays
 │   │   │   ├── test_narrator_review.py
 │   │   │   └── README.md     its card
 │   │   ├── sentence-check/

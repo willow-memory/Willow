@@ -9,6 +9,7 @@
 //   kernel decline --box DIR proposal:<sha256>
 //   kernel verify  --box DIR
 //   kernel out     --box DIR
+//   kernel move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]
 //   kernel vectors CASES.json RESULTS.json
 //
 // The fifth port, following the Go port (../go/kernel.go) function for
@@ -1696,6 +1697,42 @@ fn source_of(given: &str) -> Result<(String, String), String> {
     Ok((name.to_string(), resolved(at).to_string_lossy().into_owned()))
 }
 
+/// The sources a command line names (NAME=FOLDER or NAME=@LIST), or why
+/// not: each name once, none a name at the top of the pile, and a box reads
+/// a pile folder, sources, or both. As kernel.py's given_sources.
+fn given_sources(pile: Option<&str>, froms: &[String]) -> Result<Vec<(String, String)>, String> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    for given in froms {
+        let (name, at) = source_of(given)?;
+        if found.iter().any(|(n, _)| *n == name) {
+            return Err(format!("{}: a source's name is given once", name));
+        }
+        if let Some(p) = pile {
+            if fs::metadata(Path::new(p).join(&name)).is_ok() {
+                return Err(format!(
+                    "{}: the pile already holds that name at its top",
+                    name
+                ));
+            }
+        }
+        found.push((name, at));
+    }
+    if pile.is_none() && found.is_empty() {
+        return Err("a box reads a pile folder, sources, or both".into());
+    }
+    Ok(found)
+}
+
+/// The sources as kernel.json keeps them, by name.
+fn sources_obj(found: &mut [(String, String)]) -> Value {
+    found.sort();
+    let mut srcs = Obj::new();
+    for (n, at) in found.iter() {
+        srcs.set(n, Value::Str(at.clone()));
+    }
+    Value::Obj(srcs)
+}
+
 // ── dates ───────────────────────────────────────────────────────────────────
 
 /// How many ASCII digits run from i.
@@ -2289,6 +2326,230 @@ fn placed(box_: &Path, cfg: Obj) -> Res<Obj> {
     Ok(now)
 }
 
+// ── what the box was made with, pinned on its record ────────────────────────
+// kernel.json is a file in the box, and whoever can write the box can write
+// it: point it at a key of their own or another folder, and every row still
+// chains (#436). So the record pins what it was made with: the boot row holds
+// the folders' hashes and the key's id, an HMAC under the key that names it
+// without saying it. A box from before is pinned at its first use (a bite
+// pins its folders, a seal or No its key). Folders move only by `move`,
+// proved with the person's key. As kernel.py's, less its key pair: this port
+// has none, so a `pair` row pins nothing here and a `move` row signed with
+// one (`sig`) is passed over.
+
+const KEY_ID: &[u8] = b"willow key id";
+const FOLDERS: [&str; 2] = ["pile_sha256", "sources_sha256"];
+
+/// The folders' hashes, in FOLDERS' order; None where there is none.
+type Folders = [Option<String>; 2];
+
+/// What the record keeps of a key: an HMAC under it of a fixed text.
+fn key_id(secret: &[u8]) -> String {
+    hmac_hex(secret, KEY_ID)
+}
+
+/// Python's bool(v), for what a kernel.json can hold.
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(x) => *x,
+        Value::Int(d) => !d.trim_start_matches('-').chars().all(|c| c == '0'),
+        Value::Float => true,
+        Value::Str(x) => !x.is_empty(),
+        Value::List(xs) => !xs.is_empty(),
+        Value::Obj(o) => !o.keys.is_empty(),
+    }
+}
+
+/// The hashes of the folders a box's settings read, as its boot row keeps
+/// them, as kernel.py's folders_of.
+fn folders_of(cfg: &Obj) -> Res<Folders> {
+    let pile = match cfg.get("pile") {
+        Some(p) => Some(h256(&pin_text(p)?)),
+        None => None,
+    };
+    let srcs = match cfg.get("sources") {
+        Some(v) if truthy(v) => Some(h256(&canon(v)?)),
+        _ => None,
+    };
+    Ok([pile, srcs])
+}
+
+/// A pile's path as its hash is taken: the text itself, and anything an
+/// edit put in its place as its canon, so it differs. As kernel.py's pin_text.
+fn pin_text(v: &Value) -> Res<String> {
+    match v {
+        Value::Str(x) => Ok(x.clone()),
+        _ => canon(&Value::Obj(obj(&[("not a path", v.clone())]))),
+    }
+}
+
+/// A row's folders as Python compares them with folders_of's: missing and
+/// null are None; a value that is no string is kept marked, so it equals
+/// no hash.
+fn folders_in(r: &Obj) -> Folders {
+    let one = |f: &str| match r.get(f) {
+        None | Some(Value::Null) => None,
+        Some(Value::Str(x)) => Some(x.clone()),
+        Some(v) => Some(format!("\u{0}{}", py_str(v))),
+    };
+    [one(FOLDERS[0]), one(FOLDERS[1])]
+}
+
+/// What a `move` row is proved over: the folders it moves the box to.
+fn moved(r: &Obj) -> Res<String> {
+    let mut o = Obj::new();
+    for f in FOLDERS.iter() {
+        o.set(f, r.get(f).cloned().unwrap_or(Value::Null));
+    }
+    Ok(format!("folders:{}", h256(&canon(&Value::Obj(o))?)))
+}
+
+/// The file of the secret that proves HMAC seals, while the box names it.
+fn hmac_at(cfg: &Obj) -> Option<String> {
+    match cfg.str("key") {
+        Some(at) if !at.is_empty() => Some(at.to_string()),
+        _ => None,
+    }
+}
+
+/// What the record pins: the key's id, and the folders with the row that
+/// pinned them; each only once pinned.
+#[derive(Default)]
+struct Pin {
+    key_id: Option<String>,
+    folders: Option<Folders>,
+    folders_at: String,
+}
+
+/// (what the record pins, why it can't be told), as kernel.py's pins. A
+/// `move` row that doesn't prove is passed over; one that can't be checked,
+/// since the key that proves it can't be read now, is the why.
+fn pins(box_: &str, rows: &[Obj], cfg: &Obj) -> Res<(Pin, Option<String>)> {
+    let mut pin = Pin::default();
+    let mut got: Option<Result<Vec<u8>, String>> = None; // read once, if a row needs it
+    for r in rows {
+        let kind = r.str("kind").unwrap_or("");
+        let n = py_str(r.get("n").unwrap_or(&Value::Null));
+        if kind == "pin" || (kind == "boot" && r.get("n").and_then(Value::as_int) == Some(0)) {
+            if pin.key_id.is_none() {
+                pin.key_id = r.str("key_id").map(String::from);
+            }
+            if pin.folders.is_none() && FOLDERS.iter().any(|f| r.has(f)) {
+                pin.folders = Some(folders_in(r));
+                pin.folders_at = n;
+            }
+        } else if kind == "move" {
+            let good = if r.has("sig") {
+                Some(false) // signed with a key pair: none here
+            } else {
+                if got.is_none() {
+                    got = Some(match hmac_at(cfg) {
+                        Some(at) => read_key(&at, box_),
+                        None => Err("the box names no key".into()),
+                    });
+                }
+                let other = match (&got, &pin.key_id) {
+                    (Some(Ok(k)), Some(id)) => key_id(k) != *id,
+                    _ => false,
+                };
+                if other {
+                    got = Some(Err(
+                        "kernel.json names another key than the one this box was made with".into(),
+                    ));
+                }
+                match &got {
+                    Some(Ok(k)) => {
+                        let want = proof(k, &moved(r)?, "move", None);
+                        let has = r.get("proof").map(py_str).unwrap_or_else(|| "None".into());
+                        Some(eq_ct(&want, &has))
+                    }
+                    _ => None,
+                }
+            };
+            match good {
+                None => {
+                    let why = match &got {
+                        Some(Err(w)) => w.clone(),
+                        _ => String::new(),
+                    };
+                    let why = format!(
+                        "the box's folders were moved at row {}, and that is checked with your key: {}",
+                        n, why
+                    );
+                    return Ok((pin, Some(why)));
+                }
+                Some(true) => {
+                    pin.folders = Some(folders_in(r));
+                    pin.folders_at = n;
+                }
+                Some(false) => {}
+            }
+        }
+    }
+    Ok((pin, None))
+}
+
+/// Why the box's settings aren't what its record pins, or None: other
+/// folders, or with `key` (when the person's key is read anyway) another
+/// key. A key that can't be read is not drift: what reads it says why.
+fn drift(box_: &str, rows: &[Obj], cfg: &Obj, key: bool) -> Res<Option<String>> {
+    let (pin, why) = pins(box_, rows, cfg)?;
+    if why.is_some() {
+        return Ok(why);
+    }
+    if let Some(f) = &pin.folders {
+        if *f != folders_of(cfg)? {
+            return Ok(Some(format!(
+                "kernel.json names other folders than the record holds (row {}); if you moved them, run: kernel.py move",
+                pin.folders_at
+            )));
+        }
+    }
+    Ok(key_drift(box_, cfg, &pin, key))
+}
+
+/// `drift`'s key: with `key`, the secret kernel.json names against the id
+/// the record pins.
+fn key_drift(box_: &str, cfg: &Obj, pin: &Pin, key: bool) -> Option<String> {
+    if !key {
+        return None;
+    }
+    let id = pin.key_id.as_ref()?;
+    let at = hmac_at(cfg)?;
+    match read_key(&at, box_) {
+        Ok(secret) if key_id(&secret) != *id => {
+            Some("kernel.json names another key than the one this box was made with".into())
+        }
+        _ => None,
+    }
+}
+
+/// A box from before keys and folders were pinned: what it reads now, and
+/// with `key` the key that is proving an act, pinned once, at first use.
+fn pin_first(box_: &str, rows: &[Obj], cfg: &Obj, ts: &str, key: bool) -> Res<()> {
+    let (pin, _) = pins(box_, rows, cfg)?;
+    let mut more = Obj::new();
+    if pin.folders.is_none() {
+        for (f, v) in FOLDERS.iter().zip(folders_of(cfg)?.iter()) {
+            if let Some(v) = v {
+                more.set(f, s(v));
+            }
+        }
+    }
+    if key && pin.key_id.is_none() {
+        if let Some(at) = hmac_at(cfg) {
+            if let Ok(secret) = read_key(&at, box_) {
+                more.set("key_id", Value::Str(key_id(&secret)));
+            }
+        }
+    }
+    if !more.keys.is_empty() {
+        append_row(Path::new(box_), ts, "pin", "kernel", &more)?;
+    }
+    Ok(())
+}
+
 fn append_row(box_: &Path, ts: &str, kind: &str, who: &str, fields: &Obj) -> Res<Obj> {
     let path = box_.join("record.jsonl");
     let mut f = OpenOptions::new()
@@ -2585,31 +2846,10 @@ fn init_box(
             return Ok(refuse(&format!("refused: {} is not a folder", p)));
         }
     }
-    let mut found: Vec<(String, String)> = Vec::new();
-    for given in froms {
-        let (name, at) = match source_of(given) {
-            Ok(x) => x,
-            Err(why) => return Ok(refuse(&format!("refused: {}", why))),
-        };
-        if found.iter().any(|(n, _)| *n == name) {
-            return Ok(refuse(&format!(
-                "refused: {}: a source's name is given once",
-                name
-            )));
-        }
-        if let Some(p) = pile {
-            if fs::metadata(Path::new(p).join(&name)).is_ok() {
-                return Ok(refuse(&format!(
-                    "refused: {}: the pile already holds that name at its top",
-                    name
-                )));
-            }
-        }
-        found.push((name, at));
-    }
-    if pile.is_none() && found.is_empty() {
-        return Ok(refuse("refused: a box reads a pile folder, sources, or both"));
-    }
+    let mut found = match given_sources(pile, froms) {
+        Ok(f) => f,
+        Err(why) => return Ok(refuse(&format!("refused: {}", why))),
+    };
     if inside(key, box_) {
         return Ok(refuse("refused: the key can't live inside the box"));
     }
@@ -2635,18 +2875,18 @@ fn init_box(
         ("place_key", Value::Str(hex(&random_bytes(32)?))),
     ]);
     let mut placed = obj(&[("loop", s("open"))]);
+    // the key it is made with, by its id (#436); one that can't be read here
+    // is pinned by the first act it proves
+    if let Ok(secret) = read_key(key, box_) {
+        placed.set("key_id", Value::Str(key_id(&secret)));
+    }
     if let Some(p) = pile {
         let at = resolved(p).to_string_lossy().into_owned();
         placed.set("pile_sha256", Value::Str(h256(&at)));
         cfg.set("pile", Value::Str(at));
     }
     if !found.is_empty() {
-        found.sort();
-        let mut srcs = Obj::new();
-        for (n, at) in &found {
-            srcs.set(n, Value::Str(at.clone()));
-        }
-        let srcs = Value::Obj(srcs);
+        let srcs = sources_obj(&mut found);
         placed.set("sources_sha256", Value::Str(h256(&canon(&srcs)?)));
         cfg.set("sources", srcs);
     }
@@ -2738,6 +2978,91 @@ fn relist(box_: &str, wl: &str, ts: &str) -> Res<i32> {
     Ok(ALIVE)
 }
 
+/// Their folders, moved: the box reads `pile` and the sources named from now
+/// on, and a row proved with their key says so (#436). Moving back to the
+/// folders the record holds needs no key: it only puts the settings right.
+/// As kernel.py's move.
+fn move_box(box_: &str, pile: Option<&str>, froms: &[String], ts: &str) -> Res<i32> {
+    let bp = Path::new(box_);
+    let r = record(box_)?;
+    if refused_breaks(&r) {
+        return Ok(REFUSED);
+    }
+    if let Some(p) = pile {
+        if !fs::metadata(p).map_or(false, |st| st.is_dir()) {
+            return Ok(refuse(&format!("refused: {} is not a folder", p)));
+        }
+    }
+    let mut found = match given_sources(pile, froms) {
+        Ok(f) => f,
+        Err(why) => return Ok(refuse(&format!("refused: {}", why))),
+    };
+    let cfg = config(bp)?;
+    let mut new = cfg.clone();
+    new.del("pile");
+    new.del("sources");
+    if let Some(p) = pile {
+        new.set(
+            "pile",
+            Value::Str(resolved(p).to_string_lossy().into_owned()),
+        );
+    }
+    if !found.is_empty() {
+        new.set("sources", sources_obj(&mut found));
+    }
+    let target = folders_of(&new)?;
+    let (pin, why) = pins(box_, &r.rows, &cfg)?;
+    if why.is_none() && pin.folders.as_ref() == Some(&target) {
+        if canon(&Value::Obj(new.clone()))? != canon(&Value::Obj(cfg.clone()))? {
+            write_config(bp, &new)?;
+            println!("ready: this box reads the folders its record holds again");
+        } else {
+            println!("ready: this box already reads these folders");
+        }
+        return Ok(ALIVE);
+    }
+    let why = why.or_else(|| key_drift(box_, &cfg, &pin, true));
+    let mut row = Obj::new();
+    for (f, v) in FOLDERS.iter().zip(target.iter()) {
+        if let Some(v) = v {
+            row.set(f, s(v));
+        }
+    }
+    let subj = moved(&row)?;
+    let how = match why {
+        Some(w) => Err(w),
+        None => read_key(&cfg.get("key").map(py_str).unwrap_or_default(), box_)
+            .map(|key| proof(&key, &subj, "move", None)),
+    };
+    let pf = match how {
+        Ok(pf) => pf,
+        Err(why) => return Ok(refuse(&format!("refused: {}", why))),
+    };
+    pin_first(box_, &r.rows, &cfg, ts, true)?;
+    // the row first, as `words` does: settings never say more than the record
+    row.set("proof", Value::Str(pf));
+    let got = append_row(bp, ts, "move", "human", &row)?;
+    write_config(bp, &new)?;
+    let hash = got.str("hash").unwrap_or("");
+    println!(
+        "moved: this box reads its new folders from now on, row {} {}",
+        py_str(got.get("n").unwrap_or(&Value::Null)),
+        &hash[..16.min(hash.len())]
+    );
+    Ok(ALIVE)
+}
+
+/// kernel.json, replaced whole, never half written.
+fn write_config(box_: &Path, cfg: &Obj) -> Res<()> {
+    let next = box_.join("kernel.json.new");
+    fs::write(
+        &next,
+        format!("{}\n", dumps_default(&Value::Obj(cfg.clone()), true)),
+    )
+    .map_err(io_err)?;
+    fs::rename(&next, box_.join("kernel.json")).map_err(io_err)
+}
+
 // ── the loop ────────────────────────────────────────────────────────────────
 
 /// A dict of rows by subject: a later row for the same subject takes the
@@ -2775,7 +3100,15 @@ fn eq_ct(a: &str, b: &str) -> bool {
 /// under the person's key. With act "decline", the same for the person's No.
 fn sealed(box_: &str, rows: &[Obj], act: &str) -> Res<BySubject> {
     let cfg = config(Path::new(box_))?;
-    let key = read_key(cfg.str("key").unwrap_or(""), box_).ok();
+    let (pin, _) = pins(box_, rows, &cfg)?;
+    let mut key = read_key(cfg.str("key").unwrap_or(""), box_).ok();
+    // only the key the record pins proves anything: a key kernel.json names
+    // in its place proves nothing (#436)
+    if let (Some(k), Some(id)) = (&key, &pin.key_id) {
+        if key_id(k) != *id {
+            key = None;
+        }
+    }
     let mut out = BySubject::default();
     for r in rows {
         let key = match (&key, r.str("kind")) {
@@ -2885,6 +3218,11 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
         Some(k) => k,
         None => return Ok(refuse("refused: a bite with no words")),
     };
+    // the folders it reads are the ones its record pins (#436)
+    if let Some(why) = drift(box_, &r.rows, &config(bp)?, false)? {
+        return Ok(refuse(&format!("refused: {}", why)));
+    }
+    pin_first(box_, &r.rows, &config(bp)?, ts, false)?;
     let good = sealed(box_, &r.rows, "seal")?;
     for subj in &good.order {
         // a sealed answer for these words, first
@@ -3133,6 +3471,9 @@ fn seal(box_: &str, subj: &str, ts: &str) -> Res<i32> {
         )));
     }
     let cfg = config(bp)?;
+    if let Some(why) = drift(box_, &r.rows, &cfg, true)? {
+        return Ok(refuse(&format!("refused: {}", why)));
+    }
     let key = match read_key(&cfg.get("key").map(py_str).unwrap_or_default(), box_) {
         Ok(k) => k,
         Err(why) => return Ok(refuse(&format!("refused: {}", why))),
@@ -3157,6 +3498,7 @@ fn seal(box_: &str, subj: &str, ts: &str) -> Res<i32> {
         }
     };
     let pf = proof(&key, subj, "seal", Some(&asked));
+    pin_first(box_, &r.rows, &cfg, ts, true)?;
     append_row(
         bp,
         ts,
@@ -3207,11 +3549,15 @@ fn decline(box_: &str, subj: &str, ts: &str) -> Res<i32> {
         }
     }
     let cfg = config(bp)?;
+    if let Some(why) = drift(box_, &r.rows, &cfg, true)? {
+        return Ok(refuse(&format!("refused: {}", why)));
+    }
     let key = match read_key(&cfg.get("key").map(py_str).unwrap_or_default(), box_) {
         Ok(k) => k,
         Err(why) => return Ok(refuse(&format!("refused: {}", why))),
     };
     let pf = proof(&key, subj, "decline", None);
+    pin_first(box_, &r.rows, &cfg, ts, true)?;
     append_row(
         bp,
         ts,
@@ -3270,6 +3616,10 @@ fn verify(box_: &str) -> Res<i32> {
             drifted.push((subj.clone(), why));
         }
     }
+    let unpinned = drift(box_, &r.rows, &config(bp)?, true)?;
+    if let Some(why) = &unpinned {
+        println!("the chain holds; but {}", why);
+    }
     for (subj, why) in &drifted {
         println!(
             "the chain holds; {} is sealed, but its proposal file {}",
@@ -3288,7 +3638,7 @@ fn verify(box_: &str) -> Res<i32> {
             nos.join(", ")
         );
     }
-    if !forged.is_empty() || !nos.is_empty() || !drifted.is_empty() {
+    if !forged.is_empty() || !nos.is_empty() || !drifted.is_empty() || unpinned.is_some() {
         return Ok(ESCALATE);
     }
     println!(
@@ -3630,6 +3980,7 @@ const USAGE: &str = "kernel.py: answers questions from your own files. Python 3.
     python kernel.py verify  --box DIR
     python kernel.py out     --box DIR
     python kernel.py words   --box DIR --words FILE
+    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]
     python kernel.py test";
 
 fn tables_path() -> String {
@@ -3737,11 +4088,25 @@ fn run(argv: &[String]) -> Res<i32> {
             &froms,
         );
     }
-    if !froms.is_empty() {
-        return Ok(refuse(USAGE));
-    }
     if !Path::new(&box_).join("kernel.json").exists() {
         return Ok(refuse("refused: not a kernel box; init first"));
+    }
+    if verb == "move"
+        && args.is_empty()
+        && !froms.iter().any(|f| f.is_empty())
+        && (!opts.contains_key("--pile") || !opt_("--pile").is_empty())
+    {
+        let pile = opt_("--pile");
+        return move_box(
+            &box_,
+            if pile.is_empty() { None } else { Some(&pile) },
+            &froms,
+            &ts,
+        );
+    }
+    if !froms.is_empty() {
+        // a source is named when the box is made, or moved, only
+        return Ok(refuse(USAGE));
     }
     match verb.as_str() {
         "words" if !opt_("--words").is_empty() && args.is_empty() => {

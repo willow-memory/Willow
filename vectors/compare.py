@@ -312,7 +312,11 @@ def session(impl, root: Path) -> dict:
 
     def step(*args: str) -> int:
         code, out = run(impl, *args)
-        if args[0] in ("init", "words"):  # a row's hash: its own version is in it
+        if args[0] in (
+            "init",
+            "words",
+            "move",
+        ):  # a row's hash: its own version is in it
             out = re.sub(r"row (\d+) [0-9a-f]{16}", r"row \1 <hash>", out)
         try:
             body = json.loads(out)
@@ -405,6 +409,7 @@ def session(impl, root: Path) -> dict:
     step("verify", *b)
     sources(root, step)
     relisted(root, step)
+    pinned(root, step, shown)
     return {"shown": shown, "box": box, "key": key}
 
 
@@ -490,6 +495,76 @@ def relisted(root: Path, step) -> None:
     step("words", *later, "--words", str(key.parent / "moved.txt"))  # doesn't verify
     record.write_text(kept)
     step("verify", *later)
+
+
+def pinned(root: Path, step, shown: list) -> None:
+    """What a box was made with, pinned on its record (#436): settings edited
+    to read another folder are refused until put back or moved with the
+    person's key; a key swapped in proves nothing; a box from before is
+    pinned at its first bite and its first seal. Every row is compared."""
+    pile, key = root / "pile", root / "keys" / "me.key"
+    law, elsewhere = root / "law", root / "elsewhere"
+    _pile(elsewhere, {"id_like.md": "A private key block lives here.\n",
+                      "garden.md": "Tomatoes want eight hours of sun.\n"})  # fmt: skip
+    box = root / "pinned"
+    b = ["--box", str(box), "--now", TS]
+    step("init", *b, "--pile", str(pile), "--from", f"law={law}", "--key", str(key))
+
+    def settings(**changed) -> None:
+        cfg = k.config(box)
+        cfg.update(changed)
+        (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+
+    step("bite", *b, "how much sun do tomatoes want")
+    settings(pile=str(elsewhere.resolve()))
+    step("bite", *b, "a private key block")  # refused: another folder
+    step("verify", *b)
+    settings(sources={"law": str(elsewhere.resolve())}, pile=str(pile.resolve()))
+    step("bite", *b, "when is the shed painted")  # refused: another source
+    for bad in ([], ["--pile", str(root / "none")], ["--pile"], ["stray"],
+                ["--pile", str(pile), "--from", "law"],
+                ["--pile", str(pile), "--from", f"garden.md={law}"]):  # fmt: skip
+        step("move", *b, *bad)
+    step("move", *b, "--pile", str(pile), "--from", f"law={law}")  # back: no row
+    step("move", *b, "--pile", str(pile), "--from", f"law={law}")  # already
+    step("bite", *b, "when is the shed painted")
+    step("move", *b, "--pile", str(elsewhere))  # theirs, proved: a row
+    step("bite", *b, "how much sun do tomatoes want")
+    step("verify", *b)
+    other = root / "keys" / "theirs.key"
+    other.write_text("ab" * 32 + "\n")
+    other.chmod(0o600)
+    rows_file = root / "pinned.jsonl"
+    cite = k.read(box / "record.jsonl")[0][-1]["served"][0]["id"]
+    prop = {"path": "sun.md", "data": "Eight.", "cites": [cite], "claim": "garden.md"}
+    rows_file.write_text(json.dumps(prop) + "\n")
+    step("propose", *b, "--file", str(rows_file))
+    settings(key=str(other))
+    step("seal", *b, k.subject_of(prop))  # refused: another key
+    step("decline", *b, k.subject_of(prop))  # refused: another key
+    step("move", *b, "--pile", str(pile))  # refused: another key
+    step("verify", *b)
+    settings(key=str(key.resolve()))
+    step("seal", *b, k.subject_of(prop))
+    step("verify", *b)
+    shown.append([["rows"], 0, rows_without_self(box)])
+    # a box from before: its boot row with no key and no folders pinned
+    old = root / "old"
+    o = ["--box", str(old), "--now", TS]
+    step("init", *o, "--pile", str(pile), "--key", str(key))
+    rows = k.read(old / "record.jsonl")[0]
+    for f in ("key_id", "pile_sha256"):
+        rows[0].pop(f, None)
+    rehash(old / "record.jsonl", rows)
+    step("bite", *o, "how much sun do tomatoes want")  # pins its folders
+    cite = k.read(old / "record.jsonl")[0][-1]["served"][0]["id"]
+    prop = {"path": "sun.md", "data": "Six.", "cites": [cite], "claim": "garden.md"}
+    rows_file.write_text(json.dumps(prop) + "\n")
+    step("propose", *o, "--file", str(rows_file))
+    step("seal", *o, k.subject_of(prop))  # pins its key
+    step("bite", *o, "how much sun do tomatoes want")
+    step("verify", *o)
+    shown.append([["rows"], 0, rows_without_self(old)])
 
 
 def rehash(path: Path, rows: list[dict]) -> None:

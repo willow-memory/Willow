@@ -10,6 +10,7 @@
     python kernel.py words   --box DIR --words FILE
     python kernel.py pair    --box DIR --key FILE
     python kernel.py rekey   --box DIR
+    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]
     python kernel.py test
 
 The pile (--pile) is your own folder, and it is only ever read. Your files
@@ -49,13 +50,17 @@ is what approves an answer.
     rekey    after pair, once: checks every approval and No made with the
              old key a last time and signs for them all in one row. From
              then on the old key is not read, and can be put away
+    move     your folders, moved: the box reads the pile and sources you name
+             from now on, and a row proved with your key says so. The record
+             pins the folders and the key a box was made with; settings
+             edited to name others are refused until you move them
     test     runs every step once in a temporary folder and checks eight
              properties
 
 The record is one JSON line per step. Each row holds the SHA-256 of the row
 before it, starting from 64 zeros, so editing any past row breaks the chain.
-It keeps hashes and places (file and line), never the words of a question or
-of your files. Writes take a file lock and are fsynced; a half-written last
+It keeps hashes and places (a file's mark under the box's own secret, and
+the line), never the words of a question or of your files, nor a file's name. Writes take a file lock and are fsynced; a half-written last
 line is refused, not repaired.
 
 Exit codes:
@@ -364,6 +369,167 @@ def where_of(ref: dict, marks: dict[str, str]) -> str | None:
     return f"{marks[mark]}:{line}" if mark in marks else None
 
 
+# ── what the box was made with, pinned on its record ────────────────────────
+# kernel.json is a file in the box, and whoever can write the box can write
+# it: point it at a key of their own, a public half of their own, or another
+# folder (~/.ssh), and every row still chains (#436). So the record pins what
+# it was made with: the boot row holds the folders' hashes and the key's id,
+# an HMAC under the key that names it without saying it. A box from before
+# is pinned at its first use (a bite pins its folders, a seal or No its key),
+# and is only as safe as it was then. A key pair is pinned by the first
+# `pair` row, proved with the key it replaces (or by `rekey`, where `pair`
+# couldn't read it); folders move only by `move`, proved with the person's
+# key. A record rewritten whole is a new record: a pin of its tip kept
+# outside the box (tip-pin) is what catches that. Nor can a symmetric key
+# vouch once it is put away: a crossing to a key pair stands on its rekey
+# row, so one appended whole by someone with a key pair of their own is
+# caught by the public half written down outside the box, not by this.
+KEY_ID = b"willow key id"
+FOLDERS = ("pile_sha256", "sources_sha256")
+
+
+def key_id(secret: bytes) -> str:
+    """What the record keeps of a key: an HMAC under it of a fixed text,
+    which only that key makes and from which the key can't be had."""
+    return hmac.new(secret, KEY_ID, hashlib.sha256).hexdigest()
+
+
+def folders_of(cfg: dict) -> dict[str, str | None]:
+    """The hashes of the folders a box's settings read, as its boot row
+    keeps them: the pile folder's path, the sources' names and paths."""
+    return {
+        "pile_sha256": h256(pin_text(cfg["pile"])) if "pile" in cfg else None,
+        "sources_sha256": h256(canon(cfg["sources"])) if cfg.get("sources") else None,
+    }
+
+
+def pin_text(v: object) -> str:
+    """A pile's path as its hash is taken: the text itself, and anything an
+    edit put in its place as its canon, so it differs and never raises."""
+    return v if isinstance(v, str) else canon({"not a path": v})
+
+
+def moved(r: dict) -> str:
+    """What a `move` row is proved over: the folders it moves the box to."""
+    return "folders:" + h256(canon({f: r.get(f) for f in FOLDERS}))
+
+
+def hmac_at(cfg: dict) -> Path | None:
+    """The file of the secret that proves HMAC seals: the key, or with a
+    key pair the one from before it, while the box names it."""
+    at = cfg.get("old_key") if "pub" in cfg else cfg.get("key")
+    return Path(at) if isinstance(at, str) and at else None
+
+
+def pins(box: Path, rows: list[dict], cfg: dict) -> tuple[dict, str | None]:
+    """(what the record pins, why it can't be told): `key_id`, `folders`
+    (with `folders_at`, its row) and `pub` (with `pub_at`), each only once
+    pinned. A `pair` or `move` row that doesn't prove is passed over; one
+    that can't be checked, since the key that proves it can't be read now,
+    is the why."""
+    pin: dict = {}
+    got: list = []  # the HMAC secret, read once and only if a row needs it
+
+    def under(r: dict, subj: str, act: str, field: str = "proof") -> bool | None:
+        if not got:
+            at = hmac_at(cfg)
+            got.extend(read_key(at, box) if at else (None, "the box names no key"))
+        if got[0] is not None and "key_id" in pin and key_id(got[0]) != pin["key_id"]:
+            got[:] = [None, "kernel.json names another key than the one this box was made with"]  # fmt: skip
+        if got[0] is None:
+            return None
+        return hmac.compare_digest(proof(got[0], subj, act).encode(), str(r.get(field)).encode())  # fmt: skip
+
+    for r in rows:
+        kind = r["kind"]
+        if kind in ("boot", "pin") and (kind == "pin" or r["n"] == 0):
+            if "key_id" not in pin and isinstance(r.get("key_id"), str):
+                pin["key_id"] = r["key_id"]
+            if "folders" not in pin and any(f in r for f in FOLDERS):
+                pin["folders"] = {f: r.get(f) for f in FOLDERS}
+                pin["folders_at"] = r["n"]
+        elif kind == "pair" and "pub" not in pin and isinstance(r.get("pub"), str):
+            if "proof" not in r and "key_id" not in pin:
+                good: bool | None = True  # paired before keys were pinned
+            elif "proof" in r:
+                good = under(r, r["pub"], "pair")
+            else:  # paired where the old key couldn't be read: rekey proves it
+                later = [x for x in rows if x["kind"] == "rekey" and x["n"] > r["n"]]
+                good = (
+                    under(later[0], r["pub"], "pair", "pair_proof") if later else False
+                )
+            if good is None:  # its key is put away: the crossing stands for it
+                pub = pub_of({"pub": r["pub"]})
+                at = crossing(pub, rows)[0] if pub else None
+                good = at is not None and at > r["n"]
+            if good:
+                pin["pub"], pin["pub_at"] = r["pub"], r["n"]
+        elif kind == "move":
+            if "sig" in r:
+                pub = pub_of({"pub": pin["pub"]}) if "pub" in pin else None
+                good = pub is not None and ed_holds(
+                    pub, said(moved(r), "move"), r["sig"]
+                )
+            else:
+                good = under(r, moved(r), "move")
+            if good is None:
+                return pin, (
+                    f"the box's folders were moved at row {r['n']}, and that is "
+                    f"checked with your key: {got[1]}"
+                )
+            if good:
+                pin["folders"] = {f: r.get(f) for f in FOLDERS}
+                pin["folders_at"] = r["n"]
+    return pin, None
+
+
+def drift(box: Path, rows: list[dict], cfg: dict, key: bool = False) -> str | None:
+    """Why the box's settings aren't what its record pins, or None: other
+    folders, another public half, or with `key` (when the person's key is
+    read anyway) another key. A key that can't be read is not drift: what
+    reads it says why. Without `key` the key is read only to check a `move`
+    proved by HMAC (a key pair's is checked with its public half): a box
+    whose folders were moved reads its key to know they were its person's."""
+    pin, why = pins(box, rows, cfg)
+    if why is not None:
+        return why
+    if "folders" in pin and pin["folders"] != folders_of(cfg):
+        return (
+            f"kernel.json names other folders than the record holds "
+            f"(row {pin['folders_at']}); if you moved them, run: kernel.py move"
+        )
+    return key_drift(box, cfg, pin, key)
+
+
+def key_drift(box: Path, cfg: dict, pin: dict, key: bool) -> str | None:
+    """`drift`'s keys: with `key` the secret, then the public half (a pair
+    the wrong secret can't prove is never pinned, so the secret says why)."""
+    at = hmac_at(cfg) if key and "key_id" in pin else None
+    secret = read_key(at, box)[0] if at else None
+    if secret is not None and key_id(secret) != pin["key_id"]:
+        return "kernel.json names another key than the one this box was made with"
+    if "pub" in pin and cfg.get("pub") != pin["pub"]:
+        return f"kernel.json names another public key than the one paired at row {pin['pub_at']}"  # fmt: skip
+    if "pub" not in pin and "pub" in cfg:
+        return "kernel.json names a public key the record never paired"
+    return None
+
+
+def pin_first(box: Path, rows: list[dict], cfg: dict, ts: str, key: bool) -> None:
+    """A box from before keys and folders were pinned: what it reads now, and
+    with `key` the key that is proving an act, pinned once, at first use."""
+    pin, _ = pins(box, rows, cfg)
+    more: dict = {}
+    if "folders" not in pin:
+        more.update({f: v for f, v in folders_of(cfg).items() if v is not None})
+    at = hmac_at(cfg) if key and "key_id" not in pin and "pub" not in cfg else None
+    secret = read_key(at, box)[0] if at else None
+    if secret is not None:
+        more["key_id"] = key_id(secret)
+    if more:
+        append(box, ts, "pin", **more)
+
+
 # ── the key pair: Ed25519 (RFC 8032), checked by one rule ───────────────────
 # A seal by a key pair is signed with the private half and checked with the
 # public one, which is no secret: whoever reads the record can check it, and
@@ -596,6 +762,25 @@ def source_of(given: str) -> tuple[str, str] | str:
     return name, str(where.resolve())
 
 
+def given_sources(pile: Path | None, froms: list[str]) -> dict[str, str] | str:
+    """The sources a command line names (NAME=FOLDER or NAME=@LIST), or why
+    not: each name once, none a name at the top of the pile, and a box reads
+    a pile folder, sources, or both."""
+    found: dict[str, str] = {}
+    for given in froms:
+        got = source_of(given)
+        if isinstance(got, str):
+            return got
+        if got[0] in found:
+            return f"{got[0]}: a source's name is given once"
+        if pile is not None and (pile / got[0]).exists():
+            return f"{got[0]}: the pile already holds that name at its top"
+        found[got[0]] = got[1]
+    if pile is None and not found:
+        return "a box reads a pile folder, sources, or both"
+    return found
+
+
 def init(
     box: Path,
     pile: Path | None,
@@ -610,24 +795,9 @@ def init(
     if pile is not None and not pile.is_dir():
         print(f"refused: {pile} is not a folder", file=sys.stderr)
         return REFUSED
-    found: dict[str, str] = {}
-    for given in froms or []:
-        got = source_of(given)
-        if isinstance(got, str):
-            print(f"refused: {got}", file=sys.stderr)
-            return REFUSED
-        if got[0] in found:
-            print(f"refused: {got[0]}: a source's name is given once", file=sys.stderr)
-            return REFUSED
-        if pile is not None and (pile / got[0]).exists():
-            print(
-                f"refused: {got[0]}: the pile already holds that name at its top",
-                file=sys.stderr,
-            )
-            return REFUSED
-        found[got[0]] = got[1]
-    if pile is None and not found:
-        print("refused: a box reads a pile folder, sources, or both", file=sys.stderr)
+    found = given_sources(pile, froms or [])
+    if isinstance(found, str):
+        print(f"refused: {found}", file=sys.stderr)
         return REFUSED
     if key.resolve().is_relative_to(box.resolve()):
         print("refused: the key can't live inside the box", file=sys.stderr)
@@ -643,6 +813,10 @@ def init(
     box.mkdir(parents=True, exist_ok=True)
     cfg = {"key": str(key.resolve()), "place_key": secrets.token_hex(32)}
     placed = {}
+    # the key it is made with, by its id (#436); one that can't be read here
+    # is pinned by the first act it proves
+    if (secret := read_key(key, box)[0]) is not None:
+        placed["key_id"] = key_id(secret)
     if pile is not None:
         cfg["pile"] = str(pile.resolve())
         placed["pile_sha256"] = h256(cfg["pile"])
@@ -704,6 +878,61 @@ def relist(box: Path, wl: Path, ts: str) -> int:
 # ── the pile: their own folder, chunked by paragraph ────────────────────────
 _HIDDEN = re.compile(r"<(script|style)\b.*?</\1\s*>|<!--.*?-->", re.S | re.I)
 _TAG = re.compile(r"<[^>]*>", re.S)
+
+
+def move(box: Path, pile: Path | None, froms: list[str], ts: str) -> int:
+    """Their folders, moved: the box reads `pile` and the sources named from
+    now on, in place of what it read before, and a row proved with their key
+    says so, as `seal` proves an approval (#436). Settings edited to name
+    other folders are drift, and bite refuses them; this is the move that is
+    theirs. Moving back to the folders the record holds needs no key: it
+    only puts the settings right."""
+    rows, breaks = read(box / "record.jsonl")
+    if breaks:
+        print("refused:", *breaks, sep="\n  ", file=sys.stderr)
+        return REFUSED
+    if pile is not None and not pile.is_dir():
+        print(f"refused: {pile} is not a folder", file=sys.stderr)
+        return REFUSED
+    found = given_sources(pile, froms)
+    if isinstance(found, str):
+        print(f"refused: {found}", file=sys.stderr)
+        return REFUSED
+    cfg = config(box)
+    new = {k: v for k, v in cfg.items() if k not in ("pile", "sources")}
+    if pile is not None:
+        new["pile"] = str(pile.resolve())
+    if found:
+        new["sources"] = found
+    target = folders_of(new)
+    pin, why = pins(box, rows, cfg)
+    if why is None and pin.get("folders") == target:
+        if new != cfg:
+            write_config(box, new)
+            print("ready: this box reads the folders its record holds again")
+        else:
+            print("ready: this box already reads these folders")
+        return ALIVE
+    why = why or key_drift(box, cfg, pin, key=True)
+    row = {f: v for f, v in target.items() if v is not None}
+    subj = moved(row)
+    how, why = (None, why) if why else proves(box, subj, "move")
+    if how is None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    pin_first(box, rows, cfg, ts, key=True)
+    # the row first, as `words` does: settings never say more than the record
+    got = append(box, ts, "move", who="human", **row, **how)
+    write_config(box, new)
+    print(f"moved: this box reads its new folders from now on, row {got['n']} {got['hash'][:16]}")  # fmt: skip
+    return ALIVE
+
+
+def write_config(box: Path, cfg: dict) -> None:
+    """kernel.json, replaced whole, never half written."""
+    new = box / "kernel.json.new"
+    new.write_text(json.dumps(cfg, sort_keys=True) + "\n")
+    os.replace(new, box / "kernel.json")
 
 
 def _lines_kept(m: re.Match) -> str:
@@ -1187,7 +1416,10 @@ def proved(
     question's key, a seal that names another question is passed over
     unchecked: it could not answer this one, and a check takes time."""
     cfg = config(box)
-    pub = pub_of(cfg) if "pub" in cfg else None
+    pin, _ = pins(box, rows, cfg)
+    # only the key the record pins proves anything: a public half or a key
+    # kernel.json names in its place proves nothing (#436)
+    pub = pub_of(cfg) if "pub" in cfg and cfg["pub"] == pin.get("pub") else None
     at, held = crossing(pub, rows) if pub else (None, {})
     # the secret an HMAC is checked with: the box's key, or with a key pair
     # the one from before it, for as long as the box still names it
@@ -1212,8 +1444,10 @@ def proved(
             if read:
                 read = False
                 secret, _ = read_key(where, box)
+                if secret is not None and key_id(secret) != pin.get("key_id", key_id(secret)):  # fmt: skip
+                    secret = None
             good = secret is not None and hmac.compare_digest(
-                proof(secret, subj, act, asked), str(r.get("proof"))
+                proof(secret, subj, act, asked).encode(), str(r.get("proof")).encode()
             )
         if good:
             out.append(r)
@@ -1359,6 +1593,11 @@ def bite(box: Path, text: str, ts: str) -> int:
     if k is None:
         print("refused: a bite with no words", file=sys.stderr)
         return REFUSED
+    # the folders it reads are the ones its record pins (#436)
+    if (why := drift(box, rows, config(box))) is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    pin_first(box, rows, config(box), ts, key=False)
     # a sealed answer for these words, first; of the seals that name a
     # question, only those naming this one are checked
     for subj, row in sealed(box, rows, only=k).items():
@@ -1474,6 +1713,9 @@ def seal(box: Path, subj: str, ts: str) -> int:
     if subj in (no := declined(box, rows)):  # a no is final (CONST-V-10)
         print(f"refused: you declined {subj} at row {no[subj]['n']}", file=sys.stderr)
         return REFUSED
+    if (why := drift(box, rows, config(box), key=True)) is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
     if (why := proves(box, subj, "seal")[1]) is not None:
         print(f"refused: {why}", file=sys.stderr)
         return REFUSED
@@ -1492,6 +1734,7 @@ def seal(box: Path, subj: str, ts: str) -> int:
         )
         return REFUSED
     how, _ = proves(box, subj, "seal", asked)
+    pin_first(box, rows, config(box), ts, key=True)
     append(box, ts, "seal", who="human", subject=subj, bite_key=asked, **how)
     out = box / "written" / prop["path"]
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1517,10 +1760,12 @@ def decline(box: Path, subj: str, ts: str) -> int:
                 f"refused: you {said} {subj} at row {done[subj]['n']}", file=sys.stderr
             )
             return REFUSED
-    how, why = proves(box, subj, "decline")
+    why = drift(box, rows, config(box), key=True)
+    how, why = (None, why) if why else proves(box, subj, "decline")
     if how is None:
         print(f"refused: {why}", file=sys.stderr)
         return REFUSED
+    pin_first(box, rows, config(box), ts, key=True)
     append(box, ts, "decline", who="human", subject=subj, **how)
     print(f"declined {subj}; it won't be offered again")
     return ALIVE
@@ -1528,9 +1773,10 @@ def decline(box: Path, subj: str, ts: str) -> int:
 
 def pair(box: Path, key: Path, ts: str) -> int:
     """A key pair for a box that has none: the private half made in a new
-    file, readable by its owner alone; the public half in the box. From here
-    `seal` and `decline` sign. The seals from before keep their HMAC, checked
-    with the old secret the box still names, until `rekey`."""
+    file, readable by its owner alone; the public half in the box, and on the
+    record by a row the old key proves. From here `seal` and `decline` sign.
+    The seals from before keep their HMAC, checked with the old secret the
+    box still names, until `rekey`."""
     rows, breaks = read(box / "record.jsonl")
     if breaks:
         print("refused:", *breaks, sep="\n  ", file=sys.stderr)
@@ -1545,6 +1791,14 @@ def pair(box: Path, key: Path, ts: str) -> int:
     if key.exists():
         print(f"refused: {key} is already there; a private half is made new", file=sys.stderr)  # fmt: skip
         return REFUSED
+    # the key it replaces proves the pairing, so the record holds to it
+    # (#436); made where that key can't be read (an account of its own),
+    # `rekey`, which reads both, proves it
+    old = read_key(Path(cfg["key"]), box)[0]
+    if (why := drift(box, rows, cfg, key=True)) is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    pin_first(box, rows, cfg, ts, key=True)
     seed = secrets.token_bytes(32)
     key.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -1553,9 +1807,12 @@ def pair(box: Path, key: Path, ts: str) -> int:
     pub = ed_public(seed).hex()
     cfg.update(pub=pub, key=str(key.resolve()), old_key=cfg["key"])
     (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
-    append(box, ts, "pair", who="human", pub=pub)
+    how = {"proof": proof(old, pub, "pair")} if old is not None else {}
+    append(box, ts, "pair", who="human", pub=pub, **how)
     print(f"paired: seals are signed from here; the public half is {pub[:16]}…")
     print("the seals before this keep the old key until you run: rekey")
+    if old is None:
+        print("your old key couldn't be read here: rekey proves this pairing with it")
     return ALIVE
 
 
@@ -1576,6 +1833,15 @@ def rekey(box: Path, ts: str) -> int:
         why = "the key is not the private half of this box's public key"
     if why is None:
         why = read_key(Path(cfg["old_key"]), box)[1]
+    paired = next((r for r in rows if r["kind"] == "pair"), None)
+    pp = {}  # a pairing made where the old key couldn't be read, proved now
+    if why is None and paired is not None and "proof" not in paired:
+        old_secret = read_key(Path(cfg["old_key"]), box)[0]
+        pp = {"pair_proof": proof(old_secret, paired["pub"], "pair")}
+    if why is None:  # the pair it crosses to is the one the old key proves
+        why = drift(
+            box, [*rows, {"kind": "rekey", "n": len(rows), **pp}], cfg, key=True
+        )
     if why is not None:
         print(f"refused: {why}", file=sys.stderr)
         return REFUSED
@@ -1592,7 +1858,7 @@ def rekey(box: Path, ts: str) -> int:
     tip = rows[-1]["hash"]
     sig = ed_sign(seed, vouch(tip, held["seal"], held["decline"])).hex()
     append(box, ts, "rekey", who="human", tip=tip, seal=held["seal"],
-           decline=held["decline"], sig=sig)  # fmt: skip
+           decline=held["decline"], sig=sig, **pp)  # fmt: skip
     old = cfg.pop("old_key")
     (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
     print(f"crossed: {len(held['seal'])} seals and {len(held['decline'])} declines "
@@ -1621,13 +1887,15 @@ def verify(box: Path) -> int:
             why = "names another question than the record"
         if why is not None:
             drifted.append((subj, why))
+    if (unpinned := drift(box, rows, config(box), key=True)) is not None:
+        print(f"the chain holds; but {unpinned}")
     for subj, why in drifted:
         print(f"the chain holds; {subj} is sealed, but its proposal file {why}")
     if forged:
         print(f"the chain holds; seal rows {forged} don't prove under your key")
     if nos:
         print(f"the chain holds; decline rows {nos} don't prove under your key")
-    if forged or nos or drifted:
+    if forged or nos or drifted or unpinned:
         return ESCALATE
     print(f"the chain holds: {len(rows)} rows, {len(good)} sealed")
     return ALIVE
@@ -1942,11 +2210,14 @@ def main(argv: list[str]) -> int:
         wl = Path(opts["--words"]) if opts.get("--words") else None
         pile_at = Path(opts["--pile"]) if opts.get("--pile") else None
         return init(box, pile_at, Path(opts["--key"]), ts, wl, froms)
-    if froms:  # a source is named when the box is made, and only then
-        print(__doc__.split("\n\n")[0], file=sys.stderr)
-        return REFUSED
     if not (box / "kernel.json").exists():
         print("refused: not a kernel box; init first", file=sys.stderr)
+        return REFUSED
+    if verb == "move" and not args and "" not in froms and opts.get("--pile", "-"):
+        pile_at = Path(opts["--pile"]) if opts.get("--pile") else None
+        return move(box, pile_at, froms, ts)
+    if froms:  # a source is named when the box is made, or moved, only
+        print(__doc__.split("\n\n")[0], file=sys.stderr)
         return REFUSED
     if verb == "words" and opts.get("--words") and not args:
         return relist(box, Path(opts["--words"]), ts)
