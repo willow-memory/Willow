@@ -423,7 +423,9 @@ def test_a_mirror_bigger_than_the_kernel_reads_is_cut_into_parts_and_old_parts_g
 
 def test_parts_cut_between_passages_and_keep_every_one():
     text = "aa\nbb\n\ncc\n\ndd\nee\n"
-    fit = lambda limit: [p for p, _ in mod.fit(text, limit=limit)]  # noqa: E731
+    def fit(limit):
+        return [p for p, _ in mod.fit(text, limit=limit)]
+
     assert fit(8) == ["aa\nbb\n", "cc\n", "dd\nee\n"]
     assert fit(100) == [text]
     assert fit(12) == ["aa\nbb\n\ncc\n", "dd\nee\n"]

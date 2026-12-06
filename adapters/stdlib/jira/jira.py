@@ -288,7 +288,7 @@ def write_parts(
     for n, (piece, found) in enumerate(pieces, 1):
         name = f"{rel}.txt" if n == 1 else f"{rel}.part{n}.txt"
         (dst / name).parent.mkdir(parents=True, exist_ok=True)
-        (dst / name).write_bytes(piece.encode("utf-8"))
+        (dst / name).write_bytes(piece.encode("utf-8", "replace"))
         if places is not None:
             doc = {"source": rel, "places": found}
             (dst / ".places" / (name + ".json")).parent.mkdir(parents=True, exist_ok=True)

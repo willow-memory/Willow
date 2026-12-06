@@ -402,7 +402,9 @@ def test_a_mirror_bigger_than_the_kernel_reads_is_cut_into_parts_it_can(tmp_path
 
 
 def test_a_passage_longer_than_a_part_is_cut_not_shortened_and_parts_fall_between_passages():
-    fit = lambda text, limit: [p for p, _ in mod.fit(text, limit=limit)]  # noqa: E731
+    def fit(text, limit):
+        return [p for p, _ in mod.fit(text, limit=limit)]
+
     assert fit("aaaa\n\nbbbb\n\ncccc\n", 13) == ["aaaa\n\nbbbb\n", "cccc\n"]
     assert fit("aaaa\n\nbbbb\n\ncccc\n", 12) == ["aaaa\n\nbbbb\n", "cccc\n"]
     long = "\n".join(["é" * 8] * 6) + "\n"  # one passage, 17 bytes a line
