@@ -574,6 +574,48 @@ func hmacHex(key, msg []byte) string {
 // proof is HMAC-SHA-256 under their key, over the act ("seal", or "decline"
 // for a No), a unit separator, the subject; and, for a seal that names the
 // question it answers, another separator and that question's key.
+// placeMark: a served file's path as a bite row keeps it, HMAC-SHA-256
+// under the box's own place secret (kernel.json's place_key), never its name
+// (#424). As kernel.py's place_mark.
+func placeMark(cfg *Obj, path string) string {
+	return hmacHex(unhex(pyStr(get(cfg, "place_key"))), []byte(path))
+}
+
+// placed gives a box made before places were marked its place secret, once,
+// under the record's lock, as kernel.py's placed.
+func placed(box string, cfg *Obj) (*Obj, error) {
+	if cfg.Has("place_key") {
+		return cfg, nil
+	}
+	f, err := os.OpenFile(filepath.Join(box, "record.jsonl"), os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o666)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if err := lockFile(f); err != nil {
+		return nil, err
+	}
+	cfg, err = config(box)
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.Has("place_key") {
+		k := make([]byte, 32)
+		if _, err := rand.Read(k); err != nil {
+			return nil, err
+		}
+		cfg.Set("place_key", hex.EncodeToString(k))
+		next := filepath.Join(box, "kernel.json.new")
+		if err := ioutil.WriteFile(next, []byte(dumpsDefault(cfg, true)+"\n"), 0o666); err != nil {
+			return nil, err
+		}
+		if err := os.Rename(next, filepath.Join(box, "kernel.json")); err != nil {
+			return nil, err
+		}
+	}
+	return cfg, nil
+}
+
 func proof(key []byte, subject, act string, asked *string) string {
 	msg := act + "\x1f" + subject
 	if asked != nil {
@@ -2358,7 +2400,11 @@ func initBox(box string, pile *string, key, ts string, wl *string, froms []strin
 	if err := os.MkdirAll(box, 0o777); err != nil {
 		return 0, err
 	}
-	cfg := obj("key", resolved(key))
+	pk := make([]byte, 32)
+	if _, err := rand.Read(pk); err != nil {
+		return 0, err
+	}
+	cfg := obj("key", resolved(key), "place_key", hex.EncodeToString(pk))
 	placed := obj("loop", "open")
 	if pile != nil {
 		cfg.Set("pile", resolved(*pile))
@@ -2628,6 +2674,9 @@ func bite(box, text, ts string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if cfg, err = placed(box, cfg); err != nil {
+		return 0, err
+	}
 	al := alias{}
 	listed := newObj()
 	if cfg.Has("words") {
@@ -2647,7 +2696,7 @@ func bite(box, text, ts string) (int, error) {
 	var answers []*Chunk
 	for _, c := range served {
 		e := echo(text, c.text)
-		refs = append(refs, obj("id", c.id, "where", c.path+":"+strconv.Itoa(c.line), "echo", e))
+		refs = append(refs, obj("id", c.id, "place", placeMark(cfg, c.path)+":"+strconv.Itoa(c.line), "echo", e))
 		if !e {
 			answers = append(answers, c)
 		}
@@ -2668,9 +2717,8 @@ func bite(box, text, ts string) (int, error) {
 	doc := obj("state", state, "bite_key", *key)
 	shown := []interface{}{}
 	for i, c := range served {
-		m := refs[i].(*Obj).Copy()
-		m.Set("text", c.text)
-		shown = append(shown, m)
+		r := refs[i].(*Obj)
+		shown = append(shown, obj("id", get(r, "id"), "where", c.path+":"+strconv.Itoa(c.line), "echo", get(r, "echo"), "text", c.text))
 	}
 	doc.Set("served", shown)
 	var forLook []*Chunk

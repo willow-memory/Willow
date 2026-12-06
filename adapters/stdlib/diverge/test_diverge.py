@@ -4,6 +4,7 @@ first differing line; a folder or a zip on either side; a key never read."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -80,8 +81,15 @@ def test_a_box_and_its_backup_are_the_same_until_the_box_moves_on(tmp_path):
 def test_records_that_part_say_at_which_row(tmp_path):
     a, b = willow(tmp_path, "a") / "box", willow(tmp_path, "b") / "box"
     said = dv.compare(dv.load(a), dv.load(b))
-    # the same files at the same time make the same record: only the key's place differs
-    assert said[0] == "differ:     kernel.json (first at line 1)"
+    # the same files at the same time: each box marks the places it served
+    # under its own secret, so their records part at the bite, and of their
+    # kernel.json only which fields differ is said, never the secret (#424)
+    assert said == [
+        "records: the same for 1 rows, then part at row 1",
+        "differ:     kernel.json (key, place_key)",
+    ]
+    secret = json.loads((a / "kernel.json").read_text())["place_key"]
+    assert secret not in "\n".join(said)
     rows = (a / "record.jsonl").read_text().splitlines()
     (tmp_path / "c").mkdir()
     shutil.copy(a / "kernel.json", tmp_path / "c" / "kernel.json")

@@ -1119,7 +1119,7 @@ def test_a_box_of_one_folder_reads_as_it_always_has(tmp_path):
         == 0
     )
     cfg = k.config(box)
-    assert set(cfg) == {"key", "pile"}
+    assert set(cfg) == {"key", "pile", "place_key"}
     assert k.pile_of_box(cfg) == k.chunks(pile)
     assert k.folder(cfg) == Path(cfg["pile"])
     assert "sources_sha256" not in k.read(box / "record.jsonl")[0][0]
@@ -1658,3 +1658,77 @@ def test_a_torn_tail_since_the_read_is_still_refused(tmp_path):
         f.write('{"n": 5, "kind": "no')
     with pytest.raises(RuntimeError, match="torn tail"):
         k.append(box, "2026-12-03T00:05:00Z", "note", said="after")
+
+
+def test_a_bite_row_keeps_no_file_name_and_the_box_names_it_while_it_is_there(
+    tmp_path,
+):
+    """#424: a path is often words about a person, and a row is kept for
+    good; the row keeps a mark of it under the box's own secret instead."""
+    pile = tmp_path / "pile"
+    (pile / "narrators" / "rosa-delgado").mkdir(parents=True)
+    story = pile / "narrators" / "rosa-delgado" / "1931-the-flood.md"
+    story.write_text("# The flood\n\nThe creek flooded the low field in 1931.\n")
+    box = tmp_path / "box"
+    assert cli("init", "--box", str(box), "--pile", str(pile),
+               "--key", str(tmp_path / "k")).returncode == 0  # fmt: skip
+    got = cli("bite", "--box", str(box), "creek flooded field")
+    shown = json.loads(got.stdout)["served"][0]
+    assert shown["where"] == "narrators/rosa-delgado/1931-the-flood.md:3"
+    record = (box / "record.jsonl").read_text()
+    assert "rosa" not in record and "flood" not in record
+    ref = k.read(box / "record.jsonl")[0][-1]["served"][0]
+    assert set(ref) == {"id", "place", "echo"} and ref["id"] == shown["id"]
+    secret = k.config(box)["place_key"]
+    assert secret not in record and len(bytes.fromhex(secret)) == 32
+    marks = k.places(box)
+    assert k.where_of(ref, marks) == shown["where"]
+    story.unlink()
+    assert k.where_of(ref, k.places(box)) is None, "gone, and nothing names it"
+    assert k.where_of({"where": "old/path.md:2"}, {}) == "old/path.md:2"
+    assert cli("verify", "--box", str(box)).returncode == 0
+
+
+def test_a_source_moved_away_names_nothing_and_the_rest_still_name_theirs(tmp_path):
+    pile, law, notes = tmp_path / "pile", tmp_path / "law", tmp_path / "notes"
+    for d in (pile, law, notes):
+        d.mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    (law / "charter.md").write_text("The shed is painted every fourth spring.\n")
+    (notes / "roof.md").write_text("The roof estimate was 4200.\n")
+    lst = tmp_path / "list.txt"
+    lst.write_text(f"{notes / 'roof.md'}\n")
+    box = tmp_path / "box"
+    got = cli("init", "--box", str(box), "--pile", str(pile), "--from", f"law={law}",
+              "--from", f"notes=@{lst}", "--key", str(tmp_path / "k"))  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    named = {c["path"] for c in k.pile_of_box(k.config(box))}
+    assert set(k.places(box).values()) == named
+    cli("bite", "--box", str(box), "when is the shed painted")
+    ref = k.read(box / "record.jsonl")[0][-1]["served"][0]
+    assert k.where_of(ref, k.places(box)) == "law/charter.md:1"
+    (law / "charter.md").unlink()
+    law.rmdir()
+    lst.unlink()
+    assert sorted(k.places(box).values()) == ["garden.md"]
+    assert k.where_of(ref, k.places(box)) is None
+
+
+def test_a_box_made_before_places_were_marked_gets_its_secret_once(tmp_path):
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    box = tmp_path / "box"
+    assert cli("init", "--box", str(box), "--pile", str(pile),
+               "--key", str(tmp_path / "k")).returncode == 0  # fmt: skip
+    cfg = k.config(box)
+    del cfg["place_key"]
+    (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+    assert k.places(box) == {}
+    assert cli("bite", "--box", str(box), "tomatoes sun").returncode == 0
+    first = k.config(box)["place_key"]
+    assert cli("bite", "--box", str(box), "tomatoes sun").returncode == 0
+    assert k.config(box)["place_key"] == first, "made once, then kept"
+    rows = k.read(box / "record.jsonl")[0]
+    assert rows[-1]["served"][0]["place"] == rows[-2]["served"][0]["place"]
+    assert k.where_of(rows[-1]["served"][0], k.places(box)) == "garden.md:1"

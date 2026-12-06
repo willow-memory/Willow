@@ -3,7 +3,7 @@ section: Trust and proof
 line: Your approved answers as Jeles nuggets (question, answer, sources, who sealed it), and Jeles' own verified nuggets read back as passages.
 source: new
 added: 2026-11-01
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: makes
@@ -65,7 +65,8 @@ bytes, are exported. OUT.json must not exist yet, and its folder must.
 **Exit codes:** mirror, 0 wrote some, 42 nothing readable; export, 0 wrote
 some, 42 no question matched an approval; 2 refused.
 
-**Uses:** the kernel's `read`, `sealed`, `standing` and `bite_key`.
+**Uses:** the kernel's `read`, `sealed`, `standing`, `bite_key`, `places`
+and `where_of`.
 
 **Never:** writes inside FOLDER, copies a signature, reads the key, or
 marks anything verified that Jeles can't check.

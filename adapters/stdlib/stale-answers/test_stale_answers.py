@@ -135,6 +135,22 @@ def test_a_changed_or_deleted_cited_passage_makes_it_stale(tmp_path):
     assert again["state"] == "sealed"
 
 
+def test_a_cited_passage_whose_file_was_deleted_is_said_to_be_gone(tmp_path):
+    """The record keeps a passage's file by mark (#424), named while the box
+    reads it; a deleted file can't be named, and the row says so plainly."""
+    b, pile = approved(tmp_path)
+    cited = json.loads((next((b / "proposals").glob("*.json"))).read_text())["cites"][0]
+    (pile / "garden.md").unlink()
+    got = stale(b)
+    assert got.returncode == 42 and "Traceback" not in got.stderr, got.stderr
+    row = got.stdout.splitlines()[2]
+    assert row == (
+        f"  a file no longer in the box  cited {cited[:12]}: no longer in your folder"
+    )
+    rows = json.loads(stale(b, "--json").stdout)["groups"][0]["rows"]
+    assert rows[0]["where"] == "a file no longer in the box"
+
+
 def test_a_box_of_sources_is_checked_where_each_place_is_kept(tmp_path):
     other = tmp_path / "other"
     other.mkdir()

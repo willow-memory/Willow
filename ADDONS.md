@@ -416,9 +416,6 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="subtitles"></a>[**subtitles**](adapters/stdlib/subtitles/) \
   Subtitle and transcript files (.vtt, .srt) as lines cited by timestamp, for podcasts and videos already transcribed. \
   *new* `no-install` `offline` · near: shell-history, calendar, text
-
-### Other readers
-
 - <a id="transcripts"></a>[**transcripts**](adapters/deps/transcripts/) \
   Recordings transcribed on this machine into lines by time, a track per speaker when each had their own mic. \
   Needs faster-whisper and av (PyAV); MIT, BSD-3-Clause. A Whisper model folder you already have, in faster-whisper's form. *new* `needs-install` `offline`
@@ -426,6 +423,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="turns"></a>[**turns**](adapters/stdlib/turns/) \
   An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
   *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
+
+### Other readers
+
 
 #### Other readers: ideas, not built yet, a to j
 

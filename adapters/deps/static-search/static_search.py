@@ -44,13 +44,24 @@ STYLE = """body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem a
 h1{font-size:1.4rem}.meta{color:#6b6b73;font-size:.9rem}li{margin:.4rem 0}blockquote{margin:0;white-space:pre-wrap}"""
 
 
+def cite(places: dict, c: str) -> str:
+    """Where a cited passage was, its id's start when no bite served it, and
+    its id's start said gone when its file is no longer in the box."""
+    if c not in places:
+        return c[:12]
+    return places[c] or f"{c[:12]} (no longer in the box)"
+
+
 def approved(box: Path, rows: list[dict]) -> tuple[list[dict], int]:
     """(the approved answers, oldest first; how many approvals were left
     out, their proposal file no longer the bytes the key signed)."""
-    places = {}
+    # a passage's file, named while the box still reads it (a row keeps its
+    # place by mark, #424); one whose file has gone is said to be gone
+    places, marks = {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            places.setdefault(s["id"], s["where"])
+            if places.get(s["id"]) is None:
+                places[s["id"]] = kernel.where_of(s, marks)
     out, left = [], 0
     for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"]):
         prop, _, why = kernel.standing(box, rows, subj, row)
@@ -61,7 +72,7 @@ def approved(box: Path, rows: list[dict]) -> tuple[list[dict], int]:
             "approved": row["ts"],
             "answer": str(prop["data"]),
             "reason": str(prop.get("claim", "")),
-            "cites": [places.get(c, c[:12]) for c in prop.get("cites", [])],
+            "cites": [cite(places, c) for c in prop.get("cites", [])],
         })  # fmt: skip
     return out, left
 

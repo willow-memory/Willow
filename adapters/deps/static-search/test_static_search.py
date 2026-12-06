@@ -109,6 +109,21 @@ def test_an_approval_whose_file_changed_is_left_out(box, tmp_path):
     assert len(pages) == 1 and "Someone" not in pages[0].read_text()
 
 
+def test_a_cited_passage_whose_file_was_deleted_is_said_to_be_gone(box, tmp_path):
+    """The record keeps a passage's file by mark (#424), named while the box
+    reads it; once the file is deleted the page says so, by its id's start."""
+    prop = sorted((box / "proposals").glob("*.json"))
+    cited = [json.loads(p.read_text()) for p in prop]
+    van = next(c for c in cited if "Petrak" in c["data"])["cites"][0]
+    (tmp_path / "pile" / "van.txt").unlink()
+    got = run("--box", str(box), "--to", str(tmp_path / "site"))
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    one = (tmp_path / "site" / "answers" / "1.html").read_text()
+    assert f"{van[:12]} (no longer in the box)" in one and "van.txt" not in one
+    two = (tmp_path / "site" / "answers" / "2.html").read_text()
+    assert "<code>gas.txt:1</code>" in two
+
+
 def test_no_answer_writes_nothing(tmp_path):
     pile = tmp_path / "pile"
     pile.mkdir()

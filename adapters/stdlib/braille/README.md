@@ -3,7 +3,7 @@ section: Ways to use it
 line: Answers as braille-ready files (BRF) for a braille display or embosser.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: makes
@@ -55,6 +55,6 @@ Exit codes, the kernel's: 0 written; 42 an approval was left out, or nothing to
 write (no approved answer, or an empty file; nothing written); 2 refused (a
 record that doesn't verify, a bad command line).
 
-**Uses:** the kernel's `read`, `sealed` and `standing`.
+**Uses:** the kernel's `read`, `sealed`, `standing`, `places` and `where_of`.
 
 **Never:** reads the key, sends anything to a device, changes the box, or writes anywhere but FILE.

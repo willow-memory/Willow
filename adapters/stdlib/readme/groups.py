@@ -72,7 +72,7 @@ READERS = (
                        "build-logs", "logs", "shell-history", "agent-transcript", "ai-code-tracking", "cursor-chats",
                        "corpus-lens", "csv-rows", "json-paths", "jupyter", "parallel-read",
                        "star-system", "hurdat2")),
-    ("Media", ("photos", "subtitles", "musicxml", "chordpro")),
+    ("Media", ("photos", "subtitles", "transcripts", "turns", "musicxml", "chordpro")),
 )  # fmt: skip
 READER = {n: (i, h) for i, (h, ns) in enumerate(READERS) for n in ns}
 OTHER_READERS = "Other readers"

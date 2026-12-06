@@ -1381,6 +1381,32 @@ public static class Kernel
         return f;
     }
 
+    // A served file's path as a bite row keeps it: HMAC-SHA-256 under the box's
+    // place secret, never its name (#424). As kernel.py's place_mark.
+    static string PlaceMark(JObj cfg, string path) =>
+        Hmac(Convert.FromHexString((string)cfg["place_key"]!), Utf8.GetBytes(path));
+
+    // A box made before places were marked gets its place secret once, under
+    // the record's lock, as kernel.py's placed.
+    static JObj Placed(string box, JObj cfg)
+    {
+        if (cfg.Has("place_key")) return cfg;
+        using (Locked(System.IO.Path.Combine(box, "record.jsonl")))
+        {
+            var now = Config(box);
+            if (!now.Has("place_key"))
+            {
+                var secret = new byte[32];
+                RandomNumberGenerator.Fill(secret);
+                now["place_key"] = Hex(secret);
+                var next = System.IO.Path.Combine(box, "kernel.json.new");
+                File.WriteAllText(next, DumpsDefault(now, true) + "\n", Utf8);
+                File.Move(next, System.IO.Path.Combine(box, "kernel.json"), true);
+            }
+            return now;
+        }
+    }
+
     static JObj Append(string box, string ts, string kind, string who, JObj fields)
     {
         var path = System.IO.Path.Combine(box, "record.jsonl");
@@ -1479,7 +1505,9 @@ public static class Kernel
             f.Write(Encoding.ASCII.GetBytes(Hex(secret) + "\n"));
         }
         Directory.CreateDirectory(box);
-        var cfg = Obj("key", Resolved(key));
+        var placeSecret = new byte[32];
+        RandomNumberGenerator.Fill(placeSecret);
+        var cfg = Obj("key", Resolved(key), "place_key", Hex(placeSecret));
         var placed = Obj("loop", "open");
         if (pile != null)
         {
@@ -1654,7 +1682,7 @@ public static class Kernel
                 return ALIVE;
             }
         }
-        var cfg = Config(box);
+        var cfg = Placed(box, Config(box));
         var alias = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         string? listed = null;
         if (cfg.Has("words"))
@@ -1673,7 +1701,7 @@ public static class Kernel
         foreach (var c in served)
         {
             bool e = Echo(text, c.Text);
-            refs.Add(Obj("id", c.Id, "where", c.Path + ":" + c.Line, "echo", e));
+            refs.Add(Obj("id", c.Id, "place", PlaceMark(cfg, c.Path) + ":" + c.Line, "echo", e));
             if (!e) answers.Add(c);
         }
         var biteRow = Obj("bite_key", key, "served", refs);
@@ -1684,9 +1712,9 @@ public static class Kernel
         var shown = new List<object?>();
         for (int i = 0; i < served.Count; i++)
         {
-            var m = ((JObj)refs[i]!).Copy();
-            m["text"] = served[i].Text;
-            shown.Add(m);
+            var shownRef = (JObj)refs[i]!;
+            shown.Add(Obj("id", shownRef["id"], "where", served[i].Path + ":" + served[i].Line, "echo", shownRef["echo"],
+                "text", served[i].Text));
         }
         doc["served"] = shown;
         var hints = Look(pile, text, answers.Count > 0 ? served : new List<Chunk>(), alias);

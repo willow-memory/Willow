@@ -349,6 +349,34 @@ public final class Kernel {
     }
 
     /** onescript/sign.py hmac_parts(key, "seal", subject). */
+    /** A served file's path as a bite row keeps it: HMAC-SHA-256 under the
+     *  box's place secret, never its name (#424). As kernel.py's place_mark. */
+    static String placeMark(Map<String, Object> cfg, String path) {
+        return hmac(unhex((String) cfg.get("place_key")), path.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A box made before places were marked gets its place secret once, under
+     *  the record's lock, as kernel.py's placed. */
+    static Map<String, Object> placed(Path box, Map<String, Object> cfg) throws IOException {
+        if (cfg.containsKey("place_key")) return cfg;
+        try (FileChannel f = FileChannel.open(box.resolve("record.jsonl"), StandardOpenOption.CREATE,
+                 StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+             FileLock held = f.lock()) {
+            assert held.isValid();
+            cfg = config(box);
+            if (!cfg.containsKey("place_key")) {
+                byte[] k = new byte[32];
+                new SecureRandom().nextBytes(k);
+                cfg.put("place_key", hex(k));
+                Path next = box.resolve("kernel.json.new");
+                Files.writeString(next, dumpsDefault(cfg, true) + "\n");
+                Files.move(next, box.resolve("kernel.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            }
+        }
+        return cfg;
+    }
+
     static String proof(byte[] key, String subject) {
         return proof(key, subject, "seal");
     }
@@ -1586,6 +1614,9 @@ public final class Kernel {
             placed.put("pile_sha256", h256((String) cfg.get("pile")));
         }
         cfg.put("key", resolved(key).toString());
+        byte[] pk = new byte[32];
+        new SecureRandom().nextBytes(pk);
+        cfg.put("place_key", hex(pk));
         if (!found.isEmpty()) {
             cfg.put("sources", found);
             placed.put("sources_sha256", h256(canon(found)));
@@ -1776,7 +1807,7 @@ public final class Kernel {
                 return ALIVE;
             }
         }
-        Map<String, Object> cfg = config(box);
+        Map<String, Object> cfg = placed(box, config(box));
         Map<String, List<String>> alias = new LinkedHashMap<>();
         Map<String, Object> listed = new LinkedHashMap<>();
         if (cfg.containsKey("words")) {
@@ -1800,7 +1831,7 @@ public final class Kernel {
         List<Chunk> answers = new ArrayList<>();
         for (Chunk c : served) {
             boolean e = echo(text, c.text);
-            refs.add(fields("id", c.id, "where", c.path + ":" + c.line, "echo", e));
+            refs.add(fields("id", c.id, "place", placeMark(cfg, c.path) + ":" + c.line, "echo", e));
             if (!e) answers.add(c);
         }
         Map<String, Object> biteRow = fields("bite_key", key, "served", refs);
@@ -1812,9 +1843,10 @@ public final class Kernel {
         doc.put("bite_key", key);
         List<Object> shown = new ArrayList<>();
         for (int i = 0; i < served.size(); i++) {
-            Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) refs.get(i));
-            m.put("text", served.get(i).text);
-            shown.add(m);
+            Map<String, Object> ref = (Map<String, Object>) refs.get(i);
+            Chunk c = served.get(i);
+            shown.add(fields("id", ref.get("id"), "where", c.path + ":" + c.line, "echo", ref.get("echo"),
+                "text", c.text));
         }
         doc.put("served", shown);
         List<Map<String, Object>> hints = look(pile, text, answers.isEmpty() ? new ArrayList<>() : served, alias);

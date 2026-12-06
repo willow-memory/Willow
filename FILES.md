@@ -12,7 +12,7 @@ makes the cuts; they're never written by hand.
 
 ```
 willow/
-├── kernel.py                 the whole program (about 1,900 lines)
+├── kernel.py                 the whole program (about 1,980 lines)
 ├── test_kernel.py            its tests
 ├── test_docs.py              holds every doc to the files that exist, and the trees to the repo
 ├── test_docs_fires.py        plants a violation for each docs check and makes sure it fails
@@ -494,11 +494,6 @@ willow/
 │   │   │   ├── subtitles.py  .srt and .vtt transcripts mirrored, each cue a line cited by its start
 │   │   │   ├── test_subtitles.py
 │   │   │   └── README.md
-```
-
-### adapters/stdlib/: Reading more kinds of files: Other readers
-
-```
 │   │   ├── turns/
 │   │   │   ├── turns.py      An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart
 │   │   │   ├── test_turns.py

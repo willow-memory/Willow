@@ -2255,6 +2255,40 @@ fn lock_file(_f: &File) -> Res<()> {
     Ok(()) // no flock there, and kernel.py's Windows lock is its own
 }
 
+/// A served file's path as a bite row keeps it: HMAC-SHA-256 under the box's
+/// place secret, never its name (#424). As kernel.py's place_mark.
+fn place_mark(cfg: &Obj, path: &str) -> Res<String> {
+    let k = unhex(&cfg.get("place_key").map(py_str).unwrap_or_default())?;
+    Ok(hmac_hex(&k, path.as_bytes()))
+}
+
+/// A box made before places were marked gets its place secret once, under
+/// the record's lock, as kernel.py's placed.
+fn placed(box_: &Path, cfg: Obj) -> Res<Obj> {
+    if cfg.has("place_key") {
+        return Ok(cfg);
+    }
+    let f = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(box_.join("record.jsonl"))
+        .map_err(io_err)?;
+    lock_file(&f)?;
+    let mut now = config(box_)?;
+    if !now.has("place_key") {
+        now.set("place_key", Value::Str(hex(&random_bytes(32)?)));
+        let next = box_.join("kernel.json.new");
+        fs::write(
+            &next,
+            format!("{}\n", dumps_default(&Value::Obj(now.clone()), true)),
+        )
+        .map_err(io_err)?;
+        fs::rename(&next, box_.join("kernel.json")).map_err(io_err)?;
+    }
+    Ok(now)
+}
+
 fn append_row(box_: &Path, ts: &str, kind: &str, who: &str, fields: &Obj) -> Res<Obj> {
     let path = box_.join("record.jsonl");
     let mut f = OpenOptions::new()
@@ -2593,10 +2627,13 @@ fn init_box(
         create_key(key, &hex(&random_bytes(32)?))?;
     }
     fs::create_dir_all(bp).map_err(io_err)?;
-    let mut cfg = obj(&[(
-        "key",
-        Value::Str(resolved(key).to_string_lossy().into_owned()),
-    )]);
+    let mut cfg = obj(&[
+        (
+            "key",
+            Value::Str(resolved(key).to_string_lossy().into_owned()),
+        ),
+        ("place_key", Value::Str(hex(&random_bytes(32)?))),
+    ]);
     let mut placed = obj(&[("loop", s("open"))]);
     if let Some(p) = pile {
         let at = resolved(p).to_string_lossy().into_owned();
@@ -2874,7 +2911,7 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
             }
         }
     }
-    let cfg = config(bp)?;
+    let cfg = placed(bp, config(bp)?)?;
     let mut al = Alias::new();
     let mut listed = Obj::new();
     if cfg.has("words") {
@@ -2897,7 +2934,10 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
         let e = echo(text, &c.text);
         refs.push(obj(&[
             ("id", s(&c.id)),
-            ("where", Value::Str(format!("{}:{}", c.path, c.line))),
+            (
+                "place",
+                Value::Str(format!("{}:{}", place_mark(&cfg, &c.path)?, c.line)),
+            ),
             ("echo", Value::Bool(e)),
         ]));
         if !e {
@@ -2927,9 +2967,12 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
         .iter()
         .zip(refs.iter())
         .map(|(c, r)| {
-            let mut m = r.clone();
-            m.set("text", s(&c.text));
-            Value::Obj(m)
+            Value::Obj(obj(&[
+                ("id", r.get("id").cloned().unwrap_or(Value::Null)),
+                ("where", Value::Str(format!("{}:{}", c.path, c.line))),
+                ("echo", r.get("echo").cloned().unwrap_or(Value::Null)),
+                ("text", s(&c.text)),
+            ]))
         })
         .collect();
     doc.set("served", Value::List(shown));

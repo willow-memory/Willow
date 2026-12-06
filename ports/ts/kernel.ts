@@ -227,6 +227,9 @@ const obj = (...kv: [string, J][]): JMap => new Map(kv);
 const sha256 = (data: Buffer | string) => crypto.createHash("sha256").update(data).digest("hex");
 const h256 = (text: string) => sha256(Buffer.from(text, "utf8"));
 const hmac = (key: Buffer, msg: Buffer) => crypto.createHmac("sha256", key).update(msg).digest("hex");
+/** A served file's path as a bite row keeps it: HMAC-SHA-256 under the box's
+ *  place secret, never its name (#424). As kernel.py's place_mark. */
+const placeMark = (cfg: JMap, p: string) => hmac(Buffer.from(cfg.get("place_key") as string, "hex"), Buffer.from(p, "utf8"));
 /** onescript/sign.py hmac_parts(key, "seal", subject). */
 /** A seal that names the question it answers (`asked`) is proved over that question's key too. */
 const proof = (key: Buffer, subject: string, act = "seal", asked: string | null = null) =>
@@ -1178,6 +1181,22 @@ function withLock<V>(box: string, fn: () => V): V {
   }
 }
 
+/** A box made before places were marked gets its place secret once, under
+ *  the record's lock, as kernel.py's placed. */
+function placed(box: string, cfg: JMap): JMap {
+  if (cfg.has("place_key")) return cfg;
+  return withLock(box, () => {
+    const now = config(box);
+    if (!now.has("place_key")) {
+      now.set("place_key", crypto.randomBytes(32).toString("hex"));
+      const next = path.join(box, "kernel.json.new");
+      fs.writeFileSync(next, dumpsDefault(now, true) + "\n");
+      fs.renameSync(next, path.join(box, "kernel.json"));
+    }
+    return now;
+  });
+}
+
 function append(box: string, ts: string, kind: string, who: string, fields: JMap): JMap {
   const file = path.join(box, "record.jsonl");
   const row = withLock(box, () => {
@@ -1321,7 +1340,7 @@ function init(box: string, pile: string | null, key: string, ts: string, wl: str
     }
   }
   fs.mkdirSync(box, { recursive: true });
-  const cfg: JMap = obj(["key", resolved(key)]);
+  const cfg: JMap = obj(["key", resolved(key)], ["place_key", crypto.randomBytes(32).toString("hex")]);
   const placed: [string, J][] = [];
   if (pile !== null) {
     cfg.set("pile", resolved(pile));
@@ -1445,7 +1464,7 @@ function bite(box: string, text: string, ts: string): number {
       return ALIVE;
     }
   }
-  const cfg = config(box);
+  const cfg = placed(box, config(box));
   let alias: Alias = new Map();
   const listed: [string, J][] = [];
   if (cfg.has("words")) {
@@ -1465,18 +1484,16 @@ function bite(box: string, text: string, ts: string): number {
     return REFUSED;
   }
   const served = rank(pile, text, alias);
-  const refs = served.map((c) => obj(["id", c.id], ["where", `${c.path}:${c.line}`], ["echo", echo(text, c.text)]));
+  const refs = served.map((c) => obj(["id", c.id], ["place", `${placeMark(cfg, c.path)}:${c.line}`], ["echo", echo(text, c.text)]));
   const answers = served.filter((_, i) => !refs[i].get("echo"));
   append(box, ts, "bite", "kernel", obj(["bite_key", key], ["served", refs], ...listed));
   const state = answers.length ? "populated" : refs.length ? "echo" : "empty";
   const doc: JMap = obj(["state", state], ["bite_key", key]);
   doc.set(
     "served",
-    refs.map((m, i) => {
-      const shown = new Map(m);
-      shown.set("text", served[i].text);
-      return shown;
-    }),
+    refs.map((m, i) =>
+      obj(["id", m.get("id")!], ["where", `${served[i].path}:${served[i].line}`], ["echo", m.get("echo")!], ["text", served[i].text]),
+    ),
   );
   const hints = look(pile, text, answers.length ? served : [], alias);
   if (hints.length) doc.set("look", hints);

@@ -3,7 +3,7 @@ section: Ways to use it
 line: Sealed answers sent to someone, checkable by them and by whoever they pass them on to, without giving anyone the folder.
 source: new
 added: 2026-11-03
-version: 0.1.2
+version: 0.1.3
 writes: record, to
 network: none
 role: makes

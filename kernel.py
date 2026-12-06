@@ -299,6 +299,71 @@ def proof(key: bytes, subject: str, act: str = "seal", asked: str | None = None)
     return hmac.new(key, said(subject, act, asked), hashlib.sha256).hexdigest()
 
 
+# ── a place, kept by the record without its name ────────────────────────────
+# A file's path is often words about a person (narrators/rosa-delgado/...),
+# and a row on the chain is kept for good. So a bite row keeps where it
+# served a passage as `place`: HMAC-SHA-256 of the path under the box's own
+# place secret (kernel.json's `place_key`, never in the record), then the
+# line. The box names it again while the file is there (`places`); a copy
+# of the record alone can't be matched to a guessed path, and once the file
+# is gone nothing in the record names it. Rows from before keep `where`.
+def place_mark(cfg: dict, path: str) -> str:
+    """The mark a bite row keeps for a file in place of its name: HMAC-SHA256
+    of the path under the box's own secret, so the record alone names no
+    file, and the box, while it reads that file, names it again (#424)."""
+    return hmac.new(
+        bytes.fromhex(cfg["place_key"]), path.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def placed(box: Path, cfg: dict) -> dict:
+    """CFG with a place secret: a box made before places were kept this way
+    gets one, written once under the record's lock, so two bites at once
+    keep the same secret."""
+    if "place_key" in cfg:
+        return cfg
+    with (box / "record.jsonl").open("a+", encoding="utf-8") as f:
+        lock(f)
+        cfg = config(box)
+        if "place_key" not in cfg:
+            cfg["place_key"] = secrets.token_hex(32)
+            new = box / "kernel.json.new"
+            new.write_text(json.dumps(cfg, sort_keys=True) + "\n")
+            os.replace(new, box / "kernel.json")
+    return cfg
+
+
+def places(box: Path) -> dict[str, str]:
+    """Each file the box reads now, by its place mark: what a bite row's
+    `place` names, while the file is there. A part that can't be read now
+    (a source moved away) names nothing, and the rest still do."""
+    cfg = config(box)
+    if "place_key" not in cfg:
+        return {}
+    parts = [("", Path(cfg["pile"]), False)] if "pile" in cfg else []
+    for name, at in sorted(sources(cfg).items()):
+        parts.append((f"{name}/", at, cfg["sources"][name].startswith("@")))
+    paths = set()
+    for under, at, is_list in parts:
+        try:
+            paths |= {
+                under + c["path"] for c in (list_chunks if is_list else chunks)(at)
+            }
+        except OSError:
+            continue
+    return {place_mark(cfg, p): p for p in sorted(paths)}
+
+
+def where_of(ref: dict, marks: dict[str, str]) -> str | None:
+    """Where a served passage was, as `path:line`, from a bite row's entry:
+    its `where` on a row from before places were marked, else its `place`
+    named by MARKS (from `places`); None once the file isn't in the box."""
+    if "where" in ref:
+        return ref["where"]
+    mark, _, line = str(ref.get("place", "")).rpartition(":")
+    return f"{marks[mark]}:{line}" if mark in marks else None
+
+
 # ── the key pair: Ed25519 (RFC 8032), checked by one rule ───────────────────
 # A seal by a key pair is signed with the private half and checked with the
 # public one, which is no secret: whoever reads the record can check it, and
@@ -576,7 +641,7 @@ def init(
         with os.fdopen(fd, "w") as f:
             f.write(secrets.token_hex(32) + "\n")
     box.mkdir(parents=True, exist_ok=True)
-    cfg = {"key": str(key.resolve())}
+    cfg = {"key": str(key.resolve()), "place_key": secrets.token_hex(32)}
     placed = {}
     if pile is not None:
         cfg["pile"] = str(pile.resolve())
@@ -1303,7 +1368,7 @@ def bite(box: Path, text: str, ts: str) -> int:
             print(json.dumps({"state": "sealed", "answer": prop["data"], "by": subj}))
             return ALIVE
     alias, listed = {}, {}
-    if "words" in (cfg := config(box)):
+    if "words" in (cfg := placed(box, config(box))):
         alias, sha, why = read_words(Path(cfg["words"]), box)
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
@@ -1318,17 +1383,22 @@ def bite(box: Path, text: str, ts: str) -> int:
     refs = [
         {
             "id": c["id"],
-            "where": f"{c['path']}:{c['line']}",
+            "place": f"{place_mark(cfg, c['path'])}:{c['line']}",
             "echo": echo(text, c["text"]),
         }
         for c in served
     ]
-    # hashes and places, never the words asked or served (CONST-VI-8)
+    # hashes and marked places, never the words asked or served, nor the
+    # name of a file they came from (CONST-VI-8)
     append(box, ts, "bite", bite_key=k, served=refs, **listed)
     answers = [r for r in refs if not r["echo"]]
     state = "populated" if answers else "echo" if refs else "empty"
     doc = {"state": state, "bite_key": k}
-    doc["served"] = [{**r, "text": c["text"]} for r, c in zip(refs, served)]
+    doc["served"] = [
+        {"id": r["id"], "where": f"{c['path']}:{c['line']}", "echo": r["echo"],
+         "text": c["text"]}
+        for r, c in zip(refs, served)
+    ]  # fmt: skip
     if hints := look(passages, text, served if answers else [], alias):
         doc["look"] = hints  # printed for them; the record keeps no words
     print(json.dumps(doc, ensure_ascii=False))
@@ -1767,6 +1837,15 @@ def test() -> None:
         for r in read(box / "record.jsonl")[0]:
             held |= set(words(" ".join(kept({**r, **dict.fromkeys(LABELS)}))))
         assert "tomatoes" in said and not said & held, said & held
+        #     nor the name of a file a passage it served came from: a bite
+        #     keeps its place marked, and the box alone names it (#424)
+        named = {c["path"] for c in pile_of_box(config(box))}
+        bites = [r for r in read(box / "record.jsonl")[0] if r["kind"] == "bite"]
+        assert named and any(r["served"] for r in bites)
+        assert not [p for p in named for r in bites if p in json.dumps(r)]
+        marks = places(box)
+        for s in (s for r in bites for s in r["served"]):
+            assert where_of(s, marks).rsplit(":", 1)[0] in named, s
         # 11. offered once, counted once (CONST-V-11): what was sealed, was
         #     declined or waits is refused at the door, and counted once
         quiet(bite, box, "tomatoes want how much sun", ts)

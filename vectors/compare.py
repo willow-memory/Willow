@@ -266,6 +266,24 @@ def _pile(root: Path, files: dict[str, str]) -> None:
         (root / name).write_text(text, encoding="utf-8")
 
 
+#: one place secret for every side, as KEY_HEX is one key: each init makes
+#: its own at random, and the session sets this in its place, so the rows
+#: (which keep a place by its mark under it) can be compared byte for byte
+PLACE_HEX = "5a" * 32
+
+
+def _same_place(args: tuple) -> object:
+    """After an init that made a box: whether it made a place secret of 32
+    random bytes, and the session's own in its place."""
+    box = Path(args[args.index("--box") + 1])
+    cfg = json.loads((box / "kernel.json").read_text(encoding="utf-8"))
+    made = cfg.get("place_key", "")
+    ok = len(made) == 64 and all(c in "0123456789abcdef" for c in made)
+    cfg["place_key"] = PLACE_HEX
+    (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+    return ["place_key", ok]
+
+
 def _key(path: Path) -> None:
     path.parent.mkdir(mode=0o700, parents=True)
     path.write_text(KEY_HEX + "\n")
@@ -301,6 +319,8 @@ def session(impl, root: Path) -> dict:
         except ValueError:
             body = out
         shown.append([list(args[:1]), code, body])
+        if args[0] == "init" and code == 0:
+            shown.append(_same_place(args))
         return code
 
     mine = key.parent / "words.txt"  # their words list, kept like their key
