@@ -498,11 +498,6 @@ willow/
 │   │   │   ├── turns.py      An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart
 │   │   │   ├── test_turns.py
 │   │   │   └── README.md     its card
-```
-
-### adapters/stdlib/: Reading more kinds of files: Other readers
-
-```
 │   │   ├── videos/
 │   │   │   ├── videos.py     When and where each video clip was recorded, and how long it runs, as dated lines
 │   │   │   ├── test_videos.py

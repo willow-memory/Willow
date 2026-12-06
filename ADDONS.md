@@ -423,12 +423,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="turns"></a>[**turns**](adapters/stdlib/turns/) \
   An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
   *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
-
-### Other readers
-
 - <a id="videos"></a>[**videos**](adapters/stdlib/videos/) \
   When and where each video clip was recorded, and how long it runs, as dated lines. \
   *new* `no-install` `offline` · near: photos, pdf, ocr
+
+### Other readers
+
 
 #### Other readers: ideas, not built yet, a to j
 
