@@ -287,3 +287,13 @@ def test_the_mirror_is_kept_apart_from_the_original(tmp_path):
     got = mirror(box, n, tmp_path / "m")
     assert got.returncode == 0 and "wrote 2 files" in got.stdout
     assert (tmp_path / "m" / "ada" / "photo.bin").read_bytes() == b"\xff\x00\xfe"
+
+
+def test_a_mirror_that_cant_be_written_is_refused_and_said(tmp_path):
+    box, n = setup(tmp_path)
+    (tmp_path / "m" / "ada" / "tape-1.txt").mkdir(parents=True)  # in the way
+    got = run(
+        "mirror", "--box", str(box), "--from", str(n), "--to", str(tmp_path / "m")
+    )
+    assert got.returncode == 2 and "Traceback" not in got.stderr
+    assert "refused: the mirror stopped" in got.stderr and "tape-1.txt" in got.stderr

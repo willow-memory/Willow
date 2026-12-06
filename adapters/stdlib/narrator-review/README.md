@@ -83,6 +83,7 @@ person heard wrong in their own words, line by line, on their word.
 
 Exit codes, the kernel's: `fix` 42, a correction waits on the seal; `list`
 0, or 42 while one waits; `mirror` 0, or 42 when a sealed correction
-could not be made; `forget` 0; 2 refused. It writes the record only through the kernel
+could not be made; `forget` 0; 2 refused, as when MIRROR can't be written
+(a full disk is said, never passed over). It writes the record only through the kernel
 (a bite and a proposal), and MIRROR; `forget` writes nothing; it never seals, and never reads the
 key.

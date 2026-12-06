@@ -115,7 +115,9 @@ transcript it came from. FOLDER is only read. The same folder gives the
 same bytes, and `wrote N files to MIRROR; skipped M` says what happened.
 Exit codes, the kernel's: 0 wrote some; 42 nothing readable; 2 refused
 (FOLDER is not a folder, MIRROR and FOLDER are inside one another, `--as`
-not LABEL=NAME, a question list that can't be read or holds no question).
+not LABEL=NAME, a question list that can't be read or holds no question,
+or a mirror that can't be written: a full disk is said, never counted as a
+skipped transcript).
 
 **Never:** transcribes audio (that is another reader's, on your machine);
 changes your files; writes outside MIRROR; names a speaker by a guess.

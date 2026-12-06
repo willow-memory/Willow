@@ -399,7 +399,10 @@ def main(argv: list[str]) -> int:
         return listing(cs, as_json)
     if verb == "forget":
         return forget(box, cs, o, as_json)
-    return mirror(box, cfg, cs, o)
+    try:
+        return mirror(box, cfg, cs, o)
+    except OSError as e:  # a disk full or a file in the way: said, never a skip
+        return refuse(f"the mirror stopped: {e.strerror or e} ({e.filename})")
 
 
 if __name__ == "__main__":

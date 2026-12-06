@@ -547,7 +547,12 @@ def main(argv: list[str]) -> int:
     only = " ".join(o["--only"].split()) if "--only" in o else None
     if only == "":
         return refuse("--only names a speaker")
-    wrote, skipped = mirror(src, dst, given, questions, only)
+    try:
+        wrote, skipped = mirror(src, dst, given, questions, only)
+    except OSError as e:  # the disk, not the transcript: never a skip (#434)
+        return refuse(
+            f"the mirror could not be written: {e.strerror or e} ({e.filename})"
+        )
     print(f"wrote {wrote} files to {o['--to']}; skipped {skipped}")
     return kernel.ALIVE if wrote else kernel.ESCALATE
 

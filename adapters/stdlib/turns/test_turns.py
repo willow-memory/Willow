@@ -478,3 +478,12 @@ def test_what_it_writes_fits_the_kernel_in_lines_and_parts(tmp_path):
     assert not (tmp_path / "a" / "talk.txt.part2.txt").exists(), "a stale part goes"
     assert not (tmp_path / ".places" / "a" / "talk.txt.part2.txt.json").exists()
     assert (tmp_path / "a" / "talk.txt.txt").read_text() == text
+
+
+def test_a_mirror_that_cant_be_written_is_refused_not_skipped(tmp_path):
+    d = folder(tmp_path, {"wx.txt": WHISPERX})
+    (tmp_path / "m" / "wx.txt.txt").mkdir(parents=True)  # a folder in the way
+    got = run("mirror", "--from", d, "--to", tmp_path / "m")
+    assert got.returncode == 2 and "Traceback" not in got.stderr
+    assert "refused: the mirror could not be written" in got.stderr
+    assert "wx.txt.txt" in got.stderr and "skipped" not in got.stdout
