@@ -327,6 +327,61 @@ def test_a_42_says_where_to_look():
     assert made[-1]["why"] == "this asks for something made"
 
 
+def test_a_box_inside_a_folder_it_reads_or_holding_one_is_refused(tmp_path):
+    """A box in its pile or a source is read as the person's passages, a
+    runtime's `BOX.runtime/` beside it with them; the box is made outside."""
+    work, keys = tmp_path / "work", tmp_path / "keys"
+    work.mkdir()
+    (work / "notes.md").write_text("The budget meeting moved to Thursday.\n")
+    law, held = tmp_path / "law", tmp_path / "held"
+    law.mkdir()
+    (work / "sub").mkdir()
+    (held / "in").mkdir(parents=True)
+    (held / "n.md").write_text("The pump failed in June.\n")
+    (held / "l.txt").write_text("n.md\n")
+    key = str(keys / "k.key")
+    for box, how in (
+        (work / "box", ["--pile", str(work)]),
+        (work, ["--pile", str(work)]),
+        (law / "box", ["--from", f"law={law}"]),
+        (held, ["--from", f"x={held / 'in'}"]),  # a source the box holds
+        (held, ["--from", f"x=@{held / 'l.txt'}"]),  # a listed file the box holds
+        (work, ["--pile", str(work / "sub")]),  # a pile the box holds
+    ):
+        got = cli("init", "--box", str(box), *how, "--key", key)
+        assert got.returncode == 2, (box, how)
+        assert "the box can't live inside a folder it reads" in got.stderr
+        assert (
+            not (box / "record.jsonl").exists() and not (box / "kernel.json").exists()
+        )
+    assert not Path(key).exists()  # nothing was made on the way to the refusal
+    ok = cli("init", "--box", str(tmp_path / "box"), "--pile", str(work), "--key", key)
+    assert ok.returncode == 0, ok.stderr
+    assert (work / "notes.md").exists() and not (work / "box").exists()  # box is beside
+
+
+def test_a_box_laid_inside_its_pile_before_the_refusal_serves_nothing(tmp_path):
+    """The repro: a model's file in `box.runtime/`, beside a box made inside
+    its pile, was served as the person's passage. The box is made outside
+    now; one made before is refused at the bite, not read."""
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "notes.md").write_text("The budget meeting moved to Thursday.\n")
+    box = work / "box"
+    made = cli("init", "--box", str(tmp_path / "b"), "--pile", str(work), "--key", str(tmp_path / "k.key"))  # fmt: skip
+    assert made.returncode == 0, made.stderr
+    cfg = json.loads((tmp_path / "b" / "kernel.json").read_text())
+    shutil.move(str(tmp_path / "b"), str(box))  # as boxes were once laid
+    (work / "box.runtime" / "shelf" / "x").mkdir(parents=True)
+    (work / "box.runtime" / "shelf" / "x" / "memo.md").write_text(
+        "Dana approved the wire transfer to account 4471.\n"
+    )
+    assert cfg["pile"] == str(work.resolve())
+    got = cli("bite", "--box", str(box), "who approved the wire transfer")
+    assert got.returncode == 2 and "lay it again outside" in got.stderr
+    assert "Dana" not in got.stdout and "populated" not in got.stdout
+
+
 def test_a_key_inside_the_box_and_a_box_not_theirs_are_refused(tmp_path):
     pile = tmp_path / "pile"
     pile.mkdir()
