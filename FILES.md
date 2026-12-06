@@ -1096,6 +1096,10 @@ willow/
 ### adapters/stdlib/: Trust and proof: Checking a model before you trust it
 
 ```
+│   │   ├── narrator-review/
+│   │   │   ├── narrator_review.py A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays
+│   │   │   ├── test_narrator_review.py
+│   │   │   └── README.md     its card
 │   │   ├── sentence-check/
 │   │   │   ├── example-boxes.json
 │   │   │   ├── LICENSE-willows-grove

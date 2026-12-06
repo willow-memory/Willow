@@ -916,7 +916,8 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses consent-register, fuzzy-dates, people, place-names. *new* `no-install` `offline` `person` · near: consent-register, retire, readings
 - <a id="interview-prep"></a>[**interview-prep**](adapters/stdlib/interview-prep/) \
   Questions for an interview from a curator's folder (its photos, places, people, disagreements), sealed by the curator before they're asked. \
-  Uses contradictions, fuzzy-people, people, place-names. *new* `no-install` `offline` `interview` `narrator` · near: consent-register, retire, memoir
+  Uses contradictions, fuzzy-people, people, place-names. *new* `no-install` `offline` `narrator` `interview` · near: consent-register, narrator-review,
+  retire
 
 #### Tools you run yourself: ideas, not built yet
 
@@ -1208,6 +1209,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 ### Checking a model before you trust it
 
+- <a id="narrator-review"></a>[**narrator-review**](adapters/stdlib/narrator-review/) \
+  A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays. \
+  *new* `no-install` `offline` `narrator` `transcript` · near: turns, hook-feedback, consent-register
 - <a id="sentence-check"></a>[**sentence-check**](adapters/stdlib/sentence-check/) \
   A sentence said about your boxes, checked by code: each cite served, each box cited, no word or number the boxes lack, your words exact. \
   From: code of [willow-memory/willows-grove](https://github.com/willow-memory/willows-grove), Apache-2.0. *new* `no-install` `offline` `sentence` `lack` ·
@@ -1218,9 +1222,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="join-check"></a>**join-check** (idea) \
   A connection a model made between two passages, held to your files: each thing it says looked for, and the passage that backs it shown. \
   Uses claim-check, connect. *new* `no-install` `offline` `between` `join` · near: joins, connect, clauses
-- <a id="narrator-review"></a>**narrator-review** (idea) \
-  A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays. \
-  *new* `no-install` `offline` `narrator` `transcript` · near: turns, hook-feedback, consent-register
 - <a id="still-kept"></a>**still-kept** (idea) \
   Whether a repo or package is still looked after: last commit, who is left, deprecation notices, and how issues get answered. \
   Goes online: api.github.com, to read public repositories and their recent activity. *new* `no-install` `online` `commit` `left` `upkeep` · near: git-notes,

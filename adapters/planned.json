@@ -1183,17 +1183,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "narrator-review",
-  "kind": "stdlib",
-  "section": "Trust and proof",
-  "line": "A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays.",
-  "source": "new",
-  "writes": "record",
-  "network": "none",
-  "role": "suggests",
-  "version": "0.0.1"
- },
- {
   "name": "next-question",
   "kind": "stdlib",
   "section": "Finding things",
