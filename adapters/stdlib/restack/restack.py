@@ -418,6 +418,11 @@ def added_both(name: str, base: str, ref: str, mine: str) -> str:
         if was.strip():
             raise Stop(f"{name}: a side changed lines the base had; settle it by hand")
         if name.endswith(".py"):
+            for side in (theirs, ours):
+                try:  # a whole test or import, never lines inside a dict
+                    ast.parse(side)
+                except SyntaxError:
+                    raise Stop(f"{name}: what a side added there isn't whole top-level code; settle it by hand") from None  # fmt: skip
             joined = code_added(theirs, ours)
         else:
             rest = merged[m.end() :]

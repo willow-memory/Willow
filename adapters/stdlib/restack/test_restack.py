@@ -193,6 +193,10 @@ def test_two_tests_added_at_one_place_are_both_kept_two_lines_apart():
         rs.added_both(
             "test_x.py", TESTS, TESTS.replace("pass", "1"), TESTS.replace("pass", "2")
         )
+    inside = "X = {\n    1: 1,\n}\n"
+    with pytest.raises(rs.Stop, match="isn't whole top-level code"):
+        rs.added_both("test_x.py", inside, inside.replace("}", "    2: 2,\n}"),
+                      inside.replace("}", "    3: 3,\n}"))  # fmt: skip
     with pytest.raises(rs.Stop, match="don't parse"):
         rs.added_both("test_x.py", TESTS, TESTS + "def f(:\n", TESTS + "x = (\n")
 

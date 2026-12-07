@@ -201,13 +201,13 @@ def test_a_pull_request_that_had_auto_merge_has_it_asked_for_again(
     gh.write_text(f'#!/bin/sh\necho "$@" >> {said}\n')
     gh.chmod(0o755)
     monkeypatch.setattr(ro, "GH", str(gh))
-    armed = {**pr(2, "settles"), "auto_merge": {"merge_method": "MERGE"}}
+    armed = {**pr(2, "settles"), "auto_merge": {"merge_method": "SQUASH"}}
     (tmp / "one.json").write_text(json.dumps([armed, pr(7, "settles")]))
     ro.main(["--prs", str(tmp / "one.json"), "--push"])
     out = capsys.readouterr().out
     assert "settled a.md: pushed; auto-merge asked for again" in out
     assert (
-        said.read_text() == "pr merge 2 --repo willow-memory/Willow --auto --merge\n"
+        said.read_text() == "pr merge 2 --repo willow-memory/Willow --auto --squash\n"
     ), "only the one that had it"
     gh.write_text("#!/bin/sh\necho 'not allowed' >&2\nexit 1\n")
     assert ro.rearm(armed) == "; auto-merge not asked for again: not allowed"
