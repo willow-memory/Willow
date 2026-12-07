@@ -3,11 +3,11 @@ section: For maintainers
 line: A pull request held to the other open ones: a name both add fails, a file both change is said.
 source: new
 added: 2026-11-03
-version: 0.1.0
+version: 0.2.0
 writes: nothing
 network: none
 role: repo
-uses: similar
+uses: similar, restack
 runs-in: repo
 -->
 # against
@@ -43,7 +43,7 @@ neither's.
 |---|---|---|
 | `duplicate:` | both add an add-on folder in `adapters/stdlib/` or `adapters/deps/` (a `words-<code>` pack too), an idea of the same name to `adapters/planned.json`, the same key to `COMMANDS` in `adapters/stdlib/ci/test_contract.py`, or the same path to FILES.md. An idea built by one and added by the other is the same name. | 2 |
 | `collides:` | a trial merge of the two heads (`git merge-tree`) conflicts in a file other than the ones below; the line names it and says to merge that branch first and base on it | 0 |
-| `settled:` | the trial merge conflicts only in a file [restack](../restack/) settles by rule: ADDONS.md, README.md, BUGS.md, CHANGELOG.md, FILES.md, `adapters/stdlib/ci/test_contract.py`, `adapters/planned.json`; or any other Markdown file where both sides only added lines, which restack keeps both of | 0 |
+| `settled:` | the trial merge conflicts only in a file [restack](../restack/) settles by rule: ADDONS.md, README.md, BUGS.md, CHANGELOG.md, FILES.md, `adapters/stdlib/ci/test_contract.py`, `adapters/planned.json`, the kernel's vectors (`vectors/cases.json`, `vectors/kernel_tables.json`, `vectors/ed25519.json`); or, by restack's own rules run on the three texts, any other Markdown file or `test_*.py` where both sides only added (a card's version both stepped included), and a demo's `FROZEN.json` or mutants' `accepted.json` that merges key by key | 0 |
 | `near:` | an idea or add-on yours adds is near one theirs adds, by [similar](../similar/)'s search | 0 |
 
 Both pulling the same idea *off* `adapters/planned.json` is not a duplicate: it
@@ -64,6 +64,8 @@ request to merge first.
 **Never:** goes online, writes the repository, or changes a ref. The trial merge
 writes its objects to a scratch folder, not to `.git`.
 
-**Uses:** the kernel's exit codes, and `adapters/stdlib/similar/similar.py`
-for `near:`. The list of files restack settles is held again here, and a test
-holds it to restack's own.
+**Uses:** the kernel's exit codes, `adapters/stdlib/similar/similar.py`
+for `near:`, and [restack](../restack/)'s rule functions for a file it
+settles only when the sides fit its rule, so the two can't disagree. The list
+of files restack settles whole is held again here, and a test holds it to
+restack's own.

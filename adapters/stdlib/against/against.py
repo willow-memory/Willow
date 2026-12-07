@@ -11,7 +11,8 @@ repository. For each OTHER, from where each of the two left REF
               `COMMANDS` key, a path in FILES.md. Fails the run (exit 2).
   collides:   a file the two change in ways git cannot merge, other than the
               ones restack settles. A warning; the exit stays 0.
-  settled:    the same, in a file restack settles by rule. Said, not warned.
+  settled:    the same, in a file restack settles by rule (restack's own
+              rules, run on the three texts). Said, not warned.
   near:       an idea or add-on yours adds that is near one the other adds,
               by similar.py's search. A suggestion.
 
@@ -35,14 +36,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "similar"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "restack"))
 import kernel  # noqa: E402
+import restack  # noqa: E402
 import similar  # noqa: E402
 
 USAGE = "usage: against.py check --base REF HEAD OTHER [OTHER ...]"
 CONTRACT = "adapters/stdlib/ci/test_contract.py"
 PLANNED = "adapters/planned.json"
 #: the files restack settles by rule when two branches both change them
-SETTLED = frozenset({"ADDONS.md", "README.md", "adapters/stdlib/readme/week.json", "BUGS.md", "CHANGELOG.md", "FILES.md", CONTRACT, PLANNED})  # fmt: skip
+SETTLED = frozenset({"ADDONS.md", "README.md", "adapters/stdlib/readme/week.json", "BUGS.md", "CHANGELOG.md", "FILES.md", CONTRACT, PLANNED,
+                     "vectors/cases.json", "vectors/kernel_tables.json", "vectors/ed25519.json"})  # fmt: skip
 CARD = re.compile(r"^adapters/(?:stdlib|deps)/([^/]+)/README\.md$")
 BRANCH = re.compile(r"^(?P<lead>(?:│   |    )*)[├└]── (?P<name>\S+)")
 PULL = re.compile(r"(?:^|/)(?:pr|pull)/(\d+)(?:/head)?$")
@@ -246,6 +250,27 @@ def only_added(base: str, mine: str, other: str) -> bool:
     return bool(hunks) and not any(h.strip() for h in hunks)
 
 
+def by_rule(path: str, base: str, mine: str, other: str) -> str | None:
+    """How restack settles a conflict in a file outside SETTLED, by its own
+    rules run on the three texts (so the two never say different things), or
+    None where it would stop: a Markdown file or a test file both sides only
+    added to (a card's version both stepped is taken as REF's and stepped
+    again), a freeze or the accepted survivors merged key by key."""
+    try:
+        if restack.by_key(path):
+            restack.keyed_json(path, base, other, mine)
+            return "restack merges it key by key"
+        if path.endswith(".md") or restack.TEST_FILE.search(path):
+            b, m = restack.refs_version(base, other, mine)
+            restack.added_both(path, b, other, m)
+            if only_added(base, mine, other):
+                return "both only added lines, restack keeps both"
+            return "both stepped its version; restack steps it again from REF's"
+    except restack.Stop:
+        return None
+    return None
+
+
 def blob(ref: str, path: str) -> str:
     got = subprocess.run(
         ["git", "show", f"{ref}:{path}"], capture_output=True, text=True
@@ -258,14 +283,13 @@ def collisions(mine: str, other: str, who: str) -> list[str]:
     for path in merge_conflicts(mine, other):
         if path in SETTLED:
             out.append(f"settled: {path} with {who}; restack settles it")
-        elif path.endswith(".md") and only_added(
+        elif why := by_rule(
+            path,
             blob(git("merge-base", mine, other).strip(), path),
             blob(mine, path),
             blob(other, path),
         ):
-            out.append(
-                f"settled: {path} with {who}; both only added lines, restack keeps both"
-            )
+            out.append(f"settled: {path} with {who}; {why}")
         else:
             out.append(
                 f"collides: {path} with {who}; merge its branch first and base on it"

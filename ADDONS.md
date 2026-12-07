@@ -2357,7 +2357,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="against"></a>[**against**](adapters/stdlib/against/) \
   A pull request held to the other open ones: a name both add fails, a file both change is said. \
-  Uses similar. *new* `no-install` `offline` `pull` `request` · near: test-impact, red-on-main, pr-ready
+  Uses similar, restack. *new* `no-install` `offline` `pull` `request` · near: test-impact, red-on-main, pr-ready
 - <a id="ci"></a>[**ci**](adapters/stdlib/ci/) \
   This repo's checks as verdict rows on a kernel record, the same every run. \
   Uses readme, skim, stack, test-shards, ways-live. Goes online: PyPI, to read each dependency floor's release date; GitHub, through gh, to find main's last
