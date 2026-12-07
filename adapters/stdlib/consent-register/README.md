@@ -3,7 +3,7 @@ section: Trust and proof
 line: A narrator's grants, until when or after their death, and the say of each person their story names, sealed; an export refuses the rest.
 source: new
 added: 2026-12-02
-version: 0.3.0
+version: 0.3.1
 uses: people
 writes: record
 network: none

@@ -3,7 +3,7 @@ section: Trust and proof
 line: A file you are about to delete or archive written on the record first: its name, size and SHA-256, never its words, so the hole stays.
 source: new
 added: 2026-11-18
-version: 0.1.0
+version: 0.1.1
 writes: record
 network: none
 role: makes

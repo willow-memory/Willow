@@ -3,7 +3,7 @@ section: Finding things
 line: New files from another folder or device copied into yours, each logged with its SHA-256; nothing deleted, a changed file a second copy.
 source: new
 added: 2026-11-14
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: tools

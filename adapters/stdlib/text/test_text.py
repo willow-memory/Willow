@@ -528,3 +528,15 @@ def test_the_check_names_the_word_and_never_changes_a_decode_that_passes():
     assert mod.decode(MAC, "mac-roman") == "Naïve café\r"
     assert mod.decode(WIN, "cp1252") == "Naïve café\r\n"
     assert mod.decode(MAC, "cp1252", trusted=True) == "Na•ve cafŽ\r"
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    """A name that holds an escape sequence (OSC 52 writes the clipboard on
+    some terminals) is printed as text, never as the sequence; a name in
+    Japanese or with accents reads as it is."""
+    png = b"\x89PNG\r\n\x1a\n" + bytes(64)
+    name = "y\x1b]52;c;ZWNobyBwd25lZA==\x07.txt"
+    got, _ = mirror_of(tmp_path, {name: png, "日本語é.txt": b"\x00\x00 binary"})
+    assert "skipped y\\x1b]52;c;ZWNobyBwd25lZA==\\x07.txt: " in got.stderr
+    assert "skipped 日本語é.txt: " in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

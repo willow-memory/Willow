@@ -149,14 +149,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
+    """A report as every report add-on prints it: the same twenty lines each
+    keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 

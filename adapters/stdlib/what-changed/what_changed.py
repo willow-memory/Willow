@@ -99,6 +99,22 @@ def diff(before: dict[str, str], now: dict[str, str]) -> dict:
     }
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -137,7 +153,7 @@ def main(argv: list[str]) -> int:
     for label, paths in (("new", sorted(d["new"])), ("edited", sorted(d["edited"])),
                          ("deleted", d["deleted"])):  # fmt: skip
         for p in paths:
-            print(f"  {label:<8} {p}")
+            print(f"  {label:<8} {escaped(p)}")
     if d["edited"] or d["deleted"]:
         print("\nAn approved answer citing an edited or deleted file may no longer hold: "
               "the stale-answers add-on says which.")  # fmt: skip

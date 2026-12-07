@@ -63,6 +63,22 @@ def check(pile: list[dict], want: list[str], alias: dict, top: int) -> dict:
     }
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     top = TOP
     if len(argv) == 5 and argv[3] == "--top" and argv[4].isdigit() and int(argv[4]) > 0:
@@ -86,11 +102,11 @@ def main(argv: list[str]) -> int:
             return kernel.REFUSED
     got = check(kernel.pile_of_box(cfg), want, alias, top)
     for c, held in got["all"]:
-        print(f"all parts    {c['path']}:{c['line']}   {', '.join(held)}")
+        print(f"all parts    {escaped(c['path'])}:{c['line']}   {', '.join(held)}")
     for c, held in got["some"]:
         lacks = ", ".join(w for w in want if w not in held)
         print(
-            f"some parts   {c['path']}:{c['line']}   {', '.join(held)}   lacks {lacks}"
+            f"some parts   {escaped(c['path'])}:{c['line']}   {', '.join(held)}   lacks {lacks}"
         )
     if got["absent"]:
         print(f"no file has  {', '.join(got['absent'])}")

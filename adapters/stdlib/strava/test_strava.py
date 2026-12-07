@@ -410,3 +410,11 @@ def test_the_gz_limit_is_the_one_the_card_promises():
     card = (HERE / "README.md").read_text(encoding="utf-8")
     assert "opens to more than 256 MB is skipped" in card
     assert mod.GZ_LIMIT == 256 * 1024 * 1024
+
+
+def test_a_fit_name_with_control_characters_is_named_escaped(tmp_path):
+    name = "activities/y\x1b]52;c;ZWNobyBwd25lZA==\x07.fit.gz"
+    got, _ = mirror_of(tmp_path, {"ride.tcx": TCX, name: b"\x0e\x10binary"})
+    assert got.returncode == 0, got.stderr
+    assert "y\\x1b]52;c;ZWNobyBwd25lZA==\\x07.fit.gz" in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

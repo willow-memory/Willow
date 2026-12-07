@@ -259,6 +259,22 @@ def places(cfg: dict) -> list[tuple[str, Path, list | None]]:
     return out
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     site = "--site" in argv
     argv = [a for a in argv if a != "--site"]
@@ -317,9 +333,9 @@ def main(argv: list[str]) -> int:
         print(CLASSES[cls])
         label = [f"{n} {v}".strip() for n, v, *_ in group]
         w1 = max(len(x) for x in label)
-        w2 = max(len(f"{file}:{line}") for _, _, file, line, _, _ in group)
+        w2 = max(len(f"{escaped(file)}:{line}") for _, _, file, line, _, _ in group)
         for lbl, (_, _, file, line, shown, _) in zip(label, group):
-            print(f"    {lbl:<{w1}}   {f'{file}:{line}':<{w2}}   {shown}")
+            print(f"    {lbl:<{w1}}   {f'{escaped(file)}:{line}':<{w2}}   {shown}")
     parts = [f"{counts[PERMISSIVE]} permissive"] + [
         f"{counts[c]} {CLASSES[c]}" for c in (WEAK, STRONG, UNDECLARED) if counts[c]
     ]

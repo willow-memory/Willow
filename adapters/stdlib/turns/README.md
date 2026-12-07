@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart.
 source: new
 added: 2026-12-06
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads

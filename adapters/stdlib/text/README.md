@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Plain-text files the kernel leaves out (UTF-16, an old code page, over 1 MB, lines past 500 characters) as UTF-8 it reads, line for line.
 source: new
 added: 2026-11-02
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -61,6 +61,10 @@ file is named on stderr with the reason:
 
     skipped minutes.txt: not UTF-8; name its encoding with --encoding
     wrote 4 files to MIRROR; skipped 1
+
+A name with a control character in it (an escape sequence that sets the
+window title or writes the clipboard, say) is shown with each one as
+`\x1b`-style text, never sent to the terminal as one.
 
 ### A folder that mixes code pages
 

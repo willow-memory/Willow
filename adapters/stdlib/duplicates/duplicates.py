@@ -92,11 +92,27 @@ def copies_of(pile: list[dict]) -> list[list[dict]]:
     return out
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def newer(rows: list[dict]) -> str | None:
     """The one copy dated after every other, or None: tied to the day, or a
     first copy with no date, says nothing about which is newer."""
     if rows[0]["when"] and (len(rows) < 2 or rows[0]["when"] > rows[1]["when"]):
-        return f"{rows[0]['path']}:{rows[0]['line']}"
+        return f"{escaped(rows[0]['path'])}:{rows[0]['line']}"
     return None
 
 
@@ -106,9 +122,9 @@ def show(found: list[list[dict]]) -> list[str]:
         first = newer(rows)
         head = f"newer {first}" if first else "which is newer the files don't say"
         out.append(f"{len(rows)} copies, {head}")
-        width = max(len(f"{r['path']}:{r['line']}") for r in rows)
+        width = max(len(f"{escaped(r['path'])}:{r['line']}") for r in rows)
         for r in rows:
-            where = f"{r['path']}:{r['line']}"
+            where = f"{escaped(r['path'])}:{r['line']}"
             out.append(f"  {day(r['when']):<10}  {where:<{width}}  {r['text'][:100]}")
     things = len(found)
     copies = sum(len(rows) for rows in found)
@@ -174,9 +190,9 @@ def show_runs(found: list[list[dict]]) -> list[str]:
     for rows in found:
         n = len(rows[0]["words"])
         out.append(f"{len(rows)} copies of a run of {n} words")
-        width = max(len(f"{r['path']}:{r['line']}") for r in rows)
+        width = max(len(f"{escaped(r['path'])}:{r['line']}") for r in rows)
         for r in rows:
-            where = f"{r['path']}:{r['line']}"
+            where = f"{escaped(r['path'])}:{r['line']}"
             out.append(f"  {where:<{width}}  {' '.join(r['words'])[:100]}")
     runs = len(found)
     copies = sum(len(rows) for rows in found)

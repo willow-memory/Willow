@@ -3,7 +3,7 @@ section: Trust and proof
 line: Two passages that disagree about the same date or amount, side by side.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: page

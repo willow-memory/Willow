@@ -264,8 +264,24 @@ def disagreements(found: list[dict]) -> tuple[list[dict], int, int]:
     return out, apart, kinds
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show(x: dict) -> list[str]:
-    where = [f"{p['path']}:{p['line']}" for p, _ in x["sides"]]
+    where = [f"{escaped(p['path'])}:{p['line']}" for p, _ in x["sides"]]
     w = max(map(len, where))
     v = max(len(val) for _, val in x["sides"])
     rows = [f"{x['kind']:<7} {', '.join(x['about'])}"]

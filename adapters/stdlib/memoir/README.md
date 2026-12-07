@@ -3,7 +3,7 @@ section: Your own words
 line: A question a week about your life, answered in your own words and kept, so your story is in your files.
 source: new
 added: 2026-12-02
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: words

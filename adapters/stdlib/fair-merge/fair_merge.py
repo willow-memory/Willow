@@ -181,6 +181,22 @@ def merge(
     }
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     folders, indexes, opts, args, it = [], [], {}, [], iter(argv)
     for a in it:
@@ -286,7 +302,7 @@ def main(argv: list[str]) -> int:
     for n, (_, c) in enumerate(out, 1):
         line = " ".join(c["text"].split())
         print(
-            f"{n}. {c['path']}:{c['line']}    [{', '.join(held[c['id']])}]    {line if len(line) <= 90 else line[:89] + '…'}"
+            f"{n}. {escaped(c['path'])}:{c['line']}    [{escaped(', '.join(held[c['id']]))}]    {line if len(line) <= 90 else line[:89] + '…'}"
         )
     for name, _ in lists:
         said = []
@@ -297,7 +313,7 @@ def main(argv: list[str]) -> int:
         if absent.get(name):
             said.append(f"no passage holds: {', '.join(absent[name])}")
         if said:
-            print(f"{name}: {'; '.join(said)}")
+            print(escaped(f"{name}: {'; '.join(said)}"))
     return kernel.ALIVE if out else kernel.ESCALATE
 
 

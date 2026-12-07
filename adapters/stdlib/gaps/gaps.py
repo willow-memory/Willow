@@ -94,11 +94,27 @@ def gaps(days: set[date], now: date | None) -> tuple[int, list[tuple]]:
     return typical, found
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show(log: dict, now: date | None) -> tuple[list[str], int | None]:
     """A log's lines, and how many gaps it has (None: too few dates)."""
     seq = sorted(log["days"])
     entries = "1 entry" if len(seq) == 1 else f"{len(seq)} entries"
-    head = f"{log['name']}  {log['how']}  {entries}"
+    head = f"{escaped(log['name'])}  {log['how']}  {entries}"
     rows, count = [], None
     if len(seq) < FEWEST:
         rows.append(f"{head}: too few for a rhythm (it needs {FEWEST})")
@@ -118,7 +134,7 @@ def show(log: dict, now: date | None) -> tuple[list[str], int | None]:
             rows.append("  no gap")
     for p in log["undated"]:
         rows.append(
-            f"  UNDATED   {p}  no date in its name or at the start of a line, "
+            f"  UNDATED   {escaped(p)}  no date in its name or at the start of a line, "
             "not counted"
         )
     return rows, count

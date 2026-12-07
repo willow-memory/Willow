@@ -3,7 +3,7 @@ section: Trust and proof
 line: Every outside address your pages load, link to or name, by file and line: what a page reaches for when someone opens it.
 source: new
 added: 2026-12-01
-version: 0.1.0
+version: 0.1.1
 writes: nothing
 network: none
 role: page

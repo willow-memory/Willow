@@ -153,6 +153,22 @@ def audit(docs: list[tuple[str, Path]]) -> tuple[list[tuple[str, int, str]], int
     return out, len(docs)
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -184,9 +200,9 @@ def main(argv: list[str]) -> int:
         print(f"No screen-reader problems in {checked}"
               f" document{'s' if checked != 1 else ''}.")  # fmt: skip
         return kernel.ALIVE
-    width = max(len(f"{p}:{n}") for p, n, _ in found)
+    width = max(len(f"{escaped(p)}:{n}") for p, n, _ in found)
     for p, n, why in found:
-        print(f"{f'{p}:{n}':<{width}}  {why}")
+        print(f"{f'{escaped(p)}:{n}':<{width}}  {why}")
     files = len({p for p, _, _ in found})
     print(f"{len(found)} problem{'s' if len(found) > 1 else ''}"
           f" in {files} of {checked} documents")  # fmt: skip

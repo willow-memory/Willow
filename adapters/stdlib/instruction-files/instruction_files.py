@@ -147,6 +147,22 @@ def digest(path: Path) -> tuple[int, str]:
     return len(data), hashlib.sha256(data).hexdigest()[:12]
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -200,7 +216,7 @@ def main(argv: list[str]) -> int:
             size, sha = digest(f)
             rel = f.relative_to(root).as_posix()
             sums[rel] = sha
-            print(f"    {n:<2} {rel:<34} {size_of(size):>8}   sha256:{sha}")
+            print(f"    {n:<2} {escaped(rel):<34} {size_of(size):>8}   sha256:{sha}")
             if agent == "claude-code" and f.suffix == ".md":
                 for depth, written, target in imports(f, root, {f.resolve()}):
                     n += 1
