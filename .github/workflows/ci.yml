@@ -198,6 +198,18 @@ jobs:
             echo "test-impact couldn't place this change, so it ran nothing: the other jobs run every gate." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # One runner runs the plan's gates one after another. A change to
+          # many add-ons plans a mutants gate for each and every test part:
+          # #432, #441 and #442 ran here two to three hours, and every push
+          # began it again, while the other jobs ran the same gates side by
+          # side in about forty minutes. Past MOST gates, it leaves them to
+          # those jobs, as it does a change it can't place.
+          MOST=40
+          planned=$(grep -cE '^  [0-9]+\. ' "$RUNNER_TEMP/plan.txt" || true)
+          if [ "$planned" -gt "$MOST" ]; then
+            echo "test-impact planned $planned gates, past the $MOST one runner runs in time, so it ran none: the other jobs run them side by side." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           set +e
           python adapters/stdlib/test-impact/impact.py run --base "$BASE" 2>&1 | tee "$RUNNER_TEMP/ci.log"
           code=${PIPESTATUS[0]}
