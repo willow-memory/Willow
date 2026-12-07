@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Your dotfiles as passages: which file sets what, for 'where did I set my editor?'
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -17,6 +17,9 @@ file, in the file's own words, so "where did I set my editor" finds
 `EDITOR=nvim` in bashrc and `core.editor = nvim` in gitconfig.
 
     python adapters/stdlib/dotfiles/dotfiles.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 **Point it at a dotfiles repository or a copy, not your home folder.** Hidden
 files and folders are never read, by this reader or any other here, and your

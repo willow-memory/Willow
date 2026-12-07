@@ -26,6 +26,9 @@ reader that says it to it, on its sample and on the demo people's folders:
 - a passage that opens with its own citation line (the source's path, then
   `line N`) cites a line inside its place, and the next line is the one
   held to the word rule;
+- no map names as its source a link to a file outside the folder (a clone or
+  an unpacked archive can hold one to a key or a history, and a mirror is
+  copied and kept); a link that stays inside is a source as a file is;
 - a line place is inside the source file, and a content word of the
   passage's first line (not "the" or "in") is on the source's line or lines
   there, so an off-by-one shows;
@@ -47,6 +50,7 @@ each break is said; 2 refused (a bad command line, a folder that isn't one).
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -80,6 +84,13 @@ def cited(first: str, name: str) -> int | None:
     the source's path, then `line N` (anything after a comma, its labels)."""
     m = re.fullmatch(re.escape(name) + r" line (\d+)(?:, .*)?", first)
     return int(m.group(1)) if m else None
+
+
+def goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file that really lies outside `folder`."""
+    return p.is_symlink() and not Path(os.path.realpath(p)).is_relative_to(
+        Path(os.path.realpath(folder))
+    )
 
 
 def check_file(text: str, places: dict, source: list[str], name: str = "") -> list[str]:
@@ -177,6 +188,9 @@ def check(folder: Path, mirror: Path, max_file: int = kernel.MAX_FILE,
         named = part[1] if part else rel[: -len(".txt")]
         if not isinstance(doc, dict) or doc.get("source") not in (named, rel[: -len(".txt")]):  # fmt: skip
             out.append(f"{rel}: its map doesn't name {named} as its source")
+            continue
+        if goes_out(folder / doc["source"], folder):
+            out.append(f"{rel}: its source {doc['source']} is a link to a file outside the folder")  # fmt: skip
             continue
         try:
             source = (

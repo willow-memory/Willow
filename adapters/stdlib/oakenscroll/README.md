@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Oakenscroll's Office prediction ledger as dated passages you can ask: what you believed, how sure you were, and how it turned out.
 source: new
 added: 2026-11-01
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ calibration ledger (what you believed, how hard, and how it resolved), as
 plain text the kernel can ask questions of.
 
     python adapters/stdlib/oakenscroll/oakenscroll.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The office keeps its ledger in one SQLite file, `office.db`: a `predictions`
 table (each claim as first stated, with its confidence, due date and tags) and

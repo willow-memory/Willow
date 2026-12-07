@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Pages Safari saved as .webarchive, as their readable text with the address they came from, and their frames' text after them.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -17,6 +17,9 @@ Pages Safari saved as .webarchive, as the words they show, read the same way
 
     python adapters/stdlib/webarchive/webarchive.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Safari's "Web Archive" save is a property list, not a page: the page's own
 bytes sit inside it beside its pictures, styles and scripts, so the kernel

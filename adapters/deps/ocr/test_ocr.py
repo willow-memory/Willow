@@ -233,3 +233,20 @@ def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
     got = mirror(src, tmp_path / "mirror")
     assert "skipped z\\x1b]0;PDF\\x07.pdf: not a PDF" in got.stderr
     assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")
+
+
+def test_a_link_to_a_picture_outside_the_folder_is_named_and_not_read(tmp_path):
+    src = folder(tmp_path / "a")
+    away = tmp_path / "away"
+    away.mkdir()
+    page("Private words").save(away / "private.png")
+    (src / "out.png").symlink_to(away / "private.png")
+    (src / "letters" / "in.png").symlink_to("county.png")
+    got = mirror(src, tmp_path / "mirror")
+    assert got.returncode == 0, got.stderr
+    assert got.stderr.splitlines() == [
+        "skipped broken.jpg: damaged or cut short, so the picture can't be read",
+        "skipped out.png: a link to a file outside the folder",
+    ]
+    assert sorted(p.name for p in (tmp_path / "mirror").rglob("*") if p.is_file()) == [
+        "county.png.txt", "in.png.txt", "scan.pdf.txt", "two.tif.txt"]  # fmt: skip

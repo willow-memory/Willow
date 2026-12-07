@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: The man pages installed on this machine as plain text, so you can ask your own system's docs.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .1, .2, .3, .4, .5, .6, .7, .8
 A directory of man pages as text, so you can ask your own system's documentation.
 
     python adapters/stdlib/man-pages/man_pages.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Point it at your system's man directory (the system keeps pages gzipped,
 `ls.1.gz`) or any folder of pages named like `ls.1`, `printf.3` or `intro.7`.

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Fountain and Final Draft scripts: scenes, characters and lines, cited by scene.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .fountain, .fdx
 Your scripts, searchable by scene, character and line.
 
     python adapters/stdlib/screenplay/screenplay.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each script is written as its scenes:
 

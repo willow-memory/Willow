@@ -3,7 +3,7 @@ section: Trust and proof
 line: Your approved answers as Jeles nuggets (question, answer, sources, who sealed it), and Jeles' own verified nuggets read back as passages.
 source: new
 added: 2026-11-01
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: makes
@@ -16,6 +16,9 @@ This reads them as passages, and writes your approved answers out as nuggets.
 
     python adapters/stdlib/jeles/jeles.py mirror --from FOLDER --to MIRROR
     python adapters/stdlib/jeles/jeles.py export --box DIR --questions FILE --to OUT.json
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 ## mirror
 

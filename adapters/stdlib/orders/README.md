@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Amazon's order history and other shops' CSV exports: what you bought, when, and for how much.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .csv
 What you bought, searchable by item, day and price.
 
     python adapters/stdlib/orders/orders.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each item of an order-history CSV is a dated line, oldest first:
 

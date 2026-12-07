@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Phone text messages, from an Android SMS backup or an iPhone backup's copy, one dated line per message.
 source: new
 added: 2026-10-31
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Text messages and calls from a phone backup, written out as one dated line
 per message, so the kernel can answer from them.
 
     python adapters/stdlib/sms/sms.py mirror --from FOLDER --to MIRROR [--me NAME] [--tz ZONE]
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     # Dev Raman
 

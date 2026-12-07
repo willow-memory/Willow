@@ -145,8 +145,10 @@ def test_a_break_that_grows_memory_without_end_is_stopped_and_killed(
     here, _ = repo
     (here / "toy.py").write_text(ENDLESS)
     (here / "test_toy.py").write_text(ENDLESS_TEST)
-    monkeypatch.setattr(mu, "MEMORY", 1024**3)
-    assert mu.run(["toy"], 6, limit=120) == 0
+    # a small hold and the usual time: a loaded runner filling a large one
+    # slowly would have the break called too slow for CI, and the run fail
+    monkeypatch.setattr(mu, "MEMORY", 256 * 1024**2)
+    assert mu.run(["toy"], 6) == 0
     assert "toy: 1 of 1 killed" in capsys.readouterr().out
 
 

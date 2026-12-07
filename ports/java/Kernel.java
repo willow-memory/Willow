@@ -982,7 +982,22 @@ public final class Kernel {
         return false;
     }
 
+    /** Whether p really is under one of roots, links followed to the end. */
+    static boolean liesIn(Path p, List<Path> roots) {
+        for (Path r : roots) if (inside(p, r)) return true;
+        return false;
+    }
+
     static List<Chunk> chunks(Path pile, List<Path> skip) throws IOException {
+        return chunks(pile, skip, List.of(), null);
+    }
+
+    /** A link to a file is read only when the file it comes to lies under pile or one of the folders in
+     *  inside; one that goes out is left out, and its name is added to left when it is given. */
+    static List<Chunk> chunks(Path pile, List<Path> skip, List<Path> inside, List<String> left) throws IOException {
+        List<Path> roots = new ArrayList<>();
+        roots.add(pile);
+        roots.addAll(inside);
         List<List<String>> all = new ArrayList<>();
         walk(pile, new ArrayList<>(), all);
         all.sort(BY_PARTS);
@@ -994,29 +1009,67 @@ public final class Kernel {
             boolean hidden = false;
             for (String part : rel) hidden |= part.startsWith(".");
             if (hidden || anySame(p, skip)) continue;
+            if (Files.isSymbolicLink(p) && !liesIn(p, roots)) {
+                if (left != null) left.add(String.join("/", rel));
+                continue;
+            }
             out.addAll(chunked(p, String.join("/", rel), rel.get(rel.size() - 1)));
         }
         return out;
     }
 
     // ── sources: the person's files, read where they are kept (CONST-VI-9) ──
-    /** The files a list names, in its order, each once. */
-    static List<Path> listed(Path lst) throws IOException {
-        List<Path> out = new ArrayList<>();
+    /** One line of a list: the line, the path as written made whole with no link followed, the file it comes to. */
+    static final class Entry {
+        final String line;
+        final Path lex, real;
+
+        Entry(String line, Path lex, Path real) { this.line = line; this.lex = lex; this.real = real; }
+    }
+
+    /** The files a list names, in its order. */
+    static List<Entry> entries(Path lst) throws IOException {
+        List<Entry> out = new ArrayList<>();
         Path dir = resolved(lst).getParent();
         for (String raw : splitlines(Files.readString(lst))) {
             String line = strip(raw);
             if (!line.isEmpty() && !line.startsWith("#")) {
                 Path f = Path.of(line);
-                f = resolved(f.isAbsolute() ? f : dir.resolve(f));
-                if (!out.contains(f)) out.add(f);
+                f = f.isAbsolute() ? f : dir.resolve(f);
+                out.add(new Entry(line, f.toAbsolutePath().normalize(), resolved(f)));
             }
         }
         return out;
     }
 
+    /** The files a list names, in its order, each once. */
+    static List<Path> listed(Path lst) throws IOException {
+        List<Path> out = new ArrayList<>();
+        for (Entry e : entries(lst)) if (!out.contains(e.real)) out.add(e.real);
+        return out;
+    }
+
     static List<Chunk> listChunks(Path lst, List<Path> skip) throws IOException {
-        List<Path> files = listed(lst);
+        return listChunks(lst, skip, List.of(), null);
+    }
+
+    /** A file named by a link, or by a path through one, is read only when it really lies under the folder
+     *  that holds the name or one of the folders in inside; one that goes out is left out, and its line is
+     *  added to left when it is given. */
+    static List<Chunk> listChunks(Path lst, List<Path> skip, List<Path> inside, List<String> left) throws IOException {
+        List<Path> files = new ArrayList<>();
+        for (Entry e : entries(lst)) {
+            if (!e.real.equals(e.lex) && !anySame(e.real, skip)) {
+                List<Path> roots = new ArrayList<>();
+                roots.add(e.lex.getParent());
+                roots.addAll(inside);
+                if (!liesIn(e.real, roots)) {
+                    if (left != null && Files.isRegularFile(e.real)) left.add(e.line);
+                    continue;
+                }
+            }
+            if (!files.contains(e.real)) files.add(e.real);
+        }
         List<Chunk> out = new ArrayList<>();
         if (files.isEmpty()) return out;
         Path root = files.get(0).getParent();
@@ -1039,11 +1092,17 @@ public final class Kernel {
     }
 
     /** Everything the box reads: its pile folder, then each source in name order, as NAME/path. */
+    static List<Chunk> pileOfBox(Map<String, Object> cfg) throws IOException { return pileOfBox(cfg, null); }
+
     @SuppressWarnings("unchecked")
-    static List<Chunk> pileOfBox(Map<String, Object> cfg) throws IOException {
+    static List<Chunk> pileOfBox(Map<String, Object> cfg, List<String> left) throws IOException {
         List<Path> skip = new ArrayList<>(); // their keys, never passages
         for (String k : new String[] {"key", "old_key"}) if (cfg.containsKey(k)) skip.add(Path.of((String) cfg.get(k)));
-        List<Chunk> out = cfg.containsKey("pile") ? chunks(Path.of((String) cfg.get("pile")), skip) : new ArrayList<>();
+        List<Path> here = new ArrayList<>(); // the folders the box reads
+        if (cfg.containsKey("pile")) here.add(Path.of((String) cfg.get("pile")));
+        Map<String, Object> given = (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>());
+        for (Object v : given.values()) if (!((String) v).startsWith("@")) here.add(Path.of((String) v));
+        List<Chunk> out = cfg.containsKey("pile") ? chunks(Path.of((String) cfg.get("pile")), skip, here, left) : new ArrayList<>();
         Set<String> tops = new HashSet<>();
         for (Chunk c : out) tops.add(c.path.split("/", -1)[0]);
         Map<String, Object> srcs = (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>());
@@ -1053,7 +1112,9 @@ public final class Kernel {
             if (tops.contains(name))
                 throw new IllegalArgumentException("the source " + name + " has the name of a file or folder at the top of the pile");
             String at = (String) srcs.get(name);
-            List<Chunk> part = at.startsWith("@") ? listChunks(Path.of(at.substring(1)), skip) : chunks(Path.of(at), skip);
+            List<String> gone = new ArrayList<>();
+            List<Chunk> part = at.startsWith("@") ? listChunks(Path.of(at.substring(1)), skip, here, gone) : chunks(Path.of(at), skip, here, gone);
+            if (left != null) for (String n : gone) left.add(name + "/" + n);
             for (Chunk c : part) {
                 Chunk x = new Chunk(name + "/" + c.path, c.line, c.text);
                 x.source = name;
@@ -1865,8 +1926,9 @@ public final class Kernel {
             return REFUSED;
         }
         List<Chunk> pile;
+        List<String> left = new ArrayList<>();
         try {
-            pile = pileOfBox(cfg);
+            pile = pileOfBox(cfg, left);
         } catch (IllegalArgumentException e) {
             System.err.println("refused: " + e.getMessage());
             return REFUSED;
@@ -1886,6 +1948,7 @@ public final class Kernel {
         Map<String, Object> doc = new LinkedHashMap<>();
         doc.put("state", state);
         doc.put("bite_key", key);
+        if (!left.isEmpty()) doc.put("left_out", new ArrayList<Object>(left)); // links out of what the box reads, named
         List<Object> shown = new ArrayList<>();
         for (int i = 0; i < served.size(); i++) {
             Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) refs.get(i));

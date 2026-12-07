@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Claude Code, Codex, Gemini CLI, Cursor and Copilot session files as plain text, each turn numbered, so you can ask what an agent was told.
 source: new
 added: 2026-10-31
-version: 0.2.1
+version: 0.2.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Agent session files as numbered turns, so you can ask what an agent was told.
 
     python adapters/stdlib/agent-transcript/agent_transcript.py \
         mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     session f601db41-9cd9-44dd-9fee-6e7494413255
     started: 2026-10-31T09:00:00.000Z

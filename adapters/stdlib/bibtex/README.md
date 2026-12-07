@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: .bib files: each reference as a passage, so you can ask which paper said it and get its key.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .bib
 Your bibliography, searchable, with the key to cite.
 
     python adapters/stdlib/bibtex/bibtex.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each reference becomes one paragraph that begins with its citation key, so a
 question about a paper finds the key to cite:

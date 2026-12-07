@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Link files dragged to a desktop or folder (.url, .webloc, .desktop) as their title and the address they hold.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ The links you dragged out of a browser onto your desktop or into a folder,
 findable by what you called them.
 
     python adapters/stdlib/shortcuts/shortcuts.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each link file becomes one passage: the title its file name gives, and the
 address inside it. "Allotment rules.url" gives:

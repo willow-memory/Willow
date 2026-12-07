@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: RIS citation exports from EndNote, Zotero, Mendeley and the journal databases: each reference as a passage that opens with its citation.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .ris, .enw
 Your reference library, searchable, each paper with the citation it reads as.
 
     python adapters/stdlib/ris/ris.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 RIS is what EndNote, Zotero, Mendeley, Web of Science, Scopus and Google
 Scholar export when you ask for citations: lines like `TY  - JOUR` and

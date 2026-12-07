@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Kindle "My Clippings.txt" highlights and .epub text.
 source: new
 added: 2026-10-23
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Your Kindle highlights and your epub books, as plain text the kernel can ask
 questions of.
 
     python adapters/stdlib/books/books.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 A highlight or note from a Kindle "My Clippings.txt" becomes one paragraph,
 dated by its "Added on" day, with its page (or location, if it has no page):

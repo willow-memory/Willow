@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: WhatsApp and Telegram exports, one dated line per message.
 source: new
 added: 2026-10-23
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ WhatsApp text exports and Telegram JSON exports, written out as one dated line
 per message, so the kernel can answer from them.
 
     python adapters/stdlib/chats/chats.py mirror --from FOLDER --to MIRROR [--day-first | --month-first]
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     2024-12-03 08:10  Dev Raman: I can do 600 tonight
 

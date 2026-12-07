@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Subtitle and transcript files (.vtt, .srt) as lines cited by timestamp, for podcasts and videos already transcribed.
 source: new
 added: 2026-10-27
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -22,6 +22,9 @@ python adapters/stdlib/subtitles/subtitles.py mirror --from FOLDER --to MIRROR
 00:00:01  The tide keeps its own calendar.
 00:00:04  Ada: And the harbour keeps the tide's.
 ```
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 **What is read.** .srt files, and .vtt files, which open with WEBVTT. A
 cue's lines are joined with a space; styling tags are taken off, and a

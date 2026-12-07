@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Any Markdown file as the text it shows, with no word the file doesn't hold; a long one-line paragraph broken so the kernel reads it all.
 source: new
 added: 2026-11-02
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ reads: .md, .markdown
 Your Markdown notes and documents, as the text they show.
 
     python adapters/stdlib/markdown/markdown.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel already reads a .md file, but it reads it raw: the pipes of a
 table, the stars round a bold word, a link's whole address, a heading's hashes.

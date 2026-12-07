@@ -3,7 +3,7 @@ section: Finding things
 line: For a folder you know writes dates month first: each one's ISO form written beside it, so it can be placed.
 source: new
 added: 2026-10-31
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: makes
@@ -19,6 +19,9 @@ it, in a mirror, so the kernel and the add-ons that read dates (timeline,
 gaps, coming-up) can place it.
 
     python adapters/stdlib/month-first/month_first.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     Hearing moved to 11/03/2026 [2026-11-03]; filed Oct. 2nd, 2026 [2026-10-02].
 

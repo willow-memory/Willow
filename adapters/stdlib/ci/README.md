@@ -3,7 +3,7 @@ section: For maintainers
 line: This repo's checks as verdict rows on a kernel record, the same every run.
 source: box
 added: 2026-10-23
-version: 0.1.16
+version: 0.1.17
 writes: record, BUGS.md, FILES.md, README.md, ADDONS.md, adapters/planned.json, adapters/*/*, adapters/*/*/*, demo/*/*, demo/*/*/*
 network: PyPI, to read each dependency floor's release date; GitHub, through gh, to find main's last records (main_run.py, times.py)
 role: repo
@@ -211,7 +211,8 @@ records.
 what they all promise alike. Run with nothing, or with one argument too many
 against a real box, an add-on refuses (exit 2) and names itself; every reader
 keeps the readers' contract (the summary line, the same bytes twice,
-originals untouched, hidden files unread, 42 for nothing to read, refusals
+originals untouched, hidden files unread, a link to a file outside the folder
+named and left out, 42 for nothing to read, refusals
 that write nothing, and nothing the kernel would drop or cut: see "The mirror
 fits the kernel" below). A new add-on with a command line has to be listed there.
 

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: A Trello board's JSON export: cards, checklists and comments, by list.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Trello boards, searchable by list, card and comment.
 
     python adapters/stdlib/trello/trello.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 A board is written as its name, then each open list with its open cards:
 

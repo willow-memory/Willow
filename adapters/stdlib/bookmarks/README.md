@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Browser bookmarks (HTML export, Firefox JSON) and history, read from a copy of its SQLite file.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Your browser's bookmarks and history, so you can ask when you saved or last
 looked at a page about something.
 
     python adapters/stdlib/bookmarks/bookmarks.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each bookmark is one passage, in the browser's own order: the day it was
 added, its title, its address, the folder it's in, its tags and its

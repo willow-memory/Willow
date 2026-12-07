@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Spreadsheets with formulas and formatting kept, beyond what the office add-on reads.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 needs: openpyxl; MIT
 floor: openpyxl 3.0.5
 writes: to
@@ -22,6 +22,9 @@ the notes on it.
     pip install -r adapters/deps/sheets/requirements.txt
     python adapters/deps/sheets/sheets.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each .xlsx or .xlsm becomes `MIRROR/<same path>.txt`, one passage a sheet,
 one line a row:

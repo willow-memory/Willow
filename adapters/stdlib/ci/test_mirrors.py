@@ -184,3 +184,21 @@ def test_a_part_names_the_one_source_its_whole_is_made_from(tmp_path):
     assert mm.check(folder, out) == [
         "notes/g.md.part2.txt: its map doesn't name notes/g.md as its source"
     ]
+
+
+def test_a_source_that_is_a_link_out_of_the_folder_is_said(tmp_path):
+    """A mirror made from a link to a key or a history is a copy of a file
+    that was never in the folder; a link that stays inside is a source."""
+    folder, out = world(tmp_path)
+    away = tmp_path / "away"
+    away.mkdir()
+    (away / "g.md").write_text(SOURCE)
+    (folder / "notes" / "g.md").unlink()
+    (folder / "notes" / "g.md").symlink_to(away / "g.md")
+    assert mm.check(folder, out) == [
+        "notes/g.md.txt: its source notes/g.md is a link to a file outside the folder"
+    ]
+    (folder / "notes" / "g.md").unlink()
+    (folder / "notes" / "real.md").write_text(SOURCE)
+    (folder / "notes" / "g.md").symlink_to("real.md")
+    assert mm.check(folder, out) == [], "a link that stays inside is read"

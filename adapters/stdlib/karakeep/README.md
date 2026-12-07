@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Karakeep's JSON export: bookmarks, notes and tags as plain text.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Karakeep bookmarks, searchable with their notes and tags.
 
     python adapters/stdlib/karakeep/karakeep.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each bookmark is written, oldest first, with its day, title, URL, tags, your
 note and Karakeep's summary, then the page's description (or, for a text

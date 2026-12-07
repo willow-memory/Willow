@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Bank CSV and OFX statements as dated lines, with spending by month.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .csv, .ofx, .qfx
 Your bank statements, searchable by day, payee and amount, with the months added up.
 
     python adapters/stdlib/bank/bank.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each transaction of a statement is a dated line, oldest first, and the months
 are added up under them:

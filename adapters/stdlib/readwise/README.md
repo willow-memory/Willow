@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Readwise's highlights export: every highlight with its book or article, and your note on it.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .csv
 Your highlights, searchable by book, article, day and what you wrote beside them.
 
     python adapters/stdlib/readwise/readwise.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each highlight of a Readwise export is a dated line, oldest first:
 

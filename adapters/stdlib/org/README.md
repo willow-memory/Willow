@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Org-mode files as plain lines, Org's markup taken off and each outline entry its own passage, cited by the .org file's own lines.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ reads: .org
 Your Emacs Org files (agenda, journal, notes) as the plain lines they say.
 
     python adapters/stdlib/org/org.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads an .org file as it is, stars, drawers, `#+` lines, link
 brackets and all, and an agenda with no blank lines is a few long passages,

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: An X (Twitter) archive: your posts, replies and DMs as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .js
 Your X posts and direct messages, searchable by day.
 
     python adapters/stdlib/x-archive/x_archive.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 An X archive keeps its data in .js files: JSON after an assignment, such as
 `window.YTD.tweets.part0 = [ ... ]`. The two that are your words are written,

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: OPML feed and podcast lists, a line per feed under its folder, and outliner exports as indented items with their notes.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Your feed reader's and podcast app's subscriptions, and your outlines from
 OmniOutliner, Workflowy, Dynalist, Logseq or Bike, as lines you can ask about.
 
     python adapters/stdlib/opml/opml.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 It reads .opml files, and .xml files whose root is `<opml>`; any other .xml
 (a plist, an RSS feed) is left alone and not counted. Only the file's own

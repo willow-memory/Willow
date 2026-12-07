@@ -386,6 +386,7 @@ def session(impl, root: Path) -> dict:
     sources(root, step)
     relisted(root, step)
     keyed(root, step)
+    linked(root, step)
     return {"shown": shown, "box": box, "key": key}
 
 
@@ -477,6 +478,54 @@ def keyed(root: Path, step) -> None:
     cfg["key"] = str(outside)
     kept.write_text(json.dumps(cfg))
     step("bite", *box("held"), KEY_HEX)  # the link to it, read from outside
+
+
+def linked(root: Path, step) -> None:
+    """Links in what a box reads (CONST-VI-9): a link is read only when the
+    file it comes to lies in a folder the box reads; one that goes out is left
+    out and named, never read. In the pile, in a source, in a source another
+    source's link comes to, and in a list (by a link, or a path through one)."""
+    base = root / "linked"
+    pile, law, away = base / "pile", base / "law", base / "away"
+    _pile(pile, {"garden.md": "Tomatoes want six hours of sun.\n"})
+    (pile / "sub").mkdir()
+    _pile(law, {"charter.md": "The shed is painted every fourth spring.\n"})
+    _pile(away, {"id_ed25519": "SECRETTOKEN lives only at home\n"})
+    (pile / "inside.md").symlink_to("garden.md")  # inside to inside
+    (pile / "sub" / "up.md").symlink_to("../garden.md")
+    (pile / "notes.md").symlink_to("../away/id_ed25519")  # out
+    (pile / "sub" / "deep.md").symlink_to(away / "id_ed25519")  # out, by a full path
+    (pile / "toshed.md").symlink_to("../law/charter.md")  # into a source: read
+    (pile / "folder").symlink_to("../away")  # a folder link is never followed
+    (pile / "broken.md").symlink_to("nowhere.md")
+    (pile / ".hidden.md").symlink_to("../away/id_ed25519")  # hidden: not named
+    (law / "leak.md").symlink_to(away / "id_ed25519")
+    (law / "back.md").symlink_to("../pile/garden.md")  # into the pile: read
+    pick = base / "pick.txt"
+    pick.write_text(
+        f"{pile}/inside.md\n{pile}/notes.md\n{law}/charter.md\n{pile}/toshed.md\n"
+    )
+    at = ["--now", TS]
+    box = lambda n: ["--box", str(base / n), *at]  # noqa: E731
+    step("init", *box("one"), "--pile", str(pile), "--key", str(base / "keys" / "one.key"))  # fmt: skip
+    step("bite", *box("one"), "SECRETTOKEN lives only at home")
+    step("bite", *box("one"), "how much sun do tomatoes want")
+    step("init", *box("two"), "--pile", str(pile), "--from", f"law={law}", "--from", f"pick=@{pick}", "--key", str(base / "keys" / "two.key"))  # fmt: skip
+    step("bite", *box("two"), "SECRETTOKEN lives only at home")
+    step("bite", *box("two"), "when is the shed painted")
+    step("init", *box("three"), "--from", f"law={law}", "--key", str(base / "keys" / "three.key"))  # fmt: skip
+    step("bite", *box("three"), "SECRETTOKEN lives only at home")
+    step("bite", *box("three"), "how much sun do tomatoes want")
+    for gone in (
+        "notes.md",
+        "sub/deep.md",
+        "folder",
+        ".hidden.md",
+    ):  # nothing left out: nothing said
+        (pile / gone).unlink()
+    (law / "leak.md").unlink()
+    pick.write_text(f"{pile}/inside.md\n{law}/charter.md\n")
+    step("bite", *box("two"), "how much sun do tomatoes want")
 
 
 def relisted(root: Path, step) -> None:

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Spotify's data download: what you listened to, by day, so you can ask what was on that summer.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 What you listened to, searchable by day, artist and track.
 
     python adapters/stdlib/listening/listening.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each play is a dated line, oldest first:
 

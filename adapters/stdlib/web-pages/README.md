@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Saved web pages, .html and .mhtml, as their readable text, with the address they came from.
 source: new
 added: 2026-10-24
-version: 0.2.1
+version: 0.2.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ Saved web pages as their readable text, with the address they came from.
 
     python adapters/stdlib/web-pages/web_pages.py mirror --from FOLDER --to MIRROR [--body-only] [--data]
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a web page as the words it shows, but a page saved from a
 browser is often one long line of markup, so its paragraphs run together,

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: System and app logs (syslog, journald's export, nginx): each line dated, so you can ask when it started.
 source: new
 added: 2026-10-29
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .log
 Your system and web-server logs, searchable by time, host, program and message.
 
     python adapters/stdlib/logs/logs.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each entry of a log is a dated line:
 
