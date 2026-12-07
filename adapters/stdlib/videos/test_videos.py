@@ -232,7 +232,7 @@ def test_a_header_too_big_to_be_one_is_refused_unread(tmp_path, monkeypatch):
         videos.moov(p)
 
 
-def test_only_clips_hidden_and_linked_ones_left_and_the_same_bytes_twice(tmp_path):
+def test_only_clips_hidden_and_linked_out_ones_left_and_the_same_bytes_twice(tmp_path):
     src = tmp_path / "in"
     (src / ".hid").mkdir(parents=True)
     (src / ".hid" / "a.mov").write_bytes(IPHONE)
@@ -240,11 +240,15 @@ def test_only_clips_hidden_and_linked_ones_left_and_the_same_bytes_twice(tmp_pat
     (src / "c.MOV").write_bytes(IPHONE)
     (src / "notes.txt").write_text("rally")
     (src / "link.mov").symlink_to(src / "c.MOV")
+    (tmp_path / "away.mov").write_bytes(IPHONE)
+    (src / "out.mov").symlink_to(tmp_path / "away.mov")
     before = {p: p.read_bytes() for p in src.rglob("*") if p.is_file()}
-    assert run(src, tmp_path / "o1")[0] == 0 and run(src, tmp_path / "o2")[0] == 0
+    code, said = run(src, tmp_path / "o1")
+    assert code == 0 and run(src, tmp_path / "o2")[0] == 0
+    assert "skipped out.mov: a link to a file outside the folder" in said
     one = sorted(p.relative_to(tmp_path / "o1").as_posix()
                  for p in (tmp_path / "o1").rglob("*"))  # fmt: skip
-    assert one == ["c.MOV.txt"]
+    assert one == ["c.MOV.txt", "link.mov.txt"]
     assert (tmp_path / "o1" / "c.MOV.txt").read_bytes() == (
         tmp_path / "o2" / "c.MOV.txt").read_bytes()  # fmt: skip
     assert {p: p.read_bytes() for p in src.rglob("*") if p.is_file()} == before

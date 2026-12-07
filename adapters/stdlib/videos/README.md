@@ -44,7 +44,9 @@ video site has usually lost the phone's date and place: the site
 re-encodes it. The original from the phone or camera keeps them.
 
 **The reader contract** (shared with every file reader): hidden files and
-folders are skipped, and so are links; nothing is written inside FOLDER and
+folders are skipped; a link to a file inside FOLDER is read, a link to one
+outside it is named and left out, and a linked folder is never entered;
+nothing is written inside FOLDER and
 no original changes; MIRROR inside FOLDER, or the other way round, is
 refused; the same clip always gives the same bytes; a header that can't be
 read (cut off, a box past its end, none at all, or over 64 MB) is skipped
