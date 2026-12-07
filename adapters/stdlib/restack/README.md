@@ -98,7 +98,8 @@ so a checkout of it elsewhere stays valid, and the push needs no force. It
 is how this repo merges, too.
 
 **What it writes.** Its own code writes only inside the scratch worktree it
-makes. Git moves the branch, and the checkout when it has one; the card's
+makes with `tempfile`: the settled files, the vectors, versions and counts
+made again all land there, and reach the branch only as the merge commit. Git moves the branch, and the checkout when it has one; the card's
 `writes: nothing` can't say that, so this does.
 
 **What it can't see.** `test_docs.py` passing means the docs and the trees are

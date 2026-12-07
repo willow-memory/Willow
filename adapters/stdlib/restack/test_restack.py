@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -242,7 +243,10 @@ def test_accepted_survivors_merge_by_add_on_and_id_a_to_z():
         rs.keyed_json(rs.ACCEPTED, "{}", "{", "{}")
 
 
-def test_the_docs_say_the_kernels_length_and_the_case_count_as_merged(tmp_path):
+def test_the_docs_say_the_kernels_length_and_the_case_count_as_merged():
+    # restack writes only in the scratch worktree it makes with tempfile, which
+    # is what its card's `writes: nothing` allows (the guard holds it so)
+    tmp_path = Path(tempfile.mkdtemp(prefix="restack-counts-"))
     (tmp_path / "kernel.py").write_text("x = 1\n" * 2_444)
     line = "├── kernel.py                 the whole program (about 2,080 lines)\n"
     (tmp_path / "FILES.md").write_text(line)
@@ -261,6 +265,7 @@ def test_the_docs_say_the_kernels_length_and_the_case_count_as_merged(tmp_path):
     assert (tmp_path / "vectors" / "README.md").read_text() == row.replace(
         "4,694", "3"
     ), "only the cases.json row"
+    shutil.rmtree(tmp_path)
 
 
 def repo_at(tmp_path: Path, files: dict[str, str]) -> Path:
