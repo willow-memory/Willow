@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: corpus-lens's process reports on your own sessions with agents, as passages: where your intent arrives, who writes the code.
 source: new
 added: 2026-10-31
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ writes the code.
 
     python adapters/stdlib/corpus-lens/corpus_lens.py \
         mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     # corpuslens report
 
@@ -34,6 +37,8 @@ is the one that opens those.
 
 A file that is not a report is skipped and counted. Hidden parts are not
 walked.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 Exit codes, the kernel's: 0 wrote some; 42 nothing readable; 2 refused.
 

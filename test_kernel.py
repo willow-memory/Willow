@@ -66,8 +66,8 @@ PLANTED = {
     ),
     # CONST-VI-9: a list of files is read as the whole folder it sits in
     "# 14./listed": (
-        "part = list_chunks(at, key) if listy else chunks(at, key)",
-        "part = chunks(at.parent, key) if listy else chunks(at, key)",
+        "read = list_chunks if listy else chunks",
+        "read = chunks if listy else chunks",
     ),
     # CONST-VI-8: a bite's row keeps the question's words
     "# 10.": (
@@ -2060,3 +2060,92 @@ def test_a_pair_made_where_the_old_key_cant_be_read_is_proved_at_rekey(tmp_path)
     k.append(q.box, "2026-11-27T00:00:00Z", "pair", who="human", pub=pub)
     _settings(q.box, pub=pub, key=str(theirs), old_key=str(_own_key(tmp_path / "q" / "x.key")))  # fmt: skip
     assert cli("rekey", *q.b).returncode == 2
+
+
+def _linked(tmp_path):
+    """A pile that holds links: one to a file of its own, one to a file of a
+    sibling folder, one to a secret outside everything, one to a folder, and
+    one that goes nowhere; and the secret and the sibling beside it."""
+    pile, sib, away = tmp_path / "pile", tmp_path / "sib", tmp_path / "away"
+    for d in (pile / "sub", sib, away):
+        d.mkdir(parents=True)
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    (sib / "charter.md").write_text("The shed is painted every fourth spring.\n")
+    (away / "id_ed25519").write_text("SECRET-KEY-MATERIAL stays home\n")
+    (pile / "inside.md").symlink_to("garden.md")  # inside to inside
+    (pile / "sub" / "up.md").symlink_to("../garden.md")
+    (pile / "notes.md").symlink_to("../away/id_ed25519")  # out
+    (pile / "sub" / "deep.md").symlink_to(away / "id_ed25519")  # out, by a full path
+    (pile / "sibling.md").symlink_to("../sib/charter.md")
+    (pile / "folder").symlink_to("../away")  # a folder link is never followed
+    (pile / "broken.md").symlink_to("nowhere.md")
+    (pile / ".hidden.md").symlink_to("../away/id_ed25519")  # hidden: not even named
+    return pile, sib, away
+
+
+def test_a_link_out_of_the_folder_is_left_out_and_named(tmp_path):
+    """A clone or an unpacked archive can hold a link to anywhere. One whose
+    real file is not under the folder read is no passage of it, and is named;
+    one inside keeps working."""
+    pile, sib, away = _linked(tmp_path)
+    left: list[str] = []
+    got = k.chunks(pile, left=left)
+    text = " ".join(c["text"] for c in got)
+    assert "SECRET" not in text and "shed is painted" not in text
+    assert sorted(c["path"] for c in got) == ["garden.md", "inside.md", "sub/up.md"]
+    assert sorted(left) == ["notes.md", "sibling.md", "sub/deep.md"]
+    assert k.chunks(pile) == got  # naming is optional, and changes nothing read
+
+
+def test_a_link_to_another_folder_the_box_reads_is_read(tmp_path):
+    """The rule is the folders the box reads, not the one folder: a link from
+    the pile into a source is as good as a file."""
+    pile, sib, away = _linked(tmp_path)
+    left: list[str] = []
+    cfg = {"pile": str(pile), "sources": {"law": str(sib)}}
+    got = {c["path"]: c["text"] for c in k.pile_of_box(cfg, left)}
+    assert "sibling.md" in got and "law/charter.md" in got
+    assert "SECRET" not in " ".join(got.values())
+    assert sorted(left) == ["notes.md", "sub/deep.md"]
+    # the source is read for its own links the same way, and named by its name
+    (sib / "leak.md").symlink_to(away / "id_ed25519")
+    left = []
+    got = {c["path"] for c in k.pile_of_box(cfg, left)}
+    assert "law/leak.md" not in got and "law/leak.md" in left
+
+
+def test_a_list_entry_that_is_a_link_out_is_left_out(tmp_path):
+    pile, sib, away = _linked(tmp_path)
+    lst = tmp_path / "pick.txt"
+    lst.write_text("pile/inside.md\npile/notes.md\nsib/charter.md\n# nothing\n")
+    left: list[str] = []
+    got = k.list_chunks(lst, left=left)
+    assert sorted({c["path"] for c in got}) == ["pile/garden.md", "sib/charter.md"]
+    assert left == ["pile/notes.md"]
+    # the same file named plainly, as well, is read: only the link goes out
+    lst.write_text("pile/notes.md\naway/id_ed25519\n")
+    left = []
+    assert [c["path"] for c in k.list_chunks(lst, left=left)] == ["id_ed25519"]
+    assert left == ["pile/notes.md"]
+    # a link into a folder the box reads is read
+    lst.write_text("pile/sibling.md\n")
+    assert k.list_chunks(lst, left=(left := [])) == []
+    assert left == ["pile/sibling.md"]
+    assert k.list_chunks(lst, inside=(sib,), left=(left := []))[0]["text"]
+    assert left == []
+
+
+def test_a_bite_names_what_it_left_out_and_serves_none_of_it(tmp_path):
+    pile, sib, away = _linked(tmp_path)
+    b = ["--box", str(tmp_path / "box"), "--now", "2026-10-22T00:00:00Z"]
+    keys = tmp_path / "keys" / "me.key"
+    assert cli("init", *b, "--pile", str(pile), "--key", str(keys)).returncode == 0
+    got = cli("bite", *b, "SECRET KEY MATERIAL stays home")
+    said = json.loads(got.stdout)
+    assert got.returncode == 42 and "SECRET" not in got.stdout
+    assert said["left_out"] == ["notes.md", "sibling.md", "sub/deep.md"]
+    ok = json.loads(cli("bite", *b, "how much sun do tomatoes want").stdout)
+    assert ok["served"][0]["where"] == "garden.md:1"
+    for gone in ("notes.md", "sibling.md", "sub/deep.md"):
+        (pile / gone).unlink()  # nothing left out: nothing said
+    assert "left_out" not in json.loads(cli("bite", *b, "how much sun").stdout)

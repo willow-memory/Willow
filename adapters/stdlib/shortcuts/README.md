@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Link files dragged to a desktop or folder (.url, .webloc, .desktop) as their title and the address they hold.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ The links you dragged out of a browser onto your desktop or into a folder,
 findable by what you called them.
 
     python adapters/stdlib/shortcuts/shortcuts.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each link file becomes one passage: the title its file name gives, and the
 address inside it. "Allotment rules.url" gives:
@@ -66,6 +69,8 @@ trial run use files made to each format as its makers write it (a binary and
 an XML webloc written by plistlib, a .url as Windows 10 writes one, with its
 property-store section). Its launchers were tried on a real Linux machine's
 own desktop entries.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

@@ -394,3 +394,24 @@ def test_a_turn_that_fills_its_room_exactly_is_one_piece():
     block = "ab\ncd\n"
     assert cc._pieces(block, len(block.encode()), 100) == [block]
     assert cc._pieces(block, len(block.encode()) - 1, 100) == ["ab\n", "cd\n"]
+
+
+def test_a_part_is_nine_tenths_of_what_the_kernel_reads():
+    """A part fills most of a file the kernel reads, and leaves a tenth for
+    the chat's header and the part line, so none is cut short."""
+    mod = load()
+    limit = mod.kernel.MAX_FILE
+    assert mod.PART + len(mod.PART_LINE) < limit
+    assert limit - mod.PART == limit // 10
+
+
+def test_a_chat_that_cant_be_written_is_skipped_once_and_the_rest_go_on(tmp_path):
+    """Where a chat's mirror file can't be written (a folder stands at its
+    name), that chat counts once as skipped and the next is still written."""
+    mod = load()
+    folder, to = tmp_path / "f", tmp_path / "m"
+    long_store(folder / "a" / "store.db", ["one", "two"])
+    long_store(folder / "b" / "store.db", ["three", "four"])
+    (to / "a" / "store.db.txt").mkdir(parents=True)
+    assert held_mirror(mod, folder, to) == (1, 1)
+    assert (to / "b" / "store.db.txt").is_file()

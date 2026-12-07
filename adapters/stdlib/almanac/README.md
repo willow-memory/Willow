@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: An Almanac's catalog.json: each public dataset's description and source as passages, with when its link was last checked.
 source: new
 added: 2026-10-31
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ An [Almanac](https://github.com/almanac-data)'s catalog of public datasets, as
 plain text the kernel can ask questions of.
 
     python adapters/stdlib/almanac/almanac.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 An Almanac is a catalog, not a host: each vertical (climate, health, civic,
 education and the rest) is a repository of reviewed entries pointing at
@@ -55,6 +58,8 @@ A file that isn't a catalog (not JSON, or no `entries` list) is skipped and
 counted.
 Point the kernel at MIRROR to ask questions of it:
 `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

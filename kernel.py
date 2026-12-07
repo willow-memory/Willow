@@ -1148,48 +1148,113 @@ def _chunked(p: Path, rel: str) -> list[dict]:
     return out
 
 
-def chunks(pile: Path, skip: tuple[Path, ...] = ()) -> list[dict]:
+def walk(top: Path):
+    """Every file under `top` that isn't in a hidden folder or hidden itself,
+    as (path, its name from `top`, whether it is a link): a folder is entered,
+    a link to one is not and is not a file. The kind of each name comes with
+    the listing, so telling a link from a file costs no stat."""
+    stack = [(top, "")]
+    while stack:
+        here, up = stack.pop()
+        try:
+            with os.scandir(here) as it:
+                found = list(it)
+        except OSError:
+            continue
+        for e in found:
+            if e.name.startswith("."):
+                continue
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    stack.append((here / e.name, up + e.name + os.sep))
+                else:
+                    yield here / e.name, up + e.name, e.is_symlink()
+            except OSError:
+                continue
+
+
+def lies_in(p: Path, roots: tuple[Path, ...]) -> bool:
+    """Whether `p` really is under one of `roots`, links followed to the end."""
+    real = Path(os.path.realpath(p))
+    return any(real.is_relative_to(r) for r in roots)
+
+
+def chunks(
+    pile: Path,
+    skip: tuple[Path, ...] = (),
+    inside: tuple[Path, ...] = (),
+    left: list[str] | None = None,
+) -> list[dict]:
     """Every paragraph of every text file under `pile` (any name; UTF-8 with no
     NUL byte in its first `SNIFF` bytes), cut into runs of at most
     `MAX_CHUNK` characters (a file with no blank lines would otherwise be one
     chunk holding every word, served for any bite): where it starts, its text,
     its SHA-256. Hidden folders, binaries and anything not UTF-8 are left out,
-    and so is any file `skip` names (their keys, read by no one)."""
+    and so is any file `skip` names (their keys, read by no one).
+    A link to a file is read only when the file it comes to lies under `pile`
+    or one of the folders `inside` names (the others the box reads): a clone
+    or an unpacked archive can hold a link to anywhere, to a key or a
+    history, and that is never a passage of the pile. One that goes out is
+    left out, and its name, never its target, is added to `left` when given."""
     out, ids = [], identities(skip)
-    for p in sorted(pile.rglob("*")):
-        rel = p.relative_to(pile)
-        if any(part.startswith(".") for part in rel.parts) or not regular(p, ids):
+    roots = tuple(Path(os.path.realpath(r)) for r in (pile, *inside))
+    for p, rel, link in sorted(walk(pile), key=lambda w: w[0]):
+        if not regular(p, ids):
             continue
-        out += _chunked(p, str(rel))
+        if link and not lies_in(p, roots):
+            if left is not None:
+                left.append(rel)
+            continue
+        out += _chunked(p, rel)
     return out
 
 
 # ── sources: the person's files, read where they are kept (CONST-VI-9) ─────
-def listed(lst: Path) -> list[Path]:
-    """The files a list names, in its order, each once: one path a line, a
-    blank line or a # line skipped, a relative path from the list's folder."""
-    out: list[Path] = []
-    seen: set[Path] = set()  # each once, looked up in one step, not along the list
+def entries(lst: Path) -> list[tuple[str, Path, Path]]:
+    """The files a list names, in its order: one path a line, a blank line or
+    a # line skipped, a relative path from the list's folder. Each is (the
+    line, the path as written made whole with no link followed, the file it
+    comes to)."""
+    out: list[tuple[str, Path, Path]] = []
     for line in lst.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             f = Path(line)
-            f = (f if f.is_absolute() else lst.parent / f).resolve()
-            if f not in seen:
-                seen.add(f)
-                out.append(f)
+            f = f if f.is_absolute() else lst.parent / f
+            out.append((line, Path(os.path.abspath(f)), f.resolve()))
     return out
 
 
-def list_chunks(lst: Path, skip: tuple[Path, ...] = ()) -> list[dict]:
+def listed(lst: Path) -> list[Path]:
+    """The files a list names, each where it really is, each once."""
+    return list(dict.fromkeys(real for _, _, real in entries(lst)))
+
+
+def list_chunks(
+    lst: Path,
+    skip: tuple[Path, ...] = (),
+    inside: tuple[Path, ...] = (),
+    left: list[str] | None = None,
+) -> list[dict]:
     """A list's files read where they are, each named by its path from the
     folder the listed files share, in that name's order, as `chunks` orders a
-    folder's; a file not there now is read as nothing, as a deleted one is."""
-    files = listed(lst)
+    folder's; a file not there now is read as nothing, as a deleted one is.
+    A file the list names by a link, or by a path through one, is read only
+    when it really lies under the folder that holds the name or one of the
+    folders `inside` names; one that goes out is left out, and the line that
+    named it is added to `left` when given, as `chunks` does."""
+    out, ids, files = [], identities(skip), {}  # the files, each once, in order
+    for line, lex, real in entries(lst):
+        if real != lex and not one_of(real, ids):
+            roots = tuple(Path(os.path.realpath(r)) for r in (lex.parent, *inside))
+            if not lies_in(real, roots):
+                if left is not None and regular(real, ids):
+                    left.append(line)
+                continue
+        files[real] = None
     if not files:
         return []
     root = Path(os.path.commonpath([str(f.parent) for f in files]))
-    out, ids = [], identities(skip)
     for rel, f in sorted((f.relative_to(root), f) for f in files):
         if not any(part.startswith(".") for part in rel.parts) and not one_of(f, ids):
             out += _chunked(f, str(rel))
@@ -1204,13 +1269,18 @@ def sources(cfg: dict) -> dict[str, Path]:
     }
 
 
-def pile_of_box(cfg: dict) -> list[dict]:
+def pile_of_box(cfg: dict, left: list[str] | None = None) -> list[dict]:
     """Everything the box reads: its pile folder's passages, as `chunks` reads
     them, then each source's in name order, each named NAME/ and its path.
     ValueError when a source's name is a name at the top of the pile folder,
-    since their passages could not be told apart."""
+    since their passages could not be told apart. A link is read only where
+    the file it comes to lies in a folder the box reads (the pile folder or a
+    source folder); one that goes out is left out and named in `left`, as
+    `chunks` does, a source's under its name."""
     key = tuple(Path(cfg[k]) for k in ("key", "old_key") if k in cfg)  # never passages
-    out = chunks(Path(cfg["pile"]), key) if "pile" in cfg else []
+    dirs = tuple(Path(v) for v in cfg.get("sources", {}).values() if v[:1] != "@")
+    here = (*([Path(cfg["pile"])] if "pile" in cfg else []), *dirs)  # the folders read
+    out = chunks(Path(cfg["pile"]), key, here, left) if "pile" in cfg else []
     tops = {Path(c["path"]).parts[0] for c in out}
     for name, at in sorted(sources(cfg).items()):
         if name in tops:
@@ -1218,7 +1288,11 @@ def pile_of_box(cfg: dict) -> list[dict]:
                 f"the source {name} has the name of a file or folder at the top of the pile"
             )
         listy = cfg["sources"][name].startswith("@")
-        part = list_chunks(at, key) if listy else chunks(at, key)
+        gone: list[str] = []
+        read = list_chunks if listy else chunks
+        part = read(at, key, here, gone)
+        if left is not None:
+            left += [f"{name}/{n}" for n in gone]
         out += [{**c, "path": f"{name}/{c['path']}", "source": name} for c in part]
     return out
 
@@ -1724,8 +1798,9 @@ def bite(box: Path, text: str, ts: str) -> int:
             file=sys.stderr,
         )
         return REFUSED
+    left: list[str] = []
     try:
-        passages = pile_of_box(cfg)
+        passages = pile_of_box(cfg, left)
     except ValueError as e:
         print(f"refused: {e}", file=sys.stderr)
         return REFUSED
@@ -1744,6 +1819,8 @@ def bite(box: Path, text: str, ts: str) -> int:
     answers = [r for r in refs if not r["echo"]]
     state = "populated" if answers else "echo" if refs else "empty"
     doc = {"state": state, "bite_key": k}
+    if left:  # links out of what the box reads, named; their targets never read
+        doc["left_out"] = left
     doc["served"] = [
         {"id": r["id"], "where": f"{c['path']}:{c['line']}", "echo": r["echo"],
          "text": c["text"]}

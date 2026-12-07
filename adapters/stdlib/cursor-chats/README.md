@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Cursor agent chats, each kept in its own SQLite database, as plain text with each turn numbered, so you can ask what the agent was told.
 source: new
 added: 2026-11-11
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Cursor agent chats as numbered turns, so you can ask what the agent was told.
 
     python adapters/stdlib/cursor-chats/cursor_chats.py \
         mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     chat 1b2c3d4e-0000-4000-8000-000000000001
     name: Dentist
@@ -49,7 +52,7 @@ then store.db.2.txt, store.db.3.txt, named as
 in order. Parts are cut between turns; a turn longer than a part is cut at a
 line end, and a line longer than a part between characters. Every part opens
 with the chat's header and a line `part 2 of 3`, so a passage still says which
-chat it is and when it ran, and the turn numbers go on across parts. A chat
+chat it is and when it ran, and the turn numbers go on across parts. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it. A chat
 that fits is one file with no `part` line. A rerun removes a store.db.N.txt
 left by a longer run, and nothing else. A `store.db` that is not a Cursor chat (not SQLite, no `meta`, no spoken turns)
 is skipped and counted. Point the kernel at MIRROR to ask questions of it.

@@ -812,7 +812,7 @@ def steps(plan: Plan, gates: list):
     for gate in sorted(plan.gates, key=lambda g: order.index(g) if g in order else 99):
         if gate in every:
             out.append((gate, "whole gate, as ci.py runs it", f"ci.py run: {gate}", every[gate]))  # fmt: skip
-        elif group := group_of(gate):  # tests:strip is tests:strip-1 to -6
+        elif group := group_of(gate):  # tests:strip is tests:strip-1 to -8
             out += [(g, f"part of {gate}, as ci.py runs it", f"ci.py run: {g}", every[g]) for g in group]  # fmt: skip
         else:
             out.append((gate, "no such gate in ci.py", "", unreachable_gate(gate)))

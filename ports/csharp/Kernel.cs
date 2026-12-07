@@ -855,8 +855,21 @@ public static class Kernel
      *  device and inode without a libc struct per platform.) */
     static bool SameFile(string a, string b) => File.Exists(a) && File.Exists(b) && Resolved(a) == Resolved(b);
 
-    static List<Chunk> Chunks(string pile, string[]? skip = null)
+    /** Whether p really is under one of roots, links followed to the end. */
+    static bool LiesIn(string p, IEnumerable<string> roots) => roots.Any(r => Inside(p, r));
+
+    static bool IsLink(string p)
     {
+        try { return new FileInfo(p).LinkTarget != null; }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
+    }
+
+    /** A link to a file is read only when the file it comes to lies under pile or one of the folders in
+     *  within; one that goes out is left out, and its name is added to left when it is given. */
+    static List<Chunk> Chunks(string pile, string[]? skip = null, IEnumerable<string>? within = null, List<string>? left = null)
+    {
+        var roots = new List<string> { pile };
+        if (within != null) roots.AddRange(within);
         var all = new List<List<string>>();
         Walk(pile, new List<string>(), all);
         all.Sort(ByParts);
@@ -866,16 +879,24 @@ public static class Kernel
             var p = System.IO.Path.Combine(new[] { pile }.Concat(rel).ToArray());
             if (!File.Exists(p) || rel.Any(x => x.StartsWith('.'))) continue;
             if (skip != null && skip.Any(k => SameFile(p, k))) continue;
+            if (IsLink(p) && !LiesIn(p, roots))
+            {
+                left?.Add(string.Join("/", rel));
+                continue;
+            }
             o.AddRange(Chunked(p, string.Join("/", rel), rel[^1]));
         }
         return o;
     }
 
     // ── sources: the person's files, read where they are kept (CONST-VI-9) ──
-    /** The files a list names, in its order, each once. */
-    static List<string> Listed(string lst)
+    /** One line of a list: the line, the path as written made whole with no link followed, the file it comes to. */
+    record Entry(string Line, string Lex, string Real);
+
+    /** The files a list names, in its order. */
+    static List<Entry> Entries(string lst)
     {
-        var o = new List<string>();
+        var o = new List<Entry>();
         string text;
         try { text = Utf8.GetString(File.ReadAllBytes(lst)); }
         catch (Exception e) when (e is IOException || e is DecoderFallbackException || e is UnauthorizedAccessException) { return o; }
@@ -884,9 +905,17 @@ public static class Kernel
         {
             var line = Strip(raw);
             if (line == "" || line.StartsWith('#')) continue;
-            var f = Resolved(System.IO.Path.IsPathRooted(line) ? line : System.IO.Path.Combine(dir, line));
-            if (!o.Contains(f)) o.Add(f);
+            var f = System.IO.Path.IsPathRooted(line) ? line : System.IO.Path.Combine(dir, line);
+            o.Add(new Entry(line, System.IO.Path.GetFullPath(f), Resolved(f)));
         }
+        return o;
+    }
+
+    /** The files a list names, in its order, each once. */
+    static List<string> Listed(string lst)
+    {
+        var o = new List<string>();
+        foreach (var e in Entries(lst)) if (!o.Contains(e.Real)) o.Add(e.Real);
         return o;
     }
 
@@ -906,9 +935,26 @@ public static class Kernel
         return root == "" ? "/" : root;
     }
 
-    static List<Chunk> ListChunks(string lst, string[]? skip = null)
+    /** A file named by a link, or by a path through one, is read only when it really lies under the folder
+     *  that holds the name or one of the folders in within; one that goes out is left out, and its line is
+     *  added to left when it is given. */
+    static List<Chunk> ListChunks(string lst, string[]? skip = null, IEnumerable<string>? within = null, List<string>? left = null)
     {
-        var files = Listed(lst);
+        var files = new List<string>();
+        foreach (var e in Entries(lst))
+        {
+            if (e.Real != e.Lex && !(skip != null && skip.Any(k => SameFile(e.Real, k))))
+            {
+                var roots = new List<string> { System.IO.Path.GetDirectoryName(e.Lex)! };
+                if (within != null) roots.AddRange(within);
+                if (!LiesIn(e.Real, roots))
+                {
+                    if (File.Exists(e.Real)) left?.Add(e.Line);
+                    continue;
+                }
+            }
+            if (!files.Contains(e.Real)) files.Add(e.Real);
+        }
         var o = new List<Chunk>();
         if (files.Count == 0) return o;
         var root = CommonPath(files.Select(f => System.IO.Path.GetDirectoryName(f)!).ToList());
@@ -920,10 +966,14 @@ public static class Kernel
     }
 
     /** Everything the box reads: its pile folder, then each source in name order, as NAME/path. */
-    static (List<Chunk>? pile, string? why) PileOfBox(JObj cfg)
+    static (List<Chunk>? pile, string? why) PileOfBox(JObj cfg, List<string>? left = null)
     {
         var skip = new[] { "key", "old_key" }.Where(k => cfg.Has(k)).Select(k => (string)cfg[k]!).ToArray(); // their keys, never passages
-        var o = cfg.Has("pile") ? Chunks((string)cfg["pile"]!, skip) : new List<Chunk>();
+        var here = new List<string>(); // the folders the box reads
+        if (cfg.Has("pile")) here.Add((string)cfg["pile"]!);
+        if (cfg.Get("sources") is JObj given)
+            foreach (var k in given.Keys) if (!((string)given[k]!).StartsWith('@')) here.Add((string)given[k]!);
+        var o = cfg.Has("pile") ? Chunks((string)cfg["pile"]!, skip, here, left) : new List<Chunk>();
         var tops = new HashSet<string>(o.Select(c => c.Path.Split('/')[0]), StringComparer.Ordinal);
         if (cfg.Get("sources") is JObj srcs)
         {
@@ -933,7 +983,9 @@ public static class Kernel
             {
                 if (tops.Contains(name)) return (null, $"the source {name} has the name of a file or folder at the top of the pile");
                 var at = (string)srcs[name]!;
-                var part = at.StartsWith('@') ? ListChunks(at.Substring(1), skip) : Chunks(at, skip);
+                var gone = new List<string>();
+                var part = at.StartsWith('@') ? ListChunks(at.Substring(1), skip, here, gone) : Chunks(at, skip, here, gone);
+                left?.AddRange(gone.Select(n => name + "/" + n));
                 foreach (var c in part) o.Add(new Chunk(name + "/" + c.Path, c.Line, c.Text) { Source = name });
             }
         }
@@ -1966,7 +2018,8 @@ public static class Kernel
         if (cfg.Has("pile")) reads.Add((string)cfg["pile"]!);
         if (cfg.Get("sources") is JObj srcs0) foreach (var k in srcs0.Keys) reads.Add((string)srcs0[k]!);
         if (BoxReads(box, reads)) { Console.Error.WriteLine("refused: the box lives inside a folder it reads; lay it again outside"); return REFUSED; }
-        var (pile0, why1) = PileOfBox(cfg);
+        var left = new List<string>();
+        var (pile0, why1) = PileOfBox(cfg, left);
         if (why1 != null) { Console.Error.WriteLine($"refused: {why1}"); return REFUSED; }
         var pile = pile0!;
         var served = Rank(pile, text, alias);
@@ -1983,6 +2036,7 @@ public static class Kernel
         Append(box, ts, "bite", "kernel", biteRow);
         var state = answers.Count > 0 ? "populated" : refs.Count > 0 ? "echo" : "empty";
         var doc = Obj("state", state, "bite_key", key);
+        if (left.Count > 0) doc["left_out"] = left.Select(n => (object?)n).ToList(); // links out of what the box reads, named
         var shown = new List<object?>();
         for (int i = 0; i < served.Count; i++)
         {

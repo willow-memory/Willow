@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Oakenscroll's Office prediction ledger as dated passages you can ask: what you believed, how sure you were, and how it turned out.
 source: new
 added: 2026-11-01
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ calibration ledger (what you believed, how hard, and how it resolved), as
 plain text the kernel can ask questions of.
 
     python adapters/stdlib/oakenscroll/oakenscroll.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The office keeps its ledger in one SQLite file, `office.db`: a `predictions`
 table (each claim as first stated, with its confidence, due date and tags) and
@@ -49,6 +52,8 @@ office.db that isn't a ledger (not SQLite, or no predictions and events
 tables) is skipped and counted.
 Point the kernel at MIRROR to ask questions of it:
 `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Any Markdown file as the text it shows, with no word the file doesn't hold; a long one-line paragraph broken so the kernel reads it all.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ reads: .md, .markdown
 Your Markdown notes and documents, as the text they show.
 
     python adapters/stdlib/markdown/markdown.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel already reads a .md file, but it reads it raw: the pipes of a
 table, the stars round a bold word, a link's whole address, a heading's hashes.
@@ -67,8 +70,9 @@ broken at spaces into lines of at most 500 that the kernel reads whole, as the
 text to say so. The pieces rejoin to the line's words, and every piece is the
 same line of the .md file. A run of 500 characters with no space is cut where
 it reaches 500. A short-lined file moves nothing, so its mirror line N is
-still line N. A file over 1 MB is not cut into parts, as the text add-on does
-for its own; the kernel leaves out a mirror that big.
+still line N. A mirror over 1 MB, which the kernel leaves out whole, is cut into
+parts, `<same path>.part2.txt` and on, at a blank line where there is one in the
+second half of a part; each part has a map of places of its own.
 
 Each file (.md or .markdown) is written to MIRROR at the same relative path
 with .txt added. Point the kernel at MIRROR in place of the raw folder:

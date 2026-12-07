@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: A policy, contract or terms as one sentence a passage, so an answer lands on its clause; and what changed between two versions, by sentence.
 source: new
 added: 2026-10-24
-version: 0.1.1
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -18,6 +18,9 @@ versions of it.
     python adapters/stdlib/clauses/clauses.py mirror --from FOLDER --to MIRROR
     python adapters/stdlib/clauses/clauses.py diff --old FILE --new FILE [--to FOLDER]
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a paragraph at a time, and one paragraph of a privacy
 policy can hold ten promises. Asked "do they use my email for ads?", the
@@ -80,6 +83,8 @@ the ads paragraph's five (three reworded, two added), "Photos" become
 "Google Photos", and the new "personalize content" entry's four lines.
 The other five were the PDF's labels joined to a sentence, as said under
 **Can't**.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** mirror, 0 wrote at least one file, 42 nothing to read;
 diff, 0 the same, 42 something changed; 2 refused.

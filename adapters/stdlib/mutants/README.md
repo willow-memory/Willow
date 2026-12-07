@@ -3,7 +3,7 @@ section: For maintainers
 line: Breaks each add-on's code on purpose and checks its tests notice.
 source: new
 added: 2026-10-23
-version: 0.1.15
+version: 0.1.17
 writes: nothing
 network: none
 role: tools
@@ -38,6 +38,9 @@ import path the test layout hides, a cap no folder reaches. Each is listed in
 fails when a break survives that isn't listed, when a listed one is no longer
 made or no longer survives, or when its tests end any way but passing or
 failing (no tests found, a collection error), which killed nothing.
+
+**How long, how much.** Each break's tests may run 600 seconds and hold 4
+GB of memory; a break that passes either fails its tests, and is killed.
 
 **Where.** In a copy of the repo, never the repo itself: each break is made,
 tested and put back in the copy. Each add-on's own tests run, with its share

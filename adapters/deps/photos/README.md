@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: When and where each photo was taken, as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.2
 needs: Pillow; MIT-CMU
 floor: Pillow 11.0.0; the 2020 rule names 8.0.1, which has no wheel for Python 3.13 and won't build there, and 11.0.0 is the first release with one
 writes: to
@@ -19,6 +19,9 @@ writes into it, into a mirror folder the kernel can search.
     pip install -r adapters/deps/photos/requirements.txt
     python adapters/deps/photos/photos.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each photo (.jpg, .jpeg, .tif, .tiff, .png, .webp) becomes
 `MIRROR/<same path>.txt`, one passage:
@@ -54,3 +57,5 @@ skip.
 readable; 2 refused.
 
 **Never:** writes inside your folder, changes an original, or goes online.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.

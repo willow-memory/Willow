@@ -1,0 +1,1 @@
+`pdf`: a ligature a PDF writer put in as one character (Chrome's "print to PDF" writes "ﬁnancial", "oﬀicial") is read as its letters, and so are the glyph names for them (bug #112), so a search finds the word

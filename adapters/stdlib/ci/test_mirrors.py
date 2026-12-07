@@ -147,3 +147,58 @@ def test_a_citation_line_cites_inside_its_place_and_the_next_line_is_held():
         "line 1: no word of 'Unrelated words.' is on the source's lines 1-4"
     ]
     assert mm.check_file("p.tex line 2", {"1": "lines 1-4"}, source, "p.tex") == []
+
+
+def test_a_file_the_kernel_would_drop_is_said(tmp_path):
+    """The kernel leaves out a file over MAX_FILE bytes, whole and without a
+    word, so a reader's one big mirror file is a mirror nothing can ask."""
+    folder, out = world(tmp_path)
+    (out / "notes" / "g.md.txt").write_text("Tomatoes in bed two.\n" * 5)
+    assert mm.fits(out) == []
+    assert mm.fits(out, max_file=104) == [
+        "notes/g.md.txt: 105 bytes, past the 104 the kernel reads of a file (it drops a bigger one whole)"
+    ]
+    assert mm.fits(out, max_file=105) == []
+    got = mm.check(folder, out, max_file=50, max_chunk=10)
+    assert any("105 bytes, past the 50" in b for b in got)
+    assert any("line 1 is 20 characters, past the kernel's 10" in b for b in got)
+
+
+def test_a_hidden_file_is_not_a_mirror_file(tmp_path):
+    folder, out = world(tmp_path)
+    (out / ".places" / "big.json").write_text("x" * 2000)
+    assert mm.fits(out, max_file=1000, max_chunk=1000) == []
+    assert [p.name for p in mm.mirror_files(out)] == ["g.md.txt"]
+
+
+def test_a_part_names_the_one_source_its_whole_is_made_from(tmp_path):
+    """`<path>.part2.txt` has a map of its own, naming `<path>`; the map
+    of `<path>` itself still names it, and a part's map may not name another."""
+    folder, out = world(tmp_path)
+    (out / "notes" / "g.md.part2.txt").write_text(MIRROR)
+    doc = {"source": "notes/g.md", "places": GOOD}
+    (out / ".places" / "notes" / "g.md.part2.txt.json").write_text(json.dumps(doc))
+    assert mm.check(folder, out) == []
+    doc["source"] = "notes/other.md"
+    (out / ".places" / "notes" / "g.md.part2.txt.json").write_text(json.dumps(doc))
+    assert mm.check(folder, out) == [
+        "notes/g.md.part2.txt: its map doesn't name notes/g.md as its source"
+    ]
+
+
+def test_a_source_that_is_a_link_out_of_the_folder_is_said(tmp_path):
+    """A mirror made from a link to a key or a history is a copy of a file
+    that was never in the folder; a link that stays inside is a source."""
+    folder, out = world(tmp_path)
+    away = tmp_path / "away"
+    away.mkdir()
+    (away / "g.md").write_text(SOURCE)
+    (folder / "notes" / "g.md").unlink()
+    (folder / "notes" / "g.md").symlink_to(away / "g.md")
+    assert mm.check(folder, out) == [
+        "notes/g.md.txt: its source notes/g.md is a link to a file outside the folder"
+    ]
+    (folder / "notes" / "g.md").unlink()
+    (folder / "notes" / "real.md").write_text(SOURCE)
+    (folder / "notes" / "g.md").symlink_to("real.md")
+    assert mm.check(folder, out) == [], "a link that stays inside is read"

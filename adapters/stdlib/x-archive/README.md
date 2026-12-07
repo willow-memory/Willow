@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: An X (Twitter) archive: your posts, replies and DMs as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .js
 Your X posts and direct messages, searchable by day.
 
     python adapters/stdlib/x-archive/x_archive.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 An X archive keeps its data in .js files: JSON after an assignment, such as
 `window.YTD.tweets.part0 = [ ... ]`. The two that are your words are written,
@@ -37,6 +40,8 @@ crash:
     wrote 2 files to MIRROR; skipped 1
 
 Point the kernel at MIRROR to ask questions of it: `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

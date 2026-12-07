@@ -571,12 +571,13 @@ REACH = importlib.util.module_from_spec(_reach_spec)
 _reach_spec.loader.exec_module(REACH)
 #: one pytest over every add-on took eight minutes, and tests:strip ran it
 #: again, so each is cut into gates a job runs a few of: tests:adapters-1 to
-#: -8, tests:strip-1 to -6 (--shard then spreads them over jobs); strip's
+#: -8, tests:strip-1 to -8 (--shard then spreads them over jobs); strip's
 #: add-on chunks ran 820 to 900 s of test_strip's 900 once #411's tests were
 #: in, so they became four, not three, and ran 810 to 904 s again by #420's,
-#: so they are five
+#: so they are five; six by then, they timed out past 900 s on 3.9, 3.10
+#: and 3.12 in the merge queue once #432's readers' tests were in, so eight
 ADAPTER_CHUNKS = 8
-STRIP_CHUNKS = 6
+STRIP_CHUNKS = 8
 #: of the adapters chunks, how many hold the add-ons whose tests read past
 #: their reach (reach.py: the repo's own tools, and any add-on reading docs,
 #: lists or demos). The rest hold the ones that read only their reach, so a
@@ -881,7 +882,7 @@ def select(names: list[str], without: list[str], shard: str | None) -> list[str]
     known = set(PARTS) | {g for _, g in every}
 
     def group(name: str) -> set[str]:
-        """tests:strip is its chunks, tests:strip-1 to -6, when no gate has
+        """tests:strip is its chunks, tests:strip-1 to -8, when no gate has
         that name itself."""
         if name in known:
             return {name}
