@@ -78,6 +78,19 @@ def test_what_was_served_is_a_table_of_its_own(box):
     ]
 
 
+def test_a_served_file_deleted_since_is_null_where_and_kept_by_its_place(box, tmp_path):
+    """The record keeps a passage's file by mark (#424): `where` names it while
+    the box reads it, NULL once it is no longer in the box; `place` stays."""
+    assert "dentist.txt" not in (box / "record.jsonl").read_text()
+    (tmp_path / "pile" / "dentist.txt").unlink()
+    got = run("--box", str(box), "SELECT \"where\", count(DISTINCT place) AS files, "
+              "count(*) AS times FROM served GROUP BY ALL ORDER BY times DESC")  # fmt: skip
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert got.stdout.splitlines() == [
+        "where | files | times", "NULL | 1 | 2", "car.txt:1 | 1 | 1", "(2 rows)",
+    ]  # fmt: skip
+
+
 def test_a_field_holding_a_list_is_json(box):
     got = run("--box", str(box), "SELECT json_array_length(served) FROM record "
               "WHERE n = 1")  # fmt: skip

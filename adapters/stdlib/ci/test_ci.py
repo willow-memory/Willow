@@ -48,7 +48,14 @@ def test_the_same_files_give_the_same_record_byte_for_byte(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     for box in (a, b):
         assert cli("run", *PART, "--box", str(box), "--now", NOW).returncode == 0
-    assert (a / "record.jsonl").read_bytes() == (b / "record.jsonl").read_bytes()
+    # each box is made with a key of its own, and its boot row pins it by its
+    # id (the kernel's #436), so the chain's hashes differ from there; every
+    # field the run wrote is the same
+    chain = ("key_id", "hash", "prev")
+    assert [{x: v for x, v in r.items() if x not in chain} for r in rows(a)] == [
+        {x: v for x, v in r.items() if x not in chain} for r in rows(b)
+    ]
+    assert rows(a)[0]["key_id"] != rows(b)[0]["key_id"]
     made = rows(a)
     assert [r["gate"] for r in made[1:]] == PART
     assert {r["state"] for r in made[1:]} == {ci.SATISFIED}

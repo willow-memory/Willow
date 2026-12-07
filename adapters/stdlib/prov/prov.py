@@ -22,7 +22,11 @@ kernel's `sealed`, so the key is read there and nowhere here), and its answer
 only while the suggestion's file still holds the bytes sealed. A seal that
 fails either is left out of the links and said on standard error. The record
 keeps no question's words, so neither does the file: a question is its
-fingerprint, a passage is its id and where it was.
+fingerprint, a passage is its id and where it was (`w:where`, path:line).
+A passage whose file the box no longer reads keeps only its place mark
+(`w:place`, a keyed hash that names no path) and the label "a file no
+longer in the box": the path isn't on the record to export, and a mark
+still tells one passage from another.
 
 FILE is written once, readable only by you, never over a file that exists,
 the same bytes for the same record. Exit codes, the kernel's: 0 written;
@@ -58,11 +62,25 @@ def build(box: Path, rows: list[dict]) -> tuple[dict, list[int]]:
         counts[kind] = counts.get(kind, 0) + 1
         doc[kind][f"_:{kind}{counts[kind]}"] = ends
 
+    marks = kernel.places(box)
+
     def passage(p: dict) -> str:
+        """A passage's entity: `w:where` while the box still reads its file
+        (a row keeps its place by mark, #424); once the file is gone, its
+        `w:place` (the mark, which names no path) and a label that says so."""
         ident = f"w:passage/{p['id']}"
-        doc["entity"].setdefault(
-            ident, {"prov:type": "w:passage", "w:where": p["where"]}
-        )
+        known = doc["entity"].get(ident, {})
+        if "w:where" in known:
+            return ident
+        where = kernel.where_of(p, marks)
+        if where:
+            doc["entity"][ident] = {"prov:type": "w:passage", "w:where": where}
+        elif not known:
+            doc["entity"][ident] = {
+                "prov:type": "w:passage",
+                "w:place": p.get("place", ""),
+                "prov:label": "a file no longer in the box",
+            }
         return ident
 
     def agent(who: str) -> str:

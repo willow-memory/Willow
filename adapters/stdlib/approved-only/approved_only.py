@@ -42,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import kernel  # noqa: E402
 
 SCOPE = "serve: a scope to show a model"  # the claim on a scope proposal
+GONE = "a file no longer in the box"  # a pool whose file went after the bite
 
 
 def last_bite(rows: list[dict]) -> dict | None:
@@ -75,7 +76,12 @@ def do_scope(box: Path, ts: str) -> int:
         print("refused:", *breaks, sep="\n  ", file=sys.stderr)
         return kernel.REFUSED
     bite = last_bite(rows)
-    served = [s for s in (bite or {}).get("served", []) if not s.get("echo")]
+    marks = kernel.places(box)  # a row keeps its file by mark (#424)
+    served = [
+        {"id": s["id"], "where": kernel.where_of(s, marks) or GONE}
+        for s in (bite or {}).get("served", [])
+        if not s.get("echo")
+    ]
     if not served:
         print("nothing to scope yet: no bite has served a passage. Bite first.")
         return kernel.ESCALATE
@@ -84,8 +90,8 @@ def do_scope(box: Path, ts: str) -> int:
           f"{'s' if len(grouped) != 1 else ''}, peaks first")  # fmt: skip
     for where, refs in grouped:
         print(f"\n## {where}  ({len(refs)})")
-        for r in refs:
-            print(f"    {r['where']}")
+        for r in refs:  # a gone file's passage is named by its id alone
+            print(f"    {r['where'] if r['where'] != GONE else 'id ' + r['id'][:12]}")
     prop = scope_of(served)
     code = kernel.propose(box, [kernel.canon(prop)], ts)
     subj = kernel.subject_of(prop)

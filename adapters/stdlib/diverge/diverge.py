@@ -20,7 +20,9 @@ level, stopping at the first difference it can name:
 A key is never read. Files under a hidden folder are left out, as the kernel
 leaves them out, and so is any file a box's kernel.json names as its key, if
 it sits inside what's compared. The lines shown are your own files', on your
-own screen; nothing is written. The idea is willow-bot's `diverge`, which
+own screen; nothing is written. Of a kernel.json only the names of the
+fields that differ are said, never their values, since it holds the box's
+secret for marking places. The idea is willow-bot's `diverge`, which
 finds where two branches or two boxes' chains part.
 
 Exit codes, the kernel's: 0 the same; 42 they differ; 2 refused.
@@ -100,6 +102,19 @@ def first_line(a: bytes, b: bytes) -> tuple[int, str, str] | None:
     return None  # the same lines, differing only in a final newline
 
 
+def fields(a: bytes, b: bytes) -> str:
+    """The names of the fields two kernel.json files set differently, never
+    their values; empty when either isn't one."""
+    try:
+        x, y = json.loads(a), json.loads(b)
+    except ValueError:
+        return ""
+    if not (isinstance(x, dict) and isinstance(y, dict)):
+        return ""
+    names = sorted(n for n in set(x) | set(y) if x.get(n) != y.get(n))
+    return f" ({', '.join(names)})" if names else ""
+
+
 def compare(a: dict[str, bytes], b: dict[str, bytes]) -> list[str]:
     """The lines that say where A and B part; empty when they're the same."""
     out = []
@@ -114,6 +129,9 @@ def compare(a: dict[str, bytes], b: dict[str, bytes]) -> list[str]:
     differ = sorted(k for k in set(a) & set(b) if a[k] != b[k] and k != "record.jsonl")
     out += [f"only in A:  {k}" for k in only_a] + [f"only in B:  {k}" for k in only_b]
     for i, k in enumerate(differ):
+        if k.rsplit("/", 1)[-1] == "kernel.json":
+            out.append(f"differ:     {k}{fields(a[k], b[k])}")
+            continue  # its lines hold the box's place secret: never shown
         where = first_line(a[k], b[k]) if i == 0 else None
         if where is None:
             out.append(f"differ:     {k}")

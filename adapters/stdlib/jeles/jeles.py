@@ -328,6 +328,14 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
     return wrote, skipped
 
 
+def cite(places: dict, c: str) -> str:
+    """Where a cited passage was, its id's start when no bite served it, and
+    its id's start said gone when its file is no longer in the box."""
+    if c not in places:
+        return c[:12]
+    return places[c] or f"{c[:12]} (no longer in the box)"
+
+
 def approvals(box: Path) -> list[dict]:
     """Every sealed answer whose proof holds and whose proposal still holds the
     bytes sealed: the answer, its reason, where it cited, when, and the key of
@@ -335,16 +343,19 @@ def approvals(box: Path) -> list[dict]:
     rows, breaks = kernel.read(box / "record.jsonl")
     if breaks:
         raise ValueError("the record doesn't verify")
-    places = {}
+    # a passage's file, named while the box still reads it (a row keeps its
+    # place by mark, #424); one whose file has gone is said to be gone
+    places, marks = {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            places.setdefault(s["id"], s["where"])
+            if places.get(s["id"]) is None:
+                places[s["id"]] = kernel.where_of(s, marks)
     out = []
     for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"]):
         prop, key, why = kernel.standing(box, rows, subj, row)
         if why is None:
             out.append({"key": key, "answer": prop["data"], "reason": prop["claim"],
-                        "cites": [places.get(c, c[:12]) for c in prop["cites"]],
+                        "cites": [cite(places, c) for c in prop["cites"]],
                         "sealed": row["ts"], "subject": subj})  # fmt: skip
     return out
 

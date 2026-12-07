@@ -42,6 +42,8 @@ def test_one_step_makes_the_box_key_and_words_and_says_what_next(tmp_path):
     want = {"pile": str(pile.resolve()), "key": str((home / "key").resolve())}
     if BESIDE["starter-words"]:
         want["words"] = str((home / "my-words.txt").resolve())
+    # and the secret the box marks a bite's places under (#424): its own
+    assert len(bytes.fromhex(cfg.pop("place_key"))) == 32
     assert cfg == want
     assert (home / "my-words.txt").exists() == BESIDE["starter-words"]
     if os.name == "posix":

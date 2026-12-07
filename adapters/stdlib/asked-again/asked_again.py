@@ -39,10 +39,13 @@ import kernel  # noqa: E402
 NAME = "asked-again"
 NOTICE_AT = 2  # willow-bot's ladder: the second ask is noticed
 OFFER_AT = 3  # and every third ask is offered
+GONE = "a file no longer in the box"  # a served passage whose file has gone
 
 
-def repeats(rows: list[dict]) -> dict[str, dict]:
-    """Per bite key: how often asked, when last, and the last thing served."""
+def repeats(rows: list[dict], marks: dict[str, str] | None = None) -> dict[str, dict]:
+    """Per bite key: how often asked, when last, and the last thing served.
+    A row keeps its passage's file by mark (#424); MARKS (the kernel's
+    `places`) names it while the box still reads it."""
     out: dict[str, dict] = {}
     for r in rows:
         if r["kind"] != "bite" or not r.get("bite_key"):
@@ -51,7 +54,13 @@ def repeats(rows: list[dict]) -> dict[str, dict]:
         e["times"] += 1
         e["last"] = r["ts"]
         e["by"] = r.get("answered_by")
-        e["served"] = [s["where"] for s in r.get("served", []) if not s.get("echo")]
+        e["served"] = list(  # two passages of one gone file are said once
+            dict.fromkeys(
+                kernel.where_of(s, marks or {}) or GONE
+                for s in r.get("served", [])
+                if not s.get("echo")
+            )
+        )
     return out
 
 
@@ -149,7 +158,7 @@ def main(argv: list[str]) -> int:
     if breaks:
         print("refused:", *breaks, sep="\n  ", file=sys.stderr)
         return kernel.REFUSED
-    every = repeats(rows)
+    every = repeats(rows, kernel.places(box))
     if len(argv) == 3:
         key = kernel.bite_key(argv[2])
         e = every.get(key or "")

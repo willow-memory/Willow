@@ -64,10 +64,12 @@ def facts(box: Path) -> dict:
             "files": 0,
             "bad": 0,
         }
-    where = {}
+    # a passage's file, named while the box still reads it (a row keeps its
+    # place by mark, #424); one no longer there still counts, by its mark
+    where, marks = {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            where.setdefault(s["id"], s["where"])
+            where.setdefault(s["id"], kernel.where_of(s, marks) or s["place"])
     answers, bad, files = 0, 0, set()
     for subj, row in kernel.sealed(box, rows).items():
         prop, _, why = kernel.standing(box, rows, subj, row)

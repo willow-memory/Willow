@@ -16,9 +16,10 @@ each row the time and the sentence:
 
 The record keeps no words, so neither does this: a question is told apart
 from another by its fingerprint, which is how "again" is known, and an
-answer by the places it came from. What you approved is named by the file
-it writes, never by its text. With --days, only the last N days, counted
-back from --now (today unless given).
+answer by the places it came from, named while your box still reads the
+file (one it no longer reads is said to be no longer in the box). What you
+approved is named by the file it writes, never by its text. With --days,
+only the last N days, counted back from --now (today unless given).
 
 It reads the record and nothing else of yours, and writes nothing. A record
 that doesn't verify is refused: a history read past a break could tell you
@@ -72,10 +73,23 @@ def nth(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
-def places(served: list[dict], most: int = 3) -> str:
-    where = [s["where"] for s in served if not s.get("echo")]
-    shown = ", ".join(where[:most])
-    return shown + (f" and {len(where) - most} more" if len(where) > most else "")
+def places(served: list[dict], marks: dict | None = None, most: int = 3) -> str:
+    """Where the passages were, by `path:line` while the box still reads the
+    file (MARKS from kernel.places: a row keeps its place by mark, #424); a
+    file it no longer reads is counted, never guessed at."""
+    marks = marks or {}
+    held = [s for s in served if not s.get("echo")]
+    where = [w for w in (kernel.where_of(s, marks) for s in held) if w]
+    gone = len({str(s.get("place", "")).rpartition(":")[0]
+                for s in held if not kernel.where_of(s, marks)})  # fmt: skip
+    said = [", ".join(where[:most])] if where else []
+    if len(where) > most:
+        said.append(f"{len(where) - most} more")
+    if gone:
+        said.append(
+            f"{'a file' if gone == 1 else f'{gone} files'} no longer in the box"
+        )
+    return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
 
 
 def proposal_path(box: Path, subject: str) -> str:
@@ -93,7 +107,7 @@ def proposal_path(box: Path, subject: str) -> str:
 def sentences(box: Path, rows: list[dict]) -> list[tuple[str, str]]:
     """(timestamp, sentence) for each row, oldest first."""
     asked: dict[str, int] = {}
-    out = []
+    out, marks = [], None
     for r in rows:
         kind = r["kind"]
         if kind == "boot":
@@ -106,7 +120,9 @@ def sentences(box: Path, rows: list[dict]) -> list[tuple[str, str]]:
                 what = proposal_path(box, r["answered_by"])
                 said = f"You asked a question{again}. Your approved answer for {what} answered it."
             elif any(not s.get("echo") for s in r.get("served", [])):
-                said = f"You asked a question{again}. Your files held it: {places(r['served'])}."
+                if marks is None:  # once, and only for a record that served something
+                    marks = kernel.places(box) if (box / "kernel.json").exists() else {}
+                said = f"You asked a question{again}. Your files held it: {places(r['served'], marks)}."
             elif r.get("served"):
                 said = f"You asked a question{again}. Your files only asked it back."
             else:

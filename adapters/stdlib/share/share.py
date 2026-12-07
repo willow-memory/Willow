@@ -528,10 +528,15 @@ def do_send(opts: dict, ts: str) -> int:
     subjects = opts["--answer"].split(",")
     if len(set(subjects)) != len(subjects):
         return refuse("an answer named twice")
-    good, places = kernel.sealed(box, rows), {}
+    # a passage's place goes out as its path, readable, as it always has: the
+    # record keeps it by a mark under this box's secret (#424), which means
+    # nothing to whoever receives it, so the mark never leaves. A file no
+    # longer in the box has no path to give; its cite goes with none, said.
+    good, places, marks = kernel.sealed(box, rows), {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            places.setdefault(s["id"], s["where"])
+            if where := kernel.where_of(s, marks):
+                places.setdefault(s["id"], where)
     answers = []
     for subj in subjects:
         if (seal := good.get(subj)) is None:
@@ -556,7 +561,13 @@ def do_send(opts: dict, ts: str) -> int:
         return refuse(why)
     pkg = pack(seed, rows, opts["--for"], ts, opts.get("--note", ""),
                opts.get("--replaces"), answers, None, [])  # fmt: skip
-    return written(box, opts, pkg, ts, subjects=subjects, wraps=None)
+    code = written(box, opts, pkg, ts, subjects=subjects, wraps=None)
+    gone = {c for a in answers for c in a["cites"] if c not in places}
+    for c in sorted(gone) if code == kernel.ALIVE else []:
+        print(
+            f"  cites {c[:12]}…: its file is no longer in the box; sent with no place"
+        )
+    return code
 
 
 def do_forward(opts: dict, ts: str) -> int:

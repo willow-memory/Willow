@@ -75,10 +75,6 @@ def check(box: Path) -> tuple[int, list[dict]]:
     rows, breaks = kernel.read(box / "record.jsonl")
     if breaks:
         return kernel.REFUSED, [{"refused": b} for b in breaks]
-    places = {}  # where each served id was, from the bites that served it
-    for r in rows:
-        for s in r.get("served", []):
-            places.setdefault(s["id"], s["where"])
     standing = [
         (subj, row, *kernel.standing(box, rows, subj, row))
         for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"])
@@ -86,6 +82,13 @@ def check(box: Path) -> tuple[int, list[dict]]:
     cited = {c for _, _, prop, _, why in standing if why is None for c in prop["cites"]}
     try:
         here = present(kernel.config(box), cited)
+        # where each served id was, from the bites that served it: a row keeps
+        # its file by mark (#424), named while the box still reads the file
+        places, marks = {}, kernel.places(box) if cited - here else {}
+        for r in rows:
+            for s in r.get("served", []):
+                if places.get(s["id"]) is None:
+                    places[s["id"]] = kernel.where_of(s, marks)
     except OSError as e:  # a place the box reads from that isn't there now
         return kernel.REFUSED, [{"refused": f"can't read {e.filename}: {e.strerror}"}]
     out = []
@@ -96,7 +99,9 @@ def check(box: Path) -> tuple[int, list[dict]]:
             out.append({"subject": subj, "broken": why, "gone": [], "row": row["n"]})
             continue
         gone = [
-            {"id": c, "was": places.get(c, "?")} for c in prop["cites"] if c not in here
+            {"id": c, "was": places.get(c, "?") or "a file no longer in the box"}
+            for c in prop["cites"]
+            if c not in here
         ]
         out.append(
             {"subject": subj, "data": prop["data"], "gone": gone, "row": row["n"]}

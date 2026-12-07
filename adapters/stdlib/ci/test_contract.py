@@ -601,6 +601,17 @@ READERS: dict[str, tuple[str, dict[str, bytes]]] = {
         b'"actions":[{"type":"commentCard","date":"2024-03-02T08:00:00.000Z","data":{"text":"Borrow Ben\'s.","card":{"id":"c1"}},"memberCreator":{"fullName":"Ana"}},'
         b'{"type":"updateCard","data":{"card":{"id":"c1"}}}]}'
     )}),
+    "turns": ("turns.py", {"talk.txt": (
+        "[00:00:04] Interviewer: Where were you born?\n"
+        "[00:00:09] Narrator: In Cedar Grove.\n"
+        "[00:00:15] Interviewer: And the flood?\n"
+    ).encode()}),
+    "videos": ("videos.py", {"rally.mp4": bytes.fromhex(  # a header: mvhd, ©xyz
+        "000000146674797069736f6d0000000069736f6d0000009a6d6f6f760000006c6d76686400000000d921749000000000"
+        "000002580000afc800000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "000000000000000000000000000000000000000000000000000000000000000000000000000000000000002675647461"
+        "0000001ea978797a001215c72b34312e323536352d3039352e393334352f"
+    )}),
     "wallabag": ("wallabag.py", {"wallabag.json": (
         b'[{"title":"Tomato growing guide","url":"https://example.org/tomatoes","created_at":"2024-03-02T10:00:00+0000","tags":["garden",{"label":"veg"},5],'
         b'"content":"<p>Plant   after <b>frost</b>.</p><script>x()</script><p>Stake early.</p>","annotations":[{"quote":"Stake early.","text":"do this in April"}]},'
@@ -730,6 +741,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
                   "tomatoes"]),  # fmt: skip
     "format-rot": ("format_rot.py", ["--from", "{pile}"]),
     "fuzzy-dates": ("fuzzy_dates.py", ["--box", "{box}"]),
+    "fuzzy-people": ("fuzzy_people.py", ["find", "--box", "{box}", "--to", "{tmp}/known.txt"]),
     "game-canon": ("game_canon.py", ["--box", "{box}", "holds"]),
     "game-master": ("game_master.py", ["--box", "{box}", "check"]),
     "gaps": ("gaps.py", ["--box", "{box}", *NOW]),
@@ -768,6 +780,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "indexed-bite": ("indexed_bite.py", ["--box", "{box}", "tomatoes"]),
     "install-scripts": ("install_scripts.py", ["--box", "{box}"]),
     "instruction-files": ("instruction_files.py", ["--box", "{box}"]),
+    "interview-prep": ("interview_prep.py", ["draft", "--box", "{box}", "--narrator", "Ada", "--to", "{tmp}/questions.txt"]),
     "invoices": ("invoices.py", ["--box", "{box}", "--id", "INV-\\d+"]),
     "jetbrains": ("jetbrains.py", ["--box", "{box}"]),
     "job-hunt": ("job_hunt.py", ["--box", "{box}"]),
@@ -808,6 +821,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "model-sentence": ("model_sentence.py", ["--boxes", "adapters/stdlib/sentence-check/example-boxes.json", "--host", "127.0.0.1:9"]),
     "model-shelf": ("model_shelf.py", ["list", "--home", "{tmp}"]),
     "mood": ("mood.py", ["--box", "{box}"]),
+    "narrator-review": ("narrator_review.py", ["list", "--box", "{box}"]),
     "new-kinds": ("new_kinds.py", ["--from", "{pile}"]),
     "nicknames": ("nicknames.py", ["--box", "{box}", "--to", "{tmp}/nicknames.txt"]),
     # a time long gone: it stops before the first question, no server looked for

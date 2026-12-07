@@ -162,9 +162,21 @@ def test_the_file_is_written_once_private_and_never_over_a_file(tmp_path):
 def test_a_record_that_does_not_verify_is_refused(tmp_path):
     b, _, _ = box(tmp_path)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("garden.md", "garden.mx", 1))
+    rec.write_text(rec.read_text().replace('"loop":"open"', '"loop":"shut"', 1))
     got = run(str(SCRIPT), "--box", str(b), "--to", str(tmp_path / "s.jsonl"))
     assert got.returncode == 2 and not (tmp_path / "s.jsonl").exists()
+
+
+def test_a_cited_passage_whose_file_is_gone_keeps_its_place_and_no_path(tmp_path):
+    b, _, pid = box(tmp_path)
+    (tmp_path / "pile" / "garden.md").unlink()
+    got, found = export(b, tmp_path / "s.jsonl")
+    assert got.returncode == 0, got.stderr
+    place = json.loads((b / "record.jsonl").read_text().splitlines()[1])["served"][0]
+    assert found[0]["predicate"]["cites"] == [
+        {"id": pid, "where": "", "place": place["place"]}
+    ]
+    assert "garden.md" not in (tmp_path / "s.jsonl").read_text()
 
 
 def test_a_bad_command_line_says_how_to_run_it(tmp_path):

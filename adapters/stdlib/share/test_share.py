@@ -221,6 +221,21 @@ def test_a_package_holds_the_answers_but_never_the_files_text(three):
     assert pkg["answers"][1]["rows"][1] == [r for r in rows if r["kind"] == "seal"][1]
 
 
+def test_a_cite_whose_file_left_the_box_goes_with_no_place_and_says_so(three):
+    a, b, _, out, subs = three
+    (a.dir / "pile" / "notes.md").unlink()
+    got = a.send(subs, b, out / "p")
+    assert got.returncode == 0, got.stderr
+    pkg = load(out / "p")
+    cite = pkg["answers"][0]["cites"][0]
+    assert pkg["answers"][0]["places"] == {cite: ""}, "no path, and never the mark"
+    assert f"cites {cite[:12]}…: its file is no longer in the box" in got.stdout
+    got = b.receive(out / "p")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert f"cites {cite[:12]}  {cite[:12]}…" in got.stdout
+    assert "notes.md" not in got.stdout
+
+
 def test_a_second_package_from_the_same_key_is_known(three):
     a, b, _, out, subs = three
     a.send(subs[:1], b, out / "p1")
