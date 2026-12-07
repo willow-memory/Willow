@@ -242,7 +242,7 @@ def test_the_file_is_written_once_private_and_the_same_bytes_twice(tmp_path):
 def test_a_record_that_does_not_verify_is_refused(tmp_path):
     b, _ = box(tmp_path)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("garden.md", "garden.mx", 1))
+    rec.write_text(rec.read_text().replace('"loop":"open"', '"loop":"shut"', 1))
     assert run("--box", str(b), "--to", str(tmp_path / "a.brf")).returncode == 2
 
 
@@ -272,3 +272,16 @@ def test_one_character_with_no_cell_is_said_in_the_singular(tmp_path):
     src.write_text("café\n")
     got = run("--from", str(src), "--to", str(tmp_path / "t.brf"))
     assert "1 character has no braille cell here and was left as a space" in got.stderr
+
+
+def test_a_cited_passage_whose_file_was_deleted_is_said_to_be_gone(tmp_path):
+    # the record keeps a file by mark (#424): once it has gone it can't be named
+    b, _ = box(tmp_path)
+    (tmp_path / "pile" / "garden.md").unlink()
+    rows, _ = __import__("kernel").read(b / "record.jsonl")
+    texts, left = br.answers(b, rows)
+    assert left == 0 and len(texts) == 1
+    assert texts[0].splitlines()[-1].endswith("(no longer in the box)")
+    assert "garden" not in texts[0].splitlines()[-1]
+    got = run("--box", str(b), "--to", str(tmp_path / "a.brf"))
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr

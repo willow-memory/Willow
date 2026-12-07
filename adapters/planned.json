@@ -1183,17 +1183,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "narrator-review",
-  "kind": "stdlib",
-  "section": "Trust and proof",
-  "line": "A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays.",
-  "source": "new",
-  "writes": "record",
-  "network": "none",
-  "role": "suggests",
-  "version": "0.0.1"
- },
- {
   "name": "next-question",
   "kind": "stdlib",
   "section": "Finding things",
@@ -2266,18 +2255,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "transcripts",
-  "kind": "deps",
-  "section": "Reading more kinds of files",
-  "line": "Dictation, calls and lectures transcribed into dated text.",
-  "source": "new",
-  "needs": "faster-whisper; MIT",
-  "writes": "to",
-  "network": "the model, downloaded once",
-  "role": "reads",
-  "version": "0.0.1"
- },
- {
   "name": "trips",
   "kind": "stdlib",
   "section": "Keeping track",
@@ -2297,17 +2274,6 @@
   "writes": "record",
   "network": "none",
   "role": "ways",
-  "version": "0.0.1"
- },
- {
-  "name": "turns",
-  "kind": "stdlib",
-  "section": "Reading more kinds of files",
-  "line": "An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart.",
-  "source": "new",
-  "writes": "to",
-  "network": "none",
-  "role": "reads",
   "version": "0.0.1"
  },
  {

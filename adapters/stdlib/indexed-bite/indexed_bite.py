@@ -114,7 +114,7 @@ def indexed(
     k = kernel.bite_key(text)
     if breaks or k is None:
         return None  # the kernel's bite says why
-    cfg = kernel.config(box)
+    cfg = kernel.placed(box, kernel.config(box))
     alias, listed = {}, {}
     if "words" in cfg:  # asked with their words, as the kernel's bite asks
         alias, sha, why = kernel.read_words(Path(cfg["words"]), box)
@@ -142,11 +142,13 @@ def indexed(
                 f"{at}: {c['path']}:{c['line']} is not in {c['path']} as the "
                 "index holds it"
             )
-    refs = [{"id": c["id"], "where": f"{c['path']}:{c['line']}",
+    refs = [{"id": c["id"], "place": f"{kernel.place_mark(cfg, c['path'])}:{c['line']}",
              "echo": kernel.echo(text, c["text"])} for c in served]  # fmt: skip
+    # the record keeps a marked place, never the name of a file (as the kernel's bite)
     kernel.append(box, ts, "bite", bite_key=k, served=refs, **listed)
     return {"state": "populated" if refs else "empty", "bite_key": k,
-            "served": [{**r, "text": c["text"]} for r, c in zip(refs, served)]}  # fmt: skip
+            "served": [{"id": r["id"], "where": f"{c['path']}:{c['line']}", "echo": r["echo"],
+                        "text": c["text"]} for r, c in zip(refs, served)]}  # fmt: skip
 
 
 def kept(box: Path, at: Path) -> bool:

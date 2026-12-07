@@ -12,7 +12,7 @@ makes the cuts; they're never written by hand.
 
 ```
 willow/
-├── kernel.py                 the whole program (about 2,080 lines)
+├── kernel.py                 the whole program (about 2,440 lines)
 ├── test_kernel.py            its tests
 ├── test_docs.py              holds every doc to the files that exist, and the trees to the repo
 ├── test_docs_fires.py        plants a violation for each docs check and makes sure it fails
@@ -494,6 +494,14 @@ willow/
 │   │   │   ├── subtitles.py  .srt and .vtt transcripts mirrored, each cue a line cited by its start
 │   │   │   ├── test_subtitles.py
 │   │   │   └── README.md
+│   │   ├── turns/
+│   │   │   ├── turns.py      An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart
+│   │   │   ├── test_turns.py
+│   │   │   └── README.md     its card
+│   │   ├── videos/
+│   │   │   ├── videos.py     When and where each video clip was recorded, and how long it runs, as dated lines
+│   │   │   ├── test_videos.py
+│   │   │   └── README.md     its card
 ```
 
 ### adapters/stdlib/: Reading more kinds of files: What it makes for elsewhere
@@ -795,6 +803,19 @@ willow/
 │   │   │   └── README.md
 ```
 
+### adapters/stdlib/: Your own words: Tools you run yourself
+
+```
+│   │   ├── fuzzy-people/
+│   │   │   ├── fuzzy_people.py Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn), births weighed with their doubt; you seal which are
+│   │   │   ├── test_fuzzy_people.py
+│   │   │   └── README.md     its card
+│   │   ├── interview-prep/
+│   │   │   ├── interview_prep.py Interview questions drawn from a curator's folder, sealed by the curator before they're asked, and a sheet for the interviewer
+│   │   │   ├── test_interview_prep.py
+│   │   │   └── README.md     its card
+```
+
 ### adapters/stdlib/: Keeping track: What runs on your page
 
 ```
@@ -1074,6 +1095,10 @@ willow/
 ### adapters/stdlib/: Trust and proof: Checking a model before you trust it
 
 ```
+│   │   ├── narrator-review/
+│   │   │   ├── narrator_review.py A narrator's corrections to their transcript, each against the line it fixes and sealed by them; the original stays
+│   │   │   ├── test_narrator_review.py
+│   │   │   └── README.md     its card
 │   │   ├── sentence-check/
 │   │   │   ├── example-boxes.json
 │   │   │   ├── LICENSE-willows-grove
@@ -2161,6 +2186,12 @@ willow/
 │   │   │   ├── requirements-floor.txt  snowballstemmer at its floor, also tested
 │   │   │   ├── test_stems.py
 │   │   │   └── README.md
+│   │   ├── transcripts/
+│   │   │   ├── requirements-floor.txt
+│   │   │   ├── requirements.txt
+│   │   │   ├── transcripts.py Dictation, calls and lectures transcribed into dated text
+│   │   │   ├── test_transcripts.py
+│   │   │   └── README.md     its card
 │   │   ├── wake-gate/
 │   │   │   ├── LICENSE-openWakeWord
 │   │   │   ├── LICENSE-willow-mcp

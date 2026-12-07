@@ -93,14 +93,16 @@ def check(box: Path) -> tuple[int, list[dict]]:
     rows, breaks = kernel.read(box / "record.jsonl")
     if breaks:
         return kernel.REFUSED, [{"refused": b} for b in breaks]
-    out, answered = [], set()
+    # a passage's file, named while the box still reads it (a bite row keeps
+    # its place by mark, #424); None once the file has left the box
+    out, answered, marks = [], set(), kernel.places(box)
     for r in rows:
         if r["kind"] != "proposal" or r.get("verdict") != "pass":
             continue
         bite = rows[r["bite_row"]] if isinstance(r.get("bite_row"), int) else {}
         answered.add(r.get("bite_row"))
         passages = [
-            {"id": s["id"], "where": s["where"]}
+            {"id": s["id"], "where": kernel.where_of(s, marks)}
             for s in bite.get("served", [])
             if not s.get("echo")
         ]
@@ -165,7 +167,10 @@ def show(e: dict) -> None:
         print(f"       sent scrubbed, withheld: {e['scrubbed']}")
     elif e["to"].startswith("online"):
         print("       sent as they were: its claim does not say they were scrubbed")
-    places = " ".join(f"{p['where']} {p['id'][:12]}" for p in e["passages"])
+    places = " ".join(
+        f"{p['where'] or '(no longer in the box)'} {p['id'][:12]}"
+        for p in e["passages"]
+    )
     print(f"       {note}: {places or 'none'}")
 
 

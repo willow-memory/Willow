@@ -15,7 +15,12 @@ on disk:
   `n`, `kind`, `who`, `ts` (a TIMESTAMP, UTC), `standing`, `where`, `hash`,
   `prev` and the rest; a field that holds a list or an object is JSON.
 - `served`: one row for each passage a bite served: `n` (the bite's row),
-  `ts`, `id`, `where`, `echo`.
+  `ts`, `id`, `where`, `place`, `echo`. A bite row keeps its passage's file
+  only by mark (`place`, a keyed hash of the path, so the record never names
+  a person's file), and `where` is that file named now, while the box still
+  reads it: NULL once it is no longer in the box, when `place` still tells
+  one passage's file from another's. A row from before marks has its `where`
+  and no `place`. The names are made here, in memory, never written.
 
     SELECT count(*) FROM record
     WHERE kind = 'seal' AND ts >= '2026-03-01' AND ts < '2026-04-01'
@@ -69,8 +74,12 @@ def stamp(ts):
     return ts.replace("T", " ").rstrip("Z") if isinstance(ts, str) else None
 
 
-def tables(rows: list[dict]) -> dict[str, tuple[list[tuple[str, str]], list[tuple]]]:
-    """{table: ([(column, type)], [row values])} for `record` and `served`."""
+def tables(
+    rows: list[dict], marks: dict | None = None
+) -> dict[str, tuple[list[tuple[str, str]], list[tuple]]]:
+    """{table: ([(column, type)], [row values])} for `record` and `served`;
+    MARKS (`kernel.places`) names the file of a passage served by mark."""
+    marks = marks or {}
     fields = [k for k in FIRST if any(k in r for r in rows)]
     fields += sorted({k for r in rows for k in r} - set(fields))
     cols = []
@@ -90,23 +99,31 @@ def tables(rows: list[dict]) -> dict[str, tuple[list[tuple[str, str]], list[tupl
             out.append(v)
         values.append(tuple(out))
     served = [
-        (r["n"], stamp(r.get("ts")), s.get("id"), s.get("where"), s.get("echo"))
+        (
+            r["n"],
+            stamp(r.get("ts")),
+            s.get("id"),
+            kernel.where_of(s, marks),
+            s.get("place"),
+            s.get("echo"),
+        )  # fmt: skip
         for r in rows
         if isinstance(r.get("served"), list)
         for s in r["served"]
         if isinstance(s, dict)
     ]
     served_cols = [("n", "BIGINT"), ("ts", "TIMESTAMP"), ("id", "VARCHAR"),
-                   ("where", "VARCHAR"), ("echo", "BOOLEAN")]  # fmt: skip
+                   ("where", "VARCHAR"), ("place", "VARCHAR"),
+                   ("echo", "BOOLEAN")]  # fmt: skip
     return {"record": (cols, values), "served": (served_cols, served)}
 
 
-def connect(rows: list[dict]):
+def connect(rows: list[dict], marks: dict | None = None):
     """An in-memory DuckDB holding the two tables, its way out locked shut."""
     import duckdb
 
     con = duckdb.connect(":memory:")
-    for name, (cols, values) in tables(rows).items():
+    for name, (cols, values) in tables(rows, marks).items():
         spec = ", ".join(f'"{c}" {t}' for c, t in cols)
         con.execute(f"CREATE TABLE {name} ({spec})")
         if values:
@@ -155,9 +172,10 @@ def main(argv: list[str]) -> int:
         print("refused: the record doesn't verify:", *breaks, sep="\n  ",
               file=sys.stderr)  # fmt: skip
         return kernel.REFUSED
-    con = connect(rows)
+    marks = kernel.places(box)
+    con = connect(rows, marks)
     if args[0] == "--tables":
-        for name, (cols, values) in tables(rows).items():
+        for name, (cols, values) in tables(rows, marks).items():
             print(f"{name} ({len(values)} rows)")
             for c, t in cols:
                 print(f"  {c} {t}")

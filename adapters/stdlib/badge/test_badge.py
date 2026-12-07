@@ -177,7 +177,7 @@ def test_a_changed_proposal_or_a_forged_seal_makes_it_amber_and_waits_on_you(tmp
 def test_a_broken_chain_is_a_red_record_broken_badge(tmp_path):
     b, _ = box(tmp_path, TWO)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("garden.md", "garden.mx", 1))
+    rec.write_text(rec.read_text().replace('"loop":"open"', '"loop":"shut"', 1))
     got, root = badge(b, tmp_path)
     assert (
         got.returncode == 42

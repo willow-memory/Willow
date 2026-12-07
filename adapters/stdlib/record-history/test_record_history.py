@@ -316,3 +316,17 @@ def test_an_approved_answers_path_is_said_only_while_its_file_stands(tmp_path, c
     f.write_text(held)
     hs.main(["--box", str(b)])
     assert "You approved the suggestion for dentist.md." in capsys.readouterr().out
+
+
+def test_a_passage_whose_file_is_gone_is_said_to_be_no_longer_in_the_box(
+    tmp_path, capsys
+):
+    b = life(tmp_path)
+    (tmp_path / "pile" / "dentist.txt").unlink()
+    assert hs.main(["--box", str(b)]) == 0
+    out = capsys.readouterr().out
+    assert "dentist.txt" not in out
+    assert (
+        "  09:13  You asked a question. Your files held it: "
+        "a file no longer in the box.\n" in out
+    )

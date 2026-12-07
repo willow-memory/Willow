@@ -152,3 +152,15 @@ def test_the_log_leaves_nothing_out_and_waits_on_nothing(tmp_path):
     b = approved(tmp_path)
     got = run(str(HERE / "export_answers.py"), "--box", str(b), "--log")
     assert got.returncode == 0 and got.stderr == ""
+
+
+def test_a_cited_passage_whose_file_was_deleted_is_said_to_be_gone(tmp_path):
+    """The record keeps a passage's file by mark (#424), named while the box
+    reads it; once the file is deleted the cite says so, by its id's start."""
+    b = approved(tmp_path)
+    cited = json.loads(next((b / "proposals").glob("*.json")).read_text())["cites"][0]
+    (tmp_path / "pile" / "garden.md").unlink()
+    got = run(str(HERE / "export_answers.py"), "--box", str(b))
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    assert f"cites: {cited[:12]} (no longer in the box)" in got.stdout
+    assert "garden.md" not in got.stdout

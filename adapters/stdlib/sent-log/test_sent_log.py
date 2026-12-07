@@ -62,6 +62,17 @@ def test_it_names_the_model_and_where_it_is_from_the_claim(tmp_path):
     assert "1 proposal(s) on the record" in r.stdout
 
 
+def test_a_passage_whose_file_left_the_box_is_said_to_be_gone(tmp_path):
+    b = box(tmp_path)
+    got = bite(b)
+    propose(b, tmp_path, got, "gemma-3-4b-it at http://127.0.0.1:8080/v1 answered from 1 of the 1 passages served")  # fmt: skip
+    (tmp_path / "pile" / "garden.md").unlink()
+    r = run(b)
+    assert r.returncode == 0
+    went = "went: (no longer in the box) " + got["served"][0]["id"][:12]
+    assert went in r.stdout and "garden.md" not in r.stdout
+
+
 def test_a_remote_endpoint_is_said_to_be_online_with_its_host(tmp_path):
     b = box(tmp_path)
     propose(b, tmp_path, bite(b), "llama at https://api.example.com/v1 answered from 1 of the 1 passages served")  # fmt: skip

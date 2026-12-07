@@ -3,7 +3,7 @@ section: Trust and proof
 line: A narrator's grants, until when or after their death, and the say of each person their story names, sealed; an export refuses the rest.
 source: new
 added: 2026-12-02
-version: 0.2.1
+version: 0.3.1
 uses: people
 writes: record
 network: none
@@ -17,7 +17,7 @@ them, and until when, sealed; an export refuses a line without one. For an
 oral history, a family's letters, anyone's words kept in a box that isn't
 theirs.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--sensitive KIND[,KIND]] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO [--of-age DATE]] [--sensitive KIND[,KIND]] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
@@ -94,6 +94,19 @@ register's list say it (`given for them by Ruth Hale, ...`). It lets out
 exactly what the same grant would without it; the line is a record of whose
 word it was, not a different grant. A narrator's own grant needs none, and
 one naming the narrator is refused.
+
+**A minor.** A child's grant is given for them by a parent or guardian,
+and stands only until they come of age: `--given-by "Ruth Okafor, her
+mother" --of-age 2027-03-14` writes the day into the grant (`Of age:`), and
+on that day it ends, as an `--until` would, and the files are held until
+the narrator gives their own. The age is the law's where they live (18 in
+most places, 19 in Nebraska), so the keeper gives the day, from the
+intake form. When a sealed listing over their files says the year they
+were born (`known --born`) and that makes them a minor wherever they live,
+under 18 today, their own grant is refused, and so is one given for them
+without the day they come of age. A grant is the say over what is let out;
+whether a child should be recorded at all is the society's call before
+the tape runs.
 
 **What's on record for one person.** A narrator, or their family, may
 ask what the archive holds about them. `about --person NAME` reads it out

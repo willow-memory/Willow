@@ -708,6 +708,78 @@ def test_a_grant_given_for_a_narrator_says_who_gave_it(tmp_path):
         assert got.returncode == 2 and says in got.stderr, got.stderr
 
 
+def test_a_minors_grant_is_given_for_them_and_ends_when_they_come_of_age(tmp_path):
+    box = setup(tmp_path)
+    subj = grant(box, "publish", "2026-12-02", "--given-by", "Ruth Okafor, her mother",
+                 "--of-age", "2027-03-14")  # fmt: skip
+    seal(box, subj)
+    written = box / "written" / "consent" / "ada-okafor" / "2026-12-02-publish.md"
+    assert bare(written).endswith(
+        "Given by: Ruth Okafor, her mother\nOf age: 2027-03-14\n"
+    )
+    doc, _ = listed(box, "2026-12-02")
+    assert doc["groups"][0]["name"] == "standing"
+    assert doc["groups"][0]["rows"][0]["what"].endswith(
+        "given for them by Ruth Okafor, her mother until they come of age on 2027-03-14"
+    )
+    first = "narrators/ada/first.md"
+    assert export(box, first, "publish", "2027-03-13").returncode == 0
+    got = export(box, first, "publish", "2027-03-14")
+    assert got.returncode == 42 and "no standing grant" in got.stderr
+    doc, _ = listed(box, "2027-03-14")
+    assert [g["name"] for g in doc["groups"]] == ["ended"]
+    # come of age, the say is theirs: their own grant, with no one for them
+    seal(box, grant(box, "publish", "2027-03-14"))
+    assert export(box, first, "publish", "2027-03-15").returncode == 0
+
+
+def test_a_listed_minors_own_grant_is_refused(tmp_path):
+    box = setup(tmp_path)
+    seal(box, known(box, "2026-12-02", "Ada Okafor", "--born", "2010",
+                    "--in", "narrators/ada"))  # fmt: skip
+    got = run("grant", "--box", str(box), "--narrator", "Ada Okafor", "--files",
+              "narrators/ada/first.md", "--may", "publish", "--held-by", "x",
+              "--now", "2026-12-02")  # fmt: skip
+    assert got.returncode == 2
+    assert (
+        "Ada Okafor was born in 2010, as the keeper's listing says: a minor."
+        in got.stderr
+    )
+    got = run("grant", "--box", str(box), "--narrator", "Ada Okafor", "--files",
+              "narrators/ada", "--may", "publish", "--held-by", "x",
+              "--given-by", "Ruth Okafor", "--now", "2026-12-02")  # fmt: skip
+    assert got.returncode == 2 and "--of-age" in got.stderr
+    grant(box, "publish", "2026-12-02", "--given-by", "Ruth Okafor",
+          "--of-age", "2028-05-01")  # fmt: skip
+    # 2010 + 18 = 2028: maybe of age by then, so their own grant isn't refused
+    grant(box, "keep", "2028-01-01")
+    # a listing elsewhere in the box, or of someone else, says nothing of them
+    seal(box, known(box, "2026-12-02", "Ben Hale", "--born", "2012"))
+    grant(box, "publish", "2026-12-02", files="narrators/ben")
+
+
+def test_of_age_is_a_day_to_come_on_a_grant_given_for_them(tmp_path):
+    box = setup(tmp_path)
+    for more, says in (
+        (("--of-age", "2030-01-01"), "name who gave it (--given-by)"),
+        (("--given-by", "Ruth", "--of-age", "soon"), "--of-age is a date, YYYY-MM-DD"),
+        (("--given-by", "Ruth", "--of-age", "2026-12-02"), "they are of age"),
+    ):
+        got = run("grant", "--box", str(box), "--narrator", "Ada Okafor", "--files",
+                  "narrators/ada", "--may", "publish", "--held-by", "x",
+                  "--now", "2026-12-02", *more)  # fmt: skip
+        assert got.returncode == 2 and says in got.stderr, (more, got.stderr)
+    sys.path.insert(0, str(HERE))
+    import consent_register as cr
+
+    base = "Narrator: A\nFiles: f\nMay: keep\nHeld by: x\nGiven: 2026-01-01\nUntil: no end\n"
+    assert (
+        cr.parse(base + "Given by: R\nOf age: 2030-01-01\n")["Of age"] == "2030-01-01"
+    )
+    assert cr.parse(base + "Of age: 2030-01-01\n") is None
+    assert cr.parse(base + "Given by: R\nOf age: someday\n") is None
+
+
 def about_them(box: Path, person: str, now: str) -> tuple[dict, int]:
     got = run("about", "--box", str(box), "--person", person, "--now", now, "--json")
     assert got.returncode == 0, got.stderr
