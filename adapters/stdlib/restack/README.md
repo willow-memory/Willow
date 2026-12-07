@@ -38,7 +38,7 @@ merge conflicts:
 | test_contract.py | both sides' `COMMANDS` lines, and entries either side added to `COMMANDS`, `READERS` or `PILE_EXTRA`, with imports, whole; else, as any test file, tests both sides added at one place |
 | adapters/planned.json | REF's ideas, less the ones the branch built, plus any it added, by name A to Z as `adapters/stdlib/ci/order.py` holds the list |
 | any other Markdown file | both sides' lines, REF's first, when each side only added lines where the base had none (two paragraphs on one add-on's card), a blank line between paragraphs; an add-on card's `version:` line is REF's, stepped again after (below) |
-| `test_*.py` | both sides' lines, REF's first, two blank lines between, when each side only added where the base had none (two new tests at the end of one file); two runs of imports go one after the other; the result must parse |
+| `test_*.py` | both sides' lines, REF's first, two blank lines between, when each side only added whole top-level code where the base had none (two new tests at the end of one file); two runs of imports go one after the other |
 | `demo/*/FROZEN.json`, `adapters/stdlib/mutants/accepted.json` | REF's, with what the branch added, changed or took out, key by key all the way down, in REF's indent; both sides changing one value differently stops |
 | `vectors/cases.json`, `vectors/kernel_tables.json`, `vectors/ed25519.json` | REF's, then made again by `vectors/gen.py` from the merged kernel.py |
 

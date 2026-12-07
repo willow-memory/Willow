@@ -37,7 +37,7 @@ branch, and it is left exactly as it was:
                              paragraph each on an add-on's card); a side
                              that changed a line the base had stops; a
                              card's version: line is REF's, stepped after
-    test_*.py                the same, two blank lines between, and parsed
+    test_*.py                the same, whole top-level code, two blank lines between
     demo/*/FROZEN.json,      REF's, with what the branch changed, key by
     mutants/accepted.json    key; one value both changed differently stops
     vectors/*.json           REF's, then made again by vectors/gen.py
@@ -432,13 +432,7 @@ def added_both(name: str, base: str, ref: str, mine: str) -> str:
         at = m.end()
     if not out:
         raise Stop(f"{name}: a conflict this can't read")
-    text = "".join(out) + merged[at:]
-    if name.endswith(".py"):
-        try:
-            ast.parse(text)
-        except SyntaxError as e:
-            raise Stop(f"{name}: both sides' lines, put together, don't parse ({e.msg}); settle it by hand") from e  # fmt: skip
-    return text
+    return "".join(out) + merged[at:]
 
 
 def code_added(theirs: str, ours: str) -> str:
