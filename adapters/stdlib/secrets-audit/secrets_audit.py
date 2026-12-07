@@ -6,14 +6,19 @@
 Every line of your files (the box's, or any folder's) that holds one of:
 
     password   a password you typed with its label: `password: hunter2`,
-               `pw = widgets1998`, `pw Wendouree#14`; the second half of a
-               login pair, `ana@example.org / Tide2024!`; and in a file
+               `pw = widgets1998`, `pw Wendouree#14`; one said in a sentence,
+               `the wifi password is CorrectHorse7Staple`; one in a URL,
+               `postgres://admin:Tr0ub4dor3x@db/prod`, or a .netrc line;
+               the second half of a login pair,
+               `ana@example.org / Tide2024!`; and in a file
                whose name says it's a list of them (passwords.txt,
                logins.md), every value that looks like one. A label with
                no value, a comparison, a placeholder ("changeme",
                "example"), or prose ("password policy") is left alone
-    key        a private key block, or an AWS, GitHub, Slack, Google,
-               Stripe or model-provider API key, or a JWT
+    key        a private key block, or an AWS (secret access keys too),
+               GitHub, GitLab, Slack, Google, Stripe or model-provider API
+               key, a JWT, a bearer token in an Authorization header, or a
+               long value after `api_key`, `secret` or `token`
     card       a card number that passes the Luhn check, or 4x4 groups
     iban       an IBAN whose mod-97 check holds
     ssn        a US social security number
@@ -66,8 +71,11 @@ TYPED_PASSWORD = re.compile(
     r"(?!" + _SKIP + r")"
     r"(\"[^\"\n]+\"|'[^'\n]+'|[^\s\"',;)}\]]+)"
 )
+#: a word standing in for a value, whole or as its start (privacy's, kept for
+#: when the add-on isn't here)
 PLACEHOLDER = re.compile(
-    r"(?i)(your|example|xxxx+|placeholder|none|null|true|false|changeme|redacted|\*\*\*)"
+    r"(?i)^[\"'<\[{(]*(?:(?:your|example|placeholder|changeme|redacted|xxxx+|\*\*\*)"
+    r"|(?:none|null|true|false|password|secret|token|pass|dummy|sample|test)[\"'>\])}]*$)"
 )
 
 

@@ -516,3 +516,19 @@ def test_logseq_plain_lines_and_fenced_code_survive_the_template_pass(tmp_path):
         "first plain\nsecond plain\nthird plain\n"
         "```\n- x\n  template:: shown in code\n```\nBlock" + NONE
     )
+
+
+def test_a_bullet_that_opens_fenced_code_keeps_its_code_through_the_template_pass(
+    tmp_path,
+):
+    vault = build(
+        tmp_path / "vault",
+        {
+            "logseq/config.edn": "{}\n",
+            "pages/Code.md": "- ```\n  x = 1\n  ```\n- Block\n",
+        },
+    )
+    dst = tmp_path / "mirror"
+    assert mirror(vault, dst).returncode == 0
+    got = out(dst, "pages/Code.md")
+    assert "x = 1" in got and got.endswith("Block" + NONE)

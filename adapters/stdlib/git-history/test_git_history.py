@@ -88,6 +88,25 @@ def test_each_commit_is_a_dated_passage_with_its_diff(tmp_path):
     assert "Ada" not in texts
 
 
+def test_a_commit_git_cannot_show_is_skipped_once_and_the_rest_written(tmp_path):
+    """A history with a file's contents gone (an object lost from .git): the
+    commit that changed it can't be shown and counts once as skipped; the
+    commit before it is still written."""
+    folder, to = tmp_path / "repo", tmp_path / "m"
+    make_repo(folder)
+    data = (folder / "limit.txt").read_bytes()  # as the second commit left it
+    lost = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    store = folder / ".git" / "objects"
+    for loose in store.glob(lost[:2] + "/*"):
+        if loose.parent.name + loose.name == lost:
+            loose.unlink()
+    got = mirror(folder, to)
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == f"wrote 1 files to {to}; skipped 1"
+    (only,) = to.glob("*.txt")
+    assert "subject: set the retry limit" in only.read_text(encoding="utf-8")
+
+
 def test_messages_only_keeps_the_commit_and_leaves_the_diff_out(tmp_path):
     folder, to = tmp_path / "repo", tmp_path / "m"
     make_repo(folder)

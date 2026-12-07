@@ -31,10 +31,8 @@ command line, a URL off this machine, a server offering no model).
 from __future__ import annotations
 
 import importlib.util
-import ipaddress
 import json
 import sys
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -67,14 +65,9 @@ KNOWN = (
 )
 
 
-def on_this_machine(url: str) -> bool:
-    host = urllib.parse.urlsplit(url).hostname or ""
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
+#: the one line between this machine and off it, openai-compatible's: a URL
+#: past it has its passages scrubbed there, and is refused here
+on_this_machine = oc.on_this_machine
 
 
 def models(url: str) -> list[str] | None:

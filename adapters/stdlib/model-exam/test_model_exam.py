@@ -257,3 +257,56 @@ def test_a_bad_command_line_is_refused(box, tmp_path):
         f.write('{"n": 99}\n')
     got = run(*base)
     assert got.returncode == 2 and "doesn't verify" in got.stderr
+
+
+def test_what_goes_to_an_endpoint_off_this_machine_is_scrubbed(tmp_path, monkeypatch):
+    """An off-machine URL is sent the passages scrubbed (made-up
+    secrets), by ask_model, which every caller goes through; a loopback one is not."""
+    import importlib.util
+    import urllib.request
+
+    key = "AKIA" + "ABCDEFGHIJKLMNOP"
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "recipes.txt").write_text(
+        f"Biscochitos: lard, not butter, anise seed. Kitchen key {key}, ask ana@example.org.\n"
+    )
+    b = tmp_path / "box"
+    assert (
+        k("init", "--box", b, "--pile", pile, "--key", tmp_path / "key").returncode == 0
+    )
+    q = "what goes in biscochitos"
+    seal(b, tmp_path, q, "Lard and anise seed [1].\n")
+    spec = importlib.util.spec_from_file_location("me", SCRIPT)
+    me = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(me)
+    sent = []
+
+    class Reply:
+        def read(self):
+            return json.dumps(
+                {"choices": [{"message": {"content": "Lard [1]."}}]}
+            ).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout=None: sent.append(req.data) or Reply(),
+    )
+    for url, scrubbed in (
+        ("https://api.example.com/v1", True),
+        ("http://127.0.0.1:1/v1", False),
+    ):
+        sent.clear()
+        me.main(["--box", str(b), "--url", url, "--model", "m",
+                 "--questions", str(questions(tmp_path, q))])  # fmt: skip
+        (body,) = sent
+        text = body.decode()
+        assert (key not in text and "ana@example.org" not in text) is scrubbed
+        assert ("[withheld: key]" in text and "[withheld: email]" in text) is scrubbed

@@ -445,3 +445,11 @@ def test_a_bad_command_line_says_how_to_run_it():
 def test_an_overlined_title_at_the_very_end_of_a_file_is_still_a_title():
     # its text would read as a list item if it weren't taken as a title
     assert rst("=============\n* Appendix *\n=============") == "\n* Appendix *\n"
+
+
+def test_each_paragraph_is_placed_on_the_line_it_starts_after_a_blank():
+    assert mod.places("Title\n\nFirst para\ngoes on\n\nSecond") == {
+        "1": "line 1",
+        "3": "line 3",
+        "6": "line 6",
+    }

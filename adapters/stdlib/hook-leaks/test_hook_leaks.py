@@ -187,3 +187,26 @@ def test_cursors_shell_is_read_as_a_command():
         "cwd": "/w",
     }
     assert hook(json.dumps(plain)).returncode == 0
+
+
+def test_a_connection_string_a_bearer_header_and_a_secret_access_key_are_refused():
+    url = "postgres://admin:Tr0ub4dor3xample@db.internal:5432/prod"
+    got = call("Write", file_path="a.env", content=f"DATABASE_URL={url}\n")
+    assert got.returncode == 2 and "this Write holds a password" in got.stderr
+    assert "Tr0ub4dor" not in got.stderr
+    got = call("Bash", command="curl -H 'Authorization: Bearer abcDEF123456ghiJKL' x")
+    assert got.returncode == 2 and "this Bash holds a key" in got.stderr
+    assert "abcDEF" not in got.stderr
+    got = call(
+        "Write",
+        file_path="c",
+        content="aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    )
+    assert got.returncode == 2 and "holds a key" in got.stderr
+    assert "wJalr" not in got.stderr
+
+
+def test_prose_about_passwords_and_a_url_without_a_credential_pass():
+    for text in ("the password policy is reviewed yearly", "The password is required.",
+                 "postgres://localhost:5432/prod", "Authorization: Bearer <token>"):  # fmt: skip
+        assert call("Write", file_path="f", content=text).returncode == 0, text

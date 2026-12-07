@@ -48,6 +48,19 @@ def test_entries_come_oldest_first_with_place_weather_tags_and_the_star():
     )
 
 
+def test_two_entries_in_the_same_minute_keep_the_order_they_were_written():
+    """The minute shown is the same, so the order is the time to the second,
+    never the entries' words: the later one, though it sorts first, comes second."""
+    doc = (
+        b'{"metadata":{},"entries":['
+        b'{"creationDate":"2024-03-04T09:00:40Z","text":"Afterwards."},'
+        b'{"creationDate":"2024-03-04T09:00:05Z","text":"Before."}]}'
+    )
+    assert mod.convert(doc) == (
+        "2024-03-04 09:00\n\nBefore.\n\n2024-03-04 09:00\n\nAfterwards.\n"
+    )
+
+
 def test_day_ones_markdown_escapes_are_undone_and_other_backslashes_stay():
     assert (
         mod.ESCAPED.sub(r"\1", r"5\-6 \. \! \# \* \_ \( \) \[ \] \> \\ \q")

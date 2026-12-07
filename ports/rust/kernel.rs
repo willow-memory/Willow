@@ -2474,6 +2474,18 @@ fn inside(p: &str, box_: &str) -> bool {
     a == b || a.starts_with(&b)
 }
 
+/// Whether the box and what it reads overlap: the box inside a folder it
+/// reads, a folder it reads inside the box, or a file a list names inside the
+/// box. `ats` are the pile and the sources' places, a list as @FILE.
+fn box_reads(box_: &str, ats: &[String]) -> bool {
+    ats.iter().any(|at| match at.strip_prefix('@') {
+        Some(l) => listed(l)
+            .iter()
+            .any(|f| inside(&f.to_string_lossy(), box_)),
+        None => inside(box_, at) || inside(at, box_),
+    })
+}
+
 fn py_err(e: &std::io::Error) -> &'static str {
     match e.kind() {
         std::io::ErrorKind::NotFound => "FileNotFoundError",
@@ -2718,6 +2730,14 @@ fn init_box(
         if in_reach(key, rp.as_deref(), &at) {
             return Ok(refuse("refused: the key can't live inside a folder the box reads"));
         }
+    }
+    let mut ats: Vec<String> = Vec::new();
+    if let Some(p) = pile {
+        ats.push(resolved(p).to_string_lossy().into_owned());
+    }
+    ats.extend(found.iter().map(|(_, at)| at.clone()));
+    if box_reads(box_, &ats) {
+        return Ok(refuse("refused: the box can't live inside a folder it reads"));
     }
     if let Some(w) = wl {
         if let Err(why) = read_words(w, box_) {
@@ -3025,6 +3045,20 @@ fn bite(box_: &str, text: &str, ts: &str) -> Res<i32> {
             }
             Err(why) => return Ok(refuse(&format!("refused: {}", why))),
         }
+    }
+    let mut ats: Vec<String> = Vec::new();
+    if let Some(v) = cfg.get("pile") {
+        ats.push(py_str(v));
+    }
+    if let Some(srcs) = cfg.obj("sources") {
+        for k in &srcs.keys {
+            ats.push(srcs.str(k).unwrap_or("").to_string());
+        }
+    }
+    if box_reads(box_, &ats) {
+        return Ok(refuse(
+            "refused: the box lives inside a folder it reads; lay it again outside",
+        ));
     }
     let mut left: Vec<String> = Vec::new();
     let pile = match pile_of_box(&cfg, Some(&mut left)) {

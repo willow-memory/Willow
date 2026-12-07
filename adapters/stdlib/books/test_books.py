@@ -341,3 +341,23 @@ def test_an_epub_naming_no_book_inside_is_skipped_and_counted(tmp_path):
     got = mirror(folder, to)
     assert got.returncode == 0, got.stderr
     assert got.stdout.strip() == f"wrote 2 files to {to}; skipped 1"
+
+
+def test_each_close_of_script_or_style_ends_one_skip_not_two():
+    """The parser counts how deep in script or style it is; a close takes off
+    one. Fed tags as a parser would hand them, two opens and one close leave
+    the text still skipped, and the second close lets it through."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("willow_books", BOOKS)
+    books = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(books)
+    p = books._Paragraphs()
+    p.handle_starttag("script", [])
+    p.handle_starttag("style", [])
+    p.handle_endtag("style")
+    p.handle_data("hidden")
+    p.handle_endtag("script")
+    p.handle_data("shown")
+    p.close()
+    assert p.paras == ["shown"]

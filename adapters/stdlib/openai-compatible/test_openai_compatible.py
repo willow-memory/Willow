@@ -336,3 +336,176 @@ def test_a_claim_via_another_program_reads_only_before_its_settings():
     assert oc.read_claim("m via llm (temperature 0, seed 0) did")["via"] == "llm"
     assert oc.read_claim("m via llm answered from 1 of the 1 passages served") is None
     assert oc.read_claim(f"m at {'http://x'} answered from 1")["via"] is None
+
+
+# ---- what leaves this machine is scrubbed (made-up secrets, never real) ----
+
+KEY_LIKE = "AKIA" + "ABCDEFGHIJKLMNOP"
+SECRETS = f"The wifi: password: Tr1al-pw-01, and ana@example.org has {KEY_LIKE}.\n"
+
+
+class FakeReply:
+    def __init__(self, text):
+        self.body = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def secret_box(tmp_path):
+    pile = tmp_path / "spile"
+    pile.mkdir()
+    (pile / "wifi.txt").write_text(SECRETS)
+    b = tmp_path / "sbox"
+    subprocess.run([sys.executable, str(ROOT / "kernel.py"), "init", "--box", str(b),
+                    "--pile", str(pile), "--key", str(tmp_path / "skey"), *NOW],
+                   check=True, capture_output=True)  # fmt: skip
+    return b
+
+
+def ask_at(monkeypatch, capsys, box, url, question="what is the wifi"):
+    """Ask in this process at URL, the endpoint faked; the request bodies sent
+    come back with the output."""
+    sent = []
+
+    def fake(req, timeout=None):
+        sent.append(json.loads(req.data))
+        return FakeReply("The wifi is in the notes [1].")
+
+    monkeypatch.setattr(oc.urllib.request, "urlopen", fake)
+    code = oc.main(["ask", "--box", str(box), "--url", url, "--model", "m", *NOW,
+                    question])  # fmt: skip
+    return code, capsys.readouterr().out, sent
+
+
+def test_a_passage_sent_off_this_machine_is_scrubbed_first(
+    tmp_path, monkeypatch, capsys
+):
+    box = secret_box(tmp_path)
+    code, out, sent = ask_at(monkeypatch, capsys, box, "https://api.example.com/v1")
+    assert code == 0, out
+    text = json.dumps(sent)
+    for v in (KEY_LIKE, "Tr1al-pw-01", "ana@example.org"):
+        assert v not in text and v not in out
+    assert "[withheld: key]" in text and "[withheld: email]" in text
+    assert "[withheld: password]" in text
+    assert "withheld before sending: email 1, key 1, password 1" in out
+    assert out.index("withheld before sending") < out.index("The wifi is in")
+    # the citation is the same passage, scrubbed or not
+    served = rows(box)[-2]["served"]
+    (prop,) = (box / "proposals").glob("*.json")
+    kept = json.loads(prop.read_text())
+    assert kept["cites"] == [served[0]["id"]]
+    assert kept["claim"].endswith(
+        "answered from 1 of the 1 passages served;"
+        " scrubbed first, withheld email 1, key 1, password 1"
+    )
+    assert oc.read_claim(kept["claim"])["url"] == "https://api.example.com/v1"
+
+
+def test_scrubbing_off_this_machine_cannot_be_turned_off(tmp_path, monkeypatch, capsys):
+    box = secret_box(tmp_path)
+    # no option takes it off: any other word on the command line is refused
+    for flag in ("--raw", "--no-scrub", "--let"):
+        assert oc.main(["ask", "--box", str(box), "--url", "https://x.example/v1",
+                        "--model", "m", flag, "q"]) == 2  # fmt: skip
+    capsys.readouterr()
+    code, out, sent = ask_at(monkeypatch, capsys, box, "https://api.example.com/v1")
+    assert code == 0 and KEY_LIKE not in json.dumps(sent)
+
+
+def test_a_passage_with_nothing_to_withhold_says_so(box, monkeypatch, capsys):
+    code, out, sent = ask_at(monkeypatch, capsys, box, "https://api.example.com/v1",
+                             "what goes in biscochitos")  # fmt: skip
+    assert code == 0, out
+    assert "withheld before sending: nothing" in out
+    assert "lard, not butter" in json.dumps(sent[0])
+    (prop,) = (box / "proposals").glob("*.json")
+    assert json.loads(prop.read_text())["claim"].endswith(
+        "scrubbed first, withheld nothing"
+    )
+
+
+@pytest.mark.parametrize("url", [
+    "http://127.0.0.1:8080/v1", "http://localhost:11434/v1", "http://[::1]:8000/v1",
+    "http://127.1.2.3/v1",
+])  # fmt: skip
+def test_a_model_on_this_machine_is_sent_the_passages_as_they_are(
+    tmp_path, monkeypatch, capsys, url
+):
+    box = secret_box(tmp_path)
+    code, out, sent = ask_at(monkeypatch, capsys, box, url)
+    assert code == 0, out
+    assert KEY_LIKE in json.dumps(sent[0]) and "Tr1al-pw-01" in json.dumps(sent[0])
+    assert "withheld" not in out
+    (prop,) = (box / "proposals").glob("*.json")
+    assert "scrubbed" not in json.loads(prop.read_text())["claim"]
+
+
+@pytest.mark.parametrize("url", [
+    "https://api.openai.com/v1", "http://127.0.0.1.example.com/v1",
+    "http://localhost.example.com/v1", "http://192.168.1.20:8080/v1",
+    "http://0.0.0.0:8080/v1", "http://[::ffff:10.0.0.1]/v1", "http:///v1", "not a url",
+])  # fmt: skip
+def test_anything_but_loopback_or_localhost_is_off_this_machine(url):
+    assert oc.on_this_machine(url) is False
+
+
+def test_a_file_that_is_a_list_of_passwords_has_each_value_withheld(tmp_path):
+    served = [{"id": "a" * 64, "where": "passwords.txt:1", "text": "Tr1al-pw-01\n"},
+              {"id": "b" * 64, "where": "notes.txt:1", "text": "Tr1al-pw-01\n"}]  # fmt: skip
+    out, found = oc.scrubbed(served)
+    assert out[0]["text"] == "[withheld: password]\n" and found == {"password": 1}
+    assert out[1]["text"] == "Tr1al-pw-01\n"  # a bare value in a file of prose
+    # only the line number is cut off: a place with a colon of its own keeps its name
+    (odd,), _ = oc.scrubbed([{"id": "c" * 64, "where": "passwords:x.txt:7", "text": "Tr1al-pw-01"}])  # fmt: skip
+    assert odd["text"] == "Tr1al-pw-01"
+    assert [s["id"] for s in out] == ["a" * 64, "b" * 64]
+    assert [s["where"] for s in out] == ["passwords.txt:1", "notes.txt:1"]
+
+
+def test_ask_model_scrubs_the_whole_chat_for_any_caller_off_this_machine(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        oc.urllib.request, "urlopen",
+        lambda req, timeout=None: sent.append(req.data.decode()) or FakeReply("ok"),
+    )  # fmt: skip
+    chat = [{"role": "system", "content": f"voice, call ana@example.org {KEY_LIKE}"},
+            {"role": "user", "content": "Passages: [1] (a.md:1)\nlard\n\nQuestion: mail bo@example.org"}]  # fmt: skip
+    oc.ask_model("https://api.example.com/v1", "m", chat)
+    oc.ask_model("http://127.0.0.1:9/v1", "m", chat)
+    off, here = sent
+    for v in ("ana@example.org", "bo@example.org", KEY_LIKE):
+        assert v not in off and v in here
+    assert off.count("[withheld: email]") == 2 and "[withheld: key]" in off
+    # scrubbed: True is for a caller that has done it, so nothing is done twice
+    sent.clear()
+    oc.ask_model("https://api.example.com/v1", "m", chat, scrubbed=True)
+    assert "ana@example.org" in sent[0]
+
+
+def test_the_question_and_voice_off_this_machine_are_scrubbed_and_counted_once(
+    tmp_path, monkeypatch, capsys
+):
+    box = secret_box(tmp_path)
+    voice = tmp_path / "voice.txt"
+    voice.write_text("Speak plainly. Mail bo@example.org.\n")
+    sent = []
+
+    def fake(req, timeout=None):
+        sent.append(req.data.decode())
+        return FakeReply("The wifi is in the notes [1].")
+
+    monkeypatch.setattr(oc.urllib.request, "urlopen", fake)
+    code = oc.main(["ask", "--box", str(box), "--url", "https://api.example.com/v1",
+                    "--model", "m", "--system", str(voice), *NOW, "what is the wifi"])  # fmt: skip
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "bo@example.org" not in sent[0] and "ana@example.org" not in sent[0]
+    assert "withheld before sending: email 2, key 1, password 1" in out

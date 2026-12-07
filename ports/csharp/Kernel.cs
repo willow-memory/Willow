@@ -1489,6 +1489,18 @@ public static class Kernel
         return tail.Count == 0 ? real : System.IO.Path.Combine(new[] { real }.Concat(tail).ToArray());
     }
 
+    /** Whether the box and what it reads overlap: the box inside a folder it
+     * reads, a folder it reads inside the box, or a file a list names inside
+     * the box. `ats` are the pile and the sources' places, a list as @FILE. */
+    static bool BoxReads(string box, IEnumerable<string> ats)
+    {
+        foreach (var at in ats)
+        {
+            if (at.StartsWith('@')) { if (Listed(at.Substring(1)).Any(f => Inside(f, box))) return true; }
+            else if (Inside(box, at) || Inside(at, box)) return true;
+        }
+        return false;
+    }
     static bool Inside(string p, string box)
     {
         var a = Resolved(p);
@@ -1546,6 +1558,8 @@ public static class Kernel
         if (pile == null && found.Count == 0) { Console.Error.WriteLine("refused: a box reads a pile folder, sources, or both"); return REFUSED; }
         if (Inside(key, box)) { Console.Error.WriteLine("refused: the key can't live inside the box"); return REFUSED; }
         if (InReach(key, pile == null ? null : Resolved(pile), found.Values)) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        if (BoxReads(box, (pile == null ? new List<string>() : new List<string> { Resolved(pile) }).Concat(found.Values)))
+        { Console.Error.WriteLine("refused: the box can't live inside a folder it reads"); return REFUSED; }
         if (wl != null && ReadWords(wl, box).why is string why) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
         if (!File.Exists(key))
         {
@@ -1741,6 +1755,10 @@ public static class Kernel
             alias = got!;
             listed = sha;
         }
+        var reads = new List<string>();
+        if (cfg.Has("pile")) reads.Add((string)cfg["pile"]!);
+        if (cfg.Get("sources") is JObj srcs0) foreach (var k in srcs0.Keys) reads.Add((string)srcs0[k]!);
+        if (BoxReads(box, reads)) { Console.Error.WriteLine("refused: the box lives inside a folder it reads; lay it again outside"); return REFUSED; }
         var left = new List<string>();
         var (pile0, why1) = PileOfBox(cfg, left);
         if (why1 != null) { Console.Error.WriteLine($"refused: {why1}"); return REFUSED; }

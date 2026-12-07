@@ -1,0 +1,1 @@
+`share`: `send` refuses, and `forward` for its note, when the answer's text, its reason or the note holds anything `privacy`'s shapes would withhold, naming the kind and the part and never the value, and writes nothing; a sealed answer can't be edited, so the way out is a new answer sealed by the person.
