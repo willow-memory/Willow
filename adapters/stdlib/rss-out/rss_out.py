@@ -17,9 +17,10 @@ they are approved:
     </item>
 
 The title is the answer's first line (80 characters at most), the description
-is the answer with the reason it was given and the places it cites, the date is
-when you approved it, and the id is the suggestion's subject, so a reader
-shows an answer once. --link is the address the channel is said to be at
+is the answer with the reason it was given and the places it cites (one
+whose file the box no longer reads is "a file no longer in the box"), the
+date is when you approved it, and the id is the suggestion's subject, so a
+reader shows an answer once. --link is the address the channel is said to be at
 (http://localhost/ unless given), --title the feed's name ("Willow: approved
 answers"), and --since DATE (YYYY-MM-DD) keeps only answers approved on or
 after it.
@@ -50,6 +51,7 @@ sys.path.insert(0, str(STDLIB.parents[1]))
 import kernel  # noqa: E402
 
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+GONE = "a file no longer in the box"
 
 
 def rfc822(ts: str) -> str:
@@ -80,10 +82,12 @@ def title_of(answer: str) -> str:
 
 def items(box: Path, rows: list[dict], since: str | None) -> tuple[list[dict], int]:
     """(approved answers, newest first; how many approvals were left out)."""
-    where = {}
+    # a passage is named by its file while the box still reads it (a row keeps
+    # its place by mark, #424); one whose file is gone is said to be GONE
+    where, marks = {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            where.setdefault(s["id"], s["where"])
+            where[s["id"]] = where.get(s["id"]) or kernel.where_of(s, marks)
     out, left = [], 0
     for subj, row in kernel.sealed(box, rows).items():
         prop, _, why = kernel.standing(box, rows, subj, row)
@@ -93,7 +97,7 @@ def items(box: Path, rows: list[dict], since: str | None) -> tuple[list[dict], i
         if since and row["ts"][:10] < since:
             continue
         out.append({"subject": subj, "ts": row["ts"], "n": row["n"], "answer": prop["data"], "claim": prop["claim"],
-                    "cites": [where.get(c, c[:12]) for c in prop["cites"]]})  # fmt: skip
+                    "cites": [where.get(c) or (GONE if c in where else c[:12]) for c in prop["cites"]]})  # fmt: skip
     return sorted(out, key=lambda i: -i["n"]), left
 
 

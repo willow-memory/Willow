@@ -5,9 +5,6 @@
   "all-passages": {
     "32622b64e069": "The cap that stands for every passage when no --top is given: 10**9 and 11**9 both exceed any pile's passages, so either serves the same list."
   },
-  "assistant-scores": {
-    "37337c7fbb46": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
-  },
   "bite-serve": {
     "05b0ba4ad080": "How many bytes each read of a request takes: the read goes on until the line ends or the cap, so 4096 and 4097 read the same request."
   },
@@ -35,17 +32,11 @@
   "play-bureau": {
     "06401a082af5": "The seed a Session falls back to when none is given: the default is never used, since every game is built with the seed its record holds, so any number there plays the same."
   },
-  "red-on-main": {
-    "3fe0b0e60f12": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
-  },
   "removed": {
     "2dc6bc910193": "The block a file is read in to fingerprint it: any size reads every byte once, so the SHA-256 and the size on the row are the same."
   },
   "run-answer": {
     "21deb2a9f8c4": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
-  },
-  "secrets-audit": {
-    "245feee800fc": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
   },
   "three-two-one": {
     "1857a4e63913": "box_rows starts at 0 only to exist before the loop; the box is always the first copy parsed and sets it before any other copy is compared, so the starting number never reaches a comparison."

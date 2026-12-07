@@ -215,10 +215,26 @@ def test_the_file_is_written_once_private_and_never_over_a_file(tmp_path):
 def test_a_record_that_does_not_verify_is_refused_and_nothing_written(tmp_path):
     b, _, _ = box(tmp_path)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("garden.md", "garden.mx", 1))
+    rec.write_text(rec.read_text().replace('"loop":"open"', '"loop":"shut"', 1))
     to = tmp_path / "p.json"
     got = run(str(SCRIPT), "--box", str(b), "--to", str(to))
     assert got.returncode == 2 and not to.exists()
+
+
+def test_a_passage_whose_file_is_gone_keeps_its_place_mark_and_says_so(tmp_path):
+    b, subj, pid = box(tmp_path)
+    (tmp_path / "pile" / "garden.md").unlink()
+    got, doc = export(b, tmp_path / "p.json")
+    assert got.returncode == 0, got.stderr
+    gone = doc["entity"][f"w:passage/{pid}"]
+    assert "w:where" not in gone and "garden.md" not in json.dumps(doc)
+    assert gone["prov:label"] == "a file no longer in the box"
+    place = json.loads((b / "record.jsonl").read_text().splitlines()[1])["served"][0]
+    assert gone["w:place"] == place["place"]
+    assert {
+        "prov:generatedEntity": f"w:answer/{subj[9:]}",
+        "prov:usedEntity": f"w:passage/{pid}",
+    } in links(doc, "wasDerivedFrom")
 
 
 def test_a_bad_command_line_says_how_to_run_it(tmp_path):

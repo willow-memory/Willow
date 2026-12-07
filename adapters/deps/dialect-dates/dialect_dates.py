@@ -66,6 +66,22 @@ def dated(pile: list[dict], words: list[str], alias: dict) -> list[dict]:
     return sorted(rows, key=lambda r: (r["first"] == "", r["first"], r["order"]))
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts: dict[str, str] = {"--lang": "en", "--top": str(dialect.TOP)}
     it = iter(argv)
@@ -129,7 +145,7 @@ def main(argv: list[str]) -> int:
         print(
             f"  {when}  {r['word']:<{width}}  {r['mentions']} mentions in {r['files']} files"
         )
-        print(f"      {r['where']}  {r['text'][:TEXT]}")
+        print(f"      {escaped(r['where'])}  {r['text'][:TEXT]}")
     undated = sum(1 for r in rows if not r["first"])
     if undated:
         print(f"{undated} undated: your files don't say when.")

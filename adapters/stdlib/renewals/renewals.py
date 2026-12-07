@@ -131,12 +131,28 @@ def day(d: str) -> str:
     return f"{d[:4]}-{d[4:6]}-{d[6:]}"
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show(rows: list[dict], today: str) -> list[str]:
-    wp = max(len(f"{r['path']}:{r['line']}") for r in rows)
+    wp = max(len(f"{escaped(r['path'])}:{r['line']}") for r in rows)
     out = []
     for r in rows:
         mark = "gone by" if r["when"] < today else ""
-        where = f"{r['path']}:{r['line']}"
+        where = f"{escaped(r['path'])}:{r['line']}"
         out.append(f"{mark:<7}  {day(r['when'])}  {where:<{wp}}  {r['text'][:110]}")
     gone = sum(r["when"] < today for r in rows)
     out.append(f"{len(rows)} renewal{'s' if len(rows) != 1 else ''}:"

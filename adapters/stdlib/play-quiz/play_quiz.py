@@ -160,6 +160,22 @@ def score_of(rows: list[dict]) -> tuple[int, int]:
     return sum(1 for r in said if r.get("right")), len(said)
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -191,7 +207,7 @@ def main(argv: list[str]) -> int:
                 print("refused: your folder has changed under the open quiz;"
                       " answer it to close it", file=sys.stderr)  # fmt: skip
                 return kernel.REFUSED
-            print(f"{standing['path']}:{standing['line']}\n{text}")
+            print(f"{escaped(standing['path'])}:{standing['line']}\n{text}")
             print(f"(row {standing['n']}, still open; answer it first)")
             return kernel.ALIVE
         got = cut(pile, rows[-1]["hash"] if rows else kernel.GENESIS)
@@ -199,7 +215,7 @@ def main(argv: list[str]) -> int:
             print("Nothing to quiz: no passage of eight words carries a blank.")
             return kernel.ESCALATE
         row = kernel.append(box, ts, "quiz", who="quiz", **got)
-        print(f"{got['path']}:{got['line']}\n{shown(pile, got)}")
+        print(f"{escaped(got['path'])}:{got['line']}\n{shown(pile, got)}")
         print(f"(row {row['n']}; answer with: play_quiz.py --box DIR answer WORD)")
         return kernel.ALIVE
     if not standing:

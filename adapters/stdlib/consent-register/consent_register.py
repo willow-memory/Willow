@@ -2,7 +2,7 @@
 their name), who holds them, and until when, sealed; an export refuses a
 line without one. Python 3.9+.
 
-    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--sensitive KIND[,KIND]] [--now TS]
+    python adapters/stdlib/consent-register/consent_register.py grant  --box DIR --narrator NAME --files PATH --may LEVEL --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO [--of-age DATE]] [--sensitive KIND[,KIND]] [--now TS]
     python adapters/stdlib/consent-register/consent_register.py died   --box DIR --person NAME --on DATE --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]
     python adapters/stdlib/consent-register/consent_register.py known  --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]
@@ -89,7 +89,7 @@ import people  # noqa: E402
 NAME = "consent-register"
 USAGE = (
     "usage: consent_register.py grant --box DIR --narrator NAME --files PATH --may keep|publish|named|none"
-    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO] [--sensitive KIND[,KIND]] [--now TS]\n"
+    " --held-by WHO [--until DATE] [--after death] [--as subject] [--not-to cloud|assistants] [--given-by WHO [--of-age DATE]] [--sensitive KIND[,KIND]] [--now TS]\n"
     "       consent_register.py died --box DIR --person NAME --on DATE --said-by WHO [--now TS]\n"
     "       consent_register.py not-about --box DIR --person NAME --files PATH --said-by WHO [--now TS]\n"
     '       consent_register.py known --box DIR --person NAME [--also "NAME; NAME"] [--born YEAR] [--died YEAR] [--in PATH] --said-by WHO [--now TS]\n'
@@ -126,6 +126,15 @@ NOT_TO = "Not to"
 #: member holding their power of attorney, say. Who may stand in for a person
 #: is the holder's rule; the record says who did. Written only when given.
 GIVEN_BY = "Given by"
+#: the day a narrator comes of age, on a grant given for them while a minor
+#: (by a parent or guardian, under Given by): it ends the day before, and
+#: from that day the say over their files is theirs, asked anew. The age is
+#: the law's where they live (18 in most places, 19 in Nebraska), so the
+#: keeper gives the day. Written only when given.
+OF_AGE = "Of age"
+#: one a listing says was born fewer years back than this is a minor
+#: wherever they live: their grant is given for them, until they come of age
+MINOR = 18
 #: the kinds of a person's life the GDPR (Art. 9) holds apart, and most laws
 #: like it: a file the keeper sealed as touching one is let out only by a
 #: grant that says yes to it, its teller's and that of each person it names.
@@ -172,16 +181,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
     """A report as every report add-on prints it: the same twenty lines each
     keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 
@@ -192,7 +220,7 @@ def say(doc: dict, as_json: bool) -> None:
 # ── a grant, as text and back ───────────────────────────────────────────────
 def text_of(g: dict) -> str:
     keys = (*FIELDS,
-            *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY, SENSITIVE, SALT) if k in g))  # fmt: skip
+            *(k for k in (AFTER, AS, NOT_TO, GIVEN_BY, OF_AGE, SENSITIVE, SALT) if k in g))  # fmt: skip
     return "".join(f"{f}: {g[f]}\n" for f in keys)
 
 
@@ -211,11 +239,13 @@ def fields(text: str, keys) -> dict:
 
 def parse(text: str) -> dict | None:
     """A grant's fields from its text, or None when it isn't one this wrote."""
-    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY, SENSITIVE, SALT))
+    got = fields(text, (*FIELDS, AFTER, AS, NOT_TO, GIVEN_BY, OF_AGE, SENSITIVE, SALT))
     if (
-        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY, SENSITIVE, SALT} != set(FIELDS)
+        set(got) - {AFTER, AS, NOT_TO, GIVEN_BY, OF_AGE, SENSITIVE, SALT} != set(FIELDS)
         or got["May"] not in LEVELS
     ):
+        return None
+    if OF_AGE in got and (GIVEN_BY not in got or not is_day(got[OF_AGE])):
         return None
     if got.get(AFTER, THEIR_DEATH) != THEIR_DEATH or got.get(AS, SUBJECT) != SUBJECT:
         return None
@@ -409,8 +439,33 @@ def grants(box: Path, rows: list[dict], read=parse) -> list[dict]:
     return out
 
 
+def is_day(text: str) -> bool:
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def ended(g: dict, today: date) -> bool:
+    """A grant has ended after its Until, and on the day its narrator comes
+    of age, when it was given for them as a minor."""
+    if OF_AGE in g and date.fromisoformat(g[OF_AGE]) <= today:
+        return True
     return g["Until"] != "no end" and date.fromisoformat(g["Until"]) < today
+
+
+def minor_by_listing(ks: list[dict], name: str, files: str, today: date) -> str | None:
+    """The year a sealed listing standing over FILES says NAME was born,
+    when that makes them a minor TODAY wherever they live; else None."""
+    for k in known_in(ks, files):
+        if (
+            BORN in k
+            and who(name) in {who(n) for n in names_of(k)}
+            and today.year - int(k[BORN]) < MINOR
+        ):
+            return k[BORN]
+    return None
 
 
 def dead(ds: list[dict]) -> set[str]:
@@ -552,6 +607,8 @@ def grant(box: Path, g: dict, ts: str) -> int:
         until += f", never to {REACHES[g[NOT_TO]]}"
     if g.get(GIVEN_BY):
         until += f", given for them by {g[GIVEN_BY]}"
+    if g.get(OF_AGE):
+        until += f" until they come of age on {g[OF_AGE]}"
     if g.get(SENSITIVE):
         until += f", yes to {g[SENSITIVE]}"
     whose = (
@@ -718,6 +775,8 @@ def grant_line(g: dict) -> str:
         until += f", never to {REACHES[g[NOT_TO]]}"
     if g.get(GIVEN_BY):
         until += f", given for them by {g[GIVEN_BY]}"
+    if g.get(OF_AGE):
+        until += f" until they come of age on {g[OF_AGE]}"
     if g.get(SENSITIVE):
         until += f", yes to {g[SENSITIVE]}"
     named_in = ", named in them" if g.get(AS) else ""
@@ -1056,6 +1115,7 @@ def main(argv: list[str]) -> int:
             "--as",
             "--not-to",
             "--given-by",
+            "--of-age",
             "--sensitive",
         },
         "sensitive": {"--files", "--kinds", "--said-by"},
@@ -1298,6 +1358,25 @@ def main(argv: list[str]) -> int:
                 "--given-by is someone else: a narrator's own grant needs none"
             )
         g[GIVEN_BY] = opts["--given-by"].strip()
+    if "--of-age" in opts:
+        if GIVEN_BY not in g:
+            return refuse(
+                "--of-age is for a minor's grant, given for them: name who gave it"
+                " (--given-by)"
+            )
+        if not is_day(opts["--of-age"]):
+            return refuse("--of-age is a date, YYYY-MM-DD")
+        if date.fromisoformat(opts["--of-age"]) <= today:
+            return refuse(
+                f"--of-age {opts['--of-age']}: they are of age; the say is theirs"
+            )
+        g[OF_AGE] = date.fromisoformat(opts["--of-age"]).isoformat()
+    elif (year := minor_by_listing(ks, narrator, g["Files"], today)) is not None:
+        return refuse(
+            f"{narrator} was born in {year}, as the keeper's listing says: a minor."
+            " A minor's grant is given for them (--given-by) until the day they"
+            " come of age (--of-age)"
+        )
     return grant(box, g, ts)
 
 

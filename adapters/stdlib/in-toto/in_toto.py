@@ -21,6 +21,11 @@ where they were, which question it answers (by fingerprint, since the record
 keeps no words), when it was approved, and the hash of the record's row that
 holds your approval, so the Statement can be found again on the chain.
 
+A cited passage whose file your box no longer reads has no path left to
+name: its `where` is "" and it keeps `place`, the mark the record holds
+(a keyed hash of the path, with its line), which names no path but still
+tells one passage from another.
+
 These are Statements, not signed envelopes: signing takes your key and no
 add-on reads it. A DSSE envelope is what a signing tool makes from this. An
 approval is exported only while its proof holds under your key (the kernel's
@@ -49,12 +54,24 @@ STATEMENT = "https://in-toto.io/Statement/v1"
 PREDICATE = "urn:willow:seal:v1"
 
 
+def cite(ident: str, known: dict) -> dict:
+    """A cited passage: its id and `where` (path:line, or "" when unnamed); a
+    passage whose file the box no longer reads also keeps its `place`."""
+    return {"id": ident, "where": known.get("where", ""), **(
+        {"place": known["place"]} if "place" in known else {})}  # fmt: skip
+
+
 def statements(box: Path, rows: list[dict]) -> tuple[list[dict], int]:
     """(one Statement per approval that stands, how many were left out)."""
-    where = {}
+    # a passage is named by its file while the box still reads it (a row keeps
+    # its place by mark, #424); one whose file is gone keeps its mark alone
+    where: dict[str, dict] = {}
+    marks = kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            where.setdefault(s["id"], s["where"])
+            if "where" not in where.get(s["id"], {}):
+                w = kernel.where_of(s, marks)
+                where[s["id"]] = {"where": w} if w else {"place": s.get("place", "")}
     out, left = [], 0
     for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"]):
         prop, asked, why = kernel.standing(box, rows, subj, row)
@@ -70,7 +87,7 @@ def statements(box: Path, rows: list[dict]) -> tuple[list[dict], int]:
             "predicateType": PREDICATE,
             "predicate": {
                 "claim": prop["claim"],
-                "cites": [{"id": c, "where": where.get(c, "")} for c in prop["cites"]],
+                "cites": [cite(c, where.get(c, {})) for c in prop["cites"]],
                 "question": asked,
                 "sealedAt": row["ts"],
                 "sealRow": row["n"],

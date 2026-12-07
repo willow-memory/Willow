@@ -206,6 +206,25 @@ def test_export_pairs_a_question_only_by_its_hash(tmp_path):
     )
 
 
+def test_a_cited_passage_whose_file_was_deleted_is_said_to_be_gone(tmp_path):
+    """The record keeps a passage's file by mark (#424), named while the box
+    reads it; once the file is deleted its locator says so, by its id."""
+    b = approved(tmp_path)
+    cited = json.loads(next((b / "proposals").glob("*.json")).read_text())["cites"][0]
+    (tmp_path / "pile" / "garden.md").unlink()
+    qs = tmp_path / "questions.txt"
+    qs.write_text("How much SUN do tomatoes want?\n")
+    out = tmp_path / "willow.json"
+    got = run(
+        str(SCRIPT), "export", "--box", str(b), "--questions", str(qs), "--to", str(out)
+    )
+    assert got.returncode == 0 and "Traceback" not in got.stderr, got.stderr
+    gone = f"{cited[:12]} (no longer in the box)"
+    doc = json.loads(out.read_text())
+    assert doc["pairs"][0]["willow"]["cites"] == [gone]
+    assert doc["evidence"][0]["locator"] == gone
+
+
 def test_export_with_no_matching_question_writes_nothing(tmp_path):
     b = approved(tmp_path)
     qs = tmp_path / "q.txt"

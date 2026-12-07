@@ -3,7 +3,7 @@ section: Trust and proof
 line: Approved answers, and the question log (counts only, never words), as Markdown or CSV.
 source: box
 added: 2026-10-23
-version: 0.1.0
+version: 0.1.1
 writes: nothing
 network: none
 role: page
@@ -30,6 +30,6 @@ approved answer.
 **Exit codes:** 0 done; 42 done, but an approval was left out and waits on
 you; 2 refused (a record that doesn't verify).
 
-**Uses:** the kernel's `read`, `sealed` and `standing`.
+**Uses:** the kernel's `read`, `sealed`, `standing`, `places` and `where_of`.
 
 **Never:** writes anything but to standard output.

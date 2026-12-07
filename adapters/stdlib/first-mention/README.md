@@ -3,7 +3,7 @@ section: Finding things
 line: When your files first mention something, and the line that does.
 source: new
 added: 2026-10-27
-version: 0.1.1
+version: 0.1.2
 writes: nothing
 network: none
 role: tools

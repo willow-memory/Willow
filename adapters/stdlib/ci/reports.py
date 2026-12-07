@@ -142,12 +142,16 @@ def survey() -> int:
 
 
 def report_text_source() -> str:
-    """stack's report_text, word for word: the one rendering."""
+    """stack's report_text, and the `escaped` it prints names through, word
+    for word: the one rendering."""
     src = (STDLIB / "stack" / "stack.py").read_text(encoding="utf-8")
-    node = next(n for n in ast.parse(src).body
-                if isinstance(n, ast.FunctionDef) and n.name == "report_text")  # fmt: skip
-    lines = src.splitlines()[node.lineno - 1 : node.end_lineno]
-    return "\n".join(lines)
+    lines = src.splitlines()
+    got = []
+    for name in ("escaped", "report_text"):
+        node = next(n for n in ast.parse(src).body
+                    if isinstance(n, ast.FunctionDef) and n.name == name)  # fmt: skip
+        got.append("\n".join(lines[node.lineno - 1 : node.end_lineno]))
+    return "\n\n\n".join(got)
 
 
 def scaffold_one(name: str, stdlib: Path = STDLIB) -> tuple[bool, str]:

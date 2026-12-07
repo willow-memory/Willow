@@ -3,7 +3,7 @@ section: Finding things
 line: SQL straight over your record, in place: 'how many answers did I approve in March?'
 source: box
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.1
 needs: DuckDB; MIT
 floor: duckdb 1.1.1; the 2020 rule names 0.2.3, built for Python 3.6 to 3.9, and 1.1.1 is the first release with a wheel for Python 3.13 (1.1.0 has none and is compiled from source)
 writes: nothing
@@ -28,7 +28,11 @@ tables in memory:
   has: `n`, `kind`, `who`, `ts` (a TIMESTAMP, UTC), `standing`, `where` and
   the rest, a field holding a list or an object as JSON;
 - `served`: a row for each passage a bite served: `n`, `ts`, `id`, `where`,
-  `echo`, so "which file answers me most?" is one GROUP BY.
+  `place`, `echo`, so "which file answers me most?" is one GROUP BY. The
+  record keeps a passage's file only by `place`, a keyed mark of its path,
+  so it never names your files; `where` is that file named now, in memory,
+  while the box still reads it, and NULL once it is no longer in the box,
+  when `place` still tells one file from another.
 
 `--tables` prints each table's columns and types.
 
@@ -54,7 +58,7 @@ served five times from one passage.
 **Without DuckDB** it refuses and names the install: exit 2, never a quiet
 skip.
 
-**Uses:** `read`, the record's rows and fields, and the kernel's exit codes:
+**Uses:** `read`, `places` and `where_of`, the record's rows and fields, and the kernel's exit codes:
 0 rows came back; 42 none did; 2 refused (not a box, a record that doesn't
 verify, or SQL DuckDB refused).
 

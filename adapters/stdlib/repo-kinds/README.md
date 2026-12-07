@@ -3,7 +3,7 @@ section: For maintainers
 line: Every file of this repo sorted by what it is (code, a card, a test, made by a script, made-up, an idea) and the ones nothing declares.
 source: new
 added: 2026-11-11
-version: 0.1.0
+version: 0.1.1
 writes: nothing
 network: none
 role: repo

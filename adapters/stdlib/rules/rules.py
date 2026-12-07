@@ -112,6 +112,22 @@ def refuse(why: str) -> int:
 
 
 # ── the verbs ───────────────────────────────────────────────────────────────
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def propose(box: Path, rows: list[dict], rel: str, ts: str) -> int:
     pile = kernel.folder(kernel.config(box)).resolve()
     f = (pile / rel).resolve()
@@ -124,7 +140,7 @@ def propose(box: Path, rows: list[dict], rel: str, ts: str) -> int:
     where = f.relative_to(pile).as_posix()
     found, skipped = sections(text)
     for name, why in skipped.items():
-        print(f"skipped  {name}: {why}")
+        print(f"skipped  {escaped(name)}: {why}")
     if not found:
         print(f"no section of {where} to propose")
         return kernel.ESCALATE
@@ -135,10 +151,10 @@ def propose(box: Path, rows: list[dict], rel: str, ts: str) -> int:
                 if p["bite_key"] == key]  # fmt: skip
         held = next((p for p in mine if p["sealed"]), None)
         if held and held["data"] == s["body"]:
-            print(f"sealed   {s['name']}")
+            print(f"sealed   {escaped(s['name'])}")
             continue
         if held:
-            print(f"differs  {s['name']}: another text is sealed for it (row "
+            print(f"differs  {escaped(s['name'])}: another text is sealed for it (row "
                   f"{held['row']}); the kernel answers with that one")  # fmt: skip
             continue
         same = next((p for p in mine if p["data"] == s["body"]), None)
@@ -159,7 +175,9 @@ def propose(box: Path, rows: list[dict], rel: str, ts: str) -> int:
             subj = kernel.subject_of(prop)
         else:
             subj = same["subject"]
-        print(f"waiting  {s['name']}: python kernel.py seal --box {box} {subj}")
+        print(
+            f"waiting  {escaped(s['name'])}: python kernel.py seal --box {box} {subj}"
+        )
         code = kernel.ESCALATE
     return code
 

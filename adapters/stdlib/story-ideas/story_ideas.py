@@ -180,6 +180,22 @@ def grammar(box: Path, worlds: Path, pile: Path, rows: list[dict]) -> dict:
     return g
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -223,13 +239,13 @@ def main(argv: list[str]) -> int:
         print("## Seeds\n\n  The box has too little in it yet to deal from.")
     gone = unplayed(pile)
     print("\n## Set up, never played\n")
-    print("\n".join(f"  - {x}" for x in gone) or "  Everything the binder sets up has come out at the table.")  # fmt: skip
+    print("\n".join(f"  - {escaped(x)}" for x in gone) or "  Everything the binder sets up has come out at the table.")  # fmt: skip
     promises = promised(pile)
     print("\n## Still open\n")
-    print("\n".join(f"  {p}:{i}  {t}" for p, i, t in promises) or "  No promises made for next time.")  # fmt: skip
+    print("\n".join(f"  {escaped(p)}:{i}  {escaped(t)}" for p, i, t in promises) or "  No promises made for next time.")  # fmt: skip
     got = subprocess.run([sys.executable, str(SURPRISE), "--box", str(box)], capture_output=True, text=True, check=False)  # fmt: skip
     print("\n## Something you wrote and forgot\n")
-    print("\n".join(f"  {ln}" for ln in (got.stdout + got.stderr).rstrip().splitlines()))  # its own words, a draw or why not  # fmt: skip
+    print("\n".join(f"  {escaped(ln)}" for ln in (got.stdout + got.stderr).rstrip().splitlines()))  # its own words, a draw or why not  # fmt: skip
     return kernel.ALIVE
 
 

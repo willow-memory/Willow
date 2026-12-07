@@ -151,17 +151,23 @@ def layout(paragraphs: list[str], width: int, height: int) -> str:
 
 def answers(box: Path, rows: list[dict]) -> tuple[list[str], int]:
     """(each approved answer as plain text, how many approvals were left out)."""
-    where = {}
+    # a passage's file, named while the box still reads it (a row keeps its
+    # place by mark, #424); one whose file has gone is said to be gone
+    where, marks = {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            where.setdefault(s["id"], s["where"])
+            if where.get(s["id"]) is None:
+                where[s["id"]] = kernel.where_of(s, marks)
     out, left = [], 0
     for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"]):
         prop, _, why = kernel.standing(box, rows, subj, row)
         if why is not None:
             left += 1
             continue
-        places = ", ".join(where.get(c, c[:12]) for c in prop["cites"])
+        places = ", ".join(
+            (where[c] or f"{c[:12]} (no longer in the box)") if c in where else c[:12]
+            for c in prop["cites"]
+        )
         out.append(
             f"{prop['data'].strip()}\nWhy: {prop['claim']}"
             + (f"\nFrom: {places}" if places else "")

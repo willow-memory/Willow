@@ -405,3 +405,14 @@ def test_it_keeps_the_readers_contract_and_the_kernels_limits(tmp_path):
     spec.loader.exec_module(contract)
     sample = {"a.pdf": make_pdf(["Notice of determination " * 4, "You may file a response within 180 days"])}  # fmt: skip
     contract.check_reader(HERE / "pdf.py", sample, tmp_path)
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    """A name that holds an escape sequence (the window title, the clipboard)
+    never reaches the terminal as one: it is shown as text."""
+    src, dst = tmp_path / "papers", tmp_path / "mirror"
+    src.mkdir()
+    (src / "z\x1b]0;PDF\x07.pdf").write_bytes(b"<html>Not found</html>")
+    got = run(str(HERE / "pdf.py"), "mirror", "--from", str(src), "--to", str(dst))
+    assert got.stderr.startswith("skipped z\\x1b]0;PDF\\x07.pdf: not a PDF")
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

@@ -31,13 +31,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import kernel  # noqa: E402
 
 
+def cite(places: dict, c: str) -> str:
+    """Where a cited passage was, its id's start when no bite served it, and
+    its id's start said gone when its file is no longer in the box."""
+    if c not in places:
+        return c[:12]
+    return places[c] or f"{c[:12]} (no longer in the box)"
+
+
 def approved(box: Path, rows: list[dict]) -> tuple[list[dict], int]:
     """(the approved answers, how many approvals were left out): one whose
     proposal file no longer holds the bytes the key signed isn't an answer."""
-    places = {}
+    # a passage's file, named while the box still reads it (a row keeps its
+    # place by mark, #424); one whose file has gone is said to be gone
+    places, marks = {}, kernel.places(box)
     for r in rows:
         for s in r.get("served", []):
-            places.setdefault(s["id"], s["where"])
+            if places.get(s["id"]) is None:
+                places[s["id"]] = kernel.where_of(s, marks)
     out, left = [], 0
     for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"]):
         prop, _, why = kernel.standing(box, rows, subj, row)
@@ -48,7 +59,7 @@ def approved(box: Path, rows: list[dict]) -> tuple[list[dict], int]:
             "approved": row["ts"],
             "answer": prop["data"],
             "reason": prop["claim"],
-            "cites": [places.get(c, c[:12]) for c in prop["cites"]],
+            "cites": [cite(places, c) for c in prop["cites"]],
             "subject": subj,
         })  # fmt: skip
     return out, left

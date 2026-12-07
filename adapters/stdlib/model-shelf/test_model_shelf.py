@@ -212,3 +212,11 @@ def test_the_ollama_service_folder_is_looked_in_unless_home_narrows_it(tmp_path)
     assert dict(ms.places(home, {}))["ollama"] == [home / ".ollama/models"]
     moved = dict(ms.places(home, {"OLLAMA_MODELS": "/data/models"}, root))["ollama"]
     assert moved == [Path("/data/models")]  # its own place, where the person moved it
+
+
+def test_a_weights_name_with_control_characters_is_listed_escaped(tmp_path):
+    put(tmp_path / ".lmstudio/models/a/y\x1b]0;OWNED\x07.gguf", gguf(2))
+    got = run("list", "--home", tmp_path)
+    assert got.returncode == 0, got.stderr
+    assert "y\\x1b]0;OWNED\\x07.gguf" in got.stdout
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

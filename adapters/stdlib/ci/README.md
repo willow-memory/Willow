@@ -3,7 +3,7 @@ section: For maintainers
 line: This repo's checks as verdict rows on a kernel record, the same every run.
 source: box
 added: 2026-10-23
-version: 0.1.16
+version: 0.1.18
 writes: record, BUGS.md, FILES.md, README.md, ADDONS.md, adapters/planned.json, adapters/*/*, adapters/*/*/*, demo/*/*, demo/*/*/*
 network: PyPI, to read each dependency floor's release date; GitHub, through gh, to find main's last records (main_run.py, times.py)
 role: repo
@@ -254,6 +254,11 @@ folders to it.
 
 ## The mirror contract
 
+A reader never prints a file name, or anything else taken from the person's
+files, with a control character in it: the lines it says (`skipped NAME: why`)
+show each as `\x1b`-style text, held by test_contract.py on a folder whose
+names hold escape sequences.
+
 A reader writes each file it reads as `MIRROR/<same path>.txt`, and the
 kernel cites a passage by that mirror file's line. A reader that keeps the
 mirror contract also says where in the original each passage came from, so
@@ -349,6 +354,10 @@ them up. Its card says `output: report`.
 - **Rows** are where, then what, one line each, indented two spaces, the
   where column as wide as its longest (up to 60). Where is a place, a
   `path:line` or another name for where the thing is; what is the thing.
+  Text taken from the person's files is printed through `escaped`, the one
+  copy every report keeps: each control character (C0, DEL, C1) shows as
+  `\x1b`-style text, so a file name can't move the cursor, set the window
+  title or write the clipboard. `--json` already escapes them.
 - **Groups** are `## name` above their rows, in the add-on's own order;
   rows that belong to no group come first, with no heading. A group with
   no rows isn't printed.

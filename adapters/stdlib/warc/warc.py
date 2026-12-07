@@ -466,7 +466,7 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
             found, left = [], {"unreadable": 1}
         said = ", ".join(f"{n} {why}" for why, n in sorted(left.items()))
         print(
-            f"{rel.as_posix()}: {len(found)} pages"
+            f"{escaped(rel.as_posix())}: {len(found)} pages"
             + (f"; left out {said}" if said else "")
         )
         if not found:
@@ -479,6 +479,22 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
             target.write_bytes(text.encode("utf-8"))
             wrote += 1
     return wrote, skipped
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
 
 
 def main(argv: list[str]) -> int:

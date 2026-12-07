@@ -75,10 +75,6 @@ def check(box: Path) -> tuple[int, list[dict]]:
     rows, breaks = kernel.read(box / "record.jsonl")
     if breaks:
         return kernel.REFUSED, [{"refused": b} for b in breaks]
-    places = {}  # where each served id was, from the bites that served it
-    for r in rows:
-        for s in r.get("served", []):
-            places.setdefault(s["id"], s["where"])
     standing = [
         (subj, row, *kernel.standing(box, rows, subj, row))
         for subj, row in sorted(kernel.sealed(box, rows).items(), key=lambda x: x[1]["n"])
@@ -86,6 +82,13 @@ def check(box: Path) -> tuple[int, list[dict]]:
     cited = {c for _, _, prop, _, why in standing if why is None for c in prop["cites"]}
     try:
         here = present(kernel.config(box), cited)
+        # where each served id was, from the bites that served it: a row keeps
+        # its file by mark (#424), named while the box still reads the file
+        places, marks = {}, kernel.places(box) if cited - here else {}
+        for r in rows:
+            for s in r.get("served", []):
+                if places.get(s["id"]) is None:
+                    places[s["id"]] = kernel.where_of(s, marks)
     except OSError as e:  # a place the box reads from that isn't there now
         return kernel.REFUSED, [{"refused": f"can't read {e.filename}: {e.strerror}"}]
     out = []
@@ -96,7 +99,9 @@ def check(box: Path) -> tuple[int, list[dict]]:
             out.append({"subject": subj, "broken": why, "gone": [], "row": row["n"]})
             continue
         gone = [
-            {"id": c, "was": places.get(c, "?")} for c in prop["cites"] if c not in here
+            {"id": c, "was": places.get(c, "?") or "a file no longer in the box"}
+            for c in prop["cites"]
+            if c not in here
         ]
         out.append(
             {"subject": subj, "data": prop["data"], "gone": gone, "row": row["n"]}
@@ -129,14 +134,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
+    """A report as every report add-on prints it: the same twenty lines each
+    keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 

@@ -314,3 +314,11 @@ def test_the_kernel_serves_a_day_of_texts(tmp_path):
         in s["text"]
         for s in served
     )
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    folder, to = tmp_path / "phone", tmp_path / "mirror"
+    put(folder, "y\x1b]52;c;Wk==\x07.xml", HEAD + "<smses>\n<sms date='1' \n")
+    got = mirror(folder, to, "--tz", "UTC")
+    assert "skipped y\\x1b]52;c;Wk==\\x07.xml: not valid XML" in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

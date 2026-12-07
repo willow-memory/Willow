@@ -416,11 +416,21 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="subtitles"></a>[**subtitles**](adapters/stdlib/subtitles/) \
   Subtitle and transcript files (.vtt, .srt) as lines cited by timestamp, for podcasts and videos already transcribed. \
   *new* `no-install` `offline` · near: shell-history, calendar, text
+- <a id="transcripts"></a>[**transcripts**](adapters/deps/transcripts/) \
+  Recordings transcribed on this machine into lines by time, a track per speaker when each had their own mic. \
+  Needs faster-whisper and av (PyAV); MIT, BSD-3-Clause. A Whisper model folder you already have, in faster-whisper's form. *new* `needs-install` `offline`
+  `transcribed` `transcript` · near: wis, writefreely, subtitles
+- <a id="turns"></a>[**turns**](adapters/stdlib/turns/) \
+  An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
+  *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
+- <a id="videos"></a>[**videos**](adapters/stdlib/videos/) \
+  When and where each video clip was recorded, and how long it runs, as dated lines. \
+  *new* `no-install` `offline` · near: photos, pdf, ocr
 
 ### Other readers
 
 
-#### Other readers: ideas, not built yet, a to l
+#### Other readers: ideas, not built yet, a to j
 
 - <a id="apple-notes"></a>**apple-notes** (idea) \
   Apple Notes, read from a copy of its database: each note as plain text with its folder and dates. \
@@ -461,12 +471,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="journiv"></a>**journiv** (idea) \
   Journiv journal entries, with their moods, as dated lines, once its export format is settled. \
   *new* `no-install` `offline` `journal` `entry` · near: day-one, mood, jrnl
-- <a id="lessons"></a>**lessons** (idea) \
-  Lesson plans from the Emerging Rule community library, by grade and subject, as passages a teacher can ask. \
-  *new* `no-install` `offline` `lesson` `plan` · near: my-lessons, lesson-time, support-plan
 
 #### Other readers: ideas, not built yet, l to s
 
+- <a id="lessons"></a>**lessons** (idea) \
+  Lesson plans from the Emerging Rule community library, by grade and subject, as passages a teacher can ask. \
+  *new* `no-install` `offline` `lesson` `plan` · near: my-lessons, lesson-time, support-plan
 - <a id="linkedin-analytics"></a>**linkedin-analytics** (idea) \
   LinkedIn's analytics export: each post's impressions, reactions and comments as dated lines, kept past LinkedIn's 90 days. \
   Uses office. *new* `no-install` `offline` `posts` `comments` · near: linkedin, tiktok-studio, reddit-pro
@@ -504,12 +514,12 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Dashboard screenshots read into dated numbers (views, ratio, upvotes, country shares), each line citing its image. \
   Needs Pillow and the tesseract program, run not linked; MIT-CMU, Apache-2.0. Uses ocr. *new* `needs-install` `offline` `views` `upvotes` · near: post-stats,
   issue-answer, reddit-pro
-- <a id="scripture"></a>**scripture** (idea) \
-  A scripture or other canonical text with your study notes beside it, cited by book, chapter and verse. \
-  *new* `no-install` `offline` `book` `verse` · near: readwise, books, gutenberg
 
 #### Other readers: ideas, not built yet, s to y
 
+- <a id="scripture"></a>**scripture** (idea) \
+  A scripture or other canonical text with your study notes beside it, cited by book, chapter and verse. \
+  *new* `no-install` `offline` `book` `verse` · near: readwise, books, gutenberg
 - <a id="scrivener"></a>**scrivener** (idea) \
   Scrivener projects: each document in the binder as plain text, by its place in the manuscript. \
   *new* `no-install` `offline` `documents` · near: rtf, apple-notes, sigmap
@@ -534,13 +544,6 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="tiktok-studio"></a>**tiktok-studio** (idea) \
   TikTok Studio's exported stats: each video's views, likes and followers gained as dated lines, kept past the app's 60-day window. \
   *new* `no-install` `offline` `views` `stats` · near: youtube-studio, reddit-pro, linkedin-analytics
-- <a id="transcripts"></a>**transcripts** (idea) \
-  Dictation, calls and lectures transcribed into dated text. \
-  Needs faster-whisper; MIT. Goes online: the model, downloaded once. *new* `needs-install` `online` `transcribed` `transcript` · near: wis, writefreely,
-  subtitles
-- <a id="turns"></a>**turns** (idea) \
-  An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
-  *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
 - <a id="umami-clicks"></a>**umami-clicks** (idea) \
   Link clicks and UTM sources exported from Umami or Plausible, as dated lines: which post sent the visits. \
   *new* `no-install` `offline` `posts` `visits` · near: deep-links, bluesky, linkedin-analytics
@@ -911,6 +914,13 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 ### Tools you run yourself
 
+- <a id="fuzzy-people"></a>[**fuzzy-people**](adapters/stdlib/fuzzy-people/) \
+  Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn), births weighed with their doubt; you seal which are. \
+  Uses consent-register, fuzzy-dates, people, place-names. *new* `no-install` `offline` `person` · near: consent-register, retire, readings
+- <a id="interview-prep"></a>[**interview-prep**](adapters/stdlib/interview-prep/) \
+  Questions for an interview from a curator's folder (its photos, places, people, disagreements), sealed by the curator before they're asked. \
+  Uses contradictions, fuzzy-people, people, place-names. *new* `no-install` `offline` `narrator` `interview` · near: consent-register, narrator-review,
+  retire
 
 #### Tools you run yourself: ideas, not built yet
 
@@ -1202,6 +1212,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 ### Checking a model before you trust it
 
+- <a id="narrator-review"></a>[**narrator-review**](adapters/stdlib/narrator-review/) \
+  A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays. \
+  *new* `no-install` `offline` `narrator` `transcript` · near: turns, hook-feedback, consent-register
 - <a id="sentence-check"></a>[**sentence-check**](adapters/stdlib/sentence-check/) \
   A sentence said about your boxes, checked by code: each cite served, each box cited, no word or number the boxes lack, your words exact. \
   From: code of [willow-memory/willows-grove](https://github.com/willow-memory/willows-grove), Apache-2.0. *new* `no-install` `offline` `sentence` `lack` ·
@@ -1212,9 +1225,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="join-check"></a>**join-check** (idea) \
   A connection a model made between two passages, held to your files: each thing it says looked for, and the passage that backs it shown. \
   Uses claim-check, connect. *new* `no-install` `offline` `between` `join` · near: joins, connect, clauses
-- <a id="narrator-review"></a>**narrator-review** (idea) \
-  A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays. \
-  *new* `no-install` `offline` `narrator` `transcript` · near: turns, hook-feedback, consent-register
 - <a id="still-kept"></a>**still-kept** (idea) \
   Whether a repo or package is still looked after: last commit, who is left, deprecation notices, and how issues get answered. \
   Goes online: api.github.com, to read public repositories and their recent activity. *new* `no-install` `online` `commit` `left` `upkeep` · near: git-notes,

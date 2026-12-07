@@ -3,7 +3,7 @@ section: Assistants
 line: One sentence a model on this machine says about your boxes, struck and left to code when it adds a word or number they lack.
 source: new
 added: 2026-11-11
-version: 0.1.0
+version: 0.1.1
 writes: nothing
 network: loopback
 role: suggests
