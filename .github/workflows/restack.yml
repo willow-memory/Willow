@@ -40,7 +40,9 @@ jobs:
           git config user.name "willow restack"
           git config user.email "restack@willow-memory.invalid"
       - env:
-          GH_TOKEN: ${{ github.token }}
+          # the maintainer's token, where there is one, also asks again for
+          # auto-merge on a pull request that had it, once pushed
+          GH_TOKEN: ${{ secrets.RESTACK_TOKEN || github.token }}
           PUSH: ${{ secrets.RESTACK_TOKEN != '' && '--push' || '' }}
         run: |
           set +e

@@ -2367,7 +2367,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="against"></a>[**against**](adapters/stdlib/against/) \
   A pull request held to the other open ones: a name both add fails, a file both change is said. \
-  Uses similar. *new* `no-install` `offline` `pull` `request` · near: test-impact, red-on-main, pr-ready
+  Uses similar, restack. *new* `no-install` `offline` `pull` `request` · near: test-impact, red-on-main, pr-ready
 - <a id="ci"></a>[**ci**](adapters/stdlib/ci/) \
   This repo's checks as verdict rows on a kernel record, the same every run. \
   Uses readme, skim, stack, test-shards, ways-live. Goes online: PyPI, to read each dependency floor's release date; GitHub, through gh, to find main's last
@@ -2399,8 +2399,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `branch` `conflicts` `git` · near: restack-open, oracle-text, similar
 - <a id="restack-open"></a>[**restack-open**](adapters/stdlib/restack-open/) \
   Every open pull request that conflicts with its base, merged up to it by restack's rules and pushed, or named for a person. \
-  Uses restack. Goes online: github.com, to fetch and push the open pull requests' branches. *new* `no-install` `online` `pull` `request` · near: restack,
-  red-on-main, against
+  Uses restack. Goes online: github.com, to fetch and push the open pull requests' branches, and to ask again for auto-merge on one that had it. *new*
+  `no-install` `online` `pull` `request` · near: restack, red-on-main, against
 - <a id="similar"></a>[**similar**](adapters/stdlib/similar/) \
   What's already on the add-on list near a new idea, by the kernel's own search. \
   Uses pile-rank, readme. *box* `no-install` `offline` · near: pr-ready, readme, restack

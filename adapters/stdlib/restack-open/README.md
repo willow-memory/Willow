@@ -3,9 +3,9 @@ section: For maintainers
 line: Every open pull request that conflicts with its base, merged up to it by restack's rules and pushed, or named for a person.
 source: new
 added: 2026-11-07
-version: 0.1.1
+version: 0.2.0
 writes: nothing
-network: github.com, to fetch and push the open pull requests' branches
+network: github.com, to fetch and push the open pull requests' branches, and to ask again for auto-merge on one that had it
 role: repo
 uses: restack
 runs-in: repo
@@ -40,6 +40,12 @@ request, or a bot's, is never touched.
 **Never forced.** It pushes a merge commit on top of the branch as it
 fetched it, by a plain push, so a branch that moved meanwhile refuses it,
 and is said so.
+
+**Auto-merge kept.** A pull request set to merge itself is set so again once
+pushed (`gh pr merge --auto`, by the method it had): the push takes it out
+of the merge queue, and a check that failed before has turned auto-merge
+off, so without this the one that was waiting to land waits on a person.
+The report says `auto-merge asked for again`, or why it wasn't.
 
 **In CI:** `.github/workflows/restack.yml` runs it on every push to main.
 A push made with GitHub Actions' own token starts no CI on the pull request,
