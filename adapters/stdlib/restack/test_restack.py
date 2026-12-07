@@ -285,6 +285,7 @@ def test_a_freeze_the_merge_broke_is_named_for_a_person(tmp_path):
         )
 
     work = repo_at(tmp_path, {"t.py": "branch's\n", "demo/k/g.json": "g",
+                              "demo/k/test_k.py": "# holds tools_at_freeze\n",
                               "demo/k/FROZEN.json": frozen(sha("branch's\n"))})  # fmt: skip
     branch = git(work, "rev-parse", "HEAD")
     assert rs.unfrozen(work, (branch,)) is None, "as frozen"
@@ -292,7 +293,10 @@ def test_a_freeze_the_merge_broke_is_named_for_a_person(tmp_path):
     assert rs.unfrozen(work, (branch,)) == (
         "demo/k/FROZEN.json: t.py isn't as frozen once merged; a new freeze is a person's commit"
     )
-    old = repo_at(tmp_path, {"demo/k/FROZEN.json": frozen("never")})
+    (work / "demo/k/test_k.py").write_text("# holds the files only\n")
+    assert rs.unfrozen(work, (branch,)) is None, "tools a demo only records"
+    old = repo_at(tmp_path, {"demo/k/FROZEN.json": frozen("never"),
+                             "demo/k/test_k.py": "# holds tools_at_freeze\n"})  # fmt: skip
     assert rs.unfrozen(work, (git(old, "rev-parse", "HEAD"),)) is None, (
         "a freeze no side held: the branch's own, not the merge's"
     )

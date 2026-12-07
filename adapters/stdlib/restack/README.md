@@ -35,7 +35,7 @@ merge conflicts:
 | BUGS.md | REF's, then made again by `adapters/stdlib/ci/bugs.py write` |
 | CHANGELOG.md | REF's, with each entry the branch added under `## Unreleased` moved to a fragment of its own: `changes/<N>.<kind>.md` when it ends `(#N)`, else `changes/+<branch>.<kind>.md`; one REF already holds (a branch stacked on another pull request) only leaves. This one runs whether the merge conflicted there or not; a branch that changed the file any other way stops |
 | FILES.md | REF's, then made again by ci/files.py (its cuts, groups.py's order, the branch's files), with what the branch wrote of each file only it added |
-| test_contract.py | both sides' `COMMANDS` lines, and entries either side added to `COMMANDS`, `READERS` or `PILE_EXTRA`, with imports, whole |
+| test_contract.py | both sides' `COMMANDS` lines, and entries either side added to `COMMANDS`, `READERS` or `PILE_EXTRA`, with imports, whole; else, as any test file, tests both sides added at one place |
 | adapters/planned.json | REF's ideas, less the ones the branch built, plus any it added, by name A to Z as `adapters/stdlib/ci/order.py` holds the list |
 | any other Markdown file | both sides' lines, REF's first, when each side only added lines where the base had none (two paragraphs on one add-on's card), a blank line between paragraphs; an add-on card's `version:` line is REF's, stepped again after (below) |
 | `test_*.py` | both sides' lines, REF's first, two blank lines between, when each side only added where the base had none (two new tests at the end of one file); two runs of imports go one after the other; the result must parse |
@@ -78,8 +78,9 @@ differently, and that is a person's call. Then kernel.py's length in
 README.md and FILES.md and the count of cases are written as they now are.
 
 **A freeze the merge broke stops it.** A demo's FROZEN.json holds the hash
-of files and tools; when one hashed so on REF or on the branch and doesn't
-once merged (both sides changed a tool the freeze holds), the branch stops:
+of its files, and of tools where its tests hold them (known-gaps'); when one
+hashed so on REF or on the branch and doesn't once merged (both sides
+changed a tool the freeze holds), the branch stops:
 a new freeze is a person's commit. kernel.py and its ports are never merged
 by a rule; a conflict there stops too.
 

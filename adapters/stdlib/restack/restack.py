@@ -529,8 +529,9 @@ def digest(data: bytes | None) -> str | None:
 
 def unfrozen(work: Path, revs: tuple[str, ...]) -> str | None:
     """A freeze the merge broke: a file a demo's FROZEN.json hashes (`files`,
-    beside it; `tools_at_freeze`, from the top) that hashes so on REF or on
-    the branch, and not once merged. A new freeze is a person's commit."""
+    beside it; `tools_at_freeze`, from the top, where the demo's own tests
+    hold them: elsewhere they are a record) that hashes so on REF or on the
+    branch, and not once merged. A new freeze is a person's commit."""
     for name in git("ls-files", "demo/*/FROZEN.json", cwd=work).stdout.split():
         try:
             doc = json.loads((work / name).read_text(encoding="utf-8"))
@@ -538,7 +539,9 @@ def unfrozen(work: Path, revs: tuple[str, ...]) -> str | None:
             return f"{name} isn't JSON once merged"
         folder = Path(name).parent.as_posix()
         held = [(f"{folder}/{r}", w) for r, w in (doc.get("files") or {}).items()]
-        held += list((doc.get("tools_at_freeze") or {}).items())
+        if any("tools_at_freeze" in x.read_text(encoding="utf-8", errors="replace")
+               for x in (work / folder).glob("test_*.py")):  # fmt: skip
+            held += list((doc.get("tools_at_freeze") or {}).items())
         for rel, want in held:
             path = work / rel
             if digest(path.read_bytes() if path.is_file() else None) == want:
@@ -719,7 +722,13 @@ def settle(work: Path) -> list[str]:
                 text = contract(text)
                 parsed(text, "once its lines are settled")
             except Stop:  # else what each side added, each entry read whole
-                text = contract_entries(*stages(work, n))
+                try:
+                    text = contract_entries(*stages(work, n))
+                except Stop as why:  # else tests both sides added, as any test file
+                    try:
+                        text = added_both(n, *stages(work, n))
+                    except Stop:
+                        raise why from None
             p.write_text(text, encoding="utf-8")
         elif n in SETTLE:
             text = swap(p.read_text(encoding="utf-8"))
