@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Google Takeout's My Activity and YouTube history, JSON or HTML, as dated lines.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -67,7 +67,7 @@ Each file is written to MIRROR at the same relative path with .txt added,
 in the file's own order (Takeout's is newest first). Years of YouTube history
 make a mirror bigger than the kernel reads from one file (1 MB), so a big one
 is cut between activities into `<name>.txt`, `<name>.part2.txt` and on; parts
-an earlier, longer run left are removed. FOLDER is only read: hidden folders
+an earlier, longer run left are removed. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it. FOLDER is only read: hidden folders
 and files are skipped, and nothing is written inside it.
 
     wrote 3 files to MIRROR; skipped 2

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Apple Mail's .emlx messages, read as the mail add-on reads an .eml.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -53,6 +53,8 @@ With neither, the line is `Date: none`. A file at Messages/12.emlx is written to
 dot are not read, nor the `.emlxpart` files attachments are kept in. A file
 whose first line isn't a byte count, one shorter than its count, or one that
 isn't a message is skipped and counted in the summary line.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside each other).

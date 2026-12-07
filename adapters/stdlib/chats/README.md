@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: WhatsApp and Telegram exports, one dated line per message.
 source: new
 added: 2026-10-23
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -38,6 +38,8 @@ It never guesses.
 A WhatsApp file counts as a chat only when most of its non-blank lines start with
 a date, so a file of long multi-line messages can fall below that and is not
 counted.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (MIRROR inside
 FOLDER or the other way round, or FOLDER not a folder).

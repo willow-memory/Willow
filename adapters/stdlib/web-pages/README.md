@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Saved web pages, .html and .mhtml, as their readable text, with the address they came from.
 source: new
 added: 2026-10-24
-version: 0.2.0
+version: 0.2.1
 writes: to
 network: none
 role: reads
@@ -112,6 +112,8 @@ pictures. A page's menus and footers come out
 as paragraphs too unless `--body-only` leaves them out; that rule reads the
 page's own markup, so a menu a page draws from a plain div with no role
 stays, and so does a "Skip to content" link.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote at least one file; 42 nothing to read; 2 refused.
 

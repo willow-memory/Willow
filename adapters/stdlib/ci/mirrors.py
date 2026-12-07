@@ -29,8 +29,16 @@ reader that says it to it, on its sample and on the demo people's folders:
 - a line place is inside the source file, and a content word of the
   passage's first line (not "the" or "in") is on the source's line or lines
   there, so an off-by-one shows;
-- no mirror line is longer than one of the kernel's chunks, which it would
-  cut unread.
+- no mirror file is bigger than the kernel reads (`kernel.MAX_FILE` bytes: it
+  drops a bigger one whole, without a word), and no mirror line is longer
+  than one of the kernel's chunks (`kernel.MAX_CHUNK` characters: it cuts the
+  rest unread). A reader breaks a long line at spaces and a long file into
+  parts, `MIRROR/<path>.txt`, then `MIRROR/<path>.part2.txt` and on, each
+  with a map of its own that names the one source. `fits` is that rule alone,
+  for a reader whose card doesn't say `output: mirror`; test_contract.py holds
+  every reader to it, once at the kernel's limits and once at limits shrunk to
+  its own sample's size, so a reader that hard-codes a number or drops what is
+  long shows.
 
 Exit codes, the kernel's: 0 the mirror keeps the contract; 42 it doesn't, and
 each break is said; 2 refused (a bad command line, a folder that isn't one).
@@ -50,6 +58,7 @@ import kernel  # noqa: E402
 USAGE = "usage: mirrors.py check --from FOLDER --mirror MIRROR"
 PLACES = ".places"
 LINE = re.compile(r"line (\d+)|lines (\d+)-(\d+)")
+PART = re.compile(r"(.+)\.part\d+\.txt")
 NAMED = re.compile(r"[a-z]+ \S.*")
 
 
@@ -113,18 +122,41 @@ def check_file(text: str, places: dict, source: list[str], name: str = "") -> li
             out.append(
                 f"line {k}: no word of {first[:40]!r} is on the source's {place}"
             )
-    for i, line in enumerate(lines, 1):
-        if len(line) > kernel.MAX_CHUNK:
-            out.append(
-                f"line {i} is {len(line)} characters, past the kernel's {kernel.MAX_CHUNK}"
-            )
     return out
 
 
-def check(folder: Path, mirror: Path) -> list[str]:
-    """Every break of the contract in MIRROR, made from FOLDER, as
-    `path: what`; none when it keeps it."""
+def mirror_files(mirror: Path) -> list[Path]:
+    """The files of a mirror the kernel reads: each file under MIRROR, in
+    sorted order, with no hidden folder or file (the maps are in one)."""
+    return sorted(p for p in mirror.rglob("*") if p.is_file()
+                  and not any(s.startswith(".") for s in p.relative_to(mirror).parts))  # fmt: skip
+
+
+def fits(
+    mirror: Path, max_file: int = kernel.MAX_FILE, max_chunk: int = kernel.MAX_CHUNK
+) -> list[str]:
+    """What in a mirror the kernel would not read whole, as `path: what`: a
+    file of more than `max_file` bytes, which it drops without a word, and a
+    line of more than `max_chunk` characters, whose rest it cuts unread."""
     out = []
+    for p in mirror_files(mirror):
+        rel = p.relative_to(mirror).as_posix()
+        size = p.stat().st_size
+        if size > max_file:
+            out.append(f"{rel}: {size} bytes, past the {max_file} the kernel reads of a file (it drops a bigger one whole)")  # fmt: skip
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for i, line in enumerate(text.splitlines(), 1):
+            if len(line) > max_chunk:
+                out.append(f"{rel}: line {i} is {len(line)} characters, past the kernel's {max_chunk}")  # fmt: skip
+    return out
+
+
+def check(folder: Path, mirror: Path, max_file: int = kernel.MAX_FILE,
+          max_chunk: int = kernel.MAX_CHUNK) -> list[str]:  # fmt: skip
+    """Every break of the contract in MIRROR, made from FOLDER, as
+    `path: what`; none when it keeps it. A mirror file that is a part of a
+    longer one, `<path>.part2.txt`, names `<path>` as its source."""
+    out = fits(mirror, max_file, max_chunk)
     texts = sorted(p for p in mirror.rglob("*.txt") if p.is_file()
                    and not any(s.startswith(".") for s in p.relative_to(mirror).parts))  # fmt: skip
     maps = {
@@ -141,10 +173,10 @@ def check(folder: Path, mirror: Path) -> list[str]:
         except (OSError, ValueError):
             out.append(f"{rel}: no map in {PLACES}/ that reads")
             continue
-        if not isinstance(doc, dict) or doc.get("source") != rel[: -len(".txt")]:
-            out.append(
-                f"{rel}: its map doesn't name {rel[: -len('.txt')]} as its source"
-            )
+        part = PART.fullmatch(rel)
+        named = part[1] if part else rel[: -len(".txt")]
+        if not isinstance(doc, dict) or doc.get("source") not in (named, rel[: -len(".txt")]):  # fmt: skip
+            out.append(f"{rel}: its map doesn't name {named} as its source")
             continue
         try:
             source = (

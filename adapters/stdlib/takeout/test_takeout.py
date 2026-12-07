@@ -381,7 +381,15 @@ def test_a_mirror_bigger_than_the_kernel_reads_is_cut_into_parts_it_can(tmp_path
     made = sorted(p.name for p in out.iterdir())
     assert made == ["watch-history.json.part2.txt", "watch-history.json.txt"]
     texts = [
-        (out / mod._part_name("watch-history.json", n)).read_text() for n in (1, 2)
+        (
+            out
+            / (
+                "watch-history.json.txt"
+                if n == 1
+                else f"watch-history.json.part{n}.txt"
+            )
+        ).read_text()
+        for n in (1, 2)
     ]
     assert all(len(t.encode()) <= kernel.MAX_FILE for t in texts)
     assert texts[0].startswith("2024-03-01 08:00 Watched video 0 ")
@@ -400,14 +408,16 @@ def test_a_mirror_bigger_than_the_kernel_reads_is_cut_into_parts_it_can(tmp_path
     )
 
 
-def test_a_passage_longer_than_a_part_is_shortened_to_fit_and_parts_fall_between_passages():
-    assert mod.parts("a\n\n" + "é" * 40 + "\n\nb\n", limit=20) == [
-        "a\n",
-        "é" * 9 + "\n",
-        "b\n",
-    ]
-    assert mod.parts("aaaa\n\nbbbb\n\ncccc\n", limit=13) == ["aaaa\n\nbbbb\n", "cccc\n"]
-    assert mod.parts("aaaa\n\nbbbb\n\ncccc\n", limit=12) == ["aaaa\n\nbbbb\n", "cccc\n"]
+def test_a_passage_longer_than_a_part_is_cut_not_shortened_and_parts_fall_between_passages():
+    def fit(text, limit):
+        return [p for p, _ in mod.fit(text, limit=limit)]
+
+    assert fit("aaaa\n\nbbbb\n\ncccc\n", 13) == ["aaaa\n\nbbbb\n", "cccc\n"]
+    assert fit("aaaa\n\nbbbb\n\ncccc\n", 12) == ["aaaa\n\nbbbb\n", "cccc\n"]
+    long = "\n".join(["é" * 8] * 6) + "\n"  # one passage, 17 bytes a line
+    got = fit("a\n\n" + long + "\nb\n", 40)
+    assert all(len(p.encode()) <= 40 for p in got)
+    assert "".join(got).split() == ("a " + long + " b").split(), "none of it is lost"
 
 
 def test_an_unreadable_file_is_skipped_and_counted_and_nothing_readable_is_42(tmp_path):

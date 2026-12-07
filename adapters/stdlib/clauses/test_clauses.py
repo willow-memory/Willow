@@ -142,7 +142,7 @@ def test_twenty_breaks_make_a_wrapped_page_and_nineteen_do_not():
 
 
 def test_a_line_too_long_for_a_chunk_is_cut_at_its_last_space_even_the_first():
-    assert clauses.fit("a " + "x" * 600) == "a\n" + "x" * 500 + "\n" + "x" * 100
+    assert clauses.one_line("a " + "x" * 600) == "a\n" + "x" * 500 + "\n" + "x" * 100
 
 
 def test_compare_pairs_rewordings_and_counts_spacing_as_same():
@@ -256,11 +256,15 @@ def test_a_sentence_longer_than_a_chunk_keeps_its_own_lines(tmp_path):
 
 def test_a_line_longer_than_a_chunk_is_cut_at_a_space():
     words = " ".join(f"word{i}" for i in range(300))  # 2000 characters, one line
-    lines = clauses.fit(words).splitlines()
+    lines = clauses.one_line(words).splitlines()
     assert len(lines) > 1 and all(len(s) <= clauses.kernel.MAX_CHUNK for s in lines)
     assert " ".join(lines) == words
-    assert clauses.fit("x" * 1200).splitlines() == ["x" * 500, "x" * 500, "x" * 200]
-    assert clauses.fit("Short\nand  wrapped.") == "Short and wrapped."
+    assert clauses.one_line("x" * 1200).splitlines() == [
+        "x" * 500,
+        "x" * 500,
+        "x" * 200,
+    ]
+    assert clauses.one_line("Short\nand  wrapped.") == "Short and wrapped."
     once = clauses.as_text(clauses.clauses(CHAT + "\n" + words + "\n", "c.txt"))
     assert clauses.as_text(clauses.clauses(once, "c.txt")) == once
 

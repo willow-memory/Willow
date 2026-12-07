@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: System and app logs (syslog, journald's export, nginx): each line dated, so you can ask when it started.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -35,7 +35,7 @@ Each file is written to MIRROR at the same relative path with .txt added.
 A mirror bigger than the kernel reads from one file (1 MB) is cut between
 entries into parts it can read, `<name>.txt`, then `<name>.part2.txt` and
 on, so a busy day's journal isn't silently left out; parts a shorter earlier
-run left behind are removed.
+run left behind are removed. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 FOLDER is only read: hidden folders and files are skipped, and nothing is
 written inside it. A file that can't be read is skipped and counted, never a
 crash:

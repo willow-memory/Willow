@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Which code Cursor's AI wrote, from its tracking database: each scored commit and conversation, and lines by tab, composer and human.
 source: new
 added: 2026-11-12
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -52,6 +52,8 @@ database, `unreachable`.
 
 The original is opened read-only through SQLite's own `mode=ro` and never
 written.
+
+A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 
 Exit codes, the kernel's: 0 wrote some, or reported; 42 nothing readable
 (or unreachable); 2 refused (a bad command line, MIRROR and FROM inside one

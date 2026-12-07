@@ -494,3 +494,14 @@ def test_a_bad_command_line_says_how_to_run_it():
     ):
         got = run(*argv)
         assert got.returncode == 2 and "asciidoc.py mirror" in got.stderr
+
+
+def test_a_block_closes_on_its_own_delimiter_even_with_a_label_before_it():
+    """A [source] or [comment] line left just before a block's closing
+    delimiter labels nothing: the delimiter closes the block, and the text
+    after it is read as text, neither code kept raw nor a comment dropped."""
+    assert adoc("--\nopen\n[source]\n--\n\nafter *bold*\n")[-2:] == ["after bold", ""]
+    assert adoc("====\nex\n[comment]\n====\n\nafter *bold*\n")[-2:] == [
+        "after bold",
+        "",
+    ]

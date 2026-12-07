@@ -335,3 +335,29 @@ def test_a_wal_database_is_read_and_nothing_is_written_beside_it(tmp_path):
     assert got.returncode == 0, got.stderr
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
     assert any(p.is_file() for p in to.rglob("*"))
+
+
+def load():
+    """The module itself, so a test can hold one function to its word."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ai_code_tracking_under_test", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_a_value_that_is_no_number_counts_as_none():
+    mod = load()
+    assert mod._int("not a number") == 0
+    assert mod._int(None) == 0
+    assert mod._int("7") == 7
+
+
+def test_a_part_counts_each_paragraph_with_its_line_end(monkeypatch):
+    """Paragraphs are joined by a line end, and each is counted with one: two
+    of four bytes fill a part of ten exactly, and one byte more goes on."""
+    mod = load()
+    monkeypatch.setattr(mod, "PART", 10)
+    assert mod._split(["aaaa", "bbbb"]) == ["aaaa\nbbbb"]
+    assert mod._split(["aaaa", "bbbbb"]) == ["aaaa", "bbbbb"]

@@ -16,8 +16,9 @@ its card, and to 60 seconds. `--base REF` runs every stdlib add-on whose
 files the branch changed since it left REF.
 
 A run fails on a traceback, a breach of its card's promises, a hang, an
-exit other than 0, 2 and 42, or, for a reader, a mirror line longer than one
-of the kernel's chunks: the kernel keeps only a line's first `MAX_CHUNK`
+exit other than 0, 2 and 42, or, for a reader, a mirror file bigger than the
+kernel reads (`MAX_FILE`: it leaves a bigger one out whole) or a mirror line
+longer than one of the kernel's chunks: the kernel keeps only a line's first `MAX_CHUNK`
 characters, so the rest of it is never read, and nothing says so (clauses
 lost a chat's every message after the first few this way). A reader whose
 card says `output: mirror` fails on a break of the mirror contract too
@@ -137,6 +138,15 @@ def long_lines(mirror: Path) -> list[tuple[str, int, int]]:
     return out
 
 
+def big_files(mirror: Path) -> list[tuple[str, int]]:
+    """(file, bytes) for each file of a reader's mirror bigger than the kernel
+    reads (`MAX_FILE`), which it leaves out whole, without a word. A hidden
+    file is skipped, as the kernel skips it."""
+    return [(p.relative_to(mirror).as_posix(), p.stat().st_size)
+            for p in (MIRRORS.mirror_files(mirror) if mirror.is_dir() else [])
+            if p.stat().st_size > kernel.MAX_FILE]  # fmt: skip
+
+
 def run_one(
     ci, name: str, script: Path, argv: list[str], life: Path, tmp: Path
 ) -> tuple[str, str]:
@@ -167,6 +177,11 @@ def run_one(
         where, line, size = cut[0]
         return (f"{len(cut)} mirror line(s) longer than the kernel's {kernel.MAX_CHUNK}"
                 f" characters, which it cuts unread (first: {where}:{line}, {size})"), said  # fmt: skip
+    big = big_files(tmp / "mirror")
+    if big:
+        where, size = big[0]
+        return (f"{len(big)} mirror file(s) bigger than the {kernel.MAX_FILE} bytes the"
+                f" kernel reads of a file, which it leaves out whole (first: {where}, {size})"), said  # fmt: skip
     if (tmp / "mirror").is_dir() and MIRRORS.keeps(script.parent / "README.md"):
         broke = MIRRORS.check(life, tmp / "mirror")
         if broke:

@@ -1,0 +1,1 @@
+`notes`: Logseq's own logseq/ folder (old copies in bak/), Obsidian templates named in the vault's settings, Logseq template:: blocks and Excalidraw drawings are no longer mirrored as notes; backlinks match a link's path, so [[Projects/Garden/Index]] no longer credits Projects/House/Index, and file names written decomposed by macOS match links typed composed

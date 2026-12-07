@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: An X (Twitter) archive: your posts, replies and DMs as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -37,6 +37,8 @@ crash:
     wrote 2 files to MIRROR; skipped 1
 
 Point the kernel at MIRROR to ask questions of it: `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

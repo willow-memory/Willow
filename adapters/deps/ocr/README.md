@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Text out of photos of letters and scanned PDFs.
 source: new
 added: 2026-10-30
-version: 0.1.1
+version: 0.1.2
 needs: Pillow and pypdf, and the tesseract program, run not linked; MIT-CMU, BSD-3-Clause, Apache-2.0
 programs: tesseract
 floor: Pillow 11.0.0, pypdf 3.1.0; the rule names Pillow 8.0.1, which won't build on Python 3.13, and pypdf 1.9, a Python 2 release; each floor is the first that works
@@ -63,3 +63,5 @@ install: exit 2, never a quiet skip.
 readable; 2 refused.
 
 **Never:** writes inside your folder, changes an original, or goes online.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.

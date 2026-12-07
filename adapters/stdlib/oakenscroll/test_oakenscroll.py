@@ -312,3 +312,21 @@ def test_kernel_serves_a_claim_from_the_mirror(tmp_path):
     got = run(KERNEL, "bite", "--box", box, *NOW, "does the PR merge this week")
     assert got.returncode == 0, got.stderr
     assert "the PR merges this week (a1b2c3d4)" in got.stdout
+
+
+def test_a_claim_stamped_at_the_epoch_still_runs_first(tmp_path):
+    """A stamp of 0 (a ledger written by a clock that was never set) is the
+    oldest there is, not a stamp missing: it sorts before one a second later,
+    whatever their ids."""
+    folder, to = tmp_path / "f", tmp_path / "m"
+    con = make_ledger(folder / "home" / "office.db")
+    for pid, stamp in (("b0000000", 0), ("a0000001", 1)):
+        con.execute(
+            "INSERT INTO predictions VALUES (?,?,?,?,?,?)",
+            (pid, f"claim {pid}", 0.5, stamp, None, "[]"),
+        )
+    con.commit()
+    con.close()
+    assert mirror(folder, to).returncode == 0
+    text = (to / "home" / "office.db.txt").read_text(encoding="utf-8")
+    assert text.index("(b0000000)") < text.index("(a0000001)")

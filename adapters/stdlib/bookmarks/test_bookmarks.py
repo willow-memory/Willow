@@ -553,11 +553,12 @@ def test_a_known_file_it_cannot_read_or_that_holds_nothing_is_skipped_and_counte
 
 def test_a_big_history_is_cut_between_passages_into_parts_the_kernel_reads(tmp_path):
     text = "\n\n".join(f"2024-01-01 09:00  Page {i}\nx.example/{i}\n×1" for i in range(9)) + "\n"  # fmt: skip
-    pieces = mod.parts(text, limit=120)
+    pieces = [p for p, _ in mod.fit(text, limit=120)]
     assert all(len(p.encode()) <= 120 for p in pieces) and len(pieces) > 1
     assert "\n\n".join(p.rstrip("\n") for p in pieces) + "\n" == text
     assert all(p.startswith("2024-01-01 09:00  Page") for p in pieces)
-    assert mod.parts("x" * 300, limit=100) == ["x" * 99 + "\n"]
+    big = "x" * 300  # a passage over a part is not shortened: it is wrapped, then cut
+    assert "".join(p for p, _ in mod.fit(big + "\n", limit=100)) == big + "\n"
 
 
 def test_a_big_mirror_is_written_in_parts_and_stale_parts_are_removed(
@@ -568,13 +569,13 @@ def test_a_big_mirror_is_written_in_parts_and_stale_parts_are_removed(
     (src / "b.html").write_text(FIREFOX_HTML)
     # in-process, the command line the guard reads is this one
     monkeypatch.setattr(sys, "argv", ["bookmarks.py", "mirror", "--from", str(src), "--to", str(dst)])  # fmt: skip
-    real = mod.parts
-    monkeypatch.setattr(mod, "parts", lambda t: real(t, 80))
+    real = mod.fit
+    monkeypatch.setattr(mod, "fit", lambda t, p=None: real(t, p, 80))
     assert mod.mirror(src, dst) == (1, 0)
     names = sorted(p.name for p in dst.iterdir())
     assert names == ["b.html.part2.txt", "b.html.part3.txt", "b.html.txt"]
     (dst / "b.html.part4.txt").write_text("stale")
-    monkeypatch.setattr(mod, "parts", lambda t: real(t, 10_000))
+    monkeypatch.setattr(mod, "fit", lambda t, p=None: real(t, p, 10_000))
     assert mod.mirror(src, dst) == (1, 0)
     assert sorted(p.name for p in dst.iterdir()) == ["b.html.txt"]
 

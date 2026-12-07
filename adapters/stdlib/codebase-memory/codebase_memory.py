@@ -38,6 +38,19 @@ import kernel  # noqa: E402
 USAGE = "usage: codebase_memory.py mirror --from FOLDER --to MIRROR"
 
 
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
+
+
 def _one_line(value) -> str:
     return " ".join(str(value).split()) if value is not None else ""
 
@@ -187,6 +200,7 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
                 name = f"{rel.name}.txt" if len(cut) == 1 else f"{rel.name}.{i}.txt"
                 target = dst.joinpath(rel.parent, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                part = "\n".join(w for ln in part.split("\n") for w in wrap(ln))
                 target.write_bytes(part.encode("utf-8"))
         except OSError:
             skipped += 1

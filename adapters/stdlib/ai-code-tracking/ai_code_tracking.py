@@ -62,8 +62,21 @@ COMMIT_COLS = (
     "v2AiPercentage",
 )
 HASH_COLS = ("fileExtension", "conversationId", "timestamp", "model")
-PART = 900_000  # bytes a mirror file holds before it goes on; the kernel reads 1 MB
+PART = kernel.MAX_FILE * 9 // 10  # bytes a mirror file holds before it goes on
 IN_CONV = "conversationId IS NOT NULL AND conversationId != ''"
+
+
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
 
 
 def _one_line(value) -> str:
@@ -246,6 +259,7 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
                 suffix = ".txt" if i == 1 else f".{i}.txt"
                 target = dst.joinpath(rel.parent, rel.name + suffix)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                text = "\n".join(w for ln in text.split("\n") for w in wrap(ln))
                 target.write_bytes(text.encode("utf-8"))
         except OSError:
             skipped += 1

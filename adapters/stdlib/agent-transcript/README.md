@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Claude Code, Codex, Gemini CLI, Cursor and Copilot session files as plain text, each turn numbered, so you can ask what an agent was told.
 source: new
 added: 2026-10-31
-version: 0.2.0
+version: 0.2.1
 writes: to
 network: none
 role: reads
@@ -51,7 +51,7 @@ in order. Parts are cut between turns; a turn longer than a part is cut at a
 line end, and a line longer than a part between characters. Every part opens
 with the session's header and a line `part 2 of 3`, so a passage still says
 which session it is and when it ran, and the turn numbers go on across parts.
-A session that fits is one file with no `part` line. A rerun removes an
+A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it. A session that fits is one file with no `part` line. A rerun removes an
 X.N.txt left by a longer run, and nothing else. A file that is not a
 session is skipped and counted. Point the
 kernel at MIRROR to ask questions of it.

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: .ics events and .vcf contacts as dated lines.
 source: new
 added: 2026-10-23
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -54,6 +54,8 @@ and `birthday:` lines when the card has them:
 Events are sorted by date within a file. A time ending in Z is UTC and is shown
 as written, not converted to local time. A file that is not UTF-8 text, or holds
 no calendar or card, is skipped and counted in the summary line.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused.
 

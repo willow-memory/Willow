@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Browser bookmarks (HTML export, Firefox JSON) and history, read from a copy of its SQLite file.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: reads
@@ -69,7 +69,7 @@ yet are in a `-wal` file beside the database, which is not read.
 Each file is written to MIRROR at the same relative path with .txt added.
 A mirror bigger than the kernel reads from one file (1 MB) is cut between
 passages into parts it can read, `<name>.txt`, then `<name>.part2.txt` and
-on; parts a shorter earlier run left behind are removed.
+on; parts a shorter earlier run left behind are removed. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 FOLDER is only read: hidden folders and files are skipped, and nothing is
 written inside it. A file that is one of these but can't be read, or that
 holds no bookmark or page, is skipped and counted, never a crash:
