@@ -777,7 +777,23 @@ function sameFile(a: string, b: string): boolean {
   }
 }
 
-function chunks(pile: string, skip: string[] = []): Chunk[] {
+/** Whether p really is under one of roots, links followed to the end. */
+const liesIn = (p: string, roots: string[]) => roots.some((r) => inside(p, r));
+
+const isLink = (p: string) => {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A link to a file is read only when the file it comes to lies under pile or one of the folders in
+ * inside; one that goes out is left out, and its name is added to left when it is given.
+ */
+function chunks(pile: string, skip: string[] = [], within: string[] = [], left?: string[]): Chunk[] {
+  const roots = [pile, ...within];
   const all: string[][] = [];
   walk(pile, [], all);
   all.sort(byParts);
@@ -792,22 +808,40 @@ function chunks(pile: string, skip: string[] = []): Chunk[] {
     }
     if (!st.isFile() || rel.some((part) => part.startsWith("."))) continue;
     if (skip.some((k) => sameFile(p, k))) continue;
+    if (isLink(p) && !liesIn(p, roots)) {
+      left?.push(rel.join("/"));
+      continue;
+    }
     out.push(...chunked(p, rel.join("/"), rel[rel.length - 1]));
   }
   return out;
 }
 
 // ── sources: the person's files, read where they are kept (CONST-VI-9) ─────
-/** The files a list names, in its order, each once. */
-function listed(lst: string): string[] {
-  const out: string[] = [];
+/** One line of a list: the line, the path as written made whole with no link followed, the file it comes to. */
+interface Entry {
+  line: string;
+  lex: string;
+  real: string;
+}
+
+/** The files a list names, in its order. */
+function entries(lst: string): Entry[] {
+  const out: Entry[] = [];
   for (const raw of splitlines(UTF8.decode(fs.readFileSync(lst)))) {
     const line = strip(raw);
     if (line && !line.startsWith("#")) {
-      const f = resolved(path.isAbsolute(line) ? line : path.join(path.dirname(resolved(lst)), line));
-      if (!out.includes(f)) out.push(f);
+      const f = path.isAbsolute(line) ? line : path.join(path.dirname(resolved(lst)), line);
+      out.push({ line, lex: path.resolve(f), real: resolved(f) });
     }
   }
+  return out;
+}
+
+/** The files a list names, in its order, each once. */
+function listed(lst: string): string[] {
+  const out: string[] = [];
+  for (const e of entries(lst)) if (!out.includes(e.real)) out.push(e.real);
   return out;
 }
 
@@ -828,8 +862,20 @@ function commonPath(ps: string[]): string {
   return first.slice(0, n).join(path.sep) || path.sep;
 }
 
-function listChunks(lst: string, skip: string[] = []): Chunk[] {
-  const files = listed(lst);
+/**
+ * A file named by a link, or by a path through one, is read only when it really lies under the folder that
+ * holds the name or one of the folders in within; one that goes out is left out, and its line is added to
+ * left when it is given.
+ */
+function listChunks(lst: string, skip: string[] = [], within: string[] = [], left?: string[]): Chunk[] {
+  const files: string[] = [];
+  for (const e of entries(lst)) {
+    if (e.real !== e.lex && !skip.some((k) => sameFile(e.real, k)) && !liesIn(e.real, [path.dirname(e.lex), ...within])) {
+      if (isFile(e.real)) left?.push(e.line);
+      continue;
+    }
+    if (!files.includes(e.real)) files.push(e.real);
+  }
   if (!files.length) return [];
   const root = commonPath(files.map((f) => path.dirname(f)));
   const rels = files.map((f) => [path.relative(root, f).split(path.sep), f] as [string[], string]);
@@ -859,15 +905,22 @@ function boxReads(box: string, ats: string[]): boolean {
   });
 }
 
-function pileOfBox(cfg: JMap): Chunk[] {
+function pileOfBox(cfg: JMap, left?: string[]): Chunk[] {
   const skip = ["key", "old_key"].filter((k) => cfg.has(k)).map((k) => cfg.get(k) as string); // their keys, never passages
-  const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string, skip) : [];
+  const given = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
+  const here = [
+    ...(cfg.has("pile") ? [cfg.get("pile") as string] : []),
+    ...[...given.values()].map((v) => v as string).filter((v) => !v.startsWith("@")),
+  ]; // the folders the box reads
+  const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string, skip, here, left) : [];
   const tops = new Set(out.map((c) => c.path.split("/")[0]));
   const srcs = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
   for (const name of [...srcs.keys()].sort(byCodePoint)) {
     if (tops.has(name)) throw new Error(`the source ${name} has the name of a file or folder at the top of the pile`);
     const at = srcs.get(name) as string;
-    const part = at.startsWith("@") ? listChunks(at.slice(1), skip) : chunks(at, skip);
+    const gone: string[] = [];
+    const part = at.startsWith("@") ? listChunks(at.slice(1), skip, here, gone) : chunks(at, skip, here, gone);
+    left?.push(...gone.map((n) => `${name}/${n}`));
     out.push(...part.map((c) => ({ ...c, path: `${name}/${c.path}`, source: name })));
   }
   return out;
@@ -1521,8 +1574,9 @@ function bite(box: string, text: string, ts: string): number {
     return REFUSED;
   }
   let pile: Chunk[];
+  const left: string[] = [];
   try {
-    pile = pileOfBox(cfg);
+    pile = pileOfBox(cfg, left);
   } catch (e) {
     console.error(`refused: ${(e as Error).message}`);
     return REFUSED;
@@ -1533,6 +1587,7 @@ function bite(box: string, text: string, ts: string): number {
   append(box, ts, "bite", "kernel", obj(["bite_key", key], ["served", refs], ...listed));
   const state = answers.length ? "populated" : refs.length ? "echo" : "empty";
   const doc: JMap = obj(["state", state], ["bite_key", key]);
+  if (left.length) doc.set("left_out", left); // links out of what the box reads, named
   doc.set(
     "served",
     refs.map((m, i) => {

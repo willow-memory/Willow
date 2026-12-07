@@ -555,6 +555,19 @@ def _armor(path: Path) -> bool:
     return head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"-----BEGIN PGP")
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 # differs on purpose: it leaves out a .asc that is PGP armour, not AsciiDoc
 def _sources(folder: Path) -> list[Path]:
     """Files under `folder` this reads, sorted by relative path. Hidden folders
@@ -572,7 +585,8 @@ def _sources(folder: Path) -> list[Path]:
                 and not _armor(p)
             ):
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def _within(inner: Path, outer: Path) -> bool:

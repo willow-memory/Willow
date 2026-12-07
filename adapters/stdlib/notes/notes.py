@@ -322,6 +322,19 @@ def _drop_template_blocks(text: str) -> str:
     return "\n".join(out)
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def _read(folder: Path) -> tuple[list[Note], int]:
     """Every readable .md note under FOLDER, sorted by path, and how many were
     skipped. Any path part starting with "." is not walked; nor is a Logseq
@@ -341,7 +354,7 @@ def _read(folder: Path) -> tuple[list[Note], int]:
             path = Path(dirpath) / name
             if name.startswith(".") or not name.lower().endswith(".md"):
                 continue
-            if path.is_file():
+            if path.is_file() and not _goes_out(path, folder):
                 parts = path.relative_to(folder).parts
                 norm = tuple(_norm(p) for p in parts)
                 if "/".join(norm)[:-3] in t_files or any(

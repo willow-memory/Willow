@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Apple Health and Google Fit exports as daily numbers the readings add-on can trend.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .xml
 Your Apple Health export, as a table of daily numbers the readings add-on can read.
 
     python adapters/stdlib/health/health.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Apple Health's `export.xml` is written as a comma-separated table with a header
 and one row for each day, oldest first, which is the form [readings](../readings/)

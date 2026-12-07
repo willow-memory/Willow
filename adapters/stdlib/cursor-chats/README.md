@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Cursor agent chats, each kept in its own SQLite database, as plain text with each turn numbered, so you can ask what the agent was told.
 source: new
 added: 2026-11-11
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Cursor agent chats as numbered turns, so you can ask what the agent was told.
 
     python adapters/stdlib/cursor-chats/cursor_chats.py \
         mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     chat 1b2c3d4e-0000-4000-8000-000000000001
     name: Dentist

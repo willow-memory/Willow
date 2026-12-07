@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Your Zotero library, from a copy of zotero.sqlite: items, notes and PDF annotations, each with its citation.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Your Zotero library, searchable: each paper, each note and each highlight,
 with the citation that says whose it is.
 
     python adapters/stdlib/zotero/zotero.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Put a copy of `zotero.sqlite` (from your Zotero data folder, with Zotero
 closed) in FOLDER. Each item, note and PDF annotation becomes one passage

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: .ics events and .vcf contacts as dated lines.
 source: new
 added: 2026-10-23
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ so the kernel can answer questions about them like any other folder. It makes a
 mirror folder of text files; the kernel reads that folder, not the calendars.
 
     python adapters/stdlib/calendar/cal.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Then point a box at the mirror: `kernel.py init --pile MIRROR`.
 

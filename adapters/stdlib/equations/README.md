@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Each displayed equation in LaTeX sources as a passage of its own, with the sentences around it and its label, cited by the .tex file's line.
 source: new
 added: 2026-11-05
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ The equations in your LaTeX papers and notes, each one a passage you can ask
 for by the words around it.
 
     python adapters/stdlib/equations/equations.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The [latex](../latex/) add-on keeps a paper's prose and drops its math. This
 keeps the math: one passage for each displayed equation, a blank line between

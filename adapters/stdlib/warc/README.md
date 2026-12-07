@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: WARC web archives (Webrecorder, Heritrix, the Internet Archive) read without unpacking: each page's text with its address and capture time.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ The pages in your web archives, searchable by what they said, where they
 were and when they were captured.
 
     python adapters/stdlib/warc/warc.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 A WARC file is what Heritrix, wget's `--warc-file`, the Internet Archive and
 Webrecorder (ArchiveWeb.page, Browsertrix, pywb) save a crawl in: every

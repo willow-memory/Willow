@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: jrnl journals: each [YYYY-MM-DD HH:MM] entry as a dated passage.
 source: new
 added: 2026-10-27
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -23,6 +23,9 @@ The hinge wanted oil, not force.
 
 2024-03-04 09:00  Rain all day.
 ```
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 **A journal is known by its own stamp.** A .txt file whose first line that
 says anything opens with jrnl's `[YYYY-MM-DD HH:MM]` is a journal; any

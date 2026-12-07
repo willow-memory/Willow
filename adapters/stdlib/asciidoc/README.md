@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: AsciiDoc documents as the text they show, line for line, markup taken off, cited by the file's own lines.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ reads: .adoc, .asc, .asciidoc
 Your AsciiDoc documents, manuals and notes, as the text they show.
 
     python adapters/stdlib/asciidoc/asciidoc.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The mirror has the same number of lines as the source, and each line is the
 source's line with the markup taken off, so a passage found in the mirror is on

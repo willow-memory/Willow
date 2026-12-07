@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Facebook and Instagram's Download Your Information files: posts, comments and messages as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Facebook and Instagram messages, posts and comments, searchable by day.
 
     python adapters/stdlib/meta-archive/meta_archive.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The three kinds of JSON file that are your words are written, oldest first, as
 dated lines:

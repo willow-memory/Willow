@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Discord's data package: your messages, one dated line each, by server and channel.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .zip
 Your Discord messages, searchable by day, server and channel.
 
     python adapters/stdlib/discord/discord.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Point it at the zip Discord's data package gives you: it is read as the zip it
 is, without unpacking it. The messages you sent are dated lines, oldest first:

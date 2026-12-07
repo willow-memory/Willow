@@ -256,6 +256,19 @@ def paragraphs(path: Path) -> list[str]:
     return contact_paragraphs(lines)
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def sources(folder: Path):
     """The .ics and .vcf files under `folder`, sorted, skipping any folder or
     file whose name starts with a dot."""
@@ -265,7 +278,7 @@ def sources(folder: Path):
             path = Path(root, name)
             if name.startswith(".") or path.suffix.lower() not in SUFFIXES:
                 continue
-            if path.is_file():
+            if path.is_file() and not _goes_out(path, folder):
                 yield path
 
 

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: reStructuredText files as plain prose, line for line, with directives, roles, links and tables read.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ Python docs, Sphinx projects and many READMEs are written in
 reStructuredText. This reads them as the text they show.
 
     python adapters/stdlib/rst/rst.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Reads .rst and .rest files. The mirror has the same number of lines as the
 source, and each line is the source's line with its markup taken off, so a

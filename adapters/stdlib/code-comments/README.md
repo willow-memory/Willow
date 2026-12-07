@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: A codebase's comments and docstrings as passages, cited by file and line.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ reads: .c, .cc, .cpp, .cs, .go, .h, .hpp, .java, .js, .jsx, .kt, .mjs, .php, .py
 Your code's comments and docstrings, searchable and cited by the source's own line numbers.
 
     python adapters/stdlib/code-comments/code_comments.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each source file is written as a file of **the same number of lines**: line N holds
 the comment text that was on line N of the source and is blank where there was

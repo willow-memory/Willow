@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Obsidian and Logseq vaults, with [[links]] and #tags kept and backlinks listed.
 source: new
 added: 2026-10-23
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .md
 An Obsidian or Logseq vault, written out as plain text beside it, so the kernel can find what a note says, links to and is tagged with.
 
     python adapters/stdlib/notes/notes.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     wrote 12 files to MIRROR; skipped 1
 

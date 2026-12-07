@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: wallabag's JSON or HTML export: saved entries as plain text, with their tags.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your wallabag articles, searchable with their tags and highlights.
 
     python adapters/stdlib/wallabag/wallabag.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each entry is written, oldest first by the day it was saved, with its title,
 URL, tags and highlights, then the article's text:

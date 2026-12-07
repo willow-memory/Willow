@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Google Takeout's My Activity and YouTube history, JSON or HTML, as dated lines.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ What you searched for and watched, from a Google Takeout export, one dated line
 for each.
 
     python adapters/stdlib/takeout/takeout.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Point it at the unpacked Takeout folder. It reads every My Activity file
 (`My Activity/<Product>/MyActivity.json`, or `.html`) and YouTube's watch and

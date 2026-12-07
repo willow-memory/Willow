@@ -112,6 +112,19 @@ def places(found: list[tuple[str, int, int]]) -> dict[str, str]:
             for i, (_, a, b) in enumerate(found, 1)}  # fmt: skip
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 # differs on purpose: it reads .srt and .vtt, written out
 def _sources(folder: Path) -> list[Path]:
     """The .srt and .vtt files under `folder`, sorted by relative path.
@@ -128,7 +141,8 @@ def _sources(folder: Path) -> list[Path]:
                 and p.is_file()
             ):
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def _within(inner: Path, outer: Path) -> bool:

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Google Keep from Takeout: notes, lists and labels as dated passages.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Keep notes and lists, searchable with their day and labels.
 
     python adapters/stdlib/google-keep/google_keep.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Takeout gives one JSON file for each note. Each is written as:
 

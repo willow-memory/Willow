@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Strava's export and GPX files: each run, ride and walk as a dated line with its distance and time.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .csv, .gpx, .tcx, .fit, .gz
 Your runs, rides and walks, each as one line you can ask about.
 
     python adapters/stdlib/strava/strava.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 It reads Strava's bulk export (its activities.csv and the activity files
 beside it) and any GPX or TCX file, from Strava, a watch or another app. Each

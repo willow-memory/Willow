@@ -246,6 +246,19 @@ def write_parts(
         n += 1
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def mirror(src: Path, dst: Path) -> int:
     try:
         import openpyxl  # noqa: F401
@@ -269,6 +282,9 @@ def mirror(src: Path, dst: Path) -> int:
             continue
         if any(part.startswith((".", "~$")) for part in rel.parts):
             continue  # ~$budget.xlsx is Excel's lock file while it's open
+        if _goes_out(p, src):
+            skipped += 1
+            continue
         try:
             text = as_text(p)
         except Exception:  # openpyxl raises many kinds for a damaged file

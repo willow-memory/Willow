@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Chess games from PGN files: players, dates, openings and your annotations.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .pgn
 Your chess games, searchable by who, when and what you said.
 
     python adapters/stdlib/pgn/pgn.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each game is a paragraph: who played, when, at what event and where, the result
 and the opening, and then every comment in the moves with the move it

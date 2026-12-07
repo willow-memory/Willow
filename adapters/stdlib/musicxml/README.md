@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: MusicXML scores: titles, lyrics, tempo and performance markings as passages.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .musicxml, .xml
 Your scores, searchable by title, composer, words and markings.
 
     python adapters/stdlib/musicxml/musicxml.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each score is written as what can be read in words:
 

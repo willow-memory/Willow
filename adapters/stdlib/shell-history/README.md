@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Your bash, zsh and fish history: what you ran, and when the shell recorded it.
 source: new
 added: 2026-10-31
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -21,6 +21,9 @@ python adapters/stdlib/shell-history/shell_history.py mirror --from FOLDER --to 
 2024-03-03 10:15:00 UTC  git push
 2024-03-03 10:16:40 UTC  rsync -a photos/ /mnt/backup/
 ```
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 **Copy your history in without its dot.** Hidden files are never read, so
 `cp ~/.bash_history FOLDER/bash_history`, and the same for `zsh_history`

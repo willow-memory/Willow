@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: corpus-lens's process reports on your own sessions with agents, as passages: where your intent arrives, who writes the code.
 source: new
 added: 2026-10-31
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ writes the code.
 
     python adapters/stdlib/corpus-lens/corpus_lens.py \
         mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     # corpuslens report
 

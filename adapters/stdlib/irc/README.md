@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: IRC logs from WeeChat, irssi or ZNC, one dated line per message, by network and channel.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .log, .weechatlog
 Your IRC logs, searchable by day, channel and nick.
 
     python adapters/stdlib/irc/irc.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each message is a dated line with the channel it was said in:
 

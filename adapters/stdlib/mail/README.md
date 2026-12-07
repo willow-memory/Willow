@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: .eml and .mbox files, with sender, date and subject kept.
 source: new
 added: 2026-10-23
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -17,6 +17,9 @@ mailbox (.mbox) in a folder becomes a text file with the sender, recipients,
 date and subject kept above the body.
 
     python adapters/stdlib/mail/mail.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Then point the kernel at the mirror, as its pile:
 

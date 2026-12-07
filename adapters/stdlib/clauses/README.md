@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: A policy, contract or terms as one sentence a passage, so an answer lands on its clause; and what changed between two versions, by sentence.
 source: new
 added: 2026-10-24
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -18,6 +18,9 @@ versions of it.
     python adapters/stdlib/clauses/clauses.py mirror --from FOLDER --to MIRROR
     python adapters/stdlib/clauses/clauses.py diff --old FILE --new FILE [--to FOLDER]
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a paragraph at a time, and one paragraph of a privacy
 policy can hold ten promises. Asked "do they use my email for ads?", the

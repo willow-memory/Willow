@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Google Maps Timeline and other location exports: where you were, by day.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Where you were, searchable by day and place.
 
     python adapters/stdlib/location-history/location_history.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each place visited and each trip is a dated line, oldest first, with the hours
 it covers:

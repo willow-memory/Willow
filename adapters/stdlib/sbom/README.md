@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: SBOMs in SPDX or CycloneDX JSON: each component, its version and licence, as passages.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your software bills of materials, searchable by component, version and licence.
 
     python adapters/stdlib/sbom/sbom.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each bill is written as a heading and a line for each component, in name order:
 

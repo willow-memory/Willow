@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: CSV and TSV tables as one passage per row, the header row kept once as the first.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ Any table you keep as a CSV or TSV file, searchable a row at a time: a census
 transcription, a seed log, a ledger, a list of readings.
 
     python adapters/stdlib/csv-rows/csv_rows.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a raw CSV as runs of 500 characters, since a table has no
 blank lines: one passage holds parts of several rows. Here the header row is

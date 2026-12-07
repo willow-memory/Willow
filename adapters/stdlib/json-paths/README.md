@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Any JSON or JSON Lines file as plain lines, one passage per record, each value beside its key.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json, .jsonl, .ndjson
 Any JSON file, read as it is: a value to a line, a record to a passage.
 
     python adapters/stdlib/json-paths/json_paths.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a .json file as raw text. Minified, it is one long line, cut
 every 500 characters with keys torn from their values; pretty-printed, one

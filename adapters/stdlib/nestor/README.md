@@ -3,7 +3,7 @@ section: Trust and proof
 line: Answers Nestor records a person has checked, read from a copy of its SQLite store, each citing who checked it and when.
 source: new
 added: 2026-10-31
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: makes
@@ -13,6 +13,9 @@ role: makes
 Answers a person has checked in Nestor, from a copy of its store.
 
     python adapters/stdlib/nestor/nestor.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     tomatoes want sun
     checked by: ada

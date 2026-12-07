@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Jupyter notebooks: Markdown cells, code and text outputs as passages, cited by cell.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ reads: .ipynb
 Your notebooks, searchable, cell by cell.
 
     python adapters/stdlib/jupyter/jupyter.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each notebook becomes text with one block for each cell, headed by its number
 and kind, so a passage is cited by its cell:

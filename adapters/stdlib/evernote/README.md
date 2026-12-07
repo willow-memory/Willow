@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Evernote's .enex files: each note as plain text with its notebook, tags and dates.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .enex
 Your Evernote notes, searchable, from a .enex export.
 
     python adapters/stdlib/evernote/evernote.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each note is a paragraph with its title, notebook, dates and tags, then its
 text:

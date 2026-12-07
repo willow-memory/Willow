@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: .docx, .odt, .pptx, .xlsx and .ods, which are all zipped XML.
 source: new
 added: 2026-10-23
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -17,6 +17,9 @@ Word, OpenDocument, PowerPoint, Excel or OpenDocument spreadsheet into a text
 file it can read.
 
     python adapters/stdlib/office/office.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each office file under FOLDER becomes MIRROR, then the same relative path,
 then .txt: reports/q3.docx becomes MIRROR/reports/q3.docx.txt. Then point the kernel at

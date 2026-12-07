@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Text out of PDFs.
 source: new
 added: 2026-10-23
-version: 0.2.0
+version: 0.2.1
 needs: pypdf; BSD-3-Clause
 floor: pypdf 3.1.0; the 2020 rule names 1.9 from 2014, a Python 2 release under the same name, and 3.1.0 is the first since it was revived
 writes: to
@@ -20,6 +20,9 @@ add-on in `adapters/deps/`: it needs one package, pinned in
     pip install -r adapters/deps/pdf/requirements.txt
     python adapters/deps/pdf/pdf.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each .pdf becomes `MIRROR/<same path>.txt`, one paragraph per page, headed
 `== page N`, so an answer says which page it came from.

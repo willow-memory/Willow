@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: What gh prints with --json, or GitHub's API answers (issues, pull requests, runs), saved to a file and read as dated passages.
 source: new
 added: 2026-10-29
-version: 0.2.1
+version: 0.2.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 What gh printed, searchable by number, title, author and day.
 
     python adapters/stdlib/gh-json/gh_json.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Save `gh issue list --json ...`, `gh pr list --json ...` or `gh run list --json ...`
 to a file and each item is written, oldest first, as a dated passage:

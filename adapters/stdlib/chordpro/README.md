@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: ChordPro song sheets: titles, lyrics and chords, so you can ask which song had that line.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .cho, .chopro, .chordpro, .crd, .pro
 Your song sheets, searchable by a line of the lyrics.
 
     python adapters/stdlib/chordpro/chordpro.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each song is a title line, its chords listed once, and its lyrics with the
 chords taken out of the lines, so a question about a lyric finds the song.

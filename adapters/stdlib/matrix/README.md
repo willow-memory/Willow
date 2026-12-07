@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Element's room export, JSON or HTML: one dated line per message in each Matrix room.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Matrix rooms, searchable by day, room and who said it.
 
     python adapters/stdlib/matrix/matrix.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each message is a dated line, oldest first, with the room and who said it:
 

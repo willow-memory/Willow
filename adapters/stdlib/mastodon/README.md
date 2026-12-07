@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: A Mastodon or Pixelfed account archive's outbox.json: your posts as dated lines.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Mastodon or Pixelfed posts, searchable by day.
 
     python adapters/stdlib/mastodon/mastodon.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each post you made is a dated line, oldest first:
 

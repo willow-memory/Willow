@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Text out of photos of letters and scanned PDFs.
 source: new
 added: 2026-10-30
-version: 0.1.2
+version: 0.1.3
 needs: Pillow and pypdf, and the tesseract program, run not linked; MIT-CMU, BSD-3-Clause, Apache-2.0
 programs: tesseract
 floor: Pillow 11.0.0, pypdf 3.1.0; the rule names Pillow 8.0.1, which won't build on Python 3.13, and pypdf 1.9, a Python 2 release; each floor is the first that works
@@ -21,6 +21,9 @@ a mirror folder the kernel can search.
     sudo apt install tesseract-ocr          # or: brew install tesseract
     python adapters/deps/ocr/ocr.py mirror --from FOLDER --to MIRROR [--lang LANGS]
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each picture (.png, .jpg, .jpeg, .tif, .tiff, .bmp, .gif, .webp) becomes
 `MIRROR/<same path>.txt`, its paragraphs kept; a TIFF of several pages, and

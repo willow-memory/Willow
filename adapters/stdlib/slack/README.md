@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Slack's export zip: one dated line per message, with channel and author.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .zip
 Your Slack workspace export, searchable by day, channel and author.
 
     python adapters/stdlib/slack/slack.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Point it at the zip a Slack export gives you: it is read as the zip it is,
 without unpacking it to disk. Each message is a dated line, oldest first:

@@ -243,6 +243,19 @@ def convert(raw: bytes, suffix: str, flag: str | None) -> tuple[str, dict] | Non
     return whatsapp(text, flag)
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def sources(root: Path) -> list[Path]:
     """Every file under `root`, skipping hidden names, sorted by path."""
     found = []
@@ -250,7 +263,11 @@ def sources(root: Path) -> list[Path]:
         dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
         for name in filenames:
             full = Path(dirpath, name)
-            if not name.startswith(".") and full.is_file():
+            if (
+                not name.startswith(".")
+                and full.is_file()
+                and not _goes_out(full, root)
+            ):
                 found.append(full.relative_to(root))
     return sorted(found, key=lambda p: p.as_posix())
 

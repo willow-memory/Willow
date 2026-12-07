@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Pocket's export, the HTML and CSV in its zip, as one dated line per saved article, now that Pocket is gone.
 source: new
 added: 2026-11-02
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .zip, .csv, .html
 What you saved to Pocket, and when, searchable now that Pocket has closed.
 
     python adapters/stdlib/pocket/pocket.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each saved article becomes one line, the day you saved it first, then only
 what Pocket held:

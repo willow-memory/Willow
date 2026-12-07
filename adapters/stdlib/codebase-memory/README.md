@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: codebase-memory-mcp's code graph, read from a copy of its SQLite file: each function, what calls it, and its file and line.
 source: new
 added: 2026-10-31
-version: 0.1.3
+version: 0.1.4
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ its file and line.
 
     python adapters/stdlib/codebase-memory/codebase_memory.py \
         mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
     vendor_sync_check (function)
     file: tools/vendor_sync_check.py:129

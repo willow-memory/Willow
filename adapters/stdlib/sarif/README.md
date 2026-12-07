@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: SARIF reports from code scanners such as CodeQL and Semgrep: each finding as a passage with its rule and place.
 source: new
 added: 2026-10-29
-version: 0.1.1
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .sarif
 Your scanners' findings, searchable by rule, file and line.
 
     python adapters/stdlib/sarif/sarif.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Each finding is a short passage:
 
