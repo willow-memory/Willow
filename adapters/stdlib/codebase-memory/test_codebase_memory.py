@@ -266,3 +266,25 @@ def test_a_wal_database_is_read_and_nothing_is_written_beside_it(tmp_path):
     assert got.returncode == 0, got.stderr
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
     assert any(p.is_file() for p in to.rglob("*"))
+
+
+def test_a_graph_that_cannot_be_read_is_skipped_once_and_the_rest_mirrored(
+    tmp_path, monkeypatch
+):
+    spec = importlib.util.spec_from_file_location("cbm_unreadable", SCRIPT)
+    cbm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cbm)
+    src, dst = tmp_path / "graphs", tmp_path / "mirror"
+    src.mkdir()
+    write_graph(src / "a.db")
+    write_graph(src / "b.db")
+    real = cbm.graph_text
+
+    def flaky(path):
+        if path.name == "a.db":
+            raise OSError("unreadable")
+        return real(path)
+
+    monkeypatch.setattr(cbm, "graph_text", flaky)
+    assert held_mirror(cbm, src, dst) == (1, 1)
+    assert [p.name for p in dst.iterdir()] == ["b.db.txt"]

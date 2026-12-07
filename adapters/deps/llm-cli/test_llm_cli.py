@@ -141,3 +141,28 @@ def test_a_bad_command_line_is_refused(capsys):
     assert lc.main([]) == 2
     assert "llm_cli.py" in capsys.readouterr().err
     assert lc.main(["ask", "--box", "/tmp", "--model"]) == 2
+
+
+def test_what_llm_is_sent_is_scrubbed_and_the_claim_says_so(tmp_path, fake_llm):
+    key = "AKIA" + "ABCDEFGHIJKLMNOP"  # made up
+    pile = tmp_path / "spile"
+    pile.mkdir()
+    (pile / "r.txt").write_text(
+        f"Biscochitos: lard, not butter. Mail ana@example.org, key {key}.\n"
+    )
+    b = tmp_path / "sbox"
+    subprocess.run([sys.executable, str(ROOT / "kernel.py"), "init", "--box", str(b),
+                    "--pile", str(pile), "--key", str(tmp_path / "skey"), *NOW],
+                   check=True, capture_output=True)  # fmt: skip
+    got = run(
+        "ask", "--box", str(b), "--model", "demo", *NOW, "what goes in biscochitos"
+    )
+    assert got.returncode == 0, got.stderr
+    joined = fake_llm.read_text()
+    assert key not in joined and "ana@example.org" not in joined
+    assert "[withheld: key]" in joined
+    assert "withheld before sending: email 1, key 1" in got.stdout
+    (prop,) = (b / "proposals").glob("*.json")
+    assert json.loads(prop.read_text())["claim"].endswith(
+        "passages served; scrubbed first, withheld email 1, key 1"
+    )

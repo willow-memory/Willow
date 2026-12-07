@@ -57,7 +57,7 @@ def channel_of(name: str) -> str:
     """The channel a log file is for: the part of its name that starts at # or &."""
     stem = re.sub(r"\.(?:weechatlog|log)$", "", name)
     m = re.search(r"[#&][^#&]*$", stem)
-    chan = m.group(0) if m else stem.rsplit(".", 1)[-1]
+    chan = m.group(0) if m else stem.rpartition(".")[2]
     return re.sub(r"_\d{8}$", "", chan)
 
 

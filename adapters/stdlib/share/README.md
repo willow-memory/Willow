@@ -3,10 +3,11 @@ section: Ways to use it
 line: Sealed answers sent to someone, checkable by them and by whoever they pass them on to, without giving anyone the folder.
 source: new
 added: 2026-11-03
-version: 0.1.2
+version: 0.1.3
 writes: record, to
 network: none
 role: makes
+uses: privacy
 from: shape, https://github.com/willow-memory/willow-gate, Apache-2.0
 -->
 # share
@@ -25,6 +26,22 @@ along the way can change. Each hop is a row on both people's chains.
     python adapters/stdlib/share/share.py rotate  --box DIR --id IDFILE --to NEWIDFILE
 
 `send`, `forward`, `receive` and `rotate` take `--now TS` as the kernel does.
+
+**Nothing secret leaves in one.** A package can't be taken back, so `send`
+looks first at the three things it carries as words: the answer's text, its
+reason (the claim a proposal came with) and your note, and `forward` at its
+note. If any holds what [privacy](../privacy/)'s shapes would withhold (a key, a
+password, a card number, an email, a phone number, ...) it refuses, with exit
+code 2, and writes nothing: no package, no `sent` row.
+
+    refused: proposal:3f2a9c81d0b4… answer holds key; note holds email; a package can't be taken back, so nothing was packed. A sealed answer can't be edited: write a new answer without it and seal that yourself. A note is yours to change and send again
+
+It names the kind and the part (`answer`, `reason`, `note`), never the value.
+A sealed answer can't be edited, so when the answer or its reason holds one, the
+way out is a new answer without it, which you seal; a note you change and send
+again. Passages travel only by fingerprint and place, so they are not read.
+What privacy's shapes miss (a street address, a name on its own) is not caught
+here either.
 
 **Why a key of its own.** A seal is an HMAC under your key: only that key
 can check it, so a seal can't travel without giving the key away, and with
@@ -130,7 +147,7 @@ digest escapes non-ASCII, the kernel's `canon` keeps it.
 holds to; 42 a package that doesn't hold or isn't for you, or a record a
 witness doesn't hold to, and waits on you; 2 refused.
 
-**Uses:** the kernel's `read`, `append`, `sealed`, `standing`,
+**Uses:** privacy's `scrub` to look, and the kernel's `read`, `append`, `sealed`, `standing`,
 `subject_of`, `canon`, `h256`, `config` and its exit codes.
 
 **Never:** reads your seal key; writes a seal; goes online (how a package

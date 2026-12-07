@@ -3,7 +3,7 @@ section: Assistants
 line: Suggestions from whatever model your MCP client already runs, asked through MCP sampling, so willow needs no model or key of its own.
 source: new
 added: 2026-11-05
-version: 0.1.1
+version: 0.1.2
 writes: record
 network: none
 hands: your question and the passages served, to the model your MCP client runs
@@ -42,6 +42,13 @@ will need another way in (a host that still speaks the 2025 form, or
 holds).
 
 **No approve tool, by design.** Approving stays `python kernel.py seal`.
+
+**What the client is sampled with is scrubbed, always.** Where the client's
+model runs is the client's, which this can't know, so the whole sampling request
+(the rule, passages and question) goes through [privacy](../privacy/)'s `scrub`
+first, with no option to turn it off. `draft`'s result says what was withheld, by
+kind, under `withheld`, and the suggestion's claim ends with it
+(`; scrubbed first, withheld email 1, key 1`).
 
 **Uses:** the kernel's `bite`, `propose`, `out` and `now`;
 [openai-compatible](../openai-compatible/)'s passage framing and cite parse.

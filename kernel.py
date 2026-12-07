@@ -16,8 +16,9 @@ The pile (--pile) is your own folder, and it is only ever read. Your files
 may live in several places instead, or as well: each --from is a source,
 a folder or a list of files (one path a line), read where it is, never
 copied; its passages are named under NAME. The box
-(--box) is a folder this script keeps its record in. The key (--key) is a
-file of 32 random bytes, readable only by you and kept outside the box: it
+(--box) is a folder this script keeps its record in, never inside a folder it
+reads (what is kept beside a box would be read as your files). The key (--key)
+is a file of 32 random bytes, readable only by you and kept outside the box: it
 is what approves an answer.
 
     init     makes the box and your key, and links your folder. --words names
@@ -592,6 +593,30 @@ def source_of(given: str) -> tuple[str, str] | str:
     return name, str(where.resolve())
 
 
+def box_reads(box: Path, pile: str | None, sources_: dict[str, str]) -> str | None:
+    """Which folder the box and what it reads overlap, or None. A box inside
+    its pile or a source folder is read as the person's passages, with
+    whatever is kept beside it (a runtime's `BOX.runtime/`); a folder it
+    reads that lies inside the box would serve the box's own files. A list
+    source overlaps when a file it names lies inside the box."""
+    mine = box.resolve()
+    here = [pile] if pile is not None else []
+    for at in [*here, *sources_.values()]:
+        if at.startswith("@"):
+            try:
+                files = listed(Path(at[1:]))
+            except (OSError, UnicodeDecodeError):
+                continue  # a list not readable now is read as nothing
+            hit = next((f for f in files if f.is_relative_to(mine)), None)
+            if hit is not None:
+                return str(hit)
+        else:
+            there = Path(at).resolve()
+            if mine.is_relative_to(there) or there.is_relative_to(mine):
+                return str(there)
+    return None
+
+
 def init(
     box: Path,
     pile: Path | None,
@@ -630,6 +655,9 @@ def init(
         return REFUSED
     if in_reach(key, str(pile.resolve()) if pile is not None else None, found):
         print("refused: the key can't live inside a folder the box reads", file=sys.stderr)  # fmt: skip
+        return REFUSED
+    if box_reads(box, str(pile.resolve()) if pile is not None else None, found):
+        print("refused: the box can't live inside a folder it reads", file=sys.stderr)
         return REFUSED
     if wl is not None and (why := read_words(wl, box)[2]) is not None:
         print(f"refused: {why}", file=sys.stderr)
@@ -1376,6 +1404,15 @@ def bite(box: Path, text: str, ts: str) -> int:
             print(f"refused: {why}", file=sys.stderr)
             return REFUSED
         listed = {"words_sha256": sha}
+    if box_reads(box, cfg.get("pile"), cfg.get("sources", {})):
+        # a box laid before init refused this: its folder's own files, and a
+        # runtime's beside it, would be served as the person's. Skipping the
+        # box would not cover what is beside it, so nothing is served.
+        print(
+            "refused: the box lives inside a folder it reads; lay it again outside",
+            file=sys.stderr,
+        )
+        return REFUSED
     try:
         passages = pile_of_box(cfg)
     except ValueError as e:
