@@ -188,3 +188,27 @@ def test_a_list_that_wont_read_is_refused(repo, capsys):
     (tmp / "obj.json").write_text("{}")
     assert ro.main(["--prs", str(tmp / "obj.json")]) == 2
     assert "refused:" in capsys.readouterr().err
+
+
+def test_a_pull_request_that_had_auto_merge_has_it_asked_for_again(
+    repo, monkeypatch, capsys
+):
+    """A push takes it out of the merge queue, and a check that failed has
+    turned auto-merge off: the one waiting to land would wait on a person."""
+    tmp, *_ = repo
+    said = tmp / "gh-said"
+    gh = tmp / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$@" >> {said}\n')
+    gh.chmod(0o755)
+    monkeypatch.setattr(ro, "GH", str(gh))
+    armed = {**pr(2, "settles"), "auto_merge": {"merge_method": "MERGE"}}
+    (tmp / "one.json").write_text(json.dumps([armed, pr(7, "settles")]))
+    ro.main(["--prs", str(tmp / "one.json"), "--push"])
+    out = capsys.readouterr().out
+    assert "settled a.md: pushed; auto-merge asked for again" in out
+    assert (
+        said.read_text() == "pr merge 2 --repo willow-memory/Willow --auto --merge\n"
+    ), "only the one that had it"
+    gh.write_text("#!/bin/sh\necho 'not allowed' >&2\nexit 1\n")
+    assert ro.rearm(armed) == "; auto-merge not asked for again: not allowed"
+    assert ro.rearm(pr(7, "settles")) == ""

@@ -2389,8 +2389,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `branch` `conflicts` `git` · near: restack-open, oracle-text, similar
 - <a id="restack-open"></a>[**restack-open**](adapters/stdlib/restack-open/) \
   Every open pull request that conflicts with its base, merged up to it by restack's rules and pushed, or named for a person. \
-  Uses restack. Goes online: github.com, to fetch and push the open pull requests' branches. *new* `no-install` `online` `pull` `request` · near: restack,
-  red-on-main, against
+  Uses restack. Goes online: github.com, to fetch and push the open pull requests' branches, and to ask again for auto-merge on one that had it. *new*
+  `no-install` `online` `pull` `request` · near: restack, red-on-main, against
 - <a id="similar"></a>[**similar**](adapters/stdlib/similar/) \
   What's already on the add-on list near a new idea, by the kernel's own search. \
   Uses pile-rank, readme. *box* `no-install` `offline` · near: pr-ready, readme, restack

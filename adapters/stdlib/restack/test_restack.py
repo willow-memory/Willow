@@ -5,8 +5,10 @@ passes."""
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -153,6 +155,174 @@ def test_a_list_both_sides_added_to_keeps_both_with_no_gap():
 def test_a_side_that_changed_a_line_the_base_had_stops():
     with pytest.raises(rs.Stop, match="changed lines the base had"):
         rs.added_both("x.md", "one\n", "one, said again\n", "one, said otherwise\n")
+
+
+ADDON = "<!-- willow-addon\nline: x.\nversion: {v}\n-->\n# x\n\n**One:** a.\n\n**Two:** b.\n"
+
+
+def test_a_cards_version_both_sides_stepped_is_refs_to_be_stepped_after():
+    """#441 and main each stepped secrets-audit to 0.1.5: the card conflicted
+    on its version line, which no rule on lines may settle."""
+    base, ref = ADDON.format(v="0.1.4"), ADDON.format(v="0.1.5")
+    mine = ADDON.format(v="0.1.5").replace("**Two:** b.", "**Two:** b, said again.")
+    mine = mine.replace("0.1.5", "0.1.6")  # the branch stepped past main
+    got = rs.added_both("README.md", *(lambda b, m: (b, ref, m))(*rs.refs_version(base, ref, mine)))  # fmt: skip
+    assert got == ref.replace("**Two:** b.", "**Two:** b, said again."), (
+        "REF's version, the branch's words: versions.py write steps it after"
+    )
+    plain = "# not a card\n\nversion: 1\n"
+    assert rs.refs_version(plain, ADDON.format(v="0.1.5"), plain) == (plain, plain)
+    assert rs.refs_version(base, plain, mine) == (base, mine), "REF's isn't a card"
+
+
+TESTS = "import os\n\n\ndef test_a():\n    pass\n"
+
+
+def test_two_tests_added_at_one_place_are_both_kept_two_lines_apart():
+    ref = TESTS + "\n\ndef test_main():\n    assert 1\n"
+    mine = TESTS + "\n\ndef test_branch():\n    assert 2\n"
+    got = rs.added_both("x/test_x.py", TESTS, ref, mine)
+    assert got == TESTS + (
+        "\n\ndef test_main():\n    assert 1\n\n\ndef test_branch():\n    assert 2\n"
+    )
+    imports = rs.added_both(
+        "test_x.py", TESTS, "import re\n" + TESTS, "import json\n" + TESTS
+    )
+    assert imports == "import re\nimport json\n" + TESTS, "imports, no gap"
+    with pytest.raises(rs.Stop, match="changed lines the base had"):
+        rs.added_both(
+            "test_x.py", TESTS, TESTS.replace("pass", "1"), TESTS.replace("pass", "2")
+        )
+    with pytest.raises(rs.Stop, match="don't parse"):
+        rs.added_both("test_x.py", TESTS, TESTS + "def f(:\n", TESTS + "x = (\n")
+
+
+FREEZE = {
+    "about": "phase 0",
+    "tools_at_freeze": {"kernel.py": "aaa", "a/todo.py": "ttt"},
+    "added": {"gaps.json": "first"},
+}
+
+
+def dumped(doc: dict, indent: int = 1) -> str:
+    return json.dumps(doc, indent=indent) + "\n"
+
+
+def test_a_freeze_each_side_made_is_kept_key_by_key():
+    """main froze the kernel again (#442); the branch froze todo.py (#441)."""
+    ref = json.loads(json.dumps(FREEZE))
+    ref["tools_at_freeze"]["kernel.py"], ref["added"]["kernel.py"] = "bbb", "27"
+    mine = json.loads(json.dumps(FREEZE))
+    mine["tools_at_freeze"]["a/todo.py"], mine["added"]["a/todo.py"] = "uuu", "26"
+    got = rs.keyed_json("demo/k/FROZEN.json", dumped(FREEZE), dumped(ref), dumped(mine))
+    assert json.loads(got) == {
+        "about": "phase 0",
+        "tools_at_freeze": {"kernel.py": "bbb", "a/todo.py": "uuu"},
+        "added": {"gaps.json": "first", "kernel.py": "27", "a/todo.py": "26"},
+    }
+    assert got.startswith('{\n "about"'), "REF's indent"
+    mine["tools_at_freeze"]["kernel.py"] = "ccc"
+    with pytest.raises(
+        rs.Stop, match="tools_at_freeze kernel.py: both sides changed it"
+    ):
+        rs.keyed_json("demo/k/FROZEN.json", dumped(FREEZE), dumped(ref), dumped(mine))
+
+
+def test_accepted_survivors_merge_by_add_on_and_id_a_to_z():
+    base = {"b": {"1": "one"}, "d": {"2": "two"}}
+    ref = {"b": {"1": "one", "3": "main's"}, "d": {"2": "two"}}
+    mine = {"a": {"9": "branch's"}, "b": {"1": "one"}}  # added a, took d's out
+    got = rs.keyed_json(rs.ACCEPTED, dumped(base, 2), dumped(ref, 2), dumped(mine, 2))
+    assert got == dumped({"a": {"9": "branch's"}, "b": {"1": "one", "3": "main's"}}, 2)
+    assert rs.by_key(rs.ACCEPTED) and rs.by_key("demo/x/FROZEN.json")
+    assert not rs.by_key("demo/x/y/FROZEN.json") and not rs.by_key("x.json")
+    with pytest.raises(rs.Stop, match="isn't JSON"):
+        rs.keyed_json(rs.ACCEPTED, "{}", "{", "{}")
+
+
+def test_the_docs_say_the_kernels_length_and_the_case_count_as_merged(tmp_path):
+    (tmp_path / "kernel.py").write_text("x = 1\n" * 2_444)
+    line = "├── kernel.py                 the whole program (about 2,080 lines)\n"
+    (tmp_path / "FILES.md").write_text(line)
+    (tmp_path / "README.md").write_text(line + "\n4,694 test cases, and 4,694 cases.\n")
+    (tmp_path / "vectors").mkdir()
+    cases = {"cases": {"a": [{"in": 1}, {"in": 2}], "b": {"x": [{"in": 3}]}}}
+    (tmp_path / "vectors" / "cases.json").write_text(json.dumps(cases))
+    row = "| `cases.json` | 4,694 cases in 2 parts |\n| other | 9 cases |\n"
+    (tmp_path / "vectors" / "README.md").write_text(row)
+    rs.counts(tmp_path)
+    said = line.replace("2,080", "2,440")
+    assert (tmp_path / "FILES.md").read_text() == said
+    assert (
+        tmp_path / "README.md"
+    ).read_text() == said + "\n3 test cases, and 3 cases.\n"
+    assert (tmp_path / "vectors" / "README.md").read_text() == row.replace(
+        "4,694", "3"
+    ), "only the cases.json row"
+
+
+def repo_at(tmp_path: Path, files: dict[str, str]) -> Path:
+    work = tmp_path / "w"
+    work.mkdir(exist_ok=True)
+    for name, text in files.items():
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        (work / name).write_text(text)
+    if not (work / ".git").exists():
+        git(work, "init", "-q")
+    git(work, "add", "-A")
+    git(work, "commit", "-q", "-m", "x")
+    return work
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_a_freeze_the_merge_broke_is_named_for_a_person(tmp_path):
+    def frozen(h: str) -> str:
+        return json.dumps(
+            {"files": {"g.json": sha("g")}, "tools_at_freeze": {"t.py": h}}
+        )
+
+    work = repo_at(tmp_path, {"t.py": "branch's\n", "demo/k/g.json": "g",
+                              "demo/k/FROZEN.json": frozen(sha("branch's\n"))})  # fmt: skip
+    branch = git(work, "rev-parse", "HEAD")
+    assert rs.unfrozen(work, (branch,)) is None, "as frozen"
+    repo_at(tmp_path, {"t.py": "merged\n"})
+    assert rs.unfrozen(work, (branch,)) == (
+        "demo/k/FROZEN.json: t.py isn't as frozen once merged; a new freeze is a person's commit"
+    )
+    old = repo_at(tmp_path, {"demo/k/FROZEN.json": frozen("never")})
+    assert rs.unfrozen(work, (git(old, "rev-parse", "HEAD"),)) is None, (
+        "a freeze no side held: the branch's own, not the merge's"
+    )
+
+
+GEN = """import hashlib, json, pathlib
+here = pathlib.Path(__file__).parent
+kernel = (here.parent / "kernel.py").read_bytes()
+answer = kernel.decode().strip()
+doc = {"kernel_sha256": hashlib.sha256(kernel).hexdigest(),
+       "cases": {"words": [{"in": "a", "out": answer}, {"in": "b", "out": "same"}]}}
+(here / "cases.json").write_text(json.dumps(doc))
+"""
+
+
+def test_the_vectors_are_made_again_and_a_case_neither_side_answered_stops(tmp_path):
+    work = repo_at(tmp_path, {"kernel.py": "one\n", "vectors/gen.py": GEN})
+    subprocess.run([sys.executable, "vectors/gen.py"], cwd=work, check=True)
+    one = git(repo_at(tmp_path, {}), "rev-parse", "HEAD")
+    assert rs.vectors(work, (one,)) is False, "current: not made"
+    rs.REGEN[work] = True
+    assert rs.vectors(work, (one,)) is True, "a vectors file conflicted: made"
+    (work / "kernel.py").write_text("two\n")
+    with pytest.raises(rs.Stop, match="a words case answers what neither side did"):
+        rs.vectors(work, (one,))
+    cases = json.loads((work / rs.CASES_JSON).read_text())["cases"]["words"]
+    assert cases[0]["out"] == "two", "made from the kernel as merged"
+    two = git(repo_at(tmp_path, {}), "rev-parse", "HEAD")  # a side answering so
+    rs.REGEN[work] = True
+    assert rs.vectors(work, (one, two)) is True
 
 
 def entry(name: str) -> dict:
@@ -617,3 +787,33 @@ def test_a_made_file_left_stale_stops_it_and_the_branch_is_not_moved(clone):
             f"a file the repo makes is stale ({rs.ONLINE[0]} check: a pin has no date); not moved"
             in got.stdout
         )
+
+
+def test_a_card_both_sides_stepped_to_one_version_is_stepped_again(clone):
+    """#441 and main each stepped one add-on to the same version: the card
+    conflicts on its version line, or merges clean with the branch owing a
+    step; either way ci/versions.py write steps the branch's from REF's."""
+    card = clone / "adapters" / "stdlib" / "restack-open" / "README.md"
+    was = re.search(r"^version: (.*)$", card.read_text(encoding="utf-8"), re.M)[1]
+    a, b, c = (int(x) for x in was.split("."))
+    once, twice = f"{a}.{b}.{c + 1}", f"{a}.{b}.{c + 2}"
+    for branch, old, new in (
+        ("work", "**Never forced.**", "**Never forced, ever.**"),
+        ("main", "**In CI:**", "**In CI, on main:**"),
+    ):
+        git(clone, "checkout", "-q", branch)
+        text = card.read_text(encoding="utf-8")
+        text = text.replace(f"version: {was}", f"version: {once}").replace(old, new)
+        card.write_text(text, encoding="utf-8")
+        git(clone, "commit", "-q", "-am", f"{branch} steps restack-open")
+    git(clone, "checkout", "-q", "--detach")
+    old = git(clone, "rev-parse", "work")
+    got = run(clone, "--onto", "main", "work")
+    if not docs_pass(clone):
+        assert got.returncode == 2 and git(clone, "rev-parse", "work") == old
+        return
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "versions stepped from REF's" in got.stdout
+    text = git(clone, "show", "work:adapters/stdlib/restack-open/README.md")
+    assert f"version: {twice}" in text
+    assert "**Never forced, ever.**" in text and "**In CI, on main:**" in text

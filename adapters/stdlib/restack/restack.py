@@ -35,7 +35,20 @@ branch, and it is left exactly as it was:
     any other .md file       both sides' lines, REF's first, when each side
                              only added lines where the base had none (a
                              paragraph each on an add-on's card); a side
-                             that changed a line the base had stops
+                             that changed a line the base had stops; a
+                             card's version: line is REF's, stepped after
+    test_*.py                the same, two blank lines between, and parsed
+    demo/*/FROZEN.json,      REF's, with what the branch changed, key by
+    mutants/accepted.json    key; one value both changed differently stops
+    vectors/*.json           REF's, then made again by vectors/gen.py
+
+Once merged, ci/versions.py write steps each add-on the branch changed from
+REF's version (two that took the same step merge clean), vectors/gen.py
+makes the vectors again when kernel.py moved (a case that now answers what
+neither side did stops), and the kernel's length and the case count are
+written where the docs say them. A file a demo's freeze hashes that matched
+on either side and doesn't once merged stops the branch: a new freeze is a
+person's commit.
 
 The changelog's entries move whether the merge conflicted there or not:
 CHANGELOG.md only takes a release's now, and an entry written there the old
@@ -60,6 +73,7 @@ stopped on a conflict it has no rule for, or failed its check.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import re
@@ -393,20 +407,228 @@ def added_both(name: str, base: str, ref: str, mine: str) -> str:
             path = Path(tmp) / side
             path.write_text(text, encoding="utf-8")
             paths.append(str(path))
-        merged = subprocess.run(["git", "merge-file", "-p", "--diff3", *paths],
-                                capture_output=True, text=True).stdout  # fmt: skip
+        got = subprocess.run(["git", "merge-file", "-p", "--diff3", *paths],
+                             capture_output=True, text=True)  # fmt: skip
+    merged = got.stdout
+    if got.returncode == 0:  # it merges clean, once a card's version is REF's
+        return merged
     out, at = [], 0
     for m in DIFF3.finditer(merged):
         theirs, was, ours = m.group(1), m.group(2), m.group(3)
         if was.strip():
             raise Stop(f"{name}: a side changed lines the base had; settle it by hand")
-        rest = merged[m.end() :]
-        gap = "\n" if rest.startswith("\n") and not theirs.endswith("\n\n") else ""
-        out += [merged[at : m.start()], theirs + gap + ours]
+        if name.endswith(".py"):
+            joined = code_added(theirs, ours)
+        else:
+            rest = merged[m.end() :]
+            gap = "\n" if rest.startswith("\n") and not theirs.endswith("\n\n") else ""
+            joined = theirs + gap + ours
+        out += [merged[at : m.start()], joined]
         at = m.end()
     if not out:
         raise Stop(f"{name}: a conflict this can't read")
-    return "".join(out) + merged[at:]
+    text = "".join(out) + merged[at:]
+    if name.endswith(".py"):
+        try:
+            ast.parse(text)
+        except SyntaxError as e:
+            raise Stop(f"{name}: both sides' lines, put together, don't parse ({e.msg}); settle it by hand") from e  # fmt: skip
+    return text
+
+
+def code_added(theirs: str, ours: str) -> str:
+    """Two tests (or anything) both sides added at one place in a test file:
+    REF's, then the branch's, two blank lines between, as ruff formats
+    top-level code; two runs of imports go one after the other."""
+    lines = [x for x in (theirs + ours).splitlines() if x.strip()]
+    if not theirs.strip() or all(x.startswith(("import ", "from ")) for x in lines):
+        return theirs + ours
+    return theirs.rstrip("\n") + "\n\n\n" + ours.lstrip("\n")
+
+
+CARD = re.compile(r"\A<!-- willow-addon\n.*?\n-->\n", re.S)
+VERSION_LINE = re.compile(r"^version: .*$", re.M)
+
+
+def refs_version(base: str, ref: str, mine: str) -> tuple[str, str]:
+    """An add-on's card as the base and the branch have it, with REF's
+    version line: two pull requests that each stepped it conflict there,
+    and ci/versions.py write steps the branch's from REF's once merged."""
+    card = CARD.match(ref)
+    line = VERSION_LINE.search(card.group(0)) if card else None
+    if line is None:
+        return base, mine
+
+    def put(text: str) -> str:
+        own = CARD.match(text)
+        if own is None:
+            return text
+        head = VERSION_LINE.sub(lambda _: line.group(0), own.group(0), count=1)
+        return head + text[own.end() :]
+
+    return put(base), put(mine)
+
+
+# ── JSON kept by key, and what is made from kernel.py ────────────────────────
+GONE = object()  # a key one side doesn't have
+
+
+def merge3(base, ref, mine, where: str):
+    """REF's value with what the branch changed since the base: a dict key by
+    key, all the way down, anything else whole. Stops where both sides
+    changed one value, differently."""
+    if mine == base or mine == ref:
+        return ref
+    if ref == base:
+        return mine
+    if not all(isinstance(x, dict) for x in (ref, mine)):
+        raise Stop(f"{where}: both sides changed it, differently; settle it by hand")
+    was = base if isinstance(base, dict) else {}
+    out = {}
+    for k in [*ref, *(k for k in mine if k not in ref)]:
+        v = merge3(was.get(k, GONE), ref.get(k, GONE), mine.get(k, GONE), f"{where} {k}")  # fmt: skip
+        if v is not GONE:
+            out[k] = v
+    if list(ref) == sorted(ref):  # a dict kept A to Z stays so
+        out = dict(sorted(out.items()))
+    return out
+
+
+def keyed_json(name: str, base: str, ref: str, mine: str) -> str:
+    """A JSON file of dicts, REF's with what the branch added, changed or
+    took out, key by key, in REF's indent: the freezes a demo keeps, the
+    survivors mutants accepts."""
+    try:
+        b, r, m = (json.loads(x) if x.strip() else {} for x in (base, ref, mine))
+    except ValueError as e:
+        raise Stop(f"{name} isn't JSON on one side: {e}") from e
+    indent = re.search(r"\n( +)\S", ref)
+    merged = merge3(b, r, m, name)
+    return json.dumps(merged, indent=len(indent.group(1)) if indent else 1, ensure_ascii=False) + "\n"  # fmt: skip
+
+
+ACCEPTED = "adapters/stdlib/mutants/accepted.json"
+FROZEN = re.compile(r"\Ademo/[^/]+/FROZEN\.json\Z")
+TEST_FILE = re.compile(r"(?:\A|/)test_[^/]*\.py\Z")
+
+
+def by_key(name: str) -> bool:
+    return name == ACCEPTED or bool(FROZEN.match(name))
+
+
+def blob(rev: str, path: str, cwd: Path) -> bytes | None:
+    """A file's bytes at `rev`, or None where it has none."""
+    got = subprocess.run(["git", "cat-file", "blob", f"{rev}:{path}"], cwd=cwd,
+                         capture_output=True)  # fmt: skip
+    return got.stdout if got.returncode == 0 else None
+
+
+def digest(data: bytes | None) -> str | None:
+    return None if data is None else hashlib.sha256(data).hexdigest()
+
+
+def unfrozen(work: Path, revs: tuple[str, ...]) -> str | None:
+    """A freeze the merge broke: a file a demo's FROZEN.json hashes (`files`,
+    beside it; `tools_at_freeze`, from the top) that hashes so on REF or on
+    the branch, and not once merged. A new freeze is a person's commit."""
+    for name in git("ls-files", "demo/*/FROZEN.json", cwd=work).stdout.split():
+        try:
+            doc = json.loads((work / name).read_text(encoding="utf-8"))
+        except ValueError:
+            return f"{name} isn't JSON once merged"
+        folder = Path(name).parent.as_posix()
+        held = [(f"{folder}/{r}", w) for r, w in (doc.get("files") or {}).items()]
+        held += list((doc.get("tools_at_freeze") or {}).items())
+        for rel, want in held:
+            path = work / rel
+            if digest(path.read_bytes() if path.is_file() else None) == want:
+                continue
+            if any(digest(blob(rev, rel, work)) == want for rev in revs):
+                return f"{name}: {rel} isn't as frozen once merged; a new freeze is a person's commit"  # fmt: skip
+    return None
+
+
+VECTORS = ("vectors/cases.json", "vectors/kernel_tables.json", "vectors/ed25519.json")
+#: per worktree, that a vectors file conflicted: made again however current it looks
+REGEN: dict[Path, bool] = {}
+
+
+def flat_cases(text: str) -> list[tuple[tuple[str, str], str]]:
+    """cases.json's cases, ((part, what it was given), the whole case) each."""
+    out = []
+    for part, v in json.loads(text).get("cases", {}).items():
+        groups = v.items() if isinstance(v, dict) else [("", v)]
+        for sub, xs in groups:
+            for x in xs:
+                given = x.get("in", x) if isinstance(x, dict) else x
+                out.append(((f"{part}/{sub}", json.dumps(given, sort_keys=True)), json.dumps(x, sort_keys=True)))  # fmt: skip
+    return out
+
+
+def vectors(work: Path, revs: tuple[str, ...]) -> bool:
+    """The kernel's vectors made again by vectors/gen.py, when kernel.py isn't
+    what cases.json was made from or a vectors file conflicted. A case given
+    what REF or the branch gave it that now answers what neither did is a
+    person's: the merged kernel decides it differently. True when made."""
+    cases = work / CASES_JSON
+    if not (work / "vectors" / "gen.py").is_file() or not cases.is_file():
+        return False
+    try:
+        was_made = json.loads(cases.read_text(encoding="utf-8")).get("kernel_sha256")
+    except ValueError:
+        was_made = None
+    forced = REGEN.pop(work, False)
+    if not forced and was_made == digest((work / "kernel.py").read_bytes()):
+        return False
+    got = subprocess.run([sys.executable, "vectors/gen.py"], cwd=work,
+                         capture_output=True, text=True)  # fmt: skip
+    if got.returncode != 0:
+        raise Stop(f"vectors/gen.py: {(got.stderr or got.stdout).strip()[-300:]}")
+    sides: dict[tuple[str, str], set[str]] = {}
+    for rev in revs:
+        if (was := blob(rev, CASES_JSON, work)) is not None:
+            for given, case in flat_cases(was.decode("utf-8")):
+                sides.setdefault(given, set()).add(case)
+    for given, case in flat_cases(cases.read_text(encoding="utf-8")):
+        if given in sides and case not in sides[given]:
+            raise Stop(f"vectors: a {given[0].rstrip('/')} case answers what neither side did once merged; a person's")  # fmt: skip
+    return True
+
+
+CASES_JSON = "vectors/cases.json"
+KERNEL_LINES = re.compile(
+    r"(kernel\.py\s+the whole program \(about )([\d,]+)( lines\))"
+)
+CASES = re.compile(r"\b([\d,]+)( (?:test )?cases)\b")
+
+
+def counts(work: Path) -> None:
+    """The numbers the docs say of what the merge made, as test_docs.py holds
+    them: kernel.py's length in README.md and FILES.md, to the nearest ten,
+    and cases.json's cases in README.md and on vectors/README.md's row."""
+    kern, cases = work / "kernel.py", work / CASES_JSON
+    if kern.is_file():
+        n = round(len(kern.read_text(encoding="utf-8").splitlines()), -1)
+        for doc in ("README.md", "FILES.md"):
+            redo(work / doc, lambda x: KERNEL_LINES.sub(lambda m: f"{m[1]}{n:,}{m[3]}", x))  # fmt: skip
+    if cases.is_file():
+        got = json.loads(cases.read_text(encoding="utf-8")).get("cases", {}).values()
+        c = sum(
+            len(v) if isinstance(v, list) else sum(map(len, v.values())) for v in got
+        )
+        said = lambda x: CASES.sub(lambda m: f"{c:,}{m[2]}", x)  # noqa: E731
+        redo(work / "README.md", said)
+        redo(work / "vectors" / "README.md",
+             lambda x: "\n".join(said(y) if y.startswith("| `cases.json` |") else y
+                                 for y in x.split("\n")))  # fmt: skip
+
+
+def redo(path: Path, change) -> None:
+    """`path` rewritten by `change`, when it is there and that changes it."""
+    if path.is_file():
+        text = path.read_text(encoding="utf-8")
+        if (new := change(text)) != text:
+            path.write_text(new, encoding="utf-8")
 
 
 SETTLE = {
@@ -465,6 +687,9 @@ def settle(work: Path) -> list[str]:
         and n not in SETTLE
         and n != "adapters/planned.json"
         and not n.endswith(".md")
+        and not by_key(n)
+        and not TEST_FILE.search(n)
+        and n not in VECTORS
     ]
     if unknown:
         raise Stop(
@@ -483,6 +708,11 @@ def settle(work: Path) -> list[str]:
             git("checkout", "--theirs", "--", n, cwd=work)
         elif n == "adapters/planned.json":
             p.write_text(planned(*stages(work, n)), encoding="utf-8")
+        elif by_key(n):
+            p.write_text(keyed_json(n, *stages(work, n)), encoding="utf-8")
+        elif n in VECTORS:  # REF's, then made again from the merged kernel
+            REGEN[work] = True
+            git("checkout", "--theirs", "--", n, cwd=work)
         elif n == CONTRACT:
             text = swap(p.read_text(encoding="utf-8"))
             try:  # both sides' COMMANDS lines, when that is all they are
@@ -494,8 +724,10 @@ def settle(work: Path) -> list[str]:
         elif n in SETTLE:
             text = swap(p.read_text(encoding="utf-8"))
             p.write_text(SETTLE[n](text), encoding="utf-8")
-        else:
-            p.write_text(added_both(n, *stages(work, n)), encoding="utf-8")
+        else:  # a Markdown file or a test file: what each side added
+            base, ref, mine = stages(work, n)
+            base, mine = refs_version(base, ref, mine)
+            p.write_text(added_both(n, base, ref, mine), encoding="utf-8")
     return names
 
 
@@ -553,6 +785,23 @@ def remake(work: Path, every: bool = False) -> None:
         doc.write_text(
             keep_words(doc.read_text(encoding="utf-8"), keep), encoding="utf-8"
         )
+
+
+VERSIONS = "adapters/stdlib/ci/versions.py"
+
+
+def stepped(work: Path, base: str) -> bool:
+    """Each add-on the branch changed stepped once from REF's version, by
+    ci/versions.py write: two pull requests that each took the same step
+    merge clean and leave the second owing one. True when it wrote any."""
+    if not (work / VERSIONS).is_file():
+        return False
+    got = subprocess.run([sys.executable, VERSIONS, "write", "--base", base], cwd=work,
+                         capture_output=True, text=True)  # fmt: skip
+    if got.returncode != 0:
+        said = ((got.stdout + got.stderr).strip().splitlines() or ["no output"])[-1]
+        raise Stop(f"merged, but {VERSIONS} write: {said[:300]}; not moved")
+    return bool(git("status", "--porcelain", cwd=work).stdout.strip())
 
 
 def checkouts() -> dict[str, Path]:
@@ -621,11 +870,22 @@ def restack(branch: str, onto: str) -> tuple[int, list[str]]:
                 (work / path).parent.mkdir(exist_ok=True)
                 (work / path).write_text(text, encoding="utf-8")
             settled.append(f"CHANGELOG.md, {len(moved)} new entr{'y' if len(moved) == 1 else 'ies'} moved to changes/")  # fmt: skip
+        revs = (base, old)
+        if vectors(work, revs):
+            settled.append("the kernel's vectors, made again")
         remake(work, every=True)
+        counts(work)
         if git("status", "--porcelain", cwd=work).stdout.strip():
             git("add", "-A", cwd=work)
             git("commit", "-q", "--amend", "--no-edit", cwd=work)
             settled.append("the made files, made again")  # the merge commit is new
+        if stepped(work, base):  # read from what is committed, so after it
+            remake(work, every=True)
+            git("add", "-A", cwd=work)
+            git("commit", "-q", "--amend", "--no-edit", cwd=work)
+            settled.append("versions stepped from REF's")
+        if (said := unfrozen(work, revs)) is not None:
+            raise Stop(f"merged, but {said}; not moved")
         check = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                                 "test_docs.py"], cwd=work, capture_output=True, text=True)  # fmt: skip
         if check.returncode != 0:
@@ -642,6 +902,7 @@ def restack(branch: str, onto: str) -> tuple[int, list[str]]:
         git("merge", "--abort", cwd=work, ok=(0, 1, 128))
         raise
     finally:
+        KEEP.pop(work, None), REGEN.pop(work, None)
         git("worktree", "remove", "--force", str(work), ok=(0, 128))
         shutil.rmtree(scratch, ignore_errors=True)
     if there is not None:  # clean when asked; --ff-only refuses anything but forward
