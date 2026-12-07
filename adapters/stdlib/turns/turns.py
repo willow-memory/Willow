@@ -364,6 +364,22 @@ def place(a: int, b: int) -> str:
     return f"line {a}" if a == b else f"lines {a}-{b}"
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def sources(folder: Path) -> list[Path]:
     """The .txt files under FOLDER, by relative path; hidden ones skipped,
     symlinked folders not followed."""
@@ -499,7 +515,7 @@ def mirror(src: Path, dst: Path, given: dict, questions, only: str | None) -> tu
         except (OSError, UnicodeDecodeError):
             got = "it can't be read as UTF-8 text"
         if isinstance(got, str):
-            print(f"skipped {rel}: {got}")
+            print(f"skipped {escaped(rel)}: {got}")
             skipped += 1
             continue
         turns, opening = got
@@ -509,7 +525,7 @@ def mirror(src: Path, dst: Path, given: dict, questions, only: str | None) -> tu
         if only is not None:
             turns = [t for t in turns if t["label"] == only]
             if not turns:
-                print(f"skipped {rel}: {only} never speaks in it")
+                print(f"skipped {escaped(rel)}: {escaped(only)} never speaks in it")
                 skipped += 1
                 continue
         lines, places = [], []
@@ -522,7 +538,7 @@ def mirror(src: Path, dst: Path, given: dict, questions, only: str | None) -> tu
         write_parts(dst, rel, "\n".join(lines) + "\n",
                     {str(i): p for i, p in enumerate(places, 1)})  # fmt: skip
         for note in notes:
-            print(f"{rel}: {note}")
+            print(f"{escaped(rel)}: {escaped(note)}")
         wrote += 1
     return wrote, skipped
 
