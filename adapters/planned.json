@@ -1630,6 +1630,19 @@
   "version": "0.0.1"
  },
  {
+  "name": "rat",
+  "kind": "deps",
+  "section": "Assistants",
+  "line": "ratatosk's coding seat and test fixer: code tries small fixes first, a local model one function at a time, nothing written without your y.",
+  "source": "new",
+  "needs": "willow-ratatosk, by version; Apache-2.0",
+  "writes": "record, to",
+  "network": "loopback",
+  "role": "suggests",
+  "uses": "local-model",
+  "version": "0.0.1"
+ },
+ {
   "name": "real-sky",
   "kind": "deps",
   "section": "Play",

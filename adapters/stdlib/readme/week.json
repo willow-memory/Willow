@@ -1,15 +1,15 @@
 {
- "week": "2026-W49",
+ "week": "2026-W50",
  "worked": {
   "a11y-check": {
    "near": [
     "skim",
     "digest",
-    "scrub"
+    "todo"
    ],
    "topics": [
     "screen",
-    "share"
+    "order"
    ]
   },
   "abbreviations": {
@@ -43,8 +43,8 @@
   },
   "against": {
    "near": [
-    "test-impact",
     "red-on-main",
+    "test-impact",
     "pr-ready"
    ],
    "topics": [
@@ -67,17 +67,17 @@
    "near": [
     "instruction-files",
     "skim",
-    "hook-impact"
+    "agent-transcript"
    ],
    "topics": [
-    "agent",
-    "gemini"
+    "gemini",
+    "agent"
    ]
   },
   "ai-code-tracking": {
    "near": [
-    "musicxml",
     "hurdat2",
+    "musicxml",
     "sarif"
    ],
    "topics": [
@@ -87,28 +87,28 @@
   },
   "aider": {
    "near": [
-    "launcher",
     "emacs",
+    "vim",
     "browse"
    ],
    "topics": []
   },
   "all-passages": {
    "near": [
-    "claim-check",
     "latent",
-    "thesis"
+    "pile-rank",
+    "claim-check"
    ],
    "topics": [
-    "ranked",
-    "matched"
+    "matched",
+    "ranked"
    ]
   },
   "almanac": {
    "near": [
-    "oakenscroll",
     "almanac-keep",
-    "books"
+    "oakenscroll",
+    "jeles"
    ],
    "topics": [
     "almanac",
@@ -148,11 +148,12 @@
   "annotations": {
    "near": [
     "rss-out",
-    "in-toto",
+    "prov",
     "browse"
    ],
    "topics": [
-    "web"
+    "web",
+    "tool"
    ]
   },
   "apple-mail": {
@@ -173,7 +174,7 @@
     "apple-mail"
    ],
    "topics": [
-    "copy",
+    "apple",
     "database"
    ]
   },
@@ -187,9 +188,9 @@
   },
   "archivebox": {
    "near": [
-    "warc",
     "wayback",
-    "snapshot"
+    "snapshot",
+    "policy-watch"
    ],
    "topics": [
     "snapshot",
@@ -221,16 +222,16 @@
   "ask-later": {
    "near": [
     "asked-again",
-    "pile-gold",
-    "words-later"
+    "words-later",
+    "pile-gold"
    ],
    "topics": []
   },
   "asked-again": {
    "near": [
     "pile-gold",
-    "export-answers",
-    "record-history"
+    "record-history",
+    "export-answers"
    ],
    "topics": [
     "count"
@@ -239,11 +240,11 @@
   "assistant-scores": {
    "near": [
     "retire",
-    "seals-waiting",
-    "forecast-ask"
+    "play-ten-thousand",
+    "seals-waiting"
    ],
    "topics": [
-    "scored",
+    "score",
     "aside"
    ]
   },
@@ -251,7 +252,7 @@
    "near": [
     "gradebook",
     "symptoms",
-    "syllabus"
+    "reading-log"
    ],
    "topics": [
     "week"
@@ -261,7 +262,7 @@
    "near": [
     "milestones",
     "mood",
-    "syllabus"
+    "warranties"
    ],
    "topics": [
     "log"
@@ -271,7 +272,7 @@
    "near": [
     "diverge",
     "three-two-one",
-    "stack-row"
+    "restore-drill"
    ],
    "topics": [
     "chain",
@@ -280,9 +281,9 @@
   },
   "badge": {
    "near": [
+    "prov",
     "in-toto",
-    "annotations",
-    "deep-links"
+    "annotations"
    ],
    "topics": [
     "link"
@@ -290,17 +291,19 @@
   },
   "bank": {
    "near": [
-    "mastodon",
-    "discord",
-    "linkedin"
+    "chats",
+    "pocket",
+    "mastodon"
    ],
-   "topics": []
+   "topics": [
+    "csv"
+   ]
   },
   "basic-memory": {
    "near": [
     "memory-import",
     "hermes",
-    "hook-feedback"
+    "ai-code-tracking"
    ],
    "topics": [
     "handed",
@@ -311,7 +314,7 @@
    "near": [
     "latent",
     "index-cache",
-    "batch-glance"
+    "indexed-bite"
    ],
    "topics": [
     "scan",
@@ -322,11 +325,11 @@
    "near": [
     "batch-ask",
     "latent",
-    "synonyms"
+    "memoir"
    ],
    "topics": [
-    "batch",
-    "scan"
+    "scan",
+    "batch"
    ]
   },
   "beacon": {
@@ -343,7 +346,7 @@
   "bedrock": {
    "near": [
     "cite-honesty",
-    "claude",
+    "model-exam",
     "sort-ask"
    ],
    "topics": [
@@ -362,7 +365,7 @@
    "near": [
     "profile",
     "pile-store",
-    "pile-build"
+    "indexed-bite"
    ],
    "topics": [
     "release"
@@ -372,7 +375,7 @@
    "near": [
     "ris",
     "equations",
-    "pgn"
+    "code-comments"
    ],
    "topics": [
     "reference"
@@ -382,18 +385,18 @@
    "near": [
     "play-hearts",
     "dice-tower",
-    "persona-card"
+    "play-crazy-eights"
    ],
    "topics": [
-    "dice",
-    "open"
+    "open",
+    "hash"
    ]
   },
   "bluesky": {
    "near": [
-    "meta-insights",
-    "mastodon",
-    "umami-clicks"
+    "umami-clicks",
+    "linkedin-analytics",
+    "linkedin"
    ],
    "topics": [
     "posts"
@@ -412,20 +415,20 @@
   },
   "bookmarks": {
    "near": [
+    "wallabag",
     "codebase-memory",
-    "nestor",
-    "wallabag"
+    "karakeep"
    ],
    "topics": [
-    "json",
-    "html"
+    "html",
+    "json"
    ]
   },
   "books": {
    "near": [
     "almanac",
     "oakenscroll",
-    "text"
+    "wallabag"
    ],
    "topics": [
     "highlights",
@@ -445,8 +448,8 @@
   "box-health": {
    "near": [
     "tip-pin",
-    "many-boxes",
-    "what-changed"
+    "what-changed",
+    "seals-waiting"
    ],
    "topics": []
   },
@@ -462,9 +465,9 @@
   },
   "boxes-here": {
    "near": [
-    "many-boxes",
-    "thesis",
-    "index-cache"
+    "handover",
+    "story-ideas",
+    "thesis"
    ],
    "topics": [
     "waiting",
@@ -483,9 +486,9 @@
   },
   "browse": {
    "near": [
-    "launcher",
+    "digest",
     "annotations",
-    "digest"
+    "hook-start"
    ],
    "topics": [
     "web"
@@ -495,7 +498,7 @@
    "near": [
     "mlx",
     "night-batch",
-    "os-model"
+    "layered"
    ],
    "topics": [
     "browser"
@@ -515,41 +518,40 @@
   "build-logs": {
    "near": [
     "ci-why",
-    "logs",
-    "irc"
+    "ci-cache",
+    "logs"
    ],
    "topics": [
-    "log",
-    "fails"
+    "gitlab",
+    "github"
    ]
   },
   "by-function": {
    "near": [
+    "call-graph",
     "codebase-memory",
-    "sigmap",
     "claude-code"
    ],
    "topics": [
-    "function",
-    "hit"
+    "function"
    ]
   },
   "by-index": {
    "near": [
-    "batch-ask",
     "claim-check",
-    "index-cache"
+    "first-mention",
+    "batch-ask"
    ],
    "topics": [
     "index",
-    "mention"
+    "scan"
    ]
   },
   "calendar": {
    "near": [
+    "text",
     "chats",
-    "office",
-    "sms"
+    "office"
    ],
    "topics": []
   },
@@ -562,6 +564,17 @@
    "topics": [
     "coming",
     "calendar"
+   ]
+  },
+  "call-graph": {
+   "near": [
+    "codebase-memory",
+    "sigmap",
+    "code-comments"
+   ],
+   "topics": [
+    "codebase",
+    "function"
    ]
   },
   "canvas": {
@@ -577,9 +590,9 @@
   },
   "capture": {
    "near": [
+    "memoir",
     "coming-up",
-    "notes",
-    "sentences"
+    "consent-register"
    ],
    "topics": [
     "tags"
@@ -609,9 +622,9 @@
   },
   "carry-sheet": {
    "near": [
-    "coming-up",
     "abbreviations",
-    "table"
+    "table",
+    "nightstand"
    ],
    "topics": [
     "night",
@@ -620,7 +633,7 @@
   },
   "cassettes": {
    "near": [
-    "hook-replay",
+    "fix-book",
     "lending",
     "model-drift"
    ],
@@ -643,8 +656,8 @@
   "chat-dataset": {
    "near": [
     "cursor-chats",
-    "chats",
-    "agent-transcript"
+    "agent-transcript",
+    "chats"
    ],
    "topics": [
     "chats",
@@ -688,10 +701,11 @@
    "near": [
     "ci-memo",
     "bot-venv",
-    "ci-why"
+    "hook-replay"
    ],
    "topics": [
-    "verdict"
+    "verdict",
+    "hash"
    ]
   },
   "ci-baseline": {
@@ -720,7 +734,7 @@
    "near": [
     "ci-memo",
     "ci",
-    "index-cache"
+    "package-contents"
    ],
    "topics": [
     "install",
@@ -731,7 +745,7 @@
    "near": [
     "ci-cache",
     "ci",
-    "test-impact"
+    "mutants"
    ],
    "topics": [
     "pin",
@@ -745,15 +759,15 @@
     "build-logs"
    ],
    "topics": [
-    "fails",
+    "failing",
     "pull"
    ]
   },
   "cite-honesty": {
    "near": [
-    "hook-cite",
     "assistant-scores",
-    "sent-log"
+    "hook-cite",
+    "model-window"
    ],
    "topics": [
     "citing",
@@ -774,12 +788,12 @@
   "claude": {
    "near": [
     "claude-code",
-    "cite-honesty",
-    "bedrock"
+    "mcp-sampling",
+    "reddit-api"
    ],
    "topics": [
     "citing",
-    "claude"
+    "api"
    ]
   },
   "claude-code": {
@@ -789,8 +803,8 @@
     "hook-impact"
    ],
    "topics": [
-    "hook",
-    "prompt"
+    "claude",
+    "hook"
    ]
   },
   "clauses": {
@@ -814,9 +828,9 @@
   },
   "code-comments": {
    "near": [
+    "latex",
     "codebase-memory",
-    "asciidoc",
-    "latex"
+    "org"
    ],
    "topics": [
     "codebase",
@@ -826,7 +840,7 @@
   "code-first": {
    "near": [
     "model-exam",
-    "sigmap",
+    "fix-book",
     "install-scripts"
    ],
    "topics": []
@@ -854,13 +868,13 @@
   },
   "codebase-memory": {
    "near": [
-    "bookmarks",
-    "nestor",
-    "code-comments"
+    "call-graph",
+    "sigmap",
+    "bookmarks"
    ],
    "topics": [
     "codebase",
-    "sqlite"
+    "function"
    ]
   },
   "codeowners": {
@@ -876,9 +890,9 @@
   },
   "codex-cli": {
    "near": [
+    "copilot",
     "cursor",
-    "opencode",
-    "windsurf"
+    "opencode"
    ],
    "topics": [
     "mcp",
@@ -900,7 +914,7 @@
    "near": [
     "wallabag",
     "recipes",
-    "mediawiki"
+    "instapaper"
    ],
    "topics": [
     "html"
@@ -921,7 +935,7 @@
    "near": [
     "connect",
     "schema-check",
-    "cloudevents"
+    "port-crates"
    ],
    "topics": [
     "result",
@@ -930,14 +944,11 @@
   },
   "consent-register": {
    "near": [
-    "narrator-review",
-    "hosts",
-    "hook-ask-first"
+    "memoir",
+    "retire",
+    "accents"
    ],
-   "topics": [
-    "narrator",
-    "register"
-   ]
+   "topics": []
   },
   "contact-audit": {
    "near": [
@@ -989,8 +1000,8 @@
     "welcome"
    ],
    "topics": [
-    "bot",
-    "calls"
+    "contributor",
+    "known"
    ]
   },
   "copies": {
@@ -1000,8 +1011,8 @@
     "words-zh"
    ],
    "topics": [
-    "found",
-    "copy"
+    "copy",
+    "found"
    ]
   },
   "copilot": {
@@ -1023,13 +1034,13 @@
    ],
    "topics": [
     "sha",
-    "copy"
+    "deleted"
    ]
   },
   "corpus-lens": {
    "near": [
-    "agent-transcript",
     "session-cost",
+    "agent-transcript",
     "sarif"
    ],
    "topics": [
@@ -1045,18 +1056,18 @@
    ],
    "topics": [
     "join",
-    "beside"
+    "ids"
    ]
   },
   "csv-rows": {
    "near": [
     "json-paths",
     "google-keep",
-    "hurdat2"
+    "table"
    ],
    "topics": [
-    "csv",
-    "log"
+    "table",
+    "csv"
    ]
   },
   "cursor": {
@@ -1073,11 +1084,11 @@
    "near": [
     "agent-transcript",
     "notion",
-    "rtf"
+    "man-pages"
    ],
    "topics": [
-    "told",
-    "cursor"
+    "cursor",
+    "told"
    ]
   },
   "cycle": {
@@ -1094,7 +1105,7 @@
    "near": [
     "play-quiz",
     "game-canon",
-    "random-passage"
+    "memoir"
    ],
    "topics": [
     "game"
@@ -1117,7 +1128,8 @@
     "karakeep"
    ],
    "topics": [
-    "json"
+    "json",
+    "journal"
    ]
   },
   "debts": {
@@ -1133,17 +1145,17 @@
   },
   "decisions": {
    "near": [
-    "pile-sweep",
     "forecast-ask",
-    "synonyms"
+    "pile-sweep",
+    "memoir"
    ],
    "topics": []
   },
   "deep-links": {
    "near": [
-    "jetbrains",
     "browse",
-    "umami-clicks"
+    "jetbrains",
+    "vscode"
    ],
    "topics": [
     "link",
@@ -1152,9 +1164,9 @@
   },
   "desktop": {
    "near": [
+    "model-window",
     "copilot",
-    "cursor",
-    "opencode"
+    "cursor"
    ],
    "topics": [
     "window"
@@ -1233,8 +1245,8 @@
     "restore-drill"
    ],
    "topics": [
-    "backup",
-    "zip"
+    "copy",
+    "backup"
    ]
   },
   "docs-i18n": {
@@ -1250,9 +1262,9 @@
   },
   "dotfiles": {
    "near": [
-    "org",
-    "json-paths",
-    "latex"
+    "equations",
+    "sarif",
+    "org"
    ],
    "topics": []
   },
@@ -1260,15 +1272,15 @@
    "near": [
     "contradictions",
     "connect",
-    "ref-check"
+    "three-two-one"
    ],
    "topics": []
   },
   "emacs": {
    "near": [
     "vim",
-    "vscode",
-    "pipe"
+    "pipe",
+    "vscode"
    ],
    "topics": [
     "jump",
@@ -1301,7 +1313,7 @@
    "near": [
     "route",
     "make-it-so",
-    "ci-memo"
+    "almanac-keep"
    ],
    "topics": [
     "rest"
@@ -1311,11 +1323,11 @@
    "near": [
     "latex",
     "notation",
-    "code-comments"
+    "bibtex"
    ],
    "topics": [
     "latex",
-    "sources"
+    "equation"
    ]
   },
   "evernote": {
@@ -1332,7 +1344,7 @@
    "near": [
     "digest",
     "play-fight5e",
-    "repo-kinds"
+    "carry-sheet"
    ],
    "topics": [
     "roll"
@@ -1341,28 +1353,24 @@
   "export-answers": {
    "near": [
     "pgp",
-    "asked-again",
-    "approved-only"
+    "approved-only",
+    "retire"
    ],
-   "topics": [
-    "count"
-   ]
+   "topics": []
   },
   "fair-merge": {
    "near": [
-    "batch-ask",
-    "bench",
-    "parallel-read"
+    "parallel-read",
+    "ripgrep",
+    "bench"
    ],
-   "topics": [
-    "found"
-   ]
+   "topics": []
   },
   "family-box": {
    "near": [
     "second-opinion",
     "dialect",
-    "family-tree"
+    "box-heir"
    ],
    "topics": [
     "person",
@@ -1372,8 +1380,8 @@
   "family-tree": {
    "near": [
     "places",
-    "bibtex",
-    "code-comments"
+    "fuzzy-dates",
+    "bibtex"
    ],
    "topics": []
   },
@@ -1395,15 +1403,14 @@
     "why-not"
    ],
    "topics": [
-    "whatever",
     "pdf"
    ]
   },
   "first-mention": {
    "near": [
+    "place-names",
     "dialect-dates",
-    "people",
-    "timeline"
+    "people"
    ],
    "topics": [
     "mention"
@@ -1412,30 +1419,40 @@
   "first-run": {
    "near": [
     "starter-words",
-    "launcher",
-    "nicknames"
+    "nicknames",
+    "launcher"
    ],
    "topics": [
-    "launcher",
-    "starter"
+    "copy",
+    "launcher"
+   ]
+  },
+  "fix-book": {
+   "near": [
+    "hook-replay",
+    "hook-compact",
+    "asked-again"
+   ],
+   "topics": [
+    "replayed"
    ]
   },
   "fixity": {
    "near": [
     "hook-replay",
-    "hook-pin",
-    "what-changed"
+    "what-changed",
+    "format-rot"
    ],
    "topics": [
-    "hash",
-    "rot"
+    "flagged",
+    "hash"
    ]
   },
   "flashcards": {
    "near": [
     "jeles",
     "hook-compact",
-    "ask-later"
+    "hours"
    ],
    "topics": []
   },
@@ -1472,11 +1489,11 @@
   "forecast-ask": {
    "near": [
     "forecasts",
-    "pile-gold",
-    "assistant-scores"
+    "assistant-scores",
+    "market-calls"
    ],
    "topics": [
-    "scored",
+    "score",
     "down"
    ]
   },
@@ -1488,7 +1505,7 @@
    ],
    "topics": [
     "forecast",
-    "scored"
+    "score"
    ]
   },
   "forecast-crowd": {
@@ -1499,7 +1516,7 @@
    ],
    "topics": [
     "forecast",
-    "scored"
+    "score"
    ]
   },
   "forecasts": {
@@ -1548,13 +1565,13 @@
   },
   "forget": {
    "near": [
-    "ro-crate",
-    "merkle",
-    "transcript-redact"
+    "transcript-redact",
+    "chain-check",
+    "robinhood"
    ],
    "topics": [
-    "known",
-    "chain"
+    "taken",
+    "known"
    ]
   },
   "format-rot": {
@@ -1601,12 +1618,12 @@
   "game-baselines": {
    "near": [
     "play-liars-dice",
-    "hit-kinds",
-    "weakest-link"
+    "weakest-link",
+    "play-hearts"
    ],
    "topics": [
-    "count",
-    "measured"
+    "measured",
+    "policy"
    ]
   },
   "game-canon": {
@@ -1664,8 +1681,8 @@
   "gemini-cli": {
    "near": [
     "codex-cli",
-    "cursor",
-    "opencode"
+    "hook-elsewhere",
+    "copilot"
    ],
    "topics": [
     "mcp",
@@ -1675,8 +1692,8 @@
   "gh-json": {
    "near": [
     "github-archive",
-    "goodreads",
-    "day-one"
+    "forgejo-dump",
+    "goodreads"
    ],
    "topics": [
     "issues",
@@ -1696,8 +1713,8 @@
   "git-history": {
    "near": [
     "clauses",
-    "discord",
-    "linkedin"
+    "reconciler",
+    "discord"
    ],
    "topics": [
     "history",
@@ -1718,19 +1735,19 @@
   "github": {
    "near": [
     "pr-ready",
-    "gitlab",
+    "against",
     "ci"
    ],
    "topics": [
-    "branch",
-    "github"
+    "away",
+    "branch"
    ]
   },
   "github-archive": {
    "near": [
-    "quote-review",
     "contribute",
-    "forgejo-dump"
+    "forgejo-dump",
+    "gitlab-export"
    ],
    "topics": [
     "issues",
@@ -1740,8 +1757,8 @@
   "gitlab": {
    "near": [
     "forgejo",
-    "github",
-    "sourcehut"
+    "sourcehut",
+    "github"
    ],
    "topics": [
     "host",
@@ -1752,29 +1769,28 @@
    "near": [
     "joplin",
     "github-archive",
-    "google-classroom"
+    "jira"
    ],
    "topics": [
     "issues",
-    "comments"
+    "request"
    ]
   },
   "goodreads": {
    "near": [
     "letterboxd",
     "slack",
-    "musicxml"
+    "readwise"
    ],
    "topics": [
-    "title",
     "book"
    ]
   },
   "google-classroom": {
    "near": [
     "google-keep",
-    "gitlab-export",
-    "takeout"
+    "takeout",
+    "quiet-corner"
    ],
    "topics": [
     "comments",
@@ -1784,8 +1800,8 @@
   "google-keep": {
    "near": [
     "takeout",
-    "location-history",
-    "day-one"
+    "day-one",
+    "google-classroom"
    ],
    "topics": [
     "google",
@@ -1805,18 +1821,19 @@
   "grant": {
    "near": [
     "gather",
-    "kept-clash",
-    "hook-compact"
+    "fix-book",
+    "kept-clash"
    ],
    "topics": [
-    "key"
+    "allowed",
+    "grant"
    ]
   },
   "grant-report": {
    "near": [
-    "second-opinion",
-    "contradictions",
-    "which-one"
+    "standards",
+    "contracts",
+    "socratic"
    ],
    "topics": []
   },
@@ -1834,8 +1851,8 @@
   "habits": {
    "near": [
     "pets",
-    "renewals",
-    "car"
+    "car",
+    "job-hunt"
    ],
    "topics": []
   },
@@ -1854,7 +1871,7 @@
    "near": [
     "home-sensors",
     "apple-mail",
-    "sheets"
+    "takeout"
    ],
    "topics": [
     "google",
@@ -1874,9 +1891,9 @@
   },
   "hit-kinds": {
    "near": [
+    "place-names",
     "repo-kinds",
-    "sort",
-    "symbols"
+    "sort"
    ],
    "topics": [
     "sorted",
@@ -1887,18 +1904,18 @@
    "near": [
     "home-sensors",
     "mcp-sampling",
-    "browse"
+    "willow-box"
    ],
    "topics": [
-    "voice",
-    "home"
+    "assistant",
+    "voice"
    ]
   },
   "home-sensors": {
    "near": [
     "health",
-    "location-history",
-    "sheets"
+    "home-assistant",
+    "location-history"
    ],
    "topics": [
     "history",
@@ -1930,8 +1947,8 @@
   "hook-ask-first": {
    "near": [
     "hook-read-first",
-    "hook-leaks",
-    "hook-cite"
+    "hook-impact",
+    "hook-guard"
    ],
    "topics": [
     "pretooluse",
@@ -1940,20 +1957,20 @@
   },
   "hook-checks": {
    "near": [
+    "hook-impact",
     "hook-errors",
-    "hook-pin",
-    "hook-impact"
+    "hook-read-first"
    ],
    "topics": [
-    "fails",
-    "edit"
+    "edit",
+    "failing"
    ]
   },
   "hook-cite": {
    "near": [
-    "hook-ask-first",
     "claim-check",
-    "cite-honesty"
+    "ripgrep",
+    "hosts"
    ],
    "topics": [
     "refuses",
@@ -1964,11 +1981,11 @@
    "near": [
     "digest",
     "sort-ask",
-    "seals-waiting"
+    "hook-start"
    ],
    "topics": [
     "waiting",
-    "open"
+    "assistant"
    ]
   },
   "hook-elsewhere": {
@@ -1985,12 +2002,12 @@
   "hook-errors": {
    "near": [
     "hook-read-first",
-    "hook-handoff",
+    "hook-checks",
     "hook-impact"
    ],
    "topics": [
-    "assistant",
-    "hash"
+    "failing",
+    "assistant"
    ]
   },
   "hook-fail-closed": {
@@ -2000,19 +2017,19 @@
     "hook-elsewhere"
    ],
    "topics": [
-    "codex",
-    "gemini"
+    "failing",
+    "codex"
    ]
   },
   "hook-feedback": {
    "near": [
     "word-layers",
-    "hermes",
-    "memory-import"
+    "starter-words",
+    "hook-ask-first"
    ],
    "topics": [
-    "handed",
-    "propose"
+    "assistant",
+    "prompt"
    ]
   },
   "hook-fuzz": {
@@ -2023,7 +2040,7 @@
    ],
    "topics": [
     "crash",
-    "fails"
+    "failing"
    ]
   },
   "hook-guard": {
@@ -2034,14 +2051,14 @@
    ],
    "topics": [
     "pretooluse",
-    "key"
+    "assistant"
    ]
   },
   "hook-handoff": {
    "near": [
     "hook-read-first",
-    "hook-errors",
-    "hook-impact"
+    "hook-checks",
+    "hook-errors"
    ],
    "topics": [
     "assistant",
@@ -2051,30 +2068,30 @@
   "hook-impact": {
    "near": [
     "hook-read-first",
-    "hook-handoff",
+    "hook-checks",
     "hook-errors"
    ],
    "topics": [
-    "assistant",
-    "edit"
+    "edit",
+    "assistant"
    ]
   },
   "hook-leaks": {
    "near": [
-    "hook-read-first",
-    "hook-ask-first",
-    "hook-impact"
+    "hook-impact",
+    "hook-guard",
+    "secrets-audit"
    ],
    "topics": [
     "pretooluse",
-    "refuses"
+    "key"
    ]
   },
   "hook-pin": {
    "near": [
     "hook-replay",
-    "removed",
-    "ci-memo"
+    "snapshot",
+    "removed"
    ],
    "topics": [
     "sha",
@@ -2088,15 +2105,15 @@
     "hook-errors"
    ],
    "topics": [
-    "assistant",
+    "edit",
     "session"
    ]
   },
   "hook-replay": {
    "near": [
-    "hook-errors",
     "hook-pin",
-    "ci"
+    "ci",
+    "hook-fuzz"
    ],
    "topics": [
     "hash"
@@ -2104,9 +2121,9 @@
   },
   "hook-sequence": {
    "near": [
+    "suspects",
     "hook-ask-first",
-    "hook-read-first",
-    "hook-stop"
+    "hook-read-first"
    ],
    "topics": [
     "session",
@@ -2116,8 +2133,8 @@
   "hook-shell": {
    "near": [
     "hook-errors",
-    "shell",
-    "hook-impact"
+    "hook-impact",
+    "ocr-noise"
    ],
    "topics": [
     "command",
@@ -2127,8 +2144,8 @@
   "hook-start": {
    "near": [
     "digest",
-    "hook-impact",
-    "browse"
+    "browse",
+    "hook-impact"
    ],
    "topics": [
     "assistant",
@@ -2149,12 +2166,12 @@
   "hook-tiers": {
    "near": [
     "translate",
-    "plain-language",
-    "hook-read-first"
+    "hook-read-first",
+    "hook-ask-first"
    ],
    "topics": [
     "edit",
-    "held"
+    "rules"
    ]
   },
   "horoscope-grades": {
@@ -2165,7 +2182,7 @@
    ],
    "topics": [
     "forecast",
-    "scored"
+    "score"
    ]
   },
   "hosts": {
@@ -2191,12 +2208,13 @@
   },
   "hurdat2": {
    "near": [
-    "csv-rows",
     "ai-code-tracking",
+    "sqlite",
     "notion"
    ],
    "topics": [
-    "track"
+    "track",
+    "database"
    ]
   },
   "in-case": {
@@ -2217,15 +2235,15 @@
     "night-batch"
    ],
    "topics": [
-    "cpp",
-    "llama"
+    "server",
+    "cpp"
    ]
   },
   "in-toto": {
    "near": [
     "ro-crate",
-    "annotations",
-    "prov"
+    "prov",
+    "annotations"
    ],
    "topics": [
     "envelope",
@@ -2235,10 +2253,21 @@
   "index-cache": {
    "near": [
     "batch-ask",
-    "latent",
-    "parallel-read"
+    "indexed-bite",
+    "policy-watch"
    ],
    "topics": [
+    "scan"
+   ]
+  },
+  "indexed-bite": {
+   "near": [
+    "batch-ask",
+    "index-cache",
+    "latent"
+   ],
+   "topics": [
+    "index",
     "scan"
    ]
   },
@@ -2249,19 +2278,19 @@
     "game-canon"
    ],
    "topics": [
-    "seeded",
-    "choice"
+    "branch",
+    "seeded"
    ]
   },
   "install-scripts": {
    "near": [
     "package-contents",
     "package-docs",
-    "code-comments"
+    "code-first"
    ],
    "topics": [
-    "package",
-    "install"
+    "install",
+    "package"
    ]
   },
   "instapaper": {
@@ -2279,11 +2308,11 @@
    "near": [
     "agent-transcript",
     "agents-md-check",
-    "hook-read-first"
+    "claude-code"
    ],
    "topics": [
-    "claude",
-    "gemini"
+    "gemini",
+    "claude"
    ]
   },
   "inventory": {
@@ -2308,8 +2337,8 @@
   "irc": {
    "near": [
     "slack",
-    "matrix",
-    "discord"
+    "chats",
+    "matrix"
    ],
    "topics": [
     "messages",
@@ -2340,8 +2369,8 @@
   "jetbrains": {
    "near": [
     "vscode",
-    "privacy",
-    "aider"
+    "weakest-link",
+    "vim"
    ],
    "topics": [
     "link"
@@ -2354,8 +2383,8 @@
     "day-one"
    ],
    "topics": [
-    "comments",
-    "xml"
+    "issues",
+    "comments"
    ]
   },
   "job-hunt": {
@@ -2392,7 +2421,7 @@
    "near": [
     "evernote",
     "warc",
-    "apple-notes"
+    "gitlab-export"
    ],
    "topics": [
     "unpacking",
@@ -2423,9 +2452,9 @@
   },
   "json-paths": {
    "near": [
-    "org",
     "csv-rows",
-    "rst"
+    "org",
+    "secrets-audit"
    ],
    "topics": [
     "key",
@@ -2500,8 +2529,8 @@
   "kiwix": {
    "near": [
     "pageviews",
-    "codeowners",
-    "code-comments"
+    "code-comments",
+    "verse"
    ],
    "topics": [
     "gutenberg",
@@ -2510,9 +2539,9 @@
   },
   "lab-notebook": {
    "near": [
-    "joplin",
     "mcp-sampling",
-    "journiv"
+    "journiv",
+    "joplin"
    ],
    "topics": [
     "entry",
@@ -2522,8 +2551,8 @@
   "ladder": {
    "near": [
     "jeles",
-    "first-mention",
-    "nestor"
+    "fix-book",
+    "first-mention"
    ],
    "topics": [
     "jeles",
@@ -2544,7 +2573,7 @@
   "latent": {
    "near": [
     "batch-ask",
-    "index-cache",
+    "indexed-bite",
     "all-passages"
    ],
    "topics": [
@@ -2556,7 +2585,7 @@
    "near": [
     "equations",
     "org",
-    "asciidoc"
+    "rst"
    ],
    "topics": [
     "latex",
@@ -2565,11 +2594,21 @@
   },
   "launcher": {
    "near": [
-    "aider",
-    "browse",
+    "pile-store",
+    "profile",
     "same-way"
    ],
    "topics": []
+  },
+  "layered": {
+   "near": [
+    "in-process",
+    "local-model",
+    "openai-compatible"
+   ],
+   "topics": [
+    "server"
+   ]
   },
   "lending": {
    "near": [
@@ -2582,7 +2621,7 @@
   "lesson-time": {
    "near": [
     "my-lessons",
-    "make-it-so",
+    "test-impact",
     "lessons"
    ],
    "topics": [
@@ -2605,7 +2644,7 @@
    "near": [
     "goodreads",
     "takeout",
-    "musicxml"
+    "matrix"
    ],
    "topics": []
   },
@@ -2633,8 +2672,8 @@
   "lines-veils": {
    "near": [
     "backup",
-    "pile-store",
-    "skim"
+    "skim",
+    "readme"
    ],
    "topics": [
     "screen"
@@ -2644,7 +2683,7 @@
    "near": [
     "reddit",
     "meta-archive",
-    "discord"
+    "linkedin-analytics"
    ],
    "topics": [
     "posts",
@@ -2675,9 +2714,9 @@
   },
   "livestock": {
    "near": [
-    "gather",
-    "calendar-out",
-    "hook-impact"
+    "habits",
+    "pets",
+    "gaps"
    ],
    "topics": []
   },
@@ -2696,7 +2735,7 @@
    "near": [
     "typosquat",
     "markdown",
-    "approved-only"
+    "llm-cli"
    ],
    "topics": [
     "llm"
@@ -2705,18 +2744,18 @@
   "local-model": {
    "near": [
     "openai-compatible",
-    "in-process",
-    "model-shelf"
+    "model-window",
+    "in-process"
    ],
    "topics": [
-    "cpp",
-    "jan"
+    "server",
+    "cpp"
    ]
   },
   "location-history": {
    "near": [
-    "google-keep",
     "orders",
+    "google-keep",
     "day-one"
    ],
    "topics": [
@@ -2726,8 +2765,8 @@
   },
   "lockfiles": {
    "near": [
-    "sbom",
     "unpinned",
+    "sbom",
     "discord"
    ],
    "topics": [
@@ -2749,8 +2788,8 @@
   "logs": {
    "near": [
     "discord",
-    "linkedin",
-    "irc"
+    "irc",
+    "linkedin"
    ],
    "topics": [
     "messages",
@@ -2760,8 +2799,8 @@
   "lore": {
    "near": [
     "next-question",
-    "mutants",
-    "story-ideas"
+    "story-ideas",
+    "llms-txt"
    ],
    "topics": [
     "fact",
@@ -2772,18 +2811,18 @@
    "near": [
     "model-quantized",
     "robinhood",
-    "local-model"
+    "suspects"
    ],
    "topics": [
     "local",
-    "server"
+    "account"
    ]
   },
   "mail": {
    "near": [
     "apple-mail",
-    "text",
-    "office"
+    "office",
+    "text"
    ],
    "topics": [
     "eml",
@@ -2792,9 +2831,9 @@
   },
   "make-it-so": {
    "near": [
-    "decisions",
     "forecast-ask",
-    "ref-check"
+    "ref-check",
+    "abbreviations"
    ],
    "topics": [
     "down"
@@ -2862,8 +2901,8 @@
   },
   "matrix": {
    "near": [
-    "slack",
     "chats",
+    "slack",
     "irc"
    ],
    "topics": [
@@ -2874,12 +2913,12 @@
   "mcp": {
    "near": [
     "mcp-lite",
-    "zed",
-    "cursor"
+    "static-search",
+    "robinhood"
    ],
    "topics": [
     "mcp",
-    "assistant"
+    "server"
    ]
   },
   "mcp-by-hash": {
@@ -2905,9 +2944,9 @@
   },
   "mcp-sampling": {
    "near": [
-    "cursor",
-    "opencode",
-    "windsurf"
+    "mcp",
+    "mcp-lite",
+    "cursor"
    ],
    "topics": [
     "mcp",
@@ -2917,8 +2956,8 @@
   "meaning": {
    "near": [
     "route",
-    "run-answer",
-    "sort"
+    "sort",
+    "amounts"
    ],
    "topics": [
     "owes",
@@ -2949,9 +2988,9 @@
   },
   "memoir": {
    "near": [
-    "story-ideas",
+    "consent-register",
     "play-quiz",
-    "run-answer"
+    "story-ideas"
    ],
    "topics": [
     "story"
@@ -2961,7 +3000,7 @@
    "near": [
     "basic-memory",
     "hermes",
-    "hook-feedback"
+    "mcp"
    ],
    "topics": [
     "handed",
@@ -2993,10 +3032,10 @@
    "near": [
     "meta-archive",
     "reddit-pro",
-    "bluesky"
+    "post-stats"
    ],
    "topics": [
-    "posts",
+    "csv",
     "views"
    ]
   },
@@ -3004,7 +3043,7 @@
    "near": [
     "instruction-files",
     "hook-handoff",
-    "pieces"
+    "claude-code"
    ],
    "topics": [
     "memory",
@@ -3026,11 +3065,9 @@
    "near": [
     "baby-log",
     "syllabus",
-    "reading-log"
+    "minutes"
    ],
-   "topics": [
-    "child"
-   ]
+   "topics": []
   },
   "minutes": {
    "near": [
@@ -3057,8 +3094,8 @@
   "misheard": {
    "near": [
     "pile-build",
-    "forecast-ask",
-    "batch-ask"
+    "batch-ask",
+    "dictate"
    ],
    "topics": [
     "spoken"
@@ -3078,8 +3115,8 @@
   "mlx": {
    "near": [
     "browser-model",
-    "os-model",
-    "model-fit"
+    "model-fit",
+    "os-model"
    ],
    "topics": [
     "apple",
@@ -3108,11 +3145,11 @@
   "model-exam": {
    "near": [
     "same-way",
-    "model-drift",
-    "night-batch"
+    "night-batch",
+    "model-drift"
    ],
    "topics": [
-    "scored"
+    "score"
    ]
   },
   "model-fit": {
@@ -3130,7 +3167,7 @@
    "near": [
     "model-shelf",
     "model-fit",
-    "local-model"
+    "weights-card"
    ],
    "topics": [
     "local"
@@ -3155,7 +3192,7 @@
    ],
    "topics": [
     "sentence",
-    "lack"
+    "numbers"
    ]
   },
   "model-shelf": {
@@ -3169,11 +3206,22 @@
     "ollama"
    ]
   },
+  "model-window": {
+   "near": [
+    "local-model",
+    "model-fit",
+    "model-card"
+   ],
+   "topics": [
+    "local",
+    "server"
+   ]
+  },
   "month-first": {
    "near": [
     "abbreviations",
-    "chats",
-    "subscriptions"
+    "subscriptions",
+    "chats"
    ],
    "topics": [
     "form",
@@ -3184,7 +3232,7 @@
    "near": [
     "job-hunt",
     "foia",
-    "symptoms"
+    "baby-log"
    ],
    "topics": [
     "week"
@@ -3226,8 +3274,8 @@
   "musicxml": {
    "near": [
     "chordpro",
-    "goodreads",
-    "letterboxd"
+    "mediawiki",
+    "goodreads"
    ],
    "topics": [
     "title",
@@ -3238,7 +3286,7 @@
    "near": [
     "ways-live",
     "slow-tests",
-    "ci"
+    "ci-memo"
    ],
    "topics": [
     "test"
@@ -3248,7 +3296,7 @@
    "near": [
     "what-changed",
     "policy-watch",
-    "skill-picks"
+    "hook-read-first"
    ],
    "topics": [
     "hook",
@@ -3270,17 +3318,17 @@
    "near": [
     "turns",
     "hook-feedback",
-    "consent-register"
+    "translate"
    ],
    "topics": [
-    "narrator",
+    "fix",
     "transcript"
    ]
   },
   "nestor": {
    "near": [
+    "pile-store",
     "bookmarks",
-    "codebase-memory",
     "zotero"
    ],
    "topics": [
@@ -3291,18 +3339,18 @@
   "new-kinds": {
    "near": [
     "stack-bridges",
-    "route",
-    "repo-kinds"
+    "repo-kinds",
+    "handover"
    ],
    "topics": [
-    "step",
-    "stack"
+    "stack",
+    "step"
    ]
   },
   "next-question": {
    "near": [
     "pile-build",
-    "forecast-ask",
+    "capture",
     "pile-sweep"
    ],
    "topics": [
@@ -3314,7 +3362,7 @@
    "near": [
     "starter-words",
     "abbreviations",
-    "notes"
+    "word-layers"
    ],
    "topics": []
   },
@@ -3331,12 +3379,12 @@
   "nightstand": {
    "near": [
     "first-run",
-    "play-hearts",
-    "carry-sheet"
+    "play-ten-thousand",
+    "play-hearts"
    ],
    "topics": [
-    "rules",
-    "night"
+    "night",
+    "step"
    ]
   },
   "ninety-percent": {
@@ -3385,9 +3433,9 @@
   },
   "notes": {
    "near": [
-    "calendar",
     "karakeep",
-    "evernote"
+    "evernote",
+    "calendar"
    ],
    "topics": [
     "tags"
@@ -3417,9 +3465,9 @@
   },
   "oakenscroll": {
    "near": [
-    "almanac",
     "jeles",
-    "books"
+    "almanac",
+    "office"
    ],
    "topics": [
     "office"
@@ -3427,9 +3475,9 @@
   },
   "obsidian": {
    "near": [
-    "jetbrains",
     "notes",
-    "deep-links"
+    "deep-links",
+    "jetbrains"
    ],
    "topics": [
     "link",
@@ -3450,8 +3498,8 @@
   "ocr-noise": {
    "near": [
     "hook-shell",
-    "sheet-drift",
-    "noised-count"
+    "noised-count",
+    "misquote"
    ],
    "topics": [
     "quote",
@@ -3461,8 +3509,8 @@
   "odd-years": {
    "near": [
     "my-lessons",
-    "transcript-redact",
-    "ocr"
+    "ocr",
+    "play-odds"
    ],
    "topics": [
     "ocr",
@@ -3472,8 +3520,8 @@
   "office": {
    "near": [
     "calendar",
-    "mail",
-    "text"
+    "text",
+    "sheets"
    ],
    "topics": [
     "office"
@@ -3483,7 +3531,7 @@
    "near": [
     "coming-up",
     "retire",
-    "sentences"
+    "memoir"
    ],
    "topics": []
   },
@@ -3504,8 +3552,8 @@
     "local-model"
    ],
    "topics": [
-    "cpp",
-    "llama"
+    "server",
+    "cpp"
    ]
   },
   "opencode": {
@@ -3531,8 +3579,8 @@
   },
   "opml": {
    "near": [
-    "notes",
     "rss-out",
+    "notes",
     "slack"
    ],
    "topics": [
@@ -3542,8 +3590,8 @@
   },
   "oracle-text": {
    "near": [
-    "hook-replay",
     "restack",
+    "hook-replay",
     "ink-story"
    ],
    "topics": [
@@ -3566,7 +3614,7 @@
    "near": [
     "asciidoc",
     "latex",
-    "json-paths"
+    "code-comments"
    ],
    "topics": [
     "markup",
@@ -3587,18 +3635,30 @@
   "outdated": {
    "near": [
     "typosquat",
-    "unpinned",
-    "jrnl"
+    "jrnl",
+    "unpinned"
    ],
    "topics": [
-    "dependency"
+    "dependency",
+    "index"
+   ]
+  },
+  "outside-addresses": {
+   "near": [
+    "ref-check",
+    "connect",
+    "game-master"
+   ],
+   "topics": [
+    "address",
+    "link"
    ]
   },
   "package-contents": {
    "near": [
     "install-scripts",
-    "secure-sum",
-    "ci-cache"
+    "ci-cache",
+    "instruction-files"
    ],
    "topics": [
     "install",
@@ -3618,8 +3678,8 @@
   },
   "pageviews": {
    "near": [
-    "random-passage",
     "kiwix",
+    "random-passage",
     "joins"
    ],
    "topics": [
@@ -3629,9 +3689,9 @@
   },
   "pair-drift": {
    "near": [
-    "contradictions",
-    "sheet-drift",
-    "connect"
+    "connect",
+    "unpinned",
+    "contradictions"
    ],
    "topics": [
     "ranges",
@@ -3640,9 +3700,9 @@
   },
   "paper-key": {
    "near": [
-    "notation",
     "print",
-    "first-run"
+    "first-run",
+    "ci-cache"
    ],
    "topics": [
     "prints",
@@ -3653,7 +3713,7 @@
    "near": [
     "fast-tests",
     "test-shards",
-    "index-cache"
+    "apple-mail"
    ],
    "topics": [
     "core",
@@ -3683,9 +3743,9 @@
   },
   "people": {
    "near": [
+    "place-names",
     "first-mention",
-    "play-hearts",
-    "play-crazy-eights"
+    "play-hearts"
    ],
    "topics": [
     "mention"
@@ -3695,9 +3755,11 @@
    "near": [
     "folder-card",
     "tip-pin",
-    "approved-only"
+    "retire"
    ],
-   "topics": []
+   "topics": [
+    "hash"
+   ]
   },
   "pets": {
    "near": [
@@ -3711,8 +3773,8 @@
   },
   "pgn": {
    "near": [
-    "bibtex",
     "letterboxd",
+    "bibtex",
     "matrix"
    ],
    "topics": [
@@ -3729,9 +3791,9 @@
   },
   "photos": {
    "near": [
-    "pdf",
     "ocr",
-    "sheets"
+    "pdf",
+    "manifests"
    ],
    "topics": [
     "photos"
@@ -3739,8 +3801,8 @@
   },
   "pieces": {
    "near": [
+    "indexed-bite",
     "pile-store",
-    "random-passage",
     "batch-ask"
    ],
    "topics": []
@@ -3760,7 +3822,7 @@
    "near": [
     "pile-store",
     "pile-serve",
-    "pile-rank"
+    "next-question"
    ],
    "topics": [
     "store"
@@ -3780,22 +3842,22 @@
    "near": [
     "pile-rungs",
     "pile-serve",
-    "pile-store"
+    "all-passages"
    ],
    "topics": [
     "phrases",
-    "ranked"
+    "top"
    ]
   },
   "pile-rungs": {
    "near": [
-    "pile-rank",
     "pile-serve",
-    "pile-store"
+    "pile-rank",
+    "pile-gold"
    ],
    "topics": [
-    "phrases",
-    "store"
+    "matched",
+    "phrases"
    ]
   },
   "pile-serve": {
@@ -3812,7 +3874,7 @@
   "pile-store": {
    "near": [
     "pile-serve",
-    "pile-build",
+    "pile-gold",
     "pile-sweep"
    ],
    "topics": [
@@ -3821,9 +3883,9 @@
   },
   "pile-sweep": {
    "near": [
-    "pile-store",
     "pile-gold",
-    "pile-rank"
+    "pile-store",
+    "decisions"
    ],
    "topics": []
   },
@@ -3837,11 +3899,21 @@
     "json"
    ]
   },
+  "place-names": {
+   "near": [
+    "people",
+    "first-mention",
+    "many-boxes"
+   ],
+   "topics": [
+    "mention"
+   ]
+  },
   "places": {
    "near": [
     "sarif",
-    "readwise",
-    "day-one"
+    "place-names",
+    "readwise"
    ],
    "topics": []
   },
@@ -3849,7 +3921,7 @@
    "near": [
     "translate",
     "hook-tiers",
-    "memory-import"
+    "pile-gold"
    ],
    "topics": [
     "held"
@@ -3857,9 +3929,9 @@
   },
   "play-backgammon": {
    "near": [
-    "play-liars-dice",
     "play-checkers",
-    "play-dice"
+    "play-ten-thousand",
+    "play-liars-dice"
    ],
    "topics": [
     "dice",
@@ -3921,7 +3993,7 @@
    "near": [
     "play-dice",
     "play-backgammon",
-    "play-liars-dice"
+    "play-ten-thousand"
    ],
    "topics": [
     "dice",
@@ -3932,11 +4004,11 @@
    "near": [
     "play-crazy-eights",
     "play-hearts",
-    "play-backgammon"
+    "play-ten-thousand"
    ],
    "topics": [
     "tip",
-    "draw"
+    "score"
    ]
   },
   "play-fight": {
@@ -3987,7 +4059,7 @@
    "near": [
     "daily-word",
     "play-checkers",
-    "play-bureau"
+    "play-ten-thousand"
    ],
    "topics": [
     "daily",
@@ -3996,9 +4068,9 @@
   },
   "play-liars-dice": {
    "near": [
-    "play-backgammon",
     "play-hearts",
-    "play-yacht"
+    "play-backgammon",
+    "play-ten-thousand"
    ],
    "topics": [
     "throw",
@@ -4009,18 +4081,18 @@
    "near": [
     "play-catgrid",
     "play-hearts",
-    "play-checkers"
+    "game-master"
    ],
    "topics": [
-    "game",
-    "seeded"
+    "seeded",
+    "game"
    ]
   },
   "play-lunatic": {
    "near": [
     "play-hearts",
-    "typos",
-    "play-dice5e"
+    "play-dice5e",
+    "typos"
    ],
    "topics": [
     "moon",
@@ -4030,12 +4102,12 @@
   "play-mastermind": {
    "near": [
     "play-quiz",
-    "play-yacht",
-    "blind-deal"
+    "blind-deal",
+    "assistant-scores"
    ],
    "topics": [
-    "scored",
-    "open"
+    "open",
+    "score"
    ]
   },
   "play-nim": {
@@ -4061,12 +4133,13 @@
   },
   "play-quiz": {
    "near": [
+    "memoir",
     "play-life",
-    "play-backgammon",
-    "play-checkers"
+    "play-backgammon"
    ],
    "topics": [
-    "scored"
+    "life",
+    "score"
    ]
   },
   "play-reversi": {
@@ -4101,10 +4174,10 @@
     "draw"
    ]
   },
-  "play-yacht": {
+  "play-ten-thousand": {
    "near": [
-    "play-liars-dice",
     "play-backgammon",
+    "play-liars-dice",
     "play-dominoes"
    ],
    "topics": [
@@ -4115,8 +4188,8 @@
   "pocket": {
    "near": [
     "slack",
-    "matrix",
-    "instapaper"
+    "instapaper",
+    "matrix"
    ],
    "topics": [
     "html",
@@ -4136,9 +4209,9 @@
   },
   "pool-fit": {
    "near": [
-    "model-sentence",
     "model-exam",
-    "model-fit"
+    "model-fit",
+    "model-sentence"
    ],
    "topics": [
     "fit",
@@ -4171,7 +4244,7 @@
    "near": [
     "port-swift",
     "port-crates",
-    "repro"
+    "port-pypi"
    ],
    "topics": [
     "vectors",
@@ -4300,8 +4373,8 @@
   "profile": {
    "near": [
     "bench",
-    "test-shards",
-    "calendar"
+    "launcher",
+    "test-shards"
    ],
    "topics": [
     "release"
@@ -4310,8 +4383,8 @@
   "projects": {
    "near": [
     "handover",
-    "stack-share",
-    "table"
+    "table",
+    "stack-row"
    ],
    "topics": [
     "stack",
@@ -4347,7 +4420,6 @@
     "in-toto"
    ],
    "topics": [
-    "prov",
     "tool"
    ]
   },
@@ -4355,10 +4427,10 @@
    "near": [
     "port-pypi",
     "in-toto",
-    "record-sync"
+    "signed-commits"
    ],
    "topics": [
-    "trust",
+    "commit",
     "package"
    ]
   },
@@ -4370,14 +4442,14 @@
    ],
    "topics": [
     "carry",
-    "screen"
+    "network"
    ]
   },
   "quake-bets": {
    "near": [
-    "horoscope-grades",
     "ci-bets",
-    "weather-bet"
+    "weather-bet",
+    "front-page"
    ],
    "topics": [
     "bet",
@@ -4406,8 +4478,8 @@
   },
   "quote-review": {
    "near": [
-    "github-archive",
     "ref-check",
+    "github-archive",
     "against"
    ],
    "topics": [
@@ -4428,17 +4500,28 @@
   },
   "random-passage": {
    "near": [
-    "story-ideas",
     "on-this-day",
-    "retire"
+    "retire",
+    "story-ideas"
    ],
    "topics": []
   },
+  "rat": {
+   "near": [
+    "fix-book",
+    "translate",
+    "local-model"
+   ],
+   "topics": [
+    "local",
+    "tried"
+   ]
+  },
   "reading-level": {
    "near": [
-    "sentences",
     "pile-sweep",
-    "connect"
+    "connect",
+    "sentence-check"
    ],
    "topics": [
     "sentence",
@@ -4448,8 +4531,8 @@
   "reading-log": {
    "near": [
     "foia",
-    "baby-log",
-    "attendance"
+    "attendance",
+    "baby-log"
    ],
    "topics": [
     "week",
@@ -4469,8 +4552,8 @@
   "readme": {
    "near": [
     "repo-digest",
-    "similar",
-    "skim"
+    "skim",
+    "similar"
    ],
    "topics": [
     "build"
@@ -4491,7 +4574,7 @@
    "near": [
     "play-horoscope",
     "horoscope-grades",
-    "play-odds"
+    "kiwix"
    ],
    "topics": [
     "horoscope",
@@ -4512,8 +4595,8 @@
   "reconciler": {
    "near": [
     "git-history",
-    "hook-checks",
-    "git-notes"
+    "git-notes",
+    "shell-history"
    ],
    "topics": [
     "git",
@@ -4523,8 +4606,8 @@
   "record-history": {
    "near": [
     "asked-again",
-    "export-answers",
-    "coming-up"
+    "coming-up",
+    "sentences"
    ],
    "topics": [
     "sentence",
@@ -4545,7 +4628,7 @@
    "near": [
     "chain-check",
     "backup",
-    "provenance"
+    "words-later"
    ],
    "topics": [
     "chain",
@@ -4556,7 +4639,7 @@
    "near": [
     "against",
     "ci-bets",
-    "ci-baseline"
+    "pr-ready"
    ],
    "topics": [
     "pull",
@@ -4566,12 +4649,12 @@
   "reddit": {
    "near": [
     "linkedin",
-    "meta-archive",
-    "mastodon"
+    "reddit-history",
+    "meta-archive"
    ],
    "topics": [
     "posts",
-    "data"
+    "comments"
    ]
   },
   "reddit-api": {
@@ -4588,19 +4671,19 @@
   "reddit-history": {
    "near": [
     "reddit",
-    "meta-archive",
-    "reddit-api"
+    "reddit-api",
+    "meta-archive"
    ],
    "topics": [
     "posts",
-    "reddit"
+    "comments"
    ]
   },
   "reddit-pro": {
    "near": [
-    "post-stats",
     "tiktok-studio",
-    "youtube-studio"
+    "post-stats",
+    "linkedin-analytics"
    ],
    "topics": [
     "views",
@@ -4610,8 +4693,8 @@
   "redential": {
    "near": [
     "report",
-    "sent-log",
-    "tip-pin"
+    "tip-pin",
+    "novelty"
    ],
    "topics": [
     "bundle",
@@ -4621,11 +4704,12 @@
   "ref-check": {
    "near": [
     "quote-review",
-    "secrets-audit",
-    "quotes"
+    "quotes",
+    "duplicates"
    ],
    "topics": [
-    "quote"
+    "quote",
+    "link"
    ]
   },
   "removed": {
@@ -4660,20 +4744,20 @@
   },
   "repo-index": {
    "near": [
+    "indexed-bite",
     "repo-pile",
-    "issue-answer",
-    "latent"
+    "issue-answer"
    ],
    "topics": [
-    "repositories",
-    "docs"
+    "index",
+    "repositories"
    ]
   },
   "repo-kinds": {
    "near": [
     "repo-digest",
-    "gather",
-    "hit-kinds"
+    "hit-kinds",
+    "repo-pile"
    ],
    "topics": [
     "kinds",
@@ -4697,7 +4781,9 @@
     "repo-digest",
     "gather"
    ],
-   "topics": []
+   "topics": [
+    "build"
+   ]
   },
   "report": {
    "near": [
@@ -4712,20 +4798,20 @@
   },
   "repro": {
    "near": [
-    "port-mypyc",
     "repo-mirrors",
-    "gifts"
+    "gifts",
+    "port-mypyc"
    ],
    "topics": [
     "byte",
-    "twice"
+    "commit"
    ]
   },
   "rerank": {
    "near": [
     "all-passages",
     "model-fit",
-    "pile-store"
+    "pile-gold"
    ],
    "topics": [
     "top"
@@ -4735,7 +4821,7 @@
    "near": [
     "restack-open",
     "oracle-text",
-    "similar"
+    "github"
    ],
    "topics": [
     "branch",
@@ -4766,9 +4852,9 @@
   },
   "retire": {
    "near": [
-    "assistant-scores",
     "stale-answers",
-    "approved-only"
+    "approved-only",
+    "assistant-scores"
    ],
    "topics": [
     "aside"
@@ -4776,9 +4862,9 @@
   },
   "ripgrep": {
    "near": [
-    "manifests",
     "pdf",
-    "ocr"
+    "ocr",
+    "photos"
    ],
    "topics": [
     "search"
@@ -4798,19 +4884,19 @@
   "risky-code": {
    "near": [
     "code-shape",
-    "install-scripts",
-    "sort"
+    "sort",
+    "advisories"
    ],
    "topics": [
-    "matched",
-    "command"
+    "command",
+    "matched"
    ]
   },
   "ro-crate": {
    "near": [
     "in-toto",
-    "annotations",
-    "cloudevents"
+    "cloudevents",
+    "prov"
    ],
    "topics": [
     "tool"
@@ -4818,12 +4904,13 @@
   },
   "robinhood": {
    "near": [
-    "photos",
     "mcp",
+    "photos",
     "pdf"
    ],
    "topics": [
-    "mcp"
+    "search",
+    "server"
    ]
   },
   "roll-for-merge": {
@@ -4845,14 +4932,14 @@
    ],
    "topics": [
     "coming",
-    "owes"
+    "debts"
    ]
   },
   "rpsync": {
    "near": [
-    "apple-notes",
-    "sqlite",
-    "discord"
+    "bluesky",
+    "reddit-pro",
+    "takeout"
    ],
    "topics": [
     "copy"
@@ -4861,8 +4948,8 @@
   "rss-out": {
    "near": [
     "annotations",
-    "in-toto",
-    "opml"
+    "opml",
+    "static-search"
    ],
    "topics": [
     "feed"
@@ -4870,9 +4957,9 @@
   },
   "rst": {
    "near": [
-    "markdown",
-    "asciidoc",
-    "latex"
+    "latex",
+    "rtf",
+    "notes"
    ],
    "topics": [
     "prose",
@@ -4881,9 +4968,9 @@
   },
   "rtf": {
    "near": [
-    "markdown",
     "asciidoc",
-    "rst"
+    "markdown",
+    "evernote"
    ],
    "topics": [
     "documents"
@@ -4914,11 +5001,11 @@
    "near": [
     "route",
     "stack-row",
-    "one-step"
+    "memoir"
    ],
    "topics": [
     "step",
-    "owes"
+    "job"
    ]
   },
   "safe-app": {
@@ -4944,9 +5031,9 @@
   },
   "sap-gate": {
    "near": [
-    "stack-check",
     "mcp-lite",
-    "cursor"
+    "cursor",
+    "opencode"
    ],
    "topics": [
     "mcp",
@@ -4955,11 +5042,13 @@
   },
   "sarif": {
    "near": [
-    "code-comments",
     "places",
-    "codebase-memory"
+    "code-comments",
+    "day-one"
    ],
-   "topics": []
+   "topics": [
+    "reports"
+   ]
   },
   "sbom": {
    "near": [
@@ -4974,9 +5063,9 @@
   },
   "schema-check": {
    "near": [
-    "weights-pin",
+    "model-window",
     "pool-fit",
-    "model-fit"
+    "weights-pin"
    ],
    "topics": [
     "fit",
@@ -5000,7 +5089,9 @@
     "bibtex",
     "jupyter"
    ],
-   "topics": []
+   "topics": [
+    "character"
+   ]
   },
   "screenshot-stats": {
    "near": [
@@ -5038,7 +5129,7 @@
    "near": [
     "photos",
     "transcript-redact",
-    "bookmarks"
+    "hook-impact"
    ],
    "topics": [
     "history",
@@ -5047,17 +5138,17 @@
   },
   "seals-waiting": {
    "near": [
-    "session-seal",
     "assistant-scores",
+    "session-seal",
     "forecast-ask"
    ],
    "topics": []
   },
   "second-opinion": {
    "near": [
-    "assistant-scores",
-    "contradictions",
-    "kept-clash"
+    "kept-clash",
+    "hook-compact",
+    "assistant-scores"
    ],
    "topics": [
     "assistant",
@@ -5101,7 +5192,7 @@
    "near": [
     "model-sentence",
     "sentences",
-    "code-comments"
+    "ripgrep"
    ],
    "topics": [
     "sentence",
@@ -5114,9 +5205,7 @@
     "privacy",
     "retire"
    ],
-   "topics": [
-    "sentence"
-   ]
+   "topics": []
   },
   "serve-piles": {
    "near": [
@@ -5133,18 +5222,18 @@
    "near": [
     "skill-picks",
     "mcp",
-    "my-installs"
+    "hosts"
    ],
    "topics": [
     "upkeep",
-    "touch"
+    "server"
    ]
   },
   "session-cost": {
    "near": [
     "agent-transcript",
     "corpus-lens",
-    "csv-rows"
+    "line-origin"
    ],
    "topics": [
     "agent",
@@ -5155,7 +5244,7 @@
    "near": [
     "rules",
     "seals-waiting",
-    "abbreviations"
+    "indexed-bite"
    ],
    "topics": [
     "end"
@@ -5165,7 +5254,7 @@
    "near": [
     "secure-sum",
     "kept-clash",
-    "kart"
+    "wasm"
    ],
    "topics": [
     "sent",
@@ -5175,11 +5264,11 @@
   "sheet-drift": {
    "near": [
     "pair-drift",
-    "which-one",
-    "contradictions"
+    "clauses",
+    "join-check"
    ],
    "topics": [
-    "drift",
+    "sheet",
     "between"
    ]
   },
@@ -5195,9 +5284,9 @@
   },
   "shell": {
    "near": [
-    "pipe",
     "shell-history",
-    "hook-shell"
+    "pipe",
+    "emacs"
    ],
    "topics": [
     "shell",
@@ -5217,24 +5306,24 @@
   },
   "shortcuts": {
    "near": [
+    "outside-addresses",
     "bookmarks",
-    "notes",
-    "musicxml"
+    "notes"
    ],
    "topics": [
-    "title",
+    "address",
     "link"
    ]
   },
   "sigmap": {
    "near": [
+    "call-graph",
     "codebase-memory",
-    "code-comments",
     "text"
    ],
    "topics": [
-    "codebase",
-    "function"
+    "function",
+    "codebase"
    ]
   },
   "signal": {
@@ -5261,9 +5350,9 @@
   },
   "silence-log": {
    "near": [
-    "cursor-chats",
     "stack-row",
-    "who-said"
+    "who-said",
+    "model-window"
    ],
    "topics": [
     "told",
@@ -5274,7 +5363,7 @@
    "near": [
     "pr-ready",
     "readme",
-    "restack"
+    "against"
    ],
    "topics": []
   },
@@ -5292,8 +5381,8 @@
   "skim": {
    "near": [
     "against",
-    "agents-md-check",
-    "mutants"
+    "mutants",
+    "agents-md-check"
    ],
    "topics": [
     "screen",
@@ -5303,8 +5392,8 @@
   "slack": {
    "near": [
     "irc",
-    "matrix",
-    "chats"
+    "chats",
+    "matrix"
    ],
    "topics": [
     "messages",
@@ -5324,8 +5413,8 @@
   "sms": {
    "near": [
     "chats",
-    "slack",
-    "irc"
+    "signal",
+    "slack"
    ],
    "topics": [
     "messages",
@@ -5339,15 +5428,15 @@
     "clauses"
    ],
    "topics": [
-    "snapshot",
-    "address"
+    "address",
+    "web"
    ]
   },
   "socratic": {
    "near": [
-    "equations",
     "run-answer",
-    "oakenscroll"
+    "pile-gold",
+    "equations"
    ],
    "topics": [
     "citing"
@@ -5368,7 +5457,7 @@
    "near": [
     "sort",
     "land",
-    "local-model"
+    "hook-compact"
    ],
    "topics": [
     "category",
@@ -5388,9 +5477,9 @@
   },
   "speak": {
    "near": [
-    "willow-box",
     "aider",
-    "debts"
+    "debts",
+    "openai-compatible"
    ],
    "topics": []
   },
@@ -5402,36 +5491,36 @@
    ],
    "topics": [
     "front",
-    "join"
+    "red"
    ]
   },
   "sqlite": {
    "near": [
     "writefreely",
-    "apple-notes",
-    "codebase-memory"
+    "hurdat2",
+    "cloudevents"
    ],
    "topics": [
-    "copy",
+    "database",
     "sqlite"
    ]
   },
   "stack": {
    "near": [
     "many-boxes",
-    "word-layers",
-    "stack-bridges"
+    "stack-bridges",
+    "stack-row"
    ],
    "topics": [
-    "stack",
-    "several"
+    "several",
+    "order"
    ]
   },
   "stack-bridges": {
    "near": [
     "stack",
-    "new-kinds",
-    "stack-check"
+    "stack-check",
+    "new-kinds"
    ],
    "topics": [
     "stack",
@@ -5474,7 +5563,7 @@
    "near": [
     "retire",
     "test-impact",
-    "asked-again"
+    "export-answers"
    ],
    "topics": []
   },
@@ -5491,16 +5580,16 @@
   },
   "star-system": {
    "near": [
-    "kart",
     "wasm",
-    "wasi-python"
+    "wasi-python",
+    "static-search"
    ],
    "topics": []
   },
   "starter-words": {
    "near": [
-    "first-run",
     "snapshot",
+    "first-run",
     "pdf"
    ],
    "topics": [
@@ -5542,8 +5631,8 @@
   },
   "stems": {
    "near": [
-    "accents",
     "abbreviations",
+    "accents",
     "ocr"
    ],
    "topics": [
@@ -5569,7 +5658,7 @@
    ],
    "topics": [
     "game",
-    "seeded"
+    "story"
    ]
   },
   "strava": {
@@ -5587,8 +5676,8 @@
     "gradebook"
    ],
    "topics": [
-    "student",
-    "log"
+    "log",
+    "student"
    ]
   },
   "subscriptions": {
@@ -5608,7 +5697,9 @@
     "calendar",
     "text"
    ],
-   "topics": []
+   "topics": [
+    "transcript"
+   ]
   },
   "support-plan": {
    "near": [
@@ -5619,6 +5710,17 @@
    "topics": [
     "plan",
     "teacher"
+   ]
+  },
+  "suspects": {
+   "near": [
+    "hook-sequence",
+    "by-function",
+    "rat"
+   ],
+   "topics": [
+    "test",
+    "function"
    ]
   },
   "syllabus": {
@@ -5634,19 +5736,19 @@
   },
   "symbols": {
    "near": [
+    "place-names",
     "hook-impact",
-    "hit-kinds",
-    "people"
+    "hit-kinds"
    ],
    "topics": [
-    "reference"
+    "python"
    ]
   },
   "symptoms": {
    "near": [
     "syllabus",
-    "hours",
-    "minutes"
+    "minutes",
+    "hours"
    ],
    "topics": []
   },
@@ -5654,7 +5756,7 @@
    "near": [
     "abbreviations",
     "accents",
-    "decisions"
+    "memoir"
    ],
    "topics": []
   },
@@ -5672,12 +5774,12 @@
   "takeout": {
    "near": [
     "matrix",
-    "discord",
-    "chats"
+    "chats",
+    "pocket"
    ],
    "topics": [
     "html",
-    "json"
+    "youtube"
    ]
   },
   "tatoeba": {
@@ -5699,7 +5801,7 @@
    ],
    "topics": [
     "tax",
-    "year"
+    "statements"
    ]
   },
   "teams": {
@@ -5726,9 +5828,9 @@
   },
   "test-impact": {
    "near": [
-    "against",
+    "stale-answers",
     "ci-memo",
-    "stale-answers"
+    "against"
    ],
    "topics": [
     "suite",
@@ -5739,7 +5841,7 @@
    "near": [
     "slow-tests",
     "ci",
-    "profile"
+    "parallel-read"
    ],
    "topics": [
     "test"
@@ -5747,9 +5849,9 @@
   },
   "text": {
    "near": [
-    "mail",
     "calendar",
-    "books"
+    "office",
+    "mail"
    ],
    "topics": []
   },
@@ -5757,7 +5859,7 @@
    "near": [
     "claim-check",
     "all-passages",
-    "boxes-here"
+    "pile-gold"
    ],
    "topics": [
     "top",
@@ -5794,7 +5896,7 @@
    ],
    "topics": [
     "forecast",
-    "scored"
+    "score"
    ]
   },
   "tiktok-studio": {
@@ -5872,9 +5974,9 @@
   },
   "transcript-redact": {
    "near": [
-    "scrub",
     "agent-transcript",
-    "gather"
+    "scrub",
+    "agents-md-check"
    ],
    "topics": [
     "agent",
@@ -5895,8 +5997,8 @@
   "translate": {
    "near": [
     "night-batch",
-    "in-process",
-    "llm-cli"
+    "llm-cli",
+    "local-model"
    ],
    "topics": [
     "local",
@@ -5927,9 +6029,9 @@
   },
   "tui": {
    "near": [
-    "approved-only",
+    "skim",
     "browse",
-    "jeles"
+    "pile-store"
    ],
    "topics": [
     "full",
@@ -5958,8 +6060,8 @@
   "typosquat": {
    "near": [
     "outdated",
-    "advisories",
-    "unpinned"
+    "claim-check",
+    "advisories"
    ],
    "topics": [
     "dependency",
@@ -5968,8 +6070,8 @@
   },
   "umami-clicks": {
    "near": [
-    "deep-links",
     "bluesky",
+    "deep-links",
     "linkedin-analytics"
    ],
    "topics": [
@@ -5981,11 +6083,11 @@
    "near": [
     "lockfiles",
     "typosquat",
-    "outdated"
+    "package-docs"
    ],
    "topics": [
-    "package",
-    "cargo"
+    "dependency",
+    "package"
    ]
   },
   "upgrade-notes": {
@@ -6024,8 +6126,8 @@
   "verse": {
    "near": [
     "dialect",
-    "pair-drift",
-    "second-opinion"
+    "dialect-dates",
+    "pair-drift"
    ],
    "topics": [
     "dialect",
@@ -6044,17 +6146,17 @@
   },
   "vocab": {
    "near": [
-    "apple-notes",
+    "equations",
     "oracle-text",
-    "equations"
+    "apple-notes"
    ],
    "topics": []
   },
   "vscode": {
    "near": [
-    "emacs",
     "vim",
-    "jetbrains"
+    "jetbrains",
+    "emacs"
    ],
    "topics": [
     "jump"
@@ -6062,8 +6164,8 @@
   },
   "wake-gate": {
    "near": [
-    "dictate",
     "pdf",
+    "dictate",
     "ocr"
    ],
    "topics": [
@@ -6073,8 +6175,8 @@
   "wallabag": {
    "near": [
     "karakeep",
-    "readwise",
-    "evernote"
+    "instapaper",
+    "readwise"
    ],
    "topics": [
     "html",
@@ -6085,11 +6187,11 @@
    "near": [
     "joplin",
     "web-pages",
-    "webarchive"
+    "mediawiki"
    ],
    "topics": [
-    "address",
-    "unpacking"
+    "unpacking",
+    "address"
    ]
   },
   "warm": {
@@ -6153,14 +6255,14 @@
    ],
    "topics": [
     "snapshot",
-    "window"
+    "saved"
    ]
   },
   "ways-live": {
    "near": [
     "mutants",
-    "github",
-    "ci"
+    "ci",
+    "test-impact"
    ],
    "topics": []
   },
@@ -6182,7 +6284,7 @@
    ],
    "topics": [
     "forecast",
-    "scored"
+    "score"
    ]
   },
   "web-pages": {
@@ -6210,7 +6312,7 @@
   "weights-card": {
    "near": [
     "model-shelf",
-    "weights-pin",
+    "model-card",
     "model-fit"
    ],
    "topics": [
@@ -6225,8 +6327,8 @@
     "model-fit"
    ],
    "topics": [
-    "local",
-    "weights"
+    "weights",
+    "local"
    ]
   },
   "welcome": {
@@ -6244,9 +6346,11 @@
    "near": [
     "my-installs",
     "box-health",
-    "policy-watch"
+    "play-backgammon"
    ],
-   "topics": []
+   "topics": [
+    "deleted"
+   ]
   },
   "which-one": {
    "near": [
@@ -6254,13 +6358,16 @@
     "second-opinion",
     "sheet-drift"
    ],
-   "topics": []
+   "topics": [
+    "upkeep",
+    "job"
+   ]
   },
   "who-said": {
    "near": [
     "amounts",
     "timeline",
-    "debts"
+    "place-names"
    ],
    "topics": [
     "timeline",
@@ -6279,9 +6386,9 @@
   },
   "willow-box": {
    "near": [
-    "aider",
-    "speak",
-    "shell"
+    "shell",
+    "home-assistant",
+    "prov"
    ],
    "topics": [
     "voice"
@@ -6315,14 +6422,14 @@
     "hook-guard"
    ],
    "topics": [
-    "second",
-    "people"
+    "agree",
+    "second"
    ]
   },
   "word-layers": {
    "near": [
-    "words-later",
     "stack",
+    "words-later",
     "stack-share"
    ],
    "topics": [
@@ -6342,8 +6449,8 @@
   },
   "words-cy": {
    "near": [
-    "words-it",
     "words-es",
+    "words-it",
     "words-pl"
    ],
    "topics": [
@@ -6383,8 +6490,8 @@
   "words-hi": {
    "near": [
     "words-ja",
-    "words-zh",
-    "words-it"
+    "words-it",
+    "words-zh"
    ],
    "topics": [
     "common"
@@ -6431,8 +6538,8 @@
   },
   "words-pl": {
    "near": [
-    "words-it",
     "words-de",
+    "words-it",
     "words-pt"
    ],
    "topics": [
@@ -6497,36 +6604,36 @@
    ],
    "topics": [
     "common",
-    "small"
+    "segmenter"
    ]
   },
   "world-ids": {
    "near": [
-    "dialect",
-    "a11y-check",
-    "land"
+    "land",
+    "sort-ask",
+    "dialect"
    ],
    "topics": [
     "world",
-    "copy"
+    "ids"
    ]
   },
   "writefreely": {
    "near": [
     "sqlite",
-    "bookmarks",
-    "cursor-chats"
+    "cursor-chats",
+    "apple-notes"
    ],
    "topics": [
-    "copy",
-    "sqlite"
+    "database",
+    "copy"
    ]
   },
   "x-archive": {
    "near": [
     "meta-archive",
-    "mastodon",
-    "linkedin"
+    "linkedin",
+    "mastodon"
    ],
    "topics": [
     "posts",
