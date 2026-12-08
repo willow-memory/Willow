@@ -901,7 +901,7 @@
    "near": [
     "calendar-out",
     "on-this-day",
-    "which-event"
+    "consent-register"
    ],
    "topics": [
     "coming",
@@ -1344,7 +1344,7 @@
    "near": [
     "digest",
     "play-fight5e",
-    "carry-sheet"
+    "repo-kinds"
    ],
    "topics": [
     "roll"
@@ -1439,8 +1439,8 @@
     "what-changed"
    ],
    "topics": [
-    "flagged",
-    "hash"
+    "hash",
+    "rot"
    ]
   },
   "flashcards": {
@@ -3260,7 +3260,7 @@
    "near": [
     "listening",
     "ai-code-tracking",
-    "odd-years"
+    "hurdat2"
    ],
    "topics": [
     "track",
@@ -3487,8 +3487,8 @@
     "sheets"
    ],
    "topics": [
-    "pdf",
-    "photos"
+    "photos",
+    "pdf"
    ]
   },
   "ocr-noise": {
@@ -3849,8 +3849,8 @@
     "pile-store"
    ],
    "topics": [
-    "phrases",
-    "store"
+    "matched",
+    "phrases"
    ]
   },
   "pile-serve": {
@@ -4591,7 +4591,7 @@
    "near": [
     "asked-again",
     "export-answers",
-    "which-event"
+    "coming-up"
    ],
    "topics": [
     "sentence",
@@ -5111,7 +5111,7 @@
    ],
    "topics": [
     "history",
-    "edit"
+    "taken"
    ]
   },
   "seals-waiting": {
@@ -5557,9 +5557,9 @@
   },
   "star-system": {
    "near": [
-    "kart",
     "wasm",
-    "static-search"
+    "kart",
+    "wasi-python"
    ],
    "topics": []
   },
@@ -5707,9 +5707,7 @@
     "hook-impact",
     "hit-kinds"
    ],
-   "topics": [
-    "reference"
-   ]
+   "topics": []
   },
   "symptoms": {
    "near": [
@@ -5723,7 +5721,7 @@
    "near": [
     "abbreviations",
     "accents",
-    "memoir"
+    "decisions"
    ],
    "topics": []
   },
@@ -6324,17 +6322,6 @@
     "policy-watch"
    ],
    "topics": []
-  },
-  "which-event": {
-   "near": [
-    "photos",
-    "videos",
-    "record-history"
-   ],
-   "topics": [
-    "clip",
-    "taken"
-   ]
   },
   "which-one": {
    "near": [

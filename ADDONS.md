@@ -19,12 +19,12 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **411 of 634 built** · 571 need no install · 63 need one
+`█████████████░░░░░░░` **411 of 633 built** · 570 need no install · 63 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
 | Reading more kinds of files | 102 | 41 | 133 | 10 |
-| Finding things | 43 | 21 | 54 | 10 |
+| Finding things | 43 | 20 | 53 | 10 |
 | Your own words | 25 | 7 | 29 | 3 |
 | Keeping track | 46 | 19 | 63 | 2 |
 | Trust and proof | 41 | 31 | 63 | 9 |
@@ -135,7 +135,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 - <a id="ocr"></a>[**ocr**](adapters/deps/ocr/) \
   Text out of photos of letters and scanned PDFs. \
-  Needs Pillow and pypdf, and the tesseract program, run not linked; MIT-CMU, BSD-3-Clause, Apache-2.0. *new* `needs-install` `offline` `pdf` `photos` · near:
+  Needs Pillow and pypdf, and the tesseract program, run not linked; MIT-CMU, BSD-3-Clause, Apache-2.0. *new* `needs-install` `offline` `photos` `pdf` · near:
   pdf, photos, sheets
 - <a id="office"></a>[**office**](adapters/stdlib/office/) \
   .docx, .odt, .pptx, .xlsx and .ods, which are all zipped XML. \
@@ -400,7 +400,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `bash` `fish` · near: jrnl, subtitles, shell
 - <a id="star-system"></a>[**star-system**](adapters/deps/star-system/) \
   A friend's star-system simulation (science_bitch) run deterministically: each body's Kepler period, and how well the run conserves momentum. \
-  Needs numpy; BSD-3-Clause. *bot* `needs-install` `offline` · near: kart, wasm, static-search
+  Needs numpy; BSD-3-Clause. *bot* `needs-install` `offline` · near: wasm, kart, wasi-python
 
 ### Media
 
@@ -491,7 +491,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `assignments` `course` · near: canvas, syllabus, front-page
 - <a id="music-library"></a>**music-library** (idea) \
   Your music files' tags (MP3, FLAC, M4A): artist, album, year and track, as lines. \
-  *new* `no-install` `offline` `track` `year` · near: listening, ai-code-tracking, odd-years
+  *new* `no-install` `offline` `track` `year` · near: listening, ai-code-tracking, hurdat2
 - <a id="package-docs"></a>**package-docs** (idea) \
   The READMEs and docs in packages you've installed (site-packages, node_modules, Cargo's cache), so you can ask your dependencies offline. \
   *new* `no-install` `offline` `install` `package` · near: install-scripts, unpinned, ci-cache
@@ -735,7 +735,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Uses pile-store. *bot* `no-install` `offline` `phrases` `ranked` `pile` · near: pile-rungs, pile-serve, pile-store
 - <a id="pile-rungs"></a>[**pile-rungs**](adapters/stdlib/pile-rungs/) \
   Tries the strict word match first, then your folder's phrases, and says which one found the answer and why the others didn't. \
-  Uses pile-rank. *bot* `no-install` `offline` `phrases` `store` `pile` · near: pile-rank, pile-serve, pile-store
+  Uses pile-rank. *bot* `no-install` `offline` `matched` `phrases` `pile` · near: pile-rank, pile-serve, pile-store
 - <a id="pile-sweep"></a>[**pile-sweep**](adapters/stdlib/pile-sweep/) \
   Finds the passage length that suits your folder, by asking your answered questions at several lengths and naming the one finding the most. \
   Uses batch-ask, pile-gold, pile-rank. *bot* `no-install` `offline` `pile` · near: pile-store, pile-gold, pile-rank
@@ -805,7 +805,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `lesson` `standard` · near: my-lessons, lesson-time, grant-report
 - <a id="symbols"></a>**symbols** (idea) \
   Exact definitions and references for Python code: where a name is defined, and every place it's used. \
-  Needs scip-python; MIT. *new* `needs-install` `offline` `reference` · near: place-names, hook-impact, hit-kinds
+  Needs scip-python; MIT. *new* `needs-install` `offline` · near: place-names, hook-impact, hit-kinds
 - <a id="upgrade-notes"></a>**upgrade-notes** (idea) \
   Before an upgrade: the changelog lines between the version you lock and the one you'd move to, from the package's own files. \
   Goes online: the registry (PyPI, npm or crates.io), to fetch the newer version's changelog. *new* `no-install` `online` `package` `version` · near:
@@ -837,7 +837,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Needs snowballstemmer; BSD-3-Clause. *new* `needs-install` `offline` `form` · near: accents, abbreviations, ocr
 - <a id="synonyms"></a>[**synonyms**](adapters/stdlib/synonyms/) \
   Words-list lines for a word no file holds: the dictionary's other words that your files do hold. \
-  Reaches this machine only. *new* `no-install` `this-machine` · near: abbreviations, accents, memoir
+  Reaches this machine only. *new* `no-install` `this-machine` · near: abbreviations, accents, decisions
 - <a id="word-layers"></a>[**word-layers**](adapters/stdlib/word-layers/) \
   One words list made from several: a master of what is true in every box and a layer for each matter, remade when any of them changes. \
   *new* `no-install` `offline` `true` `several` · near: words-later, stack, stack-share
@@ -960,7 +960,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits. *new* `no-install` `offline` `due` `receipts` · near: home-upkeep, pets, subscriptions
 - <a id="coming-up"></a>[**coming-up**](adapters/stdlib/coming-up/) \
   Dates written in your files in the next N days: appointments, renewals, deadlines. \
-  Uses renewals. *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, which-event
+  Uses renewals. *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, consent-register
 - <a id="debts"></a>[**debts**](adapters/stdlib/debts/) \
   Who owes whom, from the IOUs in your notes and messages, each cited. \
   Uses amounts. *new* `no-install` `offline` `debts` `money` · near: amounts, todo, route
@@ -1169,7 +1169,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *box* `no-install` `offline` `count` · near: pgp, asked-again, approved-only
 - <a id="fixity"></a>[**fixity**](adapters/stdlib/fixity/) \
   Your folder's files hashed again now and then, the hashes kept on the record, and a file that changed with no edit of yours flagged as rot. \
-  *new* `no-install` `offline` `flagged` `hash` · near: hook-replay, hook-pin, what-changed
+  *new* `no-install` `offline` `hash` `rot` · near: hook-replay, hook-pin, what-changed
 - <a id="licenses"></a>[**licenses**](adapters/stdlib/licenses/) \
   The licence of every installed dependency, read from its own metadata on this machine: which are copyleft, and which file says so. \
   *new* `no-install` `offline` `dependency` · near: lending, on-this-day, browse
@@ -1181,7 +1181,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `ranges` `drift` `writing` · near: contradictions, sheet-drift, connect
 - <a id="record-history"></a>[**record-history**](adapters/stdlib/record-history/) \
   Your record in plain sentences: what was asked when, what found nothing, what you approved; places and counts, never the words. \
-  *new* `no-install` `offline` `sentence` `count` `everyday` · near: asked-again, export-answers, which-event
+  *new* `no-install` `offline` `sentence` `count` `everyday` · near: asked-again, export-answers, coming-up
 - <a id="ref-check"></a>[**ref-check**](adapters/stdlib/ref-check/) \
   Every reference in your files checked: each link to another file, and each quoted line, still there and still saying it. \
   *bot* `no-install` `offline` `quote` `everyday` · near: quote-review, secrets-audit, quotes
@@ -1472,7 +1472,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 - <a id="scrub"></a>[**scrub**](adapters/stdlib/scrub/) \
   Strips the hidden details (EXIF, author, edit history) from a file before you share it. \
-  *new* `no-install` `offline` `history` `edit` · near: photos, transcript-redact, bookmarks
+  *new* `no-install` `offline` `history` `taken` · near: photos, transcript-redact, bookmarks
 - <a id="transcript-redact"></a>[**transcript-redact**](adapters/stdlib/transcript-redact/) \
   An agent transcript with keys, home paths and emails taken out before you share it, each removal listed by line. \
   Uses privacy. *new* `no-install` `offline` `transcript` `agent` · near: scrub, agent-transcript, gather
@@ -2055,7 +2055,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="exhaustion"></a>[**exhaustion**](adapters/stdlib/exhaustion/) \
   What a level of exhaustion does to a roll, a speed and a hit point maximum, by SRD 5.1 or 5.2, kept apart. \
   From: shape of [rudi193-cmd/die-namic-games](https://github.com/rudi193-cmd/die-namic-games), Apache-2.0. *new* `no-install` `offline` `roll` · near:
-  digest, play-fight5e, carry-sheet
+  digest, play-fight5e, repo-kinds
 - <a id="game-canon"></a>[**game-canon**](adapters/stdlib/game-canon/) \
   What a game's table holds true, a heads-up when a new word meets it, and the GM's choice kept: replace it, keep both, take a yes back. \
   Uses game-master, table, contradictions. From: shape of [rudi193-cmd/die-namic-games](https://github.com/rudi193-cmd/die-namic-games), Apache-2.0. *new*

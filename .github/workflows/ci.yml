@@ -49,8 +49,10 @@ jobs:
     # What's already on the add-on list near each idea or add-on this pull
     # request adds, written to the run's summary so a fork sees it too, and
     # kept as the `similar` artifact, which willow-bot posts on the pull
-    # request. A suggestion, never a gate: similar.py's own check runs in the
-    # tests.
+    # request. A card added beside one that is near waits on the person
+    # (exit 42): this job fails until the person labels the pull request
+    # `near-ok` and runs it again. The labels are read when the job runs, not
+    # from the event, so a re-run sees a label put on after the push.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:
@@ -62,10 +64,17 @@ jobs:
           python-version: "3.13"
       - env:
           BASE: origin/${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          python adapters/stdlib/similar/similar.py new --base "$BASE" > "$RUNNER_TEMP/similar.md"
+          said=""
+          if gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx near-ok; then said="--near-ok"; fi
+          code=0
+          python adapters/stdlib/similar/similar.py new --base "$BASE" $said > "$RUNNER_TEMP/similar.md" || code=$?
           cat "$RUNNER_TEMP/similar.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
           name: similar
           path: ${{ runner.temp }}/similar.md

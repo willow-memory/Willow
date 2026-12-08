@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Folders and files you name, copied into your pile under a name, only the kinds you keep, never a key or a file too big to read.
 source: new
 added: 2026-11-10
-version: 0.1.2
+version: 0.1.3
 writes: to
 network: none
 role: makes
@@ -14,16 +14,17 @@ output: report
 Folders and files you name, copied into your pile under a name, only the kinds you keep, never a key or a file too big to read.
 
     python adapters/stdlib/gather/gather.py --from PATH [--from PATH ...] --to FOLDER
-        [--keep .py,.md] [--skip tests,data] [--json]
+        [--keep .py,.md] [--skip tests,data] [--keep-superseded] [--json]
 
-    gather: populated, 148 files copied from 3 places, 212 left out
-      panes                61 files
-      widgets              74 files
-      app.py               1 file
+    gather: populated, 148 files copied from 3 places, 214 left out
+      panes                       61 files
+      widgets                     74 files
+      app.py                      1 file
     ## left out
-      not a kind you keep  170 files
-      a name you skip      41 files
-      looks like a key     1 file
+      not a kind you keep         170 files
+      a name you skip             41 files
+      looks like a key            1 file
+      superseded by a later file  2 files
 
 A pile is the folder the kernel reads. Often the files you want in it live
 in several places: two folders of a project, a file beside them, notes kept
@@ -60,6 +61,19 @@ Whatever you ask for, these stay out:
 - **Links.** A shortcut to a file or folder somewhere else is not followed,
   so nothing outside the places you named comes in.
 
+## What stays out unless you ask
+
+- **A file superseded by a later one.** A note that says, in its first ten
+  lines, on a line of its own start, "Superseded by NAME" ("Superseded by
+  2026-12-04-plan (the current plan)"; a `>` or `**` before it is fine),
+  where NAME is the name of another file this run copies, or that name
+  without its ending. A box that holds both serves the old plan beside the
+  new one, and the old one often first, since it says the same words. Its
+  successor goes in. A NAME this run doesn't copy keeps the file, since
+  nothing stands in its place; a file you name by hand goes in whatever it
+  says; and a note that only mentions another's being superseded, below its
+  first lines, is not itself. `--keep-superseded` copies them all.
+
 ## What it prints
 
 It prints [a report](../ci/README.md#the-report-contract), the shape every
@@ -73,7 +87,8 @@ find. `--json` gives the same report as one JSON object.
 
 Run the same line again when your files have changed. A changed file is
 copied again, a new one is added, and a file that has gone from a folder you
-named goes from its copy too, with any folder that leaves empty:
+named, or been superseded since, goes from its copy too, with any folder
+that leaves empty:
 
     gather: populated, 147 files copied from 3 places, 212 left out, 1 removed as gone
 
