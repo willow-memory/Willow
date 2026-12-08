@@ -394,6 +394,11 @@ def test_a_name_and_its_quoted_nickname_are_each_a_person():
     assert got == {"odette", "big wheel"}
     # a quoted word not capitalized is speech; a name before a year a title
     assert pp.persons(pile_of(a='Kati "okay" then.\n')) == set()
+    # a title a paper quotes after a name, with no surname after it, is none
+    for text in ('Capitol "Mohawk"; 11:50\n', 'Singing Society "Sloboda" outline\n',
+                 'South Omaha "Sun" of May 12\n'):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    assert pp.persons(pile_of(a="We met Wed at noon.\n")) == set()
     pile = pile_of(a='Camp "Scoot" again.\n', b="Camp 2019\nScoot 10th\n")
     assert pp.persons(pile) == set()
     # the nickname doing a person's thing stands, whatever follows it

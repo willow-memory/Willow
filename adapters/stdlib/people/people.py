@@ -140,9 +140,12 @@ CREDIT = re.compile(
 AND = re.compile(r"\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+")
 #: a scene's nickname, in quotes beside a name: Rowan "Bird" Hart, Ines
 #: ("Sparky"), Odette "Big Wheel" Marsh; the nickname capitalized, as the
-#: nicknames add-on reads it, so a quoted "okay" is speech
+#: nicknames add-on reads it, so a quoted "okay" is speech; bare, only with a
+#: surname after it, since a paper quotes a title after a name as often
+#: (Capitol "Mohawk", the singing society "Sloboda", South Omaha "Sun")
 QUOTED = re.compile(
-    rf"\b(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s*\(?\s*[\"“](?P<nick>{NAME})[\"”]"
+    rf"\b(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s*(?P<open>\(\s*)?[\"“](?P<nick>{NAME})[\"”]"
+    rf"(?(open)|(?=\s+[A-ZÀ-Ö][a-zà-öø-ÿ'’]+))"
 )
 #: files of code, whose lines call functions, not people: "calls Willow"
 CODE = frozenset(
@@ -153,6 +156,11 @@ CODE = frozenset(
 
 #: a word after a or an, and what describes it, is a kind of someone
 A_KIND = re.compile(r"\b(?i:an?)\s+(?:(?!named\b|called\b|of\b|the\b)[a-z]+\s+){0,2}$")
+
+
+#: a weekday's short form, no more anyone than its full name; a month's
+#: isn't here, since Jan is a name
+WEEKDAYS = frozenset("mon tue tues wed thu thur thurs fri sat sun".split())
 
 
 def acts(shape: re.Pattern, line: str) -> str | None:
@@ -264,6 +272,7 @@ def persons(pile: list[dict]) -> set[str]:
         w
         for w in acted
         if w not in NEVER
+        and w not in WEEKDAYS  # "the Board met Wed"
         and w not in kernel.FUNCTION
         and w in cased
         and cased[w][0] >= cased[w][1]

@@ -239,13 +239,13 @@ At least once the files write it in a place's shape:
 
 And as the people add-on asks of a name, it is written capitalized at least
 as often as lowercase, and isn't a month's or a weekday's name, in full or
-short ("Wed", "Sept"), a street's kind alone ("the Square") or a name led by
-a title ("living at Mr. Evans" is his house). A code file's lines are never a
-place's shape. A name of several words is kept whole ("San Luis Obispo",
-"Boffi Scooters"), a short word's stop inside it ("St. Louis", "Mt. Hood"),
-and asked whole; a hyphen inside it is a space, as older records write a
-street a word ("Drury-lane", "East-Smithfield" are Drury Lane and East
-Smithfield, said either way).
+short ("Wed", "Sept"), a street's or a building's kind alone ("the Square",
+"the Church") or a name led by a title ("living at Mr. Evans" is his house).
+A code file's lines are never a place's shape. A name of several words is
+kept whole ("San Luis Obispo", "Boffi Scooters"), a short word's stop inside
+it ("St. Louis", "Mt. Hood"), and asked whole; a hyphen inside it is a
+space, as older records write a street a word ("Drury-lane",
+"East-Smithfield" are Drury Lane and East Smithfield, said either way).
 
 **A mention is a line** that writes the name, in any case, dated as the
 people add-on dates one: by the line, the nearest date above it in its

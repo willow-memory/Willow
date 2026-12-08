@@ -90,6 +90,7 @@ def test_older_records_shapes_name_a_place_and_a_title_names_a_person():
         ("A Poulterer residing in Honey-Lane-Market.\n", {"honey lane market"}),
         ("She lives at Mr. Evans, in William Street.\n", set()),
         ("we lodged in the Square that night\n", set()),
+        ("the picnic will be held in the Church hall\n", set()),
         ("He lived in Tucson-based lodgings.\n", set()),
         ("John Smith, of course, came.\n", set()),
     ]:

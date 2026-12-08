@@ -40,8 +40,9 @@ quickly in a chat doesn't cost Kati her name); at least once it does a
 person's thing — it speaks (a chat's stamped speaker line, "Kati said" and
 the other speech verbs), or it comes, calls, rings, visits, meets, asks,
 tells, thanks, pays or helps, or is rung, met, told or thanked by name — and
-it isn't a month's or a weekday's name, which also come and go, or a value code
-writes capitalized (None, True, False).
+it isn't a month's or a weekday's name, which also come and go (a weekday's
+short form too: "met Wed"), or a value code writes capitalized (None, True,
+False).
 
 **Credited by name.** "Organized by Fat Bastard and Just the Tiph", and
 proposed, founded, run, led or started by: each name after the by, split at
@@ -62,7 +63,9 @@ A scene writes a person with their nickname in quotes beside the name
 (Rowan "Bird" Hart, Ines ("Sparky"), Odette "Big Wheel" Marsh): the name
 and the nickname are each a person, the nickname capitalized as the
 nicknames add-on reads it, so a quoted "okay" is speech, and one of
-several words kept whole. Each is held as a credited name is: no one where
+several words kept whole. Quoted bare, without brackets, it needs the
+surname after it: a newspaper quotes a title after a name as often
+(Capitol "Mohawk", a singing society "Sloboda", South Omaha "Sun"). Each is held as a credited name is: no one where
 the files also write it before a year or an anniversary. They stand as two
 people; that Bird is Rowan is the nicknames add-on's words list, or a
 keeper's listing (consent-register's `known`).

@@ -27,12 +27,12 @@ places: at least once the files write it in a place's shape,
   parish of St. Mary Matfelon"), or after a name and its comma, of
   ("Caldecott's, of Cheapside,");
 
-and, as the people add-on asks of a person's name, it is written
-capitalized at least as often as lowercase, and isn't a month's or a
-weekday's name, a street's kind alone ("the Square") or led by a title
-("at Mr. Evans" is his house). A name of several words is kept whole ("San
-Luis Obispo", "Hill Street Coffee House"), a hyphen in it a space, as older
-records write a street ("Drury-lane" is Drury Lane).
+and, as the people add-on asks of a person's name, it is written capitalized
+at least as often as lowercase, and isn't a month's or a weekday's name, a
+street's or a building's kind alone ("the Square", "the Church") or led by a
+title ("at Mr. Evans" is his house). A name of several words is kept whole
+("San Luis Obispo", "Hill Street Coffee House"), a hyphen in it a space, as
+older records write a street ("Drury-lane" is Drury Lane).
 
 A mention is a line that writes the name, in any case, dated as the people
 add-on dates one: by the line, the nearest date above it in its file, or the
@@ -105,10 +105,12 @@ USAGE = (
 NOWHERE = frozenset(("unknown", "unk", "unkn", "not known", "none", "n/a", "na"))
 #: a place's name: people's shape, and a short word's stop before a word of
 #: the name ("St. Louis", "Mt. Hood"), never last ("moved to Wed. REBOOK")
-#: what kind of street, said alone, is no place's name: "the Square"
+#: what kind of street or building, said alone, is no place's name: "the
+#: Square", "held in the Church hall"
 WAYS = (
     "lane|street|road|row|yard|court|cross|green|market|square|fields?|hill"
     "|bridge|alley|place|walk|gate|wharf|rents|buildings|town"
+    "|church|chapel|hall|school|cemetery|hospital|park"
 )
 #: a word of a name, and what a hyphen joins to it, as older records write
 #: one street a word ("Drury-lane", "East-Smithfield", "Honey-Lane-Market");
