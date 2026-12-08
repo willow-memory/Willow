@@ -306,20 +306,30 @@ def deps_key(name: str, pins: str) -> str:
 
 def held(gate: str, key: str) -> dict | None:
     """The last satisfied verdict for `gate` with this key in the record
-    HELD names, or None: no record named, one that won't read or verify its
-    chain, or no such row. Then the gate runs."""
+    HELD names (a record, or a folder of them), or None: no record named, one
+    that won't read or verify its chain, or no such row. Then the gate runs."""
     named = os.environ.get(HELD)
-    if not named or not Path(named).is_file():
+    if not named:
         return None
-    rows, breaks = kernel.read(Path(named))
-    if breaks:
-        return None
-    found = None
-    for r in rows:
-        if (r.get("kind") == "verdict" and r.get("who") == WHO and r.get("gate") == gate
-                and r.get("key") == key):  # fmt: skip
-            found = r if r.get("state") == SATISFIED else None
-    return found
+    path = Path(named)
+    # one record, or a folder of them (main's deps job runs in shards, each
+    # uploading its own): each is read and verified on its own, and one that
+    # won't read holds nothing, the others still do
+    records = sorted(path.rglob("record.jsonl")) if path.is_dir() else [path]
+    for record in records:
+        if not record.is_file():
+            continue
+        rows, breaks = kernel.read(record)
+        if breaks:
+            continue
+        found = None
+        for r in rows:
+            if (r.get("kind") == "verdict" and r.get("who") == WHO and r.get("gate") == gate
+                    and r.get("key") == key):  # fmt: skip
+                found = r if r.get("state") == SATISFIED else None
+        if found is not None:
+            return found
+    return None
 
 
 def deps_add_on(name: str, pins: str = "requirements.txt"):
@@ -630,6 +640,14 @@ GATE_COST = {
     "lint:check": 10,
     "lint:format": 10,
     "lint:py39": 10,
+    # the deps gates that aren't a few seconds: from the queue run of #451
+    # (run 48156885756), its deps job's 76 minutes by gate. forge's two are
+    # the forge-play library over every card here, and 55 of them; the other
+    # sixty add up to about 21 minutes, so the shards put forge's two apart
+    "deps:forge": 1650,
+    "deps:forge@floor": 1660,
+    "deps:in-process": 200,
+    "deps:wasi-python": 120,
 }
 DEFAULT_COST = 30
 #: TIMES is written by times.py from main's own CI run (since bc34c98d), so

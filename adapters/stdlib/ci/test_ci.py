@@ -597,6 +597,30 @@ def test_a_deps_gate_runs_unless_that_verdict_is_there(monkeypatch, tmp_path, wh
         gate()
 
 
+def test_a_folder_of_records_holds_what_any_one_of_them_holds(monkeypatch, tmp_path):
+    """Main's deps job runs in shards, each uploading its own record: a pull
+    request downloads them side by side and holds a gate by whichever has it.
+    A record in the folder that won't verify holds nothing, and the others
+    still do."""
+    gate = ci.deps_add_on("pdf")
+    key = gate.key()
+    earlier(tmp_path / "ci-record-deps-1", ("deps:mcp", ci.SATISFIED, key))
+    broken = earlier(tmp_path / "ci-record-deps-2", ("deps:pdf", ci.SATISFIED, key))
+    earlier(tmp_path / "ci-record-deps-3", ("deps:pdf", ci.SATISFIED, key))
+    lines = broken.read_text().splitlines()
+    lines[-1] = lines[-1].replace(ci.SATISFIED, "satisfied ", 1)
+    broken.write_text("\n".join(lines) + "\n")
+    monkeypatch.setenv(ci.HELD, str(tmp_path))
+    assert ci.held("deps:pdf", key) is not None, (
+        "the third holds it, the second is broken"
+    )
+    assert ci.held("deps:pdf@floor", key) is None
+    assert ci.held("deps:pdf", "f" * 64) is None, "another key"
+    for gone in ("ci-record-deps-3",):
+        (tmp_path / gone / "main-record" / "record.jsonl").unlink()
+    assert ci.held("deps:pdf", key) is None, "only the broken one is left"
+
+
 def test_a_deps_verdict_row_carries_its_key_and_says_when_it_was_held(
     monkeypatch, tmp_path
 ):
