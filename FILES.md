@@ -2344,6 +2344,13 @@ willow/
 │   │   ├── PLANTED.md        PLANTED: answer key (testers: do not read until after scoring)
 │   │   ├── QUESTIONS.md      Questions Corwin might type
 │   │   └── STRIP.md          Corwin, blind: the strip-down
+│   ├── describe-read/        a study: does a small model do better describing a line, read by code, than choosing?
+│   │   ├── README.md         the question, the two ways, the rules, and what was seen before the freeze
+│   │   ├── FROZEN.json       the pre-registration: file, tool and model hashes, the pass rules
+│   │   ├── items.json        100 lines the habits add-on finds, each labelled habit or not from its generator
+│   │   ├── questions.json    each item's line and three of its days, labelled by file
+│   │   ├── study.py          the questions, both ways of asking, the readers, the score and the rules
+│   │   └── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
 ```
 
 #### demo/, from craft-assembly/

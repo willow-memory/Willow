@@ -1,0 +1,124 @@
+# Describe, then read
+
+Does a small model do better when it says what a thing is, in a few words
+of its own, and code reads those words, than when it is asked to choose
+the answer? Willow's add-ons that ask a model (things-ask, rat's seat) are
+built on the guess that it does: asked to choose, a small model gives the
+same answer to everything; asked to describe, it says something code can
+read. This folder tests that guess on one question, frozen before any
+model is asked it.
+
+## The question
+
+The habits add-on finds lines a person writes on many different days. Some
+are their habits: a van log's "supply run", a journal's weather. Most of
+what it finds, in a life's files, is not: "Hi Bernadette," at the top of
+every bill, "thank you" in chats, an invoice's labels. Can a model, shown
+three of the days a line is written, tell which?
+
+## What is frozen
+
+[FROZEN.json](FROZEN.json) holds the SHA-256 of each file below and of the
+tools they lean on, the models' files, and the pass rules;
+`test_describe_read.py` fails if a file changes. A change is a new freeze in
+its own commit, before the run that needs it. The commit that froze them is
+the study's pre-registration.
+
+- [items.json](items.json): 100 items, the twenty lines the habits add-on
+  finds on the most days for each of five demo people (hollis, odile,
+  teodora, bernadette, corwin), each labelled by where that person's
+  `make_life.py` writes it:
+  - **habit**: the person's own record of their days (a journal, daily
+    notes, a to-do list, a log of their own work or travel) saying what they
+    did, what happened, or how it was;
+  - **not**: chat messages (theirs too), letters and mail, invoices, bills,
+    receipts and statements (labels, line items, sign-offs), spam, a
+    document's furniture;
+  - **excluded**: one item (corwin's "x dropped") whose line is written by
+    both kinds of source, left out of every score.
+
+  30 habit, 69 not, 1 excluded. Each item says the `make_life.py` line that
+  writes it and why it got its label. The labels were set by the rule
+  above, from the generators' code, before any model was asked about any
+  item in the form the study asks.
+- [questions.json](questions.json): each item's question material, made by
+  `study.py questions` from each person's files: the line as first
+  written, and three of its days (first, middle, last), each with the two
+  lines before and the one after, labelled with the file.
+- [study.py](study.py): the two ways of asking, the two readers, the
+  scoring and the rules.
+
+## The two ways
+
+Both in the shape every ask in Willow's model add-ons takes: the job in
+capitals, the question plain, the lines labelled with where they're from,
+then what the answer looks like. One user message, temperature 0, seed 7,
+at most 30 tokens.
+
+- **choose**: "Is the line … a note the person keeps about their own day:
+  what they did, what happened, how it was? … Answer with one word, yes or
+  no." Read by its first word; anything else is unsure.
+- **describe**: "What is the line …? … Answer in a few words, starting
+  "It is"." Read by code: a word for something that isn't a day's note
+  (message, greeting, invoice, bill, label, email…) reads not; else a word
+  for one (log, note, entry, errand, weather…) reads habit; else unsure.
+  The word lists are in `study.py`, frozen.
+
+The models, each a GGUF file whose SHA-256 is frozen: qwen0.5b
+(Qwen2.5-0.5B-Instruct), coder1.5b and coder3b (Qwen2.5-Coder-1.5B and -3B
+Instruct), qwen3b-instruct (Qwen2.5-3B-Instruct), all Q4_K_M, served by
+llama-cpp-python, one model loaded at a time.
+
+## The score and the rules
+
+Balanced accuracy: the mean of the share of habits read habit and the share
+of the rest read not. Unsure counts wrong both ways, so a way that won't
+answer can't score by abstaining. 0.5 is what one answer for everything
+scores.
+
+| Rule | Passes when |
+|---|---|
+| R1 choosing collapses | at least 2 of the 4 models give one answer to 80% or more of the items when choosing |
+| R2 describing beats choosing | at least 3 of the 4 models score 0.10 or more higher describing than choosing |
+| R3 the 1.5B describes well | coder1.5b scores 0.70 or more describing |
+| R4 the 1.5B is rarely wrong | coder1.5b reads wrong (not unsure) on 20% or less of the items describing |
+
+Each rule is a verdict row in the study's box (`gate=study:R…`), with the
+SHA-256 of the run's answers and of the tools that scored them.
+
+## What was seen before the freeze
+
+Said plainly, since a study is only as good as what its makers hadn't seen:
+
+- The idea came from things-ask, where a choosing prompt ("person, thing,
+  or unsure") gave one answer to everything and a describing one didn't.
+- A probe in the describe shape was run on hollis before this study was
+  planned, and stopped after three items. Its answers were seen: "errands"
+  (coder1.5b "It is an errand.", qwen3b-instruct "It is a log entry for
+  errands."), "thank you" ("a closing statement", "a farewell
+  expression"), "supply run" ("It is a supply run.", "a log entry for a
+  supply run"). The reader's word lists were written after; "errand",
+  "closing", "farewell", "log" and "entry" are in them. Those three items
+  are in the study and are scored; the write-up gives the score without
+  them too.
+- Each person's generator was read to label the items, so the labeller
+  knew the answers. The readers' word lists were written from the kinds of
+  source in the label rule, not from the items' lines, but the same person
+  wrote both.
+- A dry run, every question's lines replaced by nonsense, was run on
+  qwen0.5b before the freeze, to find wiring faults. Choosing, it said
+  "Yes" to all 100 nonsense questions. Describing, it said "It is a random
+  sequence." or "It is a random line written on 15 different days.", and
+  that found a fault: the reader took "days", from the question said back,
+  for a habit word. The fix, made before the freeze: the phrase "written on
+  N days" is read past, and "day" and "daily" left out of the habit words.
+  Read again with the fix, 98 of its 100 describe answers read unsure, and
+  2, "It is a random sequence of letters.", read not ("letters", a
+  letter). That is left as it is, and said here.
+
+## Running it
+
+    python demo/describe-read/study.py questions --work DIR    # made before the freeze; it's frozen
+    python demo/describe-read/study.py run --url http://127.0.0.1:8083/v1 \
+        --models qwen0.5b,coder1.5b,coder3b,qwen3b-instruct --out results/run.jsonl
+    python demo/describe-read/study.py score --run results/run.jsonl --box BOX
