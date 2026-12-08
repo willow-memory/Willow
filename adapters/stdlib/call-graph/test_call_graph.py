@@ -229,3 +229,25 @@ def test_a_part_holds_every_function_that_fits_and_no_more():
         1,
         1,
     ]
+
+
+def test_a_class_inside_a_class_is_reached_through_it(tmp_path):
+    lay(tmp_path / "f", {"nest.py": (
+        "class Outer:\n    class Inner:\n        def m(self):\n            return 1\n\n\n"
+        "def use():\n    return Outer.Inner.m(None)\n")})  # fmt: skip
+    g = call_graph.graph(tmp_path / "f")
+    by = {fn.name: fn for fn in g.values()}
+    assert [g[k].name for k in by["use"].calls] == ["Outer.Inner.m"]
+
+
+def test_a_part_says_as_much_of_its_label_as_fits_to_the_byte():
+    head, para = "call graph of a.py: 2 functions", "f (function)\n" + "z" * 60
+    text = head + "\n\n" + para + "\n\n" + para
+    longest = len("z" * 60) + 2
+    whole = len(head + ", part 9999 of 9999") + 2 + longest
+    short = len("part 9999 of 9999") + 2 + longest
+    assert call_graph.parts(text, most=whole)[0].startswith(head + ", part 1 of")
+    assert call_graph.parts(text, most=whole - 1)[0].startswith("part 1 of")
+    assert call_graph.parts(text, most=short)[0].startswith("part 1 of")
+    bare = call_graph.parts(text, most=short - 1)
+    assert bare[0].startswith(head + "\n"), "no label fits: the head goes first"
