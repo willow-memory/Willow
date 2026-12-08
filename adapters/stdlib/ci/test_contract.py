@@ -959,6 +959,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "weights-card": ("weights_card.py", ["--from", "{pile}/m.gguf", "--to", "{tmp}/card.md"]),
     "weights-pin": ("weights_pin.py", ["--card", "{pile}/m.md", "--from", "{pile}/m.bin"]),
     "what-changed": ("what_changed.py", ["--box", "{box}", *NOW]),
+    "which-event": ("which_event.py", ["--box", "{box}"]),
     "who-said": ("who_said.py", ["--box", "{box}"]),
     "why-not": ("why_not.py", ["--box", "{box}", "tomatoes"]),
     "windsurf": ("windsurf.py", ["--box", "{box}"]),
