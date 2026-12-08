@@ -418,9 +418,11 @@ def password_list(path: str) -> bool:
 #: (51-55, 2221-2720), American Express (34, 37), Discover (6011, 644-649, 65),
 #: Diners Club (300-305, 36, 38, 39), JCB (3528-3589), UnionPay (62), Maestro
 #: (50, 56-69), Mir (2200-2204) and RuPay (60, 65, 81, 82, 508). A run of
-#: years (1900-2199), ports or sizes starts with none of them
+#: years (1900-2199), ports, sizes or a library's barcode (3 1833 …) starts
+#: with none of them
 NETWORKS = re.compile(
-    r"(?:3|4|5|6|220[0-4]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720|81|82)"
+    r"(?:30[0-5]|3[46-9]|352[89]|35[3-8]\d|4|5|6|220[0-4]|222[1-9]|22[3-9]\d"
+    r"|2[3-6]\d\d|27[01]\d|2720|81|82)"
 )
 
 

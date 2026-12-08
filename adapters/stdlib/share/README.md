@@ -3,7 +3,7 @@ section: Ways to use it
 line: Sealed answers sent to someone, checkable by them and by whoever they pass them on to, without giving anyone the folder.
 source: new
 added: 2026-11-03
-version: 0.1.4
+version: 0.1.5
 writes: record, to
 network: none
 role: makes
@@ -60,10 +60,13 @@ chain only your record can show, to someone you let check it (`tip-pin`
 says where it ended).
 
 **Receiving.** `receive` checks every layer, and prints each sender's key and
-whether a package that held came from it before. It writes a `received` row
-whatever it found, `good`, `not-for-you` (it holds, but is addressed to
-someone else) or `broken`, so what came in and what didn't hold are both on
-your chain; the same package twice writes one row. A received answer is
+whether a package that held came from it before. It says whether the package
+holds, as `check` does: `holds`, `holds, but not for you` or `does not hold: broken`.
+It writes a `received` row whatever it found (its verdict `good`,
+`not-for-you` or `broken`, the words a row has always kept), so what came in
+and what didn't hold are both on your chain: one that doesn't hold is kept
+as evidence, and nothing in it is taken. The same package twice writes one
+row. A received answer is
 never your approval: only you seal, through the kernel, and the kernel
 seals only answers made from your own files.
 

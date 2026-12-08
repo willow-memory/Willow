@@ -3,7 +3,7 @@ section: Your own words
 line: Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn), births weighed with their doubt; you seal which are.
 source: new
 added: 2026-12-06
-version: 0.1.0
+version: 0.1.1
 uses: consent-register, fuzzy-dates, people, place-names
 writes: record, to
 network: none

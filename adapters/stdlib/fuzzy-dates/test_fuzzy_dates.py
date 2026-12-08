@@ -158,12 +158,42 @@ def test_a_month_with_no_day_reads_as_the_month_the_day_its_doubt():
     assert reads("sometime in March 1972") == [("1972-03", "sometime in March 1972")]
 
 
-def test_a_days_month_and_what_only_looks_like_a_month_read_as_nothing():
-    for text in ("3 March 1972", "the 3rd of March 1972", "21st May 2003",
-                 "on 2003-05-01", "2003-05-amerivespa", "2003-13", "2003-00",
-                 "v1.2003-05", "1-2003-05", "2003/05", "x2003-05",
-                 "enriched 2026-03-15T00:20:20Z", "March 3, 2003", "March 72",
+def test_a_day_the_kernel_reads_and_what_only_looks_like_a_month_read_as_nothing():
+    for text in ("on 2003-05-01", "2003-05-amerivespa", "2003-13", "2003-00",
+                 "v1.2003-05", "1-2003-05", "2003/05", "x2003-05", "21/10/2026",
+                 "enriched 2026-03-15T00:20:20Z", "March 72", "17590425",
                  ):  # fmt: skip
         assert reads(text) == [], text
     # "may" begins "maybe": that is the doubt word, never the month
     assert reads("Maybe 2003") == [("2003?", "Maybe 2003")]
+
+
+def test_a_day_the_kernel_doesnt_read_reads_as_the_day():
+    """In words, at any year; in numbers, in a year outside 1900-2099."""
+    for text, want in [
+        ("3 March 1972", "1972-03-03"), ("the 3rd of March 1972", "1972-03-03"),
+        ("21st May 2003", "2003-05-21"), ("March 3, 2003", "2003-03-03"),
+        ("25th April 1759", "1759-04-25"), ("12 MAR 1871", "1871-03-12"),
+        ("Apr. 25 1759", "1759-04-25"), ("1759-04-25", "1759-04-25"),
+        ("25/04/1759", "1759-04-25"), ("04/25/1759", "1759-04-25"),
+        ("29 Feb 1700", "1700-02-29"),
+    ]:  # fmt: skip
+        assert [r for r, _ in reads(text)] == [want], text
+    for text in ("31 April 1759", "30 Feb 1700", "05/04/1759",
+                 "the 12th of May 500 men"):  # fmt: skip
+        assert reads(text) == [], f"no such day, or can't tell which: {text}"
+
+
+def test_a_year_with_its_era_reads_back_to_the_first():
+    """EDTF counts as astronomers do: 1 BC is 0000, 450 BC is -0449."""
+    for text, want in [
+        ("AD 950", "0950"), ("1066 AD", "1066"), ("450 BC", "-0449"),
+        ("5 BCE", "-0004"), ("1 BC", "0000"), ("c. 450 B.C.", "-0449~"),
+        ("about 1000 BC", "-0999~"), ("before 1200 BC", "../-1199"),
+        ("after AD 410", "0410/.."),
+    ]:  # fmt: skip
+        assert [r for r, _ in reads(text)] == [want], text
+    for text in ("0 AD", "in 1066 the Normans", "the 1200s BC", "v1.2 AD",
+                 "BRIGHTWIRE CE 800-555-0177", "AD 800-555-0177", "555-1212 BC",
+                 "Need 18 CE hours", "12 ad slots"):  # fmt: skip
+        assert reads(text) == [], text

@@ -638,7 +638,8 @@ def do_receive(opts: dict, ts: str) -> int:
         return refuse(why)
     pid = package_id(pkg)
     if (had := mine(rows, "received", pid)) is not None:
-        print(f"already received at row {had['n']}: {had.get('verdict')}")
+        print(f"already received at row {had['n']}: "
+              f"{SAID.get(had.get('verdict'), had.get('verdict'))}")  # fmt: skip
         return kernel.ALIVE if had.get("verdict") == "good" else kernel.ESCALATE
     found = problems(pkg)
     my_keys = [t["old"] for t in turns_of(rows)] + [
@@ -648,7 +649,7 @@ def do_receive(opts: dict, ts: str) -> int:
     verdict = "good" if held else "not-for-you" if not found else "broken"
     fields = {"from": pkg.get("from"), "replaces": pkg.get("replaces")}
     fields["from_chain"] = (pkg.get("chain") or {}).get("start") if not found else None
-    print(f"{pid}  {verdict}")
+    print(f"{pid}  {SAID[verdict]}")
     for p in found:
         print(f"  {p}")
     if not found:
@@ -659,8 +660,17 @@ def do_receive(opts: dict, ts: str) -> int:
     row = kernel.append(box, ts, "received", who="share", package=pid,
                         verdict=verdict, layers=len(layers(pkg)) if not found else None,
                         key=me, **fields)  # fmt: skip
-    print(f"row {row['n']}: received, not sealed by you")
+    print(f"row {row['n']}: " + ("kept as evidence that it does not hold; nothing "
+          "in it is taken" if found else "received, not sealed by you"))  # fmt: skip
     return kernel.ALIVE if held else kernel.ESCALATE
+
+
+#: each verdict a received row keeps, said as `check` says it: whether the
+#: package holds, never "good", which reads as a judgement of what it says.
+#: The row keeps the word it always kept, so an older record reads the same;
+#: "broken" is kept after its words, which demo/annex's frozen scene reads
+SAID = {"good": "holds", "not-for-you": "holds, but not for you",
+        "broken": "does not hold: broken"}  # fmt: skip
 
 
 def said(pkg: dict, rows: list[dict] | None) -> None:
@@ -721,7 +731,7 @@ def do_log(opts: dict) -> int:
             )
         elif r["kind"] == "received":
             print(f"row {r['n']}  received  {r['package']} from {short(str(r.get('from')))}"
-                  f"  {r.get('verdict')}  {r['ts']}")  # fmt: skip
+                  f"  {SAID.get(r.get('verdict'), r.get('verdict'))}  {r['ts']}")  # fmt: skip
         elif r["kind"] == "rotated":
             print(
                 f"row {r['n']}  rotated   {short(r['old'])} to {short(r['new'])}  {r['ts']}"
