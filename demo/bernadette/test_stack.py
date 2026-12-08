@@ -83,8 +83,12 @@ def test_the_look_ahead_finds_what_her_files_hold(ran):
         "secrets-audit: populated, 5 places hold a secret"
     )
     hide = next(s for s in ran["doc"]["steps"] if s["piece"] == "privacy")
-    # her will names her home: "of 27 Kellett Street, Lake Wendouree"
-    assert hide["said"] == "hid 1 address, 4 email, 3 password"
+    # Mags's card names "5 Hertford Street, Sebastopol". Without the pdf
+    # reader (CI's tests job installs only pytest) the referral letter isn't
+    # read, so the calendar's "Lydiard Dermatology, 22 Lydiard Street Nth" is
+    # served in its place for the skin-appointment questions: a second one
+    reads_pdf = step(ran["doc"], "pdf")[0]["state"] == "said"
+    assert hide["said"] == f"hid {1 if reads_pdf else 2} address, 4 email, 3 password"
 
 
 def test_nothing_is_approved_until_the_person_seals(ran):
