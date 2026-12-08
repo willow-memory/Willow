@@ -8,6 +8,7 @@ writes: to
 network: none
 role: page
 uses: people
+looks-for: words-ar, words-cy, words-de, words-es, words-fr, words-it, words-nl, words-pl, words-pt, words-ru, words-sv, words-tr
 -->
 # place-names
 
@@ -116,6 +117,19 @@ lands somewhere said, never dropped unsaid and never guessed:
 | "born 12 MAR 1871 in Milford", "buried in Saint John's Cemetery" | a place by the event's shape, a date between or not, and the chain after it |
 | "born in Unknown", "at sea" | no place |
 | "Philly", "SoCal", "Ciudad de México" | nothing, until your list says so: `Philadelphia = Philly` |
+
+**In your files' own languages, with `--lang de,fr`:** a language's words
+add-on (words-de, words-fr, and the rest) gives its small words, which sit
+inside a name and aren't capitalized there: "Frankfurt am Main", "Rio de
+Janeiro", "Den Haag". Without it, only people's (the, of, de, da, del, van,
+von, la, le) are. A language named that has no words add-on here is
+refused. Whatever the language, a hyphen joins one name ("Trois-Rivières",
+"Saint-Étienne"), and a name in a script with no capitals ("القاهرة") is
+written as itself. What no words add-on does: a place in another
+language's grammar ("w Krakowie", "в Москве") is a form of its name that
+your list gives (`Kraków = Krakowie`), and a place found with no list is
+found by English's shapes only ("born in", `city:`): another language's
+places are found by your list, which `--draft` helps you write.
 
 A record, with a title or of fields (`group:`, `when:`), is read as one
 thing; other text (a tree, a list, notes) line by line, a bare path or link only where nothing else

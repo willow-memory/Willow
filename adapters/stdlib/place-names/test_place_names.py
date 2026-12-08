@@ -578,3 +578,53 @@ def test_a_comma_list_of_stops_is_no_chain(tmp_path):
     b = box(tmp_path, {"a.txt": "Born in Manila, La Union, and Vigan.\n"})
     got = run("--box", str(b), "--draft")
     assert got.stdout == "\n# seen as places, in no chain: where is each?\nManila\n"
+
+
+#: a family's places in their own languages and scripts
+TONGUES = {
+    "es.txt": "Abuela nació en Ciudad de México en 1902.\n",
+    "fr.txt": "Né à Trois-Rivières, Québec, en 1888. Rallye à Saint-Étienne.\n",
+    "de.txt": "Geboren in Frankfurt am Main, 1870.\n",
+    "pl.txt": "Urodzony w Krakowie w 1890.\n",
+    "ru.txt": "Родился в Москве в 1901 году.\n",
+    "ar.txt": "ولد في القاهرة سنة 1910.\n",
+}
+TONGUES_LIST = """Mexico
+  Mexico City = Ciudad de México
+Canada
+  Quebec = Québec
+    Trois-Rivières
+France
+  Saint-Étienne
+Germany
+  Frankfurt am Main
+Poland
+  Kraków = Krakowie
+Russia
+  Moscow = Москва = Москве
+Egypt
+  Cairo = القاهرة
+"""
+
+
+def test_a_place_in_its_own_language_and_script_is_on_the_list(tmp_path):
+    (tmp_path / "r.txt").write_text(TONGUES_LIST)
+    b = box(tmp_path, TONGUES)
+    lst = ["--regions", str(tmp_path / "r.txt")]
+
+    def placed(*more):
+        got = run("--box", str(b), *lst, *more).stdout.splitlines()[:-1]
+        return {r.split("  in ")[0].split(maxsplit=1)[1].strip() for r in got}
+
+    leaves = {"Mexico City", "Trois-Rivières", "Saint-Étienne", "Kraków",
+              "Moscow", "Cairo"}  # fmt: skip
+    assert leaves <= placed()  # a hyphen's two words, a script with no capitals
+    assert "Frankfurt am Main" not in placed()  # "am" is no English small word
+    if (HERE.parent / "words-de").is_dir():  # German's is, where it's here
+        assert "Frankfurt am Main" in placed("--lang", "de")
+    else:  # copied alone: said, not guessed
+        got = run("--box", str(b), *lst, "--lang", "de")
+        assert got.returncode == 2 and "no words add-on for 'de'" in got.stderr
+    got = run("--box", str(b), *lst, "--lang", "xx")
+    assert got.returncode == 2 and "no words add-on for 'xx'" in got.stderr
+    assert run("--box", str(b), "--lang", "").returncode == 2

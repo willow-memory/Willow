@@ -79,6 +79,7 @@ import json
 import math
 import re
 import sys
+import types
 import unicodedata
 from pathlib import Path
 
@@ -90,7 +91,7 @@ import people  # noqa: E402
 
 USAGE = (
     "usage: place_names.py --box DIR [WHERE] [--at FILE] "
-    "[--regions FILE [--to FOLDER]] [--draft] [--json]"
+    "[--regions FILE [--to FOLDER]] [--draft] [--lang LL[,LL]] [--json]"
 )
 
 #: what a tree writes where it doesn't know the place: no place's name
@@ -193,7 +194,7 @@ def places(pile: list[dict]) -> set[str]:
         and w not in NOWHERE
         and w not in SHORT
         and w not in kernel.FUNCTION
-        and people.written_as_name(pile, w)
+        and as_name(pile, w)
     }
 
 
@@ -420,12 +421,52 @@ ZIP = re.compile(r"\s*\b\d{5}(?:-\d{4})?$")
 
 
 def fold(text: str) -> str:
-    """Accents aside: "Tábor" is "Tabor", "Côte" is "Cote"."""
-    return "".join(
+    """Accents aside: "Tábor" is "Tabor", "Côte" is "Cote"; and a hyphen
+    between letters a space, so "Trois-Rivières" is one name of two words."""
+    return HYPHEN.sub(" ", "".join(
         ch
         for ch in unicodedata.normalize("NFKD", text)
         if not unicodedata.combining(ch)
-    )
+    ))  # fmt: skip
+
+
+#: a hyphen inside a name: "Saint-Étienne", "Austria-Hungary"
+HYPHEN = re.compile(r"(?<=\w)-(?=\w)")
+#: the languages' own small words, inside a name: "Frankfurt am Main"
+SMALLS: set[str] = set()
+
+
+def as_name(pile: list[dict], name: str) -> bool:
+    """A name is written as one at least as often as all in lowercase:
+    each word capitalized, or a small word (people's, or a language's this
+    was given: "am", "de", "van"), or in a script with no capitals
+    ("القاهرة"), which is always written as itself."""
+    small = set(people.SMALL) | SMALLS
+    up = low = 0
+    for c in pile:
+        for got in people.as_word(name).finditer(c["text"]):
+            words = got.group().split()
+            up += all(
+                w[0].isupper() or w.lower() in small or w.lower() == w.upper()
+                for w in words
+            )
+            low += got.group().islower()
+    return up > 0 and up >= low
+
+
+def languages(langs: str) -> set[str]:
+    """The small words of each language named ("de,fr"), from its words
+    add-on beside this one; ValueError for one that isn't here."""
+    out: set[str] = set()
+    for lang in filter(None, (x.strip() for x in langs.split(","))):
+        path = HERE.parent / f"words-{lang}" / f"words_{lang}.py"
+        if not lang.isalpha() or not path.is_file():
+            raise ValueError(f"no words add-on for {lang!r} here (words-{lang})")
+        mod = types.ModuleType(f"place_names_words_{lang}")
+        mod.__file__ = str(path)
+        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), mod.__dict__)
+        out |= {fold(w) for w in mod.COMMON} | set(mod.COMMON)
+    return out
 
 
 def forms(name: str) -> set[str]:
@@ -640,6 +681,15 @@ def passages(pile: list[dict]) -> dict[str, list[tuple[int, int, str]]]:
     return out
 
 
+def capital(w: str, text: str) -> bool:
+    """Whether the line writes the place as a name, not as a slug's words."""
+    return any(
+        x[:1].isupper()
+        for x in re.findall(r"\w+", text)
+        if fold(x.lower()) in w.split()
+    )
+
+
 def written(
     folder: Path, own: dict[str, list[dict]], ls: Lists, shown, pile, says
 ) -> int:
@@ -672,6 +722,7 @@ def written(
                 continue  # a record, titled or of fields: one thing
             del by_passage[(path, span)]  # untitled, a tree's or a list's:
             prose = [m for m in got if not LINK.fullmatch(m["text"])] or got
+            prose = [m for m in prose if capital(w, m["text"])] or prose
             for m in prose:  # each line its own, a bare path or link aside
                 by_passage[(path, (m["line"], m["line"], ""))] = [m]
         blocks: dict[str, tuple[int, str]] = {}
@@ -685,7 +736,8 @@ def written(
             prose = [
                 m for m in got if "/" not in m["text"]
             ] or got  # not a path or link
-            m = max(prose, key=lambda m: (len(kernel.words(m["text"])), -m["line"]))
+            m = max(prose, key=lambda m: (capital(w, m["text"]),
+                    len(kernel.words(m["text"])), -m["line"]))  # fmt: skip
             name = span[2] or m["text"]
             said = f", by “{m['text']}”" if span[2] and span[2] not in m["text"] else ""
             settled = 0 if spoke else 1 if c is not None else 2
@@ -858,7 +910,7 @@ def main(argv: list[str]) -> int:
     draft = "--draft" in argv
     opts, args, it = {}, [], iter(a for a in argv if a not in ("--json", "--draft"))
     for a in it:
-        if a in ("--box", "--at", "--regions", "--to"):
+        if a in ("--box", "--at", "--regions", "--to", "--lang"):
             if a in opts:
                 args.append(a)
             opts[a] = next(it, "")
@@ -866,7 +918,7 @@ def main(argv: list[str]) -> int:
             args.append(a)
     if (
         not opts.get("--box")
-        or "" in (opts.get("--at"), opts.get("--regions"), opts.get("--to"))
+        or "" in (opts.get(x) for x in ("--at", "--regions", "--to", "--lang"))
         or ("--to" in opts and "--regions" not in opts)
         or (draft and (as_json or args or "--to" in opts))
         or len(args) > 1
@@ -885,6 +937,12 @@ def main(argv: list[str]) -> int:
     alias: dict[str, str] = {}
     shown: dict[str, str] = {}
     caps: dict[str, re.Pattern] = {}
+    SMALLS.clear()  # this run's languages, none of a run before
+    try:
+        SMALLS.update(languages(opts.get("--lang", "")))
+    except (OSError, UnicodeDecodeError, ValueError, AttributeError) as e:
+        print(f"refused: --lang {opts['--lang']}: {e}", file=sys.stderr)
+        return kernel.REFUSED
     if "--regions" in opts:
         try:
             text = Path(opts["--regions"]).read_text(encoding="utf-8")
@@ -907,9 +965,7 @@ def main(argv: list[str]) -> int:
     written_as = pile
     if up:  # accents aside, on the list's side and the files'
         pile = [{**c, "text": fold(c["text"])} for c in pile]
-    names = places(pile) | {
-        w for w in alias if w in caps or people.written_as_name(pile, w)
-    }
+    names = places(pile) | {w for w in alias if w in caps or as_name(pile, w)}
     if not names:
         said = "No name in your folder is written the way a place is."
         print(json.dumps(nowhere(said), ensure_ascii=False) if as_json else said)
