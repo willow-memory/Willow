@@ -186,7 +186,7 @@ def test_a_package_sent_is_received_and_on_both_chains(three):
     ]
     got = b.receive(out / "p")
     assert got.returncode == 0, got.stdout + got.stderr
-    assert got.stdout.splitlines()[0] == f"{pid}  good"
+    assert got.stdout.splitlines()[0] == f"{pid}  holds"
     assert "After the storm of 2026-03-03." in got.stdout and "$2,140." in got.stdout
     assert '"the report"' in got.stdout and "notes.md:1" in got.stdout
     assert "a key you haven't had a package from before" in got.stdout
@@ -266,7 +266,7 @@ def test_a_forward_wraps_it_and_the_next_one_sees_every_layer(three):
     got = c.receive(out / "f")
     assert got.returncode == 0, got.stdout
     lines = got.stdout.splitlines()
-    assert lines[0] == f"{fid}  good"
+    assert lines[0] == f"{fid}  holds"
     assert f"from {b.pub[:12]}…" in lines[1] and '"reviewed"' in lines[1]
     assert f"└ from {a.pub[:12]}…" in lines[2] and '"the report"' in lines[2]
     pkg = load(out / "f")
@@ -344,7 +344,7 @@ def test_a_package_for_someone_else_is_recorded_and_waits(three):
     a.send(subs, b, out / "p")
     got = c.receive(out / "p")
     assert got.returncode == 42
-    assert got.stdout.split()[1] == "not-for-you"
+    assert got.stdout.splitlines()[0].split("  ", 1)[1] == "holds, but not for you"
     assert f"it is for {b.pub[:12]}…, not you" in got.stdout
     [r] = [r for r in c.rows() if r["kind"] == "received"]
     assert r["verdict"] == "not-for-you" and r["from_chain"] == a.rows()[0]["hash"]
@@ -360,16 +360,24 @@ def test_check_reads_a_package_alone_and_log_lists_the_chain(three):
     got = share("log", "--box", a.box)
     assert got.returncode == 0 and f"sent      {pid} to {b.pub[:12]}…" in got.stdout
     got = share("log", "--box", b.box)
-    assert f"received  {pid} from {a.pub[:12]}…  good" in got.stdout
+    assert f"received  {pid} from {a.pub[:12]}…  holds" in got.stdout
 
 
 # ── every way a package can be wrong ────────────────────────────────────────
 def broken(c: "Person", pkg: Path, *why: str) -> None:
     got = c.receive(pkg)
     assert got.returncode == 42, got.stdout + got.stderr
-    assert got.stdout.split()[1] == "broken", got.stdout
+    assert got.stdout.splitlines()[0].split("  ", 1)[1] == "does not hold: broken", (
+        got.stdout
+    )
     for w in why:
         assert w in got.stdout, got.stdout
+    # kept on the record as evidence (finding 37 of osier's toy-store trial),
+    # and said so: the row keeps its old word, so an older record reads the same
+    assert (
+        "kept as evidence that it does not hold; nothing in it is taken" in got.stdout
+    )
+    assert "received, not sealed by you" not in got.stdout
     assert [r for r in c.rows() if r["kind"] == "received"][-1]["verdict"] == "broken"
     assert c.verify().startswith("the chain holds")
 
@@ -952,7 +960,7 @@ def test_a_package_for_your_old_key_can_be_forwarded_after_you_rotate(three, tmp
     got = b.forward(out / "p", c, out / "f")
     assert got.returncode == 0, got.stderr
     got = c.receive(out / "f")
-    assert got.returncode == 0 and got.stdout.split()[1] == "good", got.stdout
+    assert got.returncode == 0 and got.stdout.split()[1] == "holds", got.stdout
     pkg = load(out / "f")
     pkg["rotations"] = []
     broken(c, dump(out / "e", resign(pkg, b.id)), "what it wraps was for someone else")
@@ -968,7 +976,7 @@ def test_a_package_for_the_key_you_rotated_from_is_still_yours(three, tmp_path):
     assert got.returncode == 2 and "rotated away" in got.stderr
     b.id = tmp_path / "bnew"
     got = b.receive(out / "p2")
-    assert got.returncode == 0 and got.stdout.split()[1] == "good", got.stdout
+    assert got.returncode == 0 and got.stdout.split()[1] == "holds", got.stdout
     assert [r for r in b.rows() if r["kind"] == "received"][-1]["key"] != b.pub
 
 
