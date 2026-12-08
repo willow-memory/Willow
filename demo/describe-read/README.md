@@ -122,3 +122,33 @@ Said plainly, since a study is only as good as what its makers hadn't seen:
     python demo/describe-read/study.py run --url http://127.0.0.1:8083/v1 \
         --models qwen0.5b,coder1.5b,coder3b,qwen3b-instruct --out results/run.jsonl
     python demo/describe-read/study.py score --run results/run.jsonl --box BOX
+
+## Run 1 (freeze 1), 2026-12-08
+
+[results/run.jsonl](results/run.jsonl) holds every reply,
+[results/score.json](results/score.json) the scores, and
+[results/record-1.jsonl](results/record-1.jsonl) the verdict rows. Balanced
+accuracy, of the 99 scored items:
+
+| Model | choose | describe | describe unsure | choose's commonest answer |
+|---|---|---|---|---|
+| qwen0.5b | 0.448 | 0.038 | 96% | 61% |
+| coder1.5b | 0.580 | 0.133 | 79% | 89% |
+| coder3b | 0.722 | 0.149 | 81% | 68% |
+| qwen3b-instruct | 0.500 | 0.093 | 90% | 100% |
+
+R1 passes (qwen3b-instruct said no to every item, coder1.5b yes to 89%).
+R2 and R3 fail, R4 passes, but only because an answer the reader can't read
+is unsure, not wrong.
+
+**What failed.** Describing failed, and the question is why: "What is the
+line X, written on N different days?" was taken as a question about
+counting. The commonest answers were "It is 5 lines.", "It is written on 3
+different days." and "It is not possible to determine the exact number of
+days". The readers had nothing to read. The dry run couldn't show it:
+nonsense lines give nothing to count. The question had a clause a small
+model could hold onto, and it did. Choosing, by contrast, did better than
+expected for coder3b (0.722), which really sorted the items.
+
+This run stands as it is. Freeze 2 asks the same items with both questions
+cut to one plain question.

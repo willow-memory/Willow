@@ -1,0 +1,189 @@
+{
+ "scores": {
+  "qwen0.5b": {
+   "choose": {
+    "habit": [
+     16,
+     30
+    ],
+    "not": [
+     25,
+     69
+    ],
+    "wrong": 58,
+    "unsure": 0,
+    "n": 99,
+    "answers": {
+     "habit": 60,
+     "not": 39
+    },
+    "balanced": 0.448,
+    "wrong_share": 0.586,
+    "unsure_share": 0.0,
+    "commonest_share": 0.606
+   },
+   "describe": {
+    "habit": [
+     1,
+     30
+    ],
+    "not": [
+     3,
+     69
+    ],
+    "wrong": 0,
+    "unsure": 95,
+    "n": 99,
+    "answers": {
+     "unsure": 95,
+     "not": 3,
+     "habit": 1
+    },
+    "balanced": 0.038,
+    "wrong_share": 0.0,
+    "unsure_share": 0.96,
+    "commonest_share": 0.96
+   }
+  },
+  "coder1.5b": {
+   "choose": {
+    "habit": [
+     30,
+     30
+    ],
+    "not": [
+     11,
+     69
+    ],
+    "wrong": 58,
+    "unsure": 0,
+    "n": 99,
+    "answers": {
+     "habit": 88,
+     "not": 11
+    },
+    "balanced": 0.58,
+    "wrong_share": 0.586,
+    "unsure_share": 0.0,
+    "commonest_share": 0.889
+   },
+   "describe": {
+    "habit": [
+     1,
+     30
+    ],
+    "not": [
+     16,
+     69
+    ],
+    "wrong": 4,
+    "unsure": 78,
+    "n": 99,
+    "answers": {
+     "unsure": 78,
+     "not": 19,
+     "habit": 2
+    },
+    "balanced": 0.133,
+    "wrong_share": 0.04,
+    "unsure_share": 0.788,
+    "commonest_share": 0.788
+   }
+  },
+  "coder3b": {
+   "choose": {
+    "habit": [
+     19,
+     30
+    ],
+    "not": [
+     56,
+     69
+    ],
+    "wrong": 24,
+    "unsure": 0,
+    "n": 99,
+    "answers": {
+     "habit": 32,
+     "not": 67
+    },
+    "balanced": 0.722,
+    "wrong_share": 0.242,
+    "unsure_share": 0.0,
+    "commonest_share": 0.677
+   },
+   "describe": {
+    "habit": [
+     2,
+     30
+    ],
+    "not": [
+     16,
+     69
+    ],
+    "wrong": 1,
+    "unsure": 80,
+    "n": 99,
+    "answers": {
+     "unsure": 80,
+     "not": 16,
+     "habit": 3
+    },
+    "balanced": 0.149,
+    "wrong_share": 0.01,
+    "unsure_share": 0.808,
+    "commonest_share": 0.808
+   }
+  },
+  "qwen3b-instruct": {
+   "choose": {
+    "habit": [
+     0,
+     30
+    ],
+    "not": [
+     69,
+     69
+    ],
+    "wrong": 30,
+    "unsure": 0,
+    "n": 99,
+    "answers": {
+     "not": 99
+    },
+    "balanced": 0.5,
+    "wrong_share": 0.303,
+    "unsure_share": 0.0,
+    "commonest_share": 1.0
+   },
+   "describe": {
+    "habit": [
+     3,
+     30
+    ],
+    "not": [
+     6,
+     69
+    ],
+    "wrong": 1,
+    "unsure": 89,
+    "n": 99,
+    "answers": {
+     "unsure": 89,
+     "not": 7,
+     "habit": 3
+    },
+    "balanced": 0.093,
+    "wrong_share": 0.01,
+    "unsure_share": 0.899,
+    "commonest_share": 0.899
+   }
+  }
+ },
+ "passes": {
+  "R1-choosing-collapses": true,
+  "R2-describing-beats-choosing": false,
+  "R3-1.5b-describes-well": false,
+  "R4-1.5b-rarely-wrong": true
+ }
+}
