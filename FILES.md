@@ -723,7 +723,7 @@ willow/
 │   │   │   ├── test_accents.py
 │   │   │   └── README.md
 │   │   ├── hosted-by/
-│   │   │   ├── hosted_by.py  which club or group put on an event on record, in a member's own word; each group's events listed
+│   │   │   ├── hosted_by.py  which club or group put on an event on record, in a member's own word or its name; each group's events, and series still to say
 │   │   │   ├── test_hosted_by.py
 │   │   │   └── README.md     its card
 │   │   ├── memoir/

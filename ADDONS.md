@@ -821,7 +821,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   A word typed without its accent read as your files write it, and the words-list lines that make it last. \
   *new* `no-install` `offline` · near: abbreviations, stems, synonyms
 - <a id="hosted-by"></a>[**hosted-by**](adapters/stdlib/hosted-by/) \
-  Which club or group put on an event on record, in a member's own word: each group's events listed, two members' different word both kept. \
+  Which club or group put on an event on record, in a member's own word or its name: each group's events, and series still to say. \
   *new* `no-install` `offline` `club` `group` · near: stack-row, hook-elsewhere, attendance
 - <a id="memoir"></a>[**memoir**](adapters/stdlib/memoir/) \
   A question a week about your life, answered in your own words and kept, so your story is in your files. \
