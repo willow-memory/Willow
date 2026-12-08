@@ -346,13 +346,117 @@ def test_each_place_on_the_list_gets_a_file_a_passage_a_record(tmp_path):
         assert (again / f.name).read_text() == f.read_text()
 
 
+TWO = """United States = US
+  New York
+    Syracuse
+  Utah
+    Syracuse
+    Antelope Island
+  Ohio
+    Gambier
+Canada
+  Ontario
+"""
+TOWNS = {
+    "s1.txt": "title: Antelope Island ride\ncity: Syracuse\nstate_province: Utah\n",
+    "s2.txt": "title: Salt City Run\ncity: Syracuse\n",
+    "g.txt": "title: Gambier mini-rally 2002\ncity: Gambier\n"
+    "state_province: Ontario\ncountry: Canada\n",
+}
+
+
+def test_a_name_in_two_places_is_where_its_record_says_or_both(tmp_path):
+    (tmp_path / "r.txt").write_text(TWO)
+    b = box(tmp_path, TOWNS)
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"))
+    assert got.stdout.splitlines() == [
+        "    3  United States    in 1 file",  # Gambier's record says Canada
+        "    3  Utah             in 1 file; in United States",
+        "    2  Canada           in 1 file",
+        "    2  Gambier          in 1 file; in Ohio, United States;"
+        " 2 lines the record puts elsewhere",
+        "    2  Syracuse         in 2 files; in New York or Utah",
+        "    1  Antelope Island  in 1 file; in Utah, United States",
+        "    1  Ontario          in 1 file; in Canada",
+        "7 places, by what the files do with a name",
+    ]  # no Ohio, no New York: no record puts a line there
+    out = tmp_path / "out"
+    out.mkdir()
+    run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "--to", str(out))
+    assert (out / "Syracuse.txt").read_text() == (
+        "Syracuse, in Utah, United States: Antelope Island ride,"
+        " by \u201ccity: Syracuse\u201d  (s1.txt:2)\n\n"
+        "Syracuse, in New York or Utah: Salt City Run,"
+        " by \u201ccity: Syracuse\u201d  (s2.txt:2)\n"
+    )
+    assert (out / "Gambier.txt").read_text() == (
+        "Gambier, in Ohio, United States by the list, Ontario, Canada by the"
+        " record: Gambier mini-rally 2002  (g.txt:1)\n"
+    )
+    assert not (out / "Ohio.txt").exists()
+
+
+def test_the_longer_name_on_the_list_wins_and_a_record_that_settles_it(tmp_path):
+    (tmp_path / "r.txt").write_text(
+        "Virginia\nWest Virginia\n  Summit Point\nNew York\n  Niagara Falls\n"
+        "Canada\n  Ontario\n    Niagara Falls\n"
+    )
+    b = box(tmp_path, {
+        "a.txt": "[1]\nNiagara Falls - 2003\n",  # an index: no field says where
+        "b.txt": "title: Niagara Falls - 2003\ncity: Niagara Falls\n"
+                 "state_province: Ontario\n",
+        "c.txt": "title: Summit Point\nstate_province: West Virginia\n",
+    })  # fmt: skip
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"))
+    assert "Virginia " not in got.stdout.replace("West Virginia", "")
+    out = tmp_path / "out"
+    out.mkdir()
+    run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "--to", str(out))
+    assert (out / "Niagara Falls.txt").read_text() == (
+        "Niagara Falls, in Ontario, Canada: Niagara Falls - 2003  (b.txt:1)\n"
+    )
+    assert not (out / "Virginia.txt").exists()
+    assert pn.inside_none("virginia", "Virginia, not West Virginia", ["west virginia"])
+
+
+def test_a_record_that_says_otherwise_is_not_hidden_by_one_that_says_nothing(
+    tmp_path,
+):
+    (tmp_path / "r.txt").write_text("Ohio\n  Gambier\nCanada\n  Ontario\n")
+    b = box(tmp_path, {
+        "a.txt": "[1]\nGambier mini-rally 2002\n",
+        "b.txt": "title: Gambier mini-rally 2002\ncity: Gambier\n"
+                 "state_province: Ontario\n",
+    })  # fmt: skip
+    out = tmp_path / "out"
+    out.mkdir()
+    run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "--to", str(out))
+    assert (out / "Gambier.txt").read_text() == (
+        "Gambier, in Ohio by the list, Ontario by the record:"
+        " Gambier mini-rally 2002  (b.txt:1)\n"
+    )
+
+
+def test_a_region_field_names_a_place_the_list_knows_only_as_written():
+    says = pn.records_say(
+        [{"path": "a", "line": 1, "text": "state: Ohio\ncountry: us\ncity: Utah\n"},
+         {"path": "a", "line": 9, "text": "Province of origin: CA\n"}],
+        {"ohio": "ohio", "us": "united states", "utah": "utah", "ca": "california"},
+        pn.capitals("US\nCA\n"),
+    )  # fmt: skip
+    assert says == {"a": [(1, 3, {"ohio"}), (9, 9, {"california"})]}
+
+
 def test_regions_and_to_are_refused_when_they_cant_be_kept(tmp_path):
     b = box(tmp_path, RALLIES)
-    (tmp_path / "twice.txt").write_text("California\n  Oakland\nNevada\n  Oakland\n")
+    (tmp_path / "twice.txt").write_text("California\n  Oakland\n  Oakland\n")
     got = run("--box", str(b), "--regions", str(tmp_path / "twice.txt"))
     assert (
-        got.returncode == 2 and "line 4: Oakland is on the list already" in got.stderr
+        got.returncode == 2 and "line 3: Oakland is on the list already" in got.stderr
     )
+    (tmp_path / "theirs.txt").write_text("Ohio = OH\nOklahoma = OH\n")
+    got = run("--box", str(b), "--regions", str(tmp_path / "theirs.txt"))
+    assert got.returncode == 2 and "line 2: OH is another place's name" in got.stderr
     (tmp_path / "r.txt").write_text(REGIONS)
     for to in (tmp_path / "nowhere", tmp_path / "pile"):
         got = run(

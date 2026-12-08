@@ -77,7 +77,29 @@ The list is yours, not a gazetteer's, so a place it lacks is still a place,
 with no region. Another name is the place's: a line that says "CA" is
 California's. A name of four letters or fewer in capitals ("US", "CA",
 "U.S.") is matched only in capitals, so "for us" and "Scooter Co." are no
-places. A name the list holds twice is refused, with its line.
+places.
+
+**A name in two places** goes on the list under each: Syracuse in New York
+and in Utah, Niagara Falls in New York and in Ontario. A record's own word
+settles which, its fields that say where it is (`state_province: Utah`,
+`country: Canada`); where nothing in it does, its line says both ("Syracuse,
+in New York or Utah") and counts in neither. Where a record names a region
+the list doesn't have its place in, the line says both, and the roster
+counts them:
+
+```
+   23  Gambier  in 8 files; in Ohio, Midwest, United States, North America; 5 lines the record puts elsewhere
+Gambier, in Ohio, Midwest, United States, North America by the list, Ontario, Canada by the record: Gambier mini-rally 2002  (…/gambier2002/meta.json.txt:3)
+```
+
+That is NASA's: a model filled in the Gambier rallies' records as
+Ontario's, and the list has Gambier in Ohio. Neither is taken over the
+other: a model may have guessed the record's, and the list is only as right
+as whoever wrote it. Of two passages with the same name, the one whose
+record says where it is is written. A name inside a longer one on the list
+is that one's: "West Virginia" is no mention of Virginia. A name given
+twice in the same region is refused, with its line, and so is one of a
+place's names given to another.
 
 **And a file each, with `--to FOLDER`,** so a question asked of the box
 finds the region: one file a place on the list that the files name, one
