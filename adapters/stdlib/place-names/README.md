@@ -3,7 +3,7 @@ section: Finding things
 line: Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer.
 source: new
 added: 2026-12-02
-version: 0.1.0
+version: 0.2.0
 writes: to
 network: none
 role: page
