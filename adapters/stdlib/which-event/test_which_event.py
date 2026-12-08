@@ -226,3 +226,18 @@ def test_a_log_line_dated_to_the_minute_is_no_photo(tmp_path):
     b = box(tmp_path, {"r/ides.json.txt": IDES,
                        "log.md": "2019-03-16 06:10 query: tasking channel status\n"})  # fmt: skip
     assert ask(b)["state"] == "empty"
+
+
+@pytest.mark.parametrize(
+    "taken, fits",
+    [("2008-08-01", True), ("2008-08-31", True), ("2008-07-31", False),
+     ("2008-09-01", False)],
+)  # fmt: skip
+def test_a_month_on_record_is_its_first_day_to_its_last(taken, fits):
+    ev = we.events({"r.json.txt": [(1, "title: Meltdown"), (2, "date_rally: 2008-08")]})
+    mo = {
+        "when": datetime.fromisoformat(f"{taken} 00:00:00"),
+        "at": None,
+        "named": set(),
+    }
+    assert (we.fit(mo, ev[0], 0) is not None) == fits
