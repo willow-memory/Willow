@@ -140,6 +140,36 @@ A record, with a title or of fields (`group:`, `when:`), is read as one
 thing; other text (a tree, a list, notes) line by line, a bare path or link only where nothing else
 names the place.
 
+**What's theirs, with `--things`:** the things the files write as each
+place's: a landmark, a rally named for its town, a patch, a dish.
+
+| As written | Read as |
+|---|---|
+| "the Golden Gate Bridge in San Francisco", "Big Ben in London" | San Francisco's, London's: a name in or at the place |
+| "St. Louis's Gateway Arch", "Seattle's Space Needle" | theirs: the place's 's |
+| "the Gambier patch", "a Philly cheesesteak", "the Duluth Blister Run" | the place's: a thing it gives its name to |
+| "the trophy from Gambier" | Gambier's: a thing from it |
+| "a scooter rally held in Moab", "takes place in" | Moab's scooter rally: held, hosted, takes place and the like end the name |
+| "Held in Paris", "the Oak Glen area", "the same as last year in Gambier", "in the United States 1390 photos" | no thing |
+
+```
+$ python adapters/stdlib/place-names/place_names.py --box DIR --regions r.txt --things
+  Gambier        patch, trophy, scooter rally
+  Paris          Eiffel Tower
+  San Francisco  Golden Gate Bridge
+9 places with things your files write as theirs
+
+$ python adapters/stdlib/place-names/place_names.py --box DIR --regions r.txt California --things
+    1  Golden Gate Bridge  trip.txt:1  (San Francisco)
+1 thing your files write as California's, or a place's in it
+```
+
+A region's things are its places' too, each said with its place. No place
+on the list, and no one ("Everyone in Paris"), is a thing. What is only
+written in a place, with nothing to say it belongs ("we parked in
+Gambier"), is not. On NASA, most rallies come out named for their towns:
+Duluth's Blister Run, Temecula's Wine Ride, Whitby's Pre Season Rally.
+
 **A list drafted from your files, with `--draft`:** the chains they write,
 biggest first, each spelling of one place after ` = `, and every place
 seen in no chain, so none goes unsaid. A tree's places are written as

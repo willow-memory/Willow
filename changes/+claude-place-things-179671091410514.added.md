@@ -1,0 +1,1 @@
+`place-names --things`: what the files write as each place's ("the Golden Gate Bridge in San Francisco", "Seattle's Space Needle", "the Gambier patch", "the trophy from Gambier"), and with a region named, its places' things too. A place before its 's ("Seattle's", "St. Louis's") is written as a name, in people as in place-names.

@@ -92,7 +92,7 @@ import people  # noqa: E402
 
 USAGE = (
     "usage: place_names.py --box DIR [WHERE] [--at FILE] "
-    "[--regions FILE [--to FOLDER]] [--draft] [--lang LL[,LL]] [--json]"
+    "[--regions FILE [--to FOLDER]] [--draft] [--things] [--lang LL[,LL]] [--json]"
 )
 
 #: what a tree writes where it doesn't know the place: no place's name
@@ -963,6 +963,166 @@ def spelled_near(pile: list[dict], ls: Lists) -> list[str]:
     return out
 
 
+#: what comes before a thing a place holds or gives: "the Gambier patch"
+OWNER = r"(?i:the|a|an|our|this|that|my|his|her|their)"
+#: what puts a thing in a place, after it: "the Liberty Bell in Philadelphia"
+IN = r"(?i:in|at|from|near|outside)"
+#: what says where a thing was, and ends its name: "a scooter rally held in
+#: Moab", "takes place in", "appears to be"
+WAS = frozenset(
+    "held hosted located based staged run organized organised scheduled set"
+    " takes took take taking happening happened appears appeared is was were"
+    " that which who".split()
+)
+#: a word that only points at the place, or back: "the Oak Glen area",
+#: "the same as last year in Gambier"
+AREA = frozenset(
+    "area region vicinity outskirts same other rest one ones best first last"
+    " next whole".split()
+)
+#: a word that, capitalized, is someone, not a landmark: "Everyone in Paris"
+SOMEONE = frozenset(
+    "everyone everybody someone somebody anyone anybody nobody people"
+    " friends members riders we they i you he she it".split()
+)
+
+
+def things_at(w: str, ms: list[dict], pats: list[re.Pattern], known) -> list[dict]:
+    """Each thing the files write as a place's, a row a line: its own name
+    before or after it ("the Eiffel Tower in Paris", "Big Ben in London",
+    "Seattle's Space Needle"), or a thing it gives its name to ("the
+    Gambier patch", "a Philly cheesesteak"), or one from it ("the trophy
+    from Gambier"). No place, person or someone is a thing."""
+    out = []
+    for m in ms:
+        text, got = fold(m["text"]), []
+        for pat in pats:
+            for hit in pat.finditer(text):
+                before, after = text[: hit.start()], text[hit.end() :]
+                if own := re.match(r"['’]s?\s+", after):  # Seattle's Space Needle
+                    rest = after[own.end() :]
+                    name = re.match(NAME, rest)
+                    got.append(name.group() if name else people.thing(rest) or "")
+                if re.search(rf"\b{OWNER}\s+$", before) and not own:
+                    got.append(people.thing(after.lstrip()) or "")  # the Gambier patch
+                if put := re.search(rf"(?:(?<=\s)|^){IN}\s+(?:the\s+)?$", before):
+                    lead = before[: put.start()]
+                    name = re.search(rf"(?P<n>{NAME})\s*$", lead)
+                    if name and put.group().split()[0].lower() in ("in", "at"):
+                        n = re.split(r"(?i)(?:^|\s)(?:the|a|an)\s", name["n"])[-1]
+                        got.append(n)  # Big Ben in London; "Saw the Statue …"
+                    elif thing := re.search(
+                        rf"\b{OWNER}\s+(?P<t>(?:[\w'’.-]+\s+){{0,3}}?[\w'’.-]+)\s*$",
+                        lead,
+                    ):
+                        got.append(people.thing(thing["t"]) or "")  # the trophy from
+        seen = set()
+        for t in got:
+            words = t.strip(" .,;:!?").split()
+            cut = next(  # "Held in …" too, but not "Blister Run"
+                (i for i, x in enumerate(words)
+                 if x.lower() in WAS and (x.islower() or not i)),
+                len(words),
+            )  # fmt: skip
+            t = " ".join(words[:cut])  # "scooter rally held" is the rally
+            k = fold(key(t))
+            if k and (
+                k in AREA
+                or (k.split()[0].isdigit() and not t.split()[-1][:1].isupper())
+                or (" " not in k and k.endswith(("ing", "ed")))
+            ):
+                continue  # "area", "1390 photos" (but "1964 Vespa"), "Scooting"
+            if (
+                not t
+                or k in seen
+                or k in known
+                or k in SOMEONE
+                or k in KINDS
+                or k.split()[0] in people.STOPS
+            ):
+                continue
+            seen.add(k)
+            out.append({**m, "thing": t})
+    return out
+
+
+def places_said(n: int) -> str:
+    return "place" if n == 1 else "places"
+
+
+def whose(name: str) -> str:
+    """A place's name, as its things are: "Paris's", "United States'"."""
+    return name + ("'" if name.endswith("s") else "'s")
+
+
+def show_things(found, alias, caps, ls, shown, args, as_json) -> int:
+    """--things: what the files write as each place's, or, with WHERE, as
+    its and the places' inside it, each with where it is."""
+    named = {w: shown.get(w, people.shown(w)) for w in found}
+    known = set(alias) | set(found)
+
+    def pats(w: str) -> list[re.Pattern]:
+        mine = [a for a, x in alias.items() if x == w] or [w]
+        return [caps[a] if a in caps else people.as_word(a) for a in mine]
+
+    places_ = list(found)
+    if args:
+        where = fold(key(args[0]))
+        where = alias.get(where, where)
+        if where not in found and where not in ls.up:
+            said = f'No place your files name answers to "{args[0]}".'
+            print(json.dumps(nowhere(said), ensure_ascii=False) if as_json else said)
+            return kernel.ESCALATE
+        named.setdefault(where, shown.get(where, people.shown(where)))
+        found = {where: [], **found}  # a region named only by its places'
+        places_ = [where] + [
+            w for w in found if any(where in c for c in ls.up.get(w, []))
+        ]
+    held = {w: rs for w in places_ if (rs := things_at(w, found[w], pats(w), known))}
+    if not held:
+        said = "No thing your files write as " + (
+            f"{whose(named[places_[0]])}." if args else "any place's."
+        )
+        print(json.dumps(nowhere(said), ensure_ascii=False) if as_json else said)
+        return kernel.ESCALATE
+    order = sorted(held, key=lambda w: (-len({r["thing"].lower() for r in held[w]}), w))
+    if as_json:
+        groups = [{"name": named[w],
+                   "rows": [{"where": f"{r['path']}:{r['line']}",
+                             "what": f"{r['thing']}  {r['text'][:100]}"} for r in held[w]]}
+                  for w in order]  # fmt: skip
+        said = f"{len(groups)} {places_said(len(groups))} with things your files write as theirs"
+        print(json.dumps({"addon": "place-names", "state": "populated", "said": said,
+                          "groups": groups}, ensure_ascii=False))  # fmt: skip
+        return kernel.ALIVE
+    if args:
+        rows = [(r, w) for w in order for r in held[w]]
+        by: dict[str, list] = {}
+        for r, w in rows:
+            by.setdefault(r["thing"].lower(), []).append((r, w))
+        width = max(len(v[0][0]["thing"]) for v in by.values())
+        for _, rs in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            r, w = rs[0]
+            at = f"  ({named[w]})" if w != places_[0] else ""
+            cites = ", ".join(f"{x['path']}:{x['line']}" for x, _ in rs[:3])
+            more = f" and {len(rs) - 3} more" if len(rs) > 3 else ""
+            print(f"{len(rs):>5}  {r['thing']:<{width}}  {cites}{more}{at}")
+        n = len(by)
+        print(f"{n} thing{'s' if n != 1 else ''} your files write as "
+              f"{whose(named[places_[0]])}, or a place's in it")  # fmt: skip
+        return kernel.ALIVE
+    width = max(len(named[w]) for w in order)
+    for w in order:
+        kinds: dict[str, str] = {}
+        for r in held[w]:
+            kinds.setdefault(r["thing"].lower(), r["thing"])
+        print(f"  {named[w]:<{width}}  {', '.join(kinds.values())}")
+    print(
+        f"{len(order)} {places_said(len(order))} with things your files write as theirs"
+    )
+    return kernel.ALIVE
+
+
 def read_by(cfg: dict, folder: Path) -> bool:
     """Whether the box reads the folder: its pile or a source holds it, or
     it holds them. A box's files are never written to."""
@@ -980,9 +1140,9 @@ def nowhere(said: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    as_json = "--json" in argv
-    draft = "--draft" in argv
-    opts, args, it = {}, [], iter(a for a in argv if a not in ("--json", "--draft"))
+    as_json, draft, owned = "--json" in argv, "--draft" in argv, "--things" in argv
+    flags = ("--json", "--draft", "--things")
+    opts, args, it = {}, [], iter(a for a in argv if a not in flags)
     for a in it:
         if a in ("--box", "--at", "--regions", "--to", "--lang"):
             if a in opts:
@@ -995,6 +1155,7 @@ def main(argv: list[str]) -> int:
         or "" in (opts.get(x) for x in ("--at", "--regions", "--to", "--lang"))
         or ("--to" in opts and "--regions" not in opts)
         or (draft and (as_json or args or "--to" in opts))
+        or (owned and (draft or "--to" in opts))
         or len(args) > 1
         or any(a.startswith("-") for a in args)
     ):
@@ -1065,6 +1226,8 @@ def main(argv: list[str]) -> int:
     says = records_say(pile, alias, caps) if up else {}
     ls = Lists(up, alias, caps)
     ls.shown.update(shown)
+    if owned:
+        return show_things(found, alias, caps, ls, shown, args, as_json)
     if draft:
         out = drafted(written_as, {w for w in found if found[w]}, ls if up else None)
         print(

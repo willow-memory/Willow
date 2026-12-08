@@ -690,3 +690,64 @@ def test_a_draft_asks_after_a_name_spelled_nearly_as_one_on_the_list(tmp_path):
     assert near == (
         "Co1umbus  # Columbus? (scan.txt:1)\nCincinatti  # Cincinnati? (scan.txt:1)\n"
     )
+
+
+#: famous things in famous places, and a club's things in its own
+FAMOUS = {
+    "trip.txt": "We rode past the Golden Gate Bridge in San Francisco at dawn.\n"
+    "Saw the Statue of Liberty in New York City from the ferry.\n"
+    "The Liberty Bell in Philadelphia is smaller than you'd think.\n"
+    "St. Louis's Gateway Arch was lit up when we rolled in.\n"
+    "Seattle's Space Needle, then coffee.\n"
+    "Big Ben in London, and the Eiffel Tower in Paris, on Grandma's postcards.\n",
+    "rally.txt": "Everyone got the Gambier patch that year.\n"
+    "The trophy from Gambier went to Deb.\n"
+    "A scooter rally held in Gambier, in the Gambier area.\n"
+    "Held in Paris. The Duluth Blister Run, in the United States 1390 photos.\n",
+}
+FAMOUS_LIST = (
+    "United States = USA\n  California\n    San Francisco\n  New York\n"
+    "    New York City\n  Pennsylvania\n    Philadelphia\n  Missouri\n"
+    "    St. Louis\n  Washington\n    Seattle\n  Ohio\n    Gambier\n"
+    "  Minnesota\n    Duluth\nFrance\n  Paris\nUnited Kingdom\n  London\n"
+)
+
+
+def test_a_places_things_famous_or_its_own(tmp_path):
+    (tmp_path / "r.txt").write_text(FAMOUS_LIST)
+    b = box(tmp_path, FAMOUS)
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "--things")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout == (
+        "  Gambier        patch, trophy, scooter rally\n"
+        "  Duluth         Blister Run\n"
+        "  London         Big Ben\n"
+        "  New York City  Statue of Liberty\n"
+        "  Paris          Eiffel Tower\n"
+        "  Philadelphia   Liberty Bell\n"
+        "  San Francisco  Golden Gate Bridge\n"
+        "  Seattle        Space Needle\n"
+        "  St. Louis      Gateway Arch\n"
+        "9 places with things your files write as theirs\n"
+    )
+
+
+def test_a_regions_things_are_its_places_things(tmp_path):
+    (tmp_path / "r.txt").write_text(FAMOUS_LIST)
+    b = box(tmp_path, FAMOUS)
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"),
+              "California", "--things")  # fmt: skip
+    assert got.stdout == (
+        "    1  Golden Gate Bridge  trip.txt:1  (San Francisco)\n"
+        "1 thing your files write as California's, or a place's in it\n"
+    )
+    us = run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "usa", "--things")
+    assert us.stdout.endswith(
+        "your files write as United States', or a place's in it\n"
+    )
+    none = run(
+        "--box", str(b), "--regions", str(tmp_path / "r.txt"), "Mars", "--things"
+    )
+    assert none.returncode == 42
+    bad = run("--box", str(b), "--things", "--draft")
+    assert bad.returncode == 2

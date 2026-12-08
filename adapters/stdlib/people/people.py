@@ -172,9 +172,10 @@ def nicknamed(line: str) -> list[str]:
 
 
 def as_word(name: str) -> re.Pattern:
-    """A name matched as a whole word or words, case aside, any spacing."""
+    """A name matched as a whole word or words, case aside, any spacing, its
+    's or not ("Just the Tiph's"), but no other word it starts ("Kati'd")."""
     inner = r"\s+".join(map(re.escape, name.split()))
-    return re.compile(rf"(?<![\w'’-]){inner}(?![\w'’-])", re.IGNORECASE)
+    return re.compile(rf"(?<![\w'’-]){inner}(?![\w-])(?!['’](?![sS]\b))", re.IGNORECASE)
 
 
 def written_as_name(pile: list[dict], name: str) -> bool:
@@ -491,7 +492,8 @@ def theirs(who: str, ms: list[dict], names: set[str]) -> list[dict]:
     quilt"; "Deb rode her PX200", where the sentence names no one else;
     "the trophy that belonged to Al". In file order, a thing once a line."""
     me = as_word(who).pattern
-    mine = me[: me.rindex("(?!")]  # "Grandma" before its "'s"
+    inner = r"\s+".join(map(re.escape, who.split()))
+    mine = rf"(?<![\w'’-]){inner}"  # "Grandma" before its "'s"
     others = [as_word(w) for w in names if w != who]
     out = []
     for m in ms:
