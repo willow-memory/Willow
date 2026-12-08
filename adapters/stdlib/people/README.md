@@ -153,7 +153,10 @@ the folder makes a person. A web page is not code. A name after left or
 visited isn't a person's doing ("Train 54 left Portland", "we visited
 Quebec"), nor a compass point after came ("he came West"), though one before them is ("Ferris left early"); nor one after a
 or an and a word or two that describe it ("an old Indian came in": one of a
-kind), nor a verb a hyphen joins ("so-called American hotel"). Every word
+kind), nor a verb a hyphen joins ("so-called American hotel"). A paper's rank
+before a name ("Col. Culp"), a body that meets or says ("The Rambler's
+Club met", "the Army said"), and the home town after a name's of ("Mrs.
+Heintz, of Covington visited") are no one either. Every word
 that passes is a person, and the roster says what it counted, never who
 matters: a town that does a person's thing can stand in it, and reading the
 roster is how you'd notice.
@@ -161,7 +164,7 @@ roster is how you'd notice.
 **Wide, for consent.** `persons(pile, wide=True)` keeps every word the
 rules above pass over as likely no one: after left or visited, after a or
 an, a quoted nickname with no surname after it, a weekday's short form, a
-title or a court's role alone. [consent-register](../consent-register/)
+title or a court's role alone, a body, a home town. [consent-register](../consent-register/)
 reads that way, since a word wrongly taken for someone only holds a file
 for a grant, while a person missed lets it out without their say.
 

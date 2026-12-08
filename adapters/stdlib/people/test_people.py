@@ -482,6 +482,16 @@ def test_a_place_left_a_kind_of_someone_or_so_called_is_no_one():
     assert pp.persons(pile_of(a="There comes Johnnie with a case\n")) == {"johnnie"}
 
 
+def test_a_papers_rank_body_and_home_town_are_no_one():
+    """As Chronicling America's pages write them."""
+    for text in ("says Col. Culp, and told Capt. Loch\n",
+                 "The Rambler's Club met at noon. The Army said so.\n",
+                 "Mrs. Heintz, of Covington visited here.\n",
+                 "Mr. Walker of Ocean Springs visited.\n"):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    assert pp.persons(pile_of(a="the son of Tom visited.\n")) == {"tom"}
+
+
 def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
     """Consent reads wide: a word wrongly taken for someone holds a file for
     a grant, but a person missed lets it out without their say."""
@@ -489,7 +499,9 @@ def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
                       ("a friend Maria came by.\n", {"maria"}),
                       ('Ray "Hoss" came by.\n', {"ray", "hoss"}),
                       ("Justice said no.\n", {"justice"}),
-                      ("We met Tues at noon.\n", {"tues"})):  # fmt: skip
+                      ("We met Tues at noon.\n", {"tues"}),
+                      ("Mrs. Heintz, of Covington visited.\n", {"covington"}),
+                      ("The Club met.\n", {"club"})):  # fmt: skip
         pile = pile_of(a=text)
         assert pp.persons(pile) == set(), text
         assert pp.persons(pile, wide=True) == who, text

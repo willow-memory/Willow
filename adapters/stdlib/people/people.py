@@ -114,7 +114,9 @@ SPEAKER = re.compile(
 #: Justice is a name too, so consent's wide reading keeps them
 ROLES = frozenset(
     "mr mrs ms miss dr sir rev defence justice magistrate coroner jury prisoner"
-    " counsel court sergeant constable inspector officer detective".split()
+    " counsel court sergeant constable inspector officer detective"
+    # and a paper's ranks and honours before a name ("Col. Culp", "Capt. Loch")
+    " col capt lieut maj hon prof".split()
 )
 NEVER = (
     frozenset(
@@ -170,11 +172,21 @@ CODE = frozenset(
 
 #: a word after a or an, and what describes it, is a kind of someone
 A_KIND = re.compile(r"\b(?i:an?)\s+(?:(?!named\b|called\b|of\b|the\b)[a-z]+\s+){0,2}$")
+#: a paper's "Mrs. Heintz, of Covington visited", "Mr. Walker of Ocean
+#: Springs visited": the town after a name's of is where they're from, not who
+#: visited ("the son of Tom visited" is Tom)
+FROM = re.compile(r"(?:,|\b[A-ZÀ-Ö][\w'’.]*)\s+of\s+(?:[A-ZÀ-Ö][\w'’.]*\s+){0,2}$")
 
 
 #: a weekday's short form, no more anyone than its full name; a month's
 #: isn't here, since Jan is a name
 WEEKDAYS = frozenset("mon tue tues wed thu thur thurs fri sat sun".split())
+#: a body that meets, says or leaves as one ("The Rambler's Club met", "the
+#: Army said", "Door Company left"), and God: no one whose say a roster asks
+BODIES = frozenset(
+    "club union league board army navy company society committee association"
+    " lodge corps council god".split()
+)
 
 
 def acts(shape: re.Pattern, line: str, wide: bool = False) -> str | None:
@@ -190,6 +202,8 @@ def acts(shape: re.Pattern, line: str, wide: bool = False) -> str | None:
             continue
         if shape is DOES and not wide and A_KIND.search(line[: got.start()]):
             continue  # "an old Indian came in": one of a kind, no name
+        if shape is DOES and not wide and FROM.search(line[: got.start()]):
+            continue  # "Mrs. Heintz, of Covington visited"
         return next(filter(None, got.groups())).lower()
     return None
 
@@ -267,7 +281,8 @@ def persons(pile: list[dict], wide: bool = False) -> set[str]:
     for a grant, and a person missed lets it out without their say: it
     keeps every word a narrower reading would pass over as likely no one
     (after left or visited, after a or an, a bare quote with no surname, a
-    weekday's short form, a title or a court's role alone)."""
+    weekday's short form, a title or a court's role alone, a body
+    that meets or says, a town after a name's of)."""
     cased: dict[str, list[int]] = {}
     acted: set[str] = set()
     credit: set[str] = set()
@@ -294,7 +309,7 @@ def persons(pile: list[dict], wide: bool = False) -> set[str]:
         w
         for w in acted
         if w not in (NEVER - ROLES if wide else NEVER)
-        and (wide or w not in WEEKDAYS)  # "the Board met Wed"
+        and (wide or w not in WEEKDAYS | BODIES)  # "the Board met Wed"
         and w not in kernel.FUNCTION
         and w in cased
         and cased[w][0] >= cased[w][1]
