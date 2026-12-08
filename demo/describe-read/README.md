@@ -152,3 +152,16 @@ expected for coder3b (0.722), which really sorted the items.
 
 This run stands as it is. Freeze 2 asks the same items with both questions
 cut to one plain question.
+
+## Freeze 2
+
+[FROZEN-2.json](FROZEN-2.json) holds [study2.py](study2.py), made after
+run 1 was read and before run 2. Both questions are cut to one plain
+question; nothing else changes:
+
+- **choose**: `Is "X" a note about the person's own day?` … `Answer yes or no.`
+- **describe**: `What is "X"?` … `Answer in a few words, starting "It is", and nothing else.`
+
+Its dry run, on qwen0.5b with nonsense: choosing said "Yes." to all 100,
+describing "It is a single character." to all 100, read unsure. Its verdict
+rows are named `study-2:…`.

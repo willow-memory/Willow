@@ -96,3 +96,32 @@ def test_balanced_accuracy_counts_unsure_wrong():
     finally:
         study.load = orig
     assert c["balanced"] == 0.5 and c["unsure_share"] == 0.5 and c["wrong_share"] == 0
+
+
+def test_freeze_2s_questions_name_no_days_and_hold_their_lines():
+    import study2  # noqa: F401  (it sets study's two questions)
+
+    q = {
+        "line": "supply run",
+        "lines": "The lines, from van.txt:\nsupply run",
+        "days": 9,
+    }
+    try:
+        for way in ("choose", "describe"):
+            text = study.asked(q, way)
+            assert "9" not in text and "days" not in text
+            assert '"supply run"' in text and "van.txt" in text
+            assert text.startswith("THIS IS YOUR QUESTION.")
+    finally:
+        import importlib
+
+        importlib.reload(study)
+
+
+def test_freeze_2_is_held_too():
+    frozen = json.loads((HERE / "FROZEN-2.json").read_text(encoding="utf-8"))
+    root = HERE.parents[1]
+    for name, sha in frozen["files"].items():
+        assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == sha, name
+    for name, sha in frozen["tools_at_freeze"].items():
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == sha, name

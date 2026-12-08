@@ -2347,10 +2347,16 @@ willow/
 │   ├── describe-read/        a study: does a small model do better describing a line, read by code, than choosing?
 │   │   ├── README.md         the question, the two ways, the rules, and what was seen before the freeze
 │   │   ├── FROZEN.json       the pre-registration: file, tool and model hashes, the pass rules
+│   │   ├── FROZEN-2.json     freeze 2: both questions cut to one plain question, and why
 │   │   ├── items.json        100 lines the habits add-on finds, each labelled habit or not from its generator
 │   │   ├── questions.json    each item's line and three of its days, labelled by file
 │   │   ├── study.py          the questions, both ways of asking, the readers, the score and the rules
-│   │   └── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
+│   │   ├── study2.py         freeze 2's two questions, over study.py's everything else
+│   │   ├── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
+│   │   └── results/
+│   │       ├── run.jsonl     run 1: every reply, and how it was read
+│   │       ├── score.json    run 1's scores and rules
+│   │       └── record-1.jsonl  run 1's verdict rows
 ```
 
 #### demo/, from craft-assembly/
