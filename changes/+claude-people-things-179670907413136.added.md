@@ -1,0 +1,1 @@
+`people --things`: what the files write as each person's ("Grandma's quilt", "Deb rode her PX200", "the trophy that belonged to Al"), a relative a person and "Dad's got the keys" no thing; with a name, that person's things and where.

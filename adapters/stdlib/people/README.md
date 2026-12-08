@@ -3,7 +3,7 @@ section: Finding things
 line: Everyone your files name, and every place each is mentioned; who has died, once you sealed it.
 source: new
 added: 2026-10-27
-version: 0.2.2
+version: 0.2.3
 writes: nothing
 network: none
 role: page
