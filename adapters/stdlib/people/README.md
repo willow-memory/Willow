@@ -161,10 +161,29 @@ that passes is a person, and the roster says what it counted, never who
 matters: a town that does a person's thing can stand in it, and reading the
 roster is how you'd notice.
 
+**A mail's sender, a possessive, a street.** A mail header's person ("From:
+Teo Marinescu <teo@…>") is someone by their whole name, unless the name is
+one word or ends in a business's word ("Kellner Electric Supply"). A name's
+possessive is the name ("says Gerry's Men's Shed" is Gerry). A street after
+its name is no one ("Everyone on Harbor Street helped"), though Lane is a
+name as often.
+
+**The keeper's listings.** A sealed listing from
+[consent-register](../consent-register/)'s `known` puts each mention of a
+name under the person it says, by their listed name; where two listings
+give the same name, the narrower one decides in its own files ("Marisol"
+is Marisol Archuleta in the minutes, Marisol Vega everywhere else), and
+consent-register's `export` and `about` read it the same way. A name the
+roster takes but never finds mentioned has no row.
+
 **Wide, for consent.** `persons(pile, wide=True)` keeps every word the
 rules above pass over as likely no one: after left or visited, after a or
 an, a quoted nickname with no surname after it, a weekday's short form, a
-title or a court's role alone, a body, a home town. [consent-register](../consent-register/)
+title or a court's role alone, a body, a home town, every person on a
+line and not the first alone ("Marisol said … Femia kept one"), and more
+of what people do (kept, gave, bought, sent, married, taught, worked,
+lived, died, signed), which on a roster also takes "Roofing sent".
+[consent-register](../consent-register/)
 reads that way, since a word wrongly taken for someone only holds a file
 for a grant, while a person missed lets it out without their say.
 

@@ -529,9 +529,10 @@ def named(pile: list[dict], ks: list[dict] = ()) -> dict[str, dict[str, set[str]
         text = "\n".join(line for _, line in rows)
         here = out.setdefault(path, {})
         for k in known_in(ks, path):
-            forms = {who(n) for n in names_of(k)}
+            forms = theirs(k, ks, path)
             found = [s for s, f in here.items() if f & forms]
-            if not found and not any(mention(n).search(text) for n in names_of(k)):
+            mine = [n for n in names_of(k) if who(n) in forms]
+            if not found and not any(mention(n).search(text) for n in mine):
                 continue
             for shown in found:  # found by one of their names: the listed person
                 forms |= here.pop(shown)
@@ -928,10 +929,23 @@ def goes_by(name: str, ks: list[dict], path: str) -> set[str]:
     says they go by; PATH "" takes only listings for the whole box."""
     forms = {who(name)}
     for k in known_in(ks, path):
-        ns = {who(n) for n in names_of(k)}
+        ns = theirs(k, ks, path)
         if forms & ns:
             forms |= ns
     return forms
+
+
+def theirs(k: dict, ks: list[dict], path: str) -> set[str]:
+    """A listing's names, by who(), that are its person's in PATH: a name a
+    narrower listing standing over PATH gives someone else is theirs there
+    (people's `claimed`), so export, about and the roster read one Marisol
+    in the minutes and the other everywhere else."""
+    mine = people.claimed(known_in(ks, path), path)
+    return {who(k["Person"])} | {
+        who(n)
+        for n in names_of(k)
+        if who(mine.get(who(n), k["Person"])) == who(k["Person"])
+    }
 
 
 def files_of(box: Path, r: dict) -> list[str]:

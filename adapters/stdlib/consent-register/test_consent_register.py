@@ -522,6 +522,30 @@ def test_a_listing_in_one_folder_and_a_lowercase_name_in_any_case(tmp_path):
     assert export(box, "narrators", "publish", "2026-12-03").returncode == 0
 
 
+def test_a_name_two_share_is_the_narrower_listings_in_export_and_about(tmp_path):
+    """The toy store's two Marisols: one on the register everywhere, one in
+    the minutes a bookkeeper sent. export and about read the same one."""
+    box = setup(tmp_path)
+    (tmp_path / "n" / "ada" / "register.md").write_text("Marisol rang up the sale.\n")
+    (tmp_path / "n" / "ada" / "minutes.md").write_text(
+        "Marisol said the bonds matured. Femia kept one on the ofrenda shelf.\n"
+    )
+    seal(box, grant(box, "named", "2026-12-02"))
+    seal(box, known(box, "2026-12-02", "Marisol Vega", "--also", "Marisol"))
+    seal(box, known(box, "2026-12-02", "Marisol Archuleta", "--also", "Marisol",
+                    "--in", "narrators/ada/minutes.md"))  # fmt: skip
+    got = export(box, "narrators/ada", "publish", "2026-12-03")
+    assert "minutes.md: it names Femia" in got.stderr, got.stderr  # "kept", 2nd
+    assert "register.md: it names Marisol Vega" in got.stderr
+    assert "minutes.md: it names Marisol Vega" not in got.stderr
+    vega, _ = about_them(box, "Marisol Vega", "2026-12-03")
+    assert list(vega["their stories"]) == ["narrators/ada/register.md"]
+    archuleta, _ = about_them(box, "Marisol Archuleta", "2026-12-03")
+    assert list(archuleta["their stories"]) == ["narrators/ada/minutes.md"]
+    femia, _ = about_them(box, "Femia", "2026-12-03")  # kept, not said
+    assert list(femia["their stories"]) == ["narrators/ada/minutes.md"]
+
+
 def test_a_listed_person_born_110_years_back_has_had_their_say(tmp_path):
     box = setup(tmp_path)
     story(tmp_path, "Great-gran Nell and Bud walked to the fair.\n")

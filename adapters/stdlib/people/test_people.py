@@ -377,6 +377,24 @@ def test_a_death_the_keeper_sealed_is_marked_and_cited_first(tmp_path):
     assert pp.deaths(b) == {}, "a record that doesn't verify gives no one dead"
 
 
+def test_a_name_two_share_is_split_as_the_keepers_sealed_listings_say(tmp_path):
+    """The toy store's two Marisols, and a row only for a name mentioned."""
+    b = box(tmp_path, {"register.md": "Marisol rang up the sale.\nMarisol paid.\n",
+                       "minutes.md": "Marisol said the bonds matured.\n"
+                                     "Bernie says Gerry's Men's Shed could make one.\n"})  # fmt: skip
+    marks = [proposed(b, f"consent/{n}/known.md",
+                      f"Person: Marisol {n}\nAlso: Marisol\nIn: {where}\nSaid by: the keeper\n")
+             for n, where in (("Vega", "the whole box"), ("Archuleta", "minutes.md"))]  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(b))
+    assert "3  Marisol " in got.stdout, "listings waiting on the seal split nothing"
+    assert "Gerry " in got.stdout and "Gerry's" not in got.stdout
+    for m in marks:
+        assert run(str(KERNEL), "seal", "--box", str(b), m).returncode == 0
+    got = run(str(HERE / "people.py"), "--box", str(b)).stdout
+    assert "2  Marisol Vega " in got and "1  Marisol Archuleta " in got, got
+    assert "  Marisol  " not in got
+
+
 def test_only_a_sealed_death_counts_not_another_answer(tmp_path):
     b = box(tmp_path, {"rallies.md": "Ada rode to Moab.\n"})
     grant = proposed(b, "consent/ada/2026-10-23-keep.md",
@@ -490,6 +508,12 @@ def test_a_papers_rank_body_and_home_town_are_no_one():
                  "Mr. Walker of Ocean Springs visited.\n"):  # fmt: skip
         assert pp.persons(pile_of(a=text)) == set(), text
     assert pp.persons(pile_of(a="the son of Tom visited.\n")) == {"tom"}
+    # a street after its name, and a mail's sender by their whole name
+    assert pp.persons(pile_of(a="Everyone on Harbor Street helped bail.\n")) == set()
+    assert pp.persons(pile_of(a="Penny Lane said no.\n")) == {"lane"}
+    got = pp.persons(pile_of(a="From: Teo Marinescu <teo@example.org>\n"
+                               "From: Kellner Electric Supply <orders@example.org>\n"))  # fmt: skip
+    assert got == {"teo marinescu"}
 
 
 def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
@@ -501,7 +525,8 @@ def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
                       ("Justice said no.\n", {"justice"}),
                       ("We met Tues at noon.\n", {"tues"}),
                       ("Mrs. Heintz, of Covington visited.\n", {"covington"}),
-                      ("The Club met.\n", {"club"})):  # fmt: skip
+                      ("The Club met.\n", {"club"}),
+                      ("We met Tues. Femia kept one.\n", {"tues", "femia"})):  # fmt: skip
         pile = pile_of(a=text)
         assert pp.persons(pile) == set(), text
         assert pp.persons(pile, wide=True) == who, text

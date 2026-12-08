@@ -93,8 +93,18 @@ CAP = re.compile(r"\b[A-ZÀ-Ö][a-zà-öø-ÿ'’]+\b")
 VERBS = ("said|says|asked|asks|replied|replies|wrote|writes|texted|texts|came"
          "|comes|called|calls|rang|rings|visited|visits|met|meets|told|tells"
          "|thanked|thanks|paid|pays|helped|helps|left|arrived|loves|loved")  # fmt: skip
+#: and, for consent, what people do with things and each other as a story
+#: tells it ("Femia kept one on the ofrenda shelf"): on a roster these also
+#: take "Roofing sent" and "the Methodist died", so only consent reads them
+MORE_VERBS = ("kept|keeps|gave|gives|bought|buys|brought|brings|sent|sends|sold"
+              "|sells|taught|teaches|married|marries|raised|raises|drove|drives"
+              "|rode|rides|worked|works|lived|lives|died|dies|signed|signs"
+              "|answered|answers|emailed|emails|phoned|phones")  # fmt: skip
 #: a word doing a person's thing, before or after the verb
 DOES = re.compile(rf"\b(?P<who1>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s+(?:{VERBS})\b")
+DOES_WIDE = re.compile(
+    rf"\b(?P<who1>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s+(?:{VERBS}|{MORE_VERBS})\b"
+)
 #: but not left or visited, which name a place more often than anyone ("left
 #: Portland", "visited Quebec"), nor a way come ("came West"), nor a verb a
 #: hyphen joins ("so-called")
@@ -104,7 +114,9 @@ DONE_TO = re.compile(
 #: every verb before a name, left and visited too: what consent holds a file
 #: for, where a town held is a grant asked and a person missed is a file let
 #: out without their say ("We visited Grandma")
-DONE_TO_WIDE = re.compile(rf"\b(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b")
+DONE_TO_WIDE = re.compile(
+    rf"\b(?:{VERBS}|{MORE_VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b"
+)
 SPEAKER = re.compile(
     r"^\s*(?:\[[^\]]+\]|\(?\d{1,4}[/:.-]\d[\d/.:,\s-]*(?:[ap]\.?m\.?)?)[\s,–-]*"
     r"(?P<who3>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)(?: [A-ZÀ-Ö][a-zà-öø-ÿ'’]+)?\s*:"
@@ -181,6 +193,13 @@ FROM = re.compile(r"(?:,|\b[A-ZÀ-Ö][\w'’.]*)\s+of\s+(?:[A-ZÀ-Ö][\w'’.]*\
 #: a weekday's short form, no more anyone than its full name; a month's
 #: isn't here, since Jan is a name
 WEEKDAYS = frozenset("mon tue tues wed thu thur thurs fri sat sun".split())
+#: a street's last word after its name ("Harbor Street helped"), no one; not
+#: Lane, a name as often ("Penny Lane said")
+STREETS = frozenset(
+    "street st road rd avenue ave boulevard highway drive terrace crescent"
+    " square".split()
+)
+NAMED_BEFORE = re.compile(r"\b[A-ZÀ-Ö][\w'’.-]*\s+$")
 #: a body that meets, says or leaves as one ("The Rambler's Club met", "the
 #: Army said", "Door Company left"), and God: no one whose say a roster asks
 BODIES = frozenset(
@@ -193,6 +212,14 @@ def acts(shape: re.Pattern, line: str, wide: bool = False) -> str | None:
     """The first word the line has doing a person's thing in this shape,
     lowercased, or None. Called after a thing's article names it. WIDE
     takes one after a or an too ("a friend Maria came")."""
+    return next(iter(all_acts(shape, line, wide)), None)
+
+
+def all_acts(shape: re.Pattern, line: str, wide: bool = False) -> list[str]:
+    """Every word the line has doing a person's thing in this shape, as
+    acts() takes the first: what consent's wide reading holds a file for
+    ("Marisol said … Femia kept one")."""
+    out = []
     for got in shape.finditer(line):
         if (
             shape in (DONE_TO, DONE_TO_WIDE)
@@ -204,8 +231,16 @@ def acts(shape: re.Pattern, line: str, wide: bool = False) -> str | None:
             continue  # "an old Indian came in": one of a kind, no name
         if shape is DOES and not wide and FROM.search(line[: got.start()]):
             continue  # "Mrs. Heintz, of Covington visited"
-        return next(filter(None, got.groups())).lower()
-    return None
+        if (
+            shape is DOES
+            and not wide
+            and got["who1"].lower() in STREETS
+            and NAMED_BEFORE.search(line[: got.start()])
+        ):
+            continue  # "Everyone on Harbor Street helped bail"
+        # a name's possessive is the name ("says Gerry's Men's Shed")
+        out.append(re.sub(r"['’]s$", "", next(filter(None, got.groups())).lower()))
+    return out
 
 
 def credited(line: str) -> list[str]:
@@ -217,6 +252,36 @@ def credited(line: str) -> list[str]:
         for got in CREDIT.finditer(line)
         for n in AND.split(got["names"])
     ]
+
+
+#: a message's sender or addressee as the mail reader writes them: "From:
+#: Teo Marinescu <teo@example.org>", a name before an address
+HEADER = re.compile(
+    r"^\s*(?:From|To|Cc):\s*\"?(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’-]+"
+    r"(?:\s+[A-ZÀ-Ö][a-zà-öø-ÿ'’-]+){0,2})\"?\s*<[^>@\s]+@"
+)
+
+
+#: the last word of a business's name, which mail is sent from as often as
+#: from a person ("Australia Post", "Kellner Electric Supply")
+TRADE = frozenset(
+    "post energy warehouse office services service mutual market supply"
+    " agency alerts newsletter news print libraries library jewellers"
+    " dermatology medicine practice clinic hospital theatre theater center"
+    " centre college school university bank fund insurance team support store"
+    " shop company inc ltd llc club society council group trust".split()
+)
+
+
+def sender(line: str) -> list[str]:
+    """The person a mail header names, by their whole name, lowercased: a
+    name of two or three words, not ending in a business's word. A name of
+    one word is as often a shop's (Bunnings) and is left to the rest."""
+    got = HEADER.match(line)
+    if not got:
+        return []
+    whole = got["name"].lower().split()
+    return [" ".join(whole)] if len(whole) > 1 and whole[-1] not in TRADE else []
 
 
 def nicknamed(line: str, wide: bool = False) -> list[str]:
@@ -290,16 +355,22 @@ def persons(pile: list[dict], wide: bool = False) -> set[str]:
         code = Path(c["path"]).suffix.lower() in CODE
         for line in c["text"].splitlines():
             for m in CAP.finditer(line):
-                w = m.group().lower()
+                w = re.sub(r"['’]s$", "", m.group().lower())  # Gerry's is Gerry
                 cased.setdefault(w, [0, 0])[0] += 1
             if code:
                 continue
-            for shape in (DOES, DONE_TO_WIDE if wide else DONE_TO, SPEAKER):
-                w = acts(shape, line, wide)
-                if w is not None:
+            for shape in (
+                DOES_WIDE if wide else DOES,
+                DONE_TO_WIDE if wide else DONE_TO,
+                SPEAKER,
+            ):
+                if wide:
+                    acted.update(all_acts(shape, line, wide))
+                elif (w := acts(shape, line)) is not None:
                     acted.add(w)
             credit.update(credited(line))
             credit.update(nicknamed(line, wide))
+            credit.update(sender(line))
         for w in re.findall(r"\b[a-zà-öø-ÿ][a-zà-öø-ÿ'’]+\b", c["text"]):
             if w in cased:
                 cased[w][1] += 1
@@ -398,6 +469,59 @@ def deaths(box: Path) -> dict[str, dict]:
                 "path": prop["path"],
             }
     return out
+
+
+#: a listing of who the stories may be about, as consent-register's `known`
+#: writes it, and the place it stands for every file
+KNOWN = ("Person", "Also", "In", "Said by")
+EVERYWHERE = "the whole box"
+
+
+def listings(box: Path) -> list[dict]:
+    """The keeper's sealed listings: {"Person", "Also", "In"} each, a sealed
+    proposal that says exactly a listing; nothing else counts."""
+    out = []
+    for prop in sealed_props(box):
+        got = {}
+        for line in str(prop.get("data", "")).splitlines():
+            k, sep, v = line.partition(": ")
+            if sep and k not in got:
+                got[k] = v
+        if set(KNOWN) <= set(got) <= {*KNOWN, "Born", "Died", "Salt"}:
+            out.append({k: got[k] for k in ("Person", "Also", "In")})
+    return out
+
+
+def stands_over(k: dict, path: str) -> bool:
+    """A listing stands over a file: the whole box's, or its file or folder."""
+    where = k["In"].rstrip("/")
+    return k["In"] == EVERYWHERE or path == where or path.startswith(where + "/")
+
+
+def claimed(ks: list[dict], path: str) -> dict[str, str]:
+    """{a name, lowercased: the person the listings standing over PATH say
+    it is}: the narrowest listing's word wins a name two share ("Marisol" is
+    Marisol Archuleta in the minutes, Marisol Vega everywhere else)."""
+    here = [k for k in ks if stands_over(k, path)]
+    here.sort(key=lambda k: (k["In"] != EVERYWHERE, len(k["In"])))
+    out: dict[str, str] = {}
+    for k in here:
+        also = [] if k["Also"] == "none" else k["Also"].split("; ")
+        for n in (k["Person"], *also):
+            out[" ".join(n.lower().split())] = k["Person"]
+    return out
+
+
+def as_listed(found: dict[str, list[dict]], ks: list[dict]) -> dict[str, list[dict]]:
+    """FOUND with each mention put under the person a listing standing over
+    its file says the name is, by their listed name; the rest as found."""
+    out: dict[str, dict[tuple, dict]] = {}
+    for w, ms in found.items():
+        for m in ms:
+            whose = claimed(ks, m["path"]).get(w)
+            key = " ".join(whose.lower().split()) if whose else w
+            out.setdefault(key, {})[(m["path"], m["line"])] = m  # a line once
+    return {w: [got[at] for at in sorted(got)] for w, got in out.items()}
 
 
 def mark(d: dict | None) -> str:
@@ -1002,7 +1126,12 @@ def main(argv: list[str]) -> int:
         said = "No word of your folder does what the files do with a name."
         print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
         return kernel.ESCALATE
+    ks = listings(box)
+    names |= {f for k in ks for f in claimed([k], k["In"])} if ks else set()
     found, gone = mentions(pile, names), deaths(box)
+    if ks:
+        found = as_listed(found, ks)
+    found = {w: ms for w, ms in found.items() if ms}  # a name never mentioned
     if owned:
         return show_things(found, names, args, as_json, settled(box))
     if args:
