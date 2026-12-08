@@ -105,6 +105,13 @@ what the word is (`Word: Helen`, `Is: person`, as
 things and a thing loses its mark. `--json` gives a group a
 person and a row a line, its thing first.
 
+**What `--things` misses, said rather than hidden.** A word that says
+where or how a thing went doesn't end its name yet: "Rode Deb's Vespa home
+in the rain" lists "Vespa home", and "Walked Grandma's Biscuit round the
+park" lists "Biscuit round" (which also hides that Biscuit is one word to
+weigh). Words like home, round, along, across and past belong among the
+words a thing ends before; a stop or a comma after the thing avoids it.
+
 **What isn't a person's doing.** Called just after a thing's word (a, an,
 the, is, was, also, so, within two words of it) names the thing: "a scooter
 rally called Scotch Turkey Fest" and "the town is called Moab" call no one,
