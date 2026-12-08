@@ -4,7 +4,7 @@ line: Every place your files name, and every line each is mentioned, known by wh
 source: new
 added: 2026-12-02
 version: 0.1.0
-writes: nothing
+writes: to
 network: none
 role: page
 uses: people
@@ -52,6 +52,49 @@ New York rally's record carries Garden City, Utah's point.
 [report](../ci/README.md#the-report-contract): a group a place, a row a
 mention, and with `--at` the file's say on the place as its first row.
 
+**Which region each is in, with `--regions FILE`.** FILE is your own list
+of places, one a line, each indented under the region it's in, its other
+names after ` = `; `#` starts a note:
+
+```
+United States = US = USA
+  West Coast
+    California = CA
+      Inland Empire
+        Temecula
+        Oak Glen
+```
+
+The list then says where each place on it is, a region counts every line
+of the places under it as its own, and a region asked gives them all:
+
+```
+    6  Inland Empire  in 3 files; in California, West Coast, United States
+    5  Temecula       in 2 files; in Inland Empire, California, West Coast, United States
+```
+
+The list is yours, not a gazetteer's, so a place it lacks is still a place,
+with no region. Another name is the place's: a line that says "CA" is
+California's. A name of four letters or fewer in capitals ("US", "CA",
+"U.S.") is matched only in capitals, so "for us" and "Scooter Co." are no
+places. A name the list holds twice is refused, with its line.
+
+**And a file each, with `--to FOLDER`,** so a question asked of the box
+finds the region: one file a place on the list that the files name, one
+line a passage that mentions it, saying where it is and what the passage
+is, by its title or its fullest line:
+
+```
+Oak Glen, in Inland Empire, California, West Coast, United States: Apple Ride, by “On up to Oak Glen for pie.”  (b.txt:2)
+```
+
+A region the files never name has no file; its places' lines carry it.
+FOLDER must be a folder already, apart from what the box reads: a runtime
+brings it in. Read back, its own lines are not taken for passages, so the
+same box gives the same files. On NASA, a regions list of the places it
+names makes "rallies in the Inland Empire" find Big Bear Lake and
+Idyllwild, which no file of it calls the Inland Empire.
+
 **A place is known by what the files do with a name**, not by a gazetteer.
 At least once the files write it in a place's shape:
 
@@ -84,14 +127,16 @@ name. Reading the list is how you'd notice. A place written only with a
 street after its comma is missed ("at Ballarat Library, Camp Street"): a
 place left out is cheaper than one invented.
 
-It only reads, and the same folder gives the same bytes. Exit codes, the
-kernel's: 0 places found; 42 none, or WHERE is no place the files name; 2
-refused, or an `--at` file that isn't JSON or holds no point.
+It only reads, but for `--to`, and the same folder gives the same bytes.
+Exit codes, the kernel's: 0 places found, or written; 42 none, or WHERE is
+no place the files name, or no place on the list is; 2 refused, or an `--at`
+file that isn't JSON or holds no point, or a regions list that can't be
+read.
 
 **Uses:** the people add-on's `mentions`, `drill`, `report`, `shown`,
 `written_as_name` and its name shape; the kernel's `pile_of_box`, `config`
 and `FUNCTION`.
 
-**Never:** changes your files; writes anything, even the record; keeps a
-list of places; looks a place up, or reads a point anywhere but the file you
-name.
+**Never:** changes your files; writes anywhere but `--to`'s FOLDER, or
+inside what the box reads; keeps a list of places or regions of its own;
+looks a place up, or reads a point anywhere but the file you name.

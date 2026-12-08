@@ -223,3 +223,119 @@ def test_at_refuses_a_file_with_no_point(tmp_path):
     ):
         got = run("--box", str(b), *args)
         assert got.returncode == 2, args
+
+
+REGIONS = """# the scene's
+United States = US
+  West Coast
+    California = CA
+      Inland Empire
+        Temecula
+        Oak Glen
+      Bay Area
+        Oakland   # Oakland's
+"""
+RALLIES = {
+    "a.txt": "title: Temecula Ride - 2003\ncity: Temecula\n",
+    "b.txt": "title: Apple Ride\nOn up to Oak Glen for pie.\n",
+    "c.txt": "title: Plastico\ncity: Oakland\ncountry: US\n",
+    "d.txt": "Nothing for us here, or in Co. stores.\n",
+    "e.txt": "[1]\n2003/06/temecula\nTemecula Ride - 2003\nhttp://x.net/temecula/\n",
+}
+
+
+def test_a_regions_list_says_where_each_place_on_it_is(tmp_path):
+    (tmp_path / "regions.txt").write_text(REGIONS)
+    got = run(
+        "--box", str(box(tmp_path, RALLIES)), "--regions", str(tmp_path / "regions.txt")
+    )
+    assert got.stdout.splitlines() == [
+        "    8  United States  in 4 files",
+        "    7  California     in 4 files; in West Coast, United States",
+        "    7  West Coast     in 4 files; in United States",
+        "    6  Inland Empire  in 3 files; in California, West Coast, United States",
+        "    5  Temecula       in 2 files; in Inland Empire, California, West Coast,"
+        " United States",
+        "    1  Bay Area       in 1 file; in California, West Coast, United States",
+        "    1  Oak Glen       in 1 file; in Inland Empire, California, West Coast,"
+        " United States",
+        "    1  Oakland        in 1 file; in Bay Area, California, West Coast,"
+        " United States",
+        "8 places, by what the files do with a name",
+    ]  # "US" once, in capitals; "for us" and "Co." not at all
+
+
+def test_a_region_named_gives_every_line_of_the_places_under_it(tmp_path):
+    (tmp_path / "regions.txt").write_text(REGIONS)
+    got = run("--box", str(box(tmp_path, RALLIES)), "inland empire",
+              "--regions", str(tmp_path / "regions.txt"))  # fmt: skip
+    lines = got.stdout.splitlines()
+    assert [ln.split()[1] for ln in lines[:-1]] == [
+        "a.txt:1", "a.txt:2", "b.txt:2", "e.txt:2", "e.txt:3", "e.txt:4"
+    ]  # fmt: skip
+    assert lines[-1] == '6 mentions of "Inland Empire" in 3 files'
+
+
+def test_short_names_in_capitals_are_matched_only_in_capitals():
+    shape = pn.capitals("US = U.S.\nColorado = CO\nOregon = Oregon State\n")
+    assert sorted(shape) == ["co", "u.s.", "us"]
+    assert shape["us"].search("country: US") and not shape["us"].search("for us")
+    assert shape["co"].search("Denver, CO") and not shape["co"].search("Scooter Co.")
+    assert not shape["us"].search("U.S.") and shape["u.s."].search("in the U.S.")
+
+
+def test_each_place_on_the_list_gets_a_file_a_passage_a_record(tmp_path):
+    (tmp_path / "regions.txt").write_text(REGIONS)
+    out = tmp_path / "places"
+    out.mkdir()
+    b = box(tmp_path, RALLIES)
+    got = run(
+        "--box", str(b), "--regions", str(tmp_path / "regions.txt"), "--to", str(out)
+    )
+    assert got.returncode == 0
+    assert got.stdout == f"wrote 4 places on the list to {out}\n"
+    assert sorted(p.name for p in out.iterdir()) == [
+        "Oak Glen.txt",
+        "Oakland.txt",
+        "Temecula.txt",
+        "United States.txt",
+    ]  # a region the files never name itself has no file; its places carry it
+    assert (out / "Temecula.txt").read_text() == (
+        "Temecula, in Inland Empire, California, West Coast, United States: "
+        "Temecula Ride - 2003  (a.txt:1)\n"
+    )  # e.txt's copy of the same ride is the same name, so not again
+    assert (out / "Oak Glen.txt").read_text() == (
+        "Oak Glen, in Inland Empire, California, West Coast, United States: "
+        "Apple Ride, by \u201cOn up to Oak Glen for pie.\u201d  (b.txt:2)\n"
+    )
+    assert (out / "United States.txt").read_text() == (
+        "United States: Plastico, by \u201ccountry: US\u201d  (c.txt:3)\n"
+    )
+    (b.parent / "pile" / "places").mkdir()
+    for f in out.iterdir():  # read back by the box, as a runtime mirrors it in
+        (b.parent / "pile" / "places" / f.name).write_text(f.read_text())
+    again = tmp_path / "again"
+    again.mkdir()
+    run("--box", str(b), "--regions", str(tmp_path / "regions.txt"), "--to", str(again))
+    assert sorted(p.name for p in again.iterdir()) == sorted(
+        p.name for p in out.iterdir()
+    )
+    for f in out.iterdir():  # its own lines are not taken for new passages
+        assert (again / f.name).read_text() == f.read_text()
+
+
+def test_regions_and_to_are_refused_when_they_cant_be_kept(tmp_path):
+    b = box(tmp_path, RALLIES)
+    (tmp_path / "twice.txt").write_text("California\n  Oakland\nNevada\n  Oakland\n")
+    got = run("--box", str(b), "--regions", str(tmp_path / "twice.txt"))
+    assert (
+        got.returncode == 2 and "line 4: Oakland is on the list already" in got.stderr
+    )
+    (tmp_path / "r.txt").write_text(REGIONS)
+    for to in (tmp_path / "nowhere", tmp_path / "pile"):
+        got = run(
+            "--box", str(b), "--regions", str(tmp_path / "r.txt"), "--to", str(to)
+        )
+        assert got.returncode == 2 and "apart from what the box reads" in got.stderr
+    assert run("--box", str(b), "--to", str(tmp_path)).returncode == 2
+    assert run("--box", str(b), "--regions", str(tmp_path / "none.txt")).returncode == 2

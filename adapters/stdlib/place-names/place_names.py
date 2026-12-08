@@ -1,7 +1,7 @@
 """place_names.py: every place your files name, and every line each is
 mentioned, known by what the files do with a name, not a gazetteer.
 
-    python adapters/stdlib/place-names/place_names.py --box DIR [WHERE] [--at FILE] [--json]
+    python adapters/stdlib/place-names/place_names.py --box DIR [WHERE] [--at FILE] [--regions FILE [--to FOLDER]] [--json]
 
 The places your folder speaks of, most mentioned first, and, named, any one
 of them with every line it's mentioned on:
@@ -41,8 +41,31 @@ within 25 km of it, as a town's do; a region where they lie wider, or where
 its records hold every one of another place's and more ("Illinois, holding
 Chicago's"). No field is taken to be the city.
 
-It only reads. Exit codes, the kernel's: 0 places found; 42 none, or WHERE
-is no place the files name; 2 refused, or an --at file with no point.
+With `--regions FILE`, the person's own list of regions, a region a line
+and each place inside it indented under it, its other names after ` = `:
+
+    United States = US = USA
+      West
+        California = CA
+          Inland Empire
+            Temecula
+            Oak Glen
+
+each place on it the files write as a name (capitalized, as a place's shape
+asks) is a place, and the list says the regions it is in ("Temecula ...;
+in Inland Empire, California, West, United States"); a region holds every
+line of the places under it, so WHERE "inland empire" gives Temecula's and
+Oak Glen's. A name twice on the list is refused: it would be two places.
+
+With `--to FOLDER` as well, apart from what the box reads, each place on the
+list gets a file, a passage for each file that mentions it: "Temecula, in
+Inland Empire, California, West, United States: Temecula Scooter Rally -
+2004", the title of the record that mentions it (or the line), and where.
+A box that reads the folder answers "rallies in the Inland Empire".
+
+It only reads, but for `--to`. Exit codes, the kernel's: 0 places found, or
+written; 42 none, or WHERE is no place the files name, or no place on the
+list to write; 2 refused, or an --at file with no point.
 """
 
 from __future__ import annotations
@@ -59,7 +82,10 @@ sys.path.insert(0, str(HERE.parent / "people"))
 import kernel  # noqa: E402
 import people  # noqa: E402
 
-USAGE = "usage: place_names.py --box DIR [WHERE] [--at FILE] [--json]"
+USAGE = (
+    "usage: place_names.py --box DIR [WHERE] [--at FILE] "
+    "[--regions FILE [--to FOLDER]] [--json]"
+)
 
 #: a place's name: people's shape, and a short word's stop before a word of
 #: the name ("St. Louis", "Mt. Hood"), never last ("moved to Wed. REBOOK")
@@ -223,7 +249,11 @@ def located(names: set[str], recs: list) -> dict[str, str]:
     return out
 
 
-def roster(found: dict[str, list[dict]], at: dict[str, str] | None = None) -> list[str]:
+def roster(
+    found: dict[str, list[dict]],
+    at: dict[str, str] | None = None,
+    inside: dict[str, str] | None = None,
+) -> list[str]:
     rows = sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     width = max(len(people.shown(w)) for w, _ in rows)
     out = []
@@ -232,7 +262,8 @@ def roster(found: dict[str, list[dict]], at: dict[str, str] | None = None) -> li
         dated = sorted(m["when"] for m in ms if m["when"])
         span = f", {people.day(dated[0])} to {people.day(dated[-1])}" if dated else ""
         line = f"{len(ms):>5}  {people.shown(w):<{width}}  in {files} file{'s' if files != 1 else ''}{span}"
-        out.append(f"{line}; {at[w]}" if at and w in at else line)
+        line = f"{line}; {at[w]}" if at and w in at else line
+        out.append(f"{line}; in {inside[w]}" if inside and inside.get(w) else line)
     out.append(
         f"{len(rows)} place{'s' if len(rows) != 1 else ''}, by what the files do with a name"
     )
@@ -256,6 +287,143 @@ def report(
     return doc
 
 
+# ── the person's regions ────────────────────────────────────────────────────
+#: what a file name may not hold, on any system the folder is copied to
+UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
+
+def regions(text: str) -> tuple[dict[str, list[str]], dict[str, str], dict[str, str]]:
+    """A regions list read: {place: its regions, nearest first}, {any of
+    its names: the place}, {place: its name as the list writes it}. A
+    region a line, a place inside it indented under it, its other names
+    after ' = ', '#' a note. ValueError on a name given twice."""
+    up: dict[str, list[str]] = {}
+    alias: dict[str, str] = {}
+    shown: dict[str, str] = {}
+    stack: list[tuple[int, str]] = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.split("#", 1)[0].rstrip()
+        names = [x.strip() for x in line.split("=") if x.strip()]
+        if not names:
+            continue
+        indent = len(line) - len(line.lstrip())
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        place = key(names[0])
+        for x in names:
+            if key(x) in alias:
+                raise ValueError(f"line {n}: {x} is on the list already")
+            alias[key(x)] = place
+        up[place] = [k for _, k in reversed(stack)]
+        shown[place] = names[0]
+        stack.append((indent, place))
+    return up, alias, shown
+
+
+def capitals(text: str) -> dict[str, re.Pattern]:
+    """The list's short names in capitals ("US", "CA", "UK"), each matched
+    only as written: "us", "or" and "Co." are words, not places."""
+    out = {}
+    for raw in text.splitlines():
+        for x in raw.split("#", 1)[0].split("="):
+            x = x.strip()
+            if x.isupper() and len(x.replace(".", "")) <= 4:
+                out[key(x)] = re.compile(rf"(?<![\w.]){re.escape(x)}(?![\w])")
+    return out
+
+
+def within(
+    found: dict[str, list[dict]], up: dict[str, list[str]]
+) -> dict[str, list[dict]]:
+    """Each region's lines: its own, and every place's under it, once each."""
+    out: dict[str, dict] = {}
+    for w, ms in found.items():
+        for r in [w, *up.get(w, [])]:
+            got = out.setdefault(r, {})
+            for m in ms:
+                got.setdefault((m["path"], m["line"]), m)
+    return {
+        r: sorted(ms.values(), key=lambda m: (m["path"], m["line"]))
+        for r, ms in out.items()
+        if ms
+    }
+
+
+def chain(w: str, up: dict[str, list[str]], shown: dict[str, str]) -> str:
+    return ", ".join(shown[r] for r in up.get(w, []))
+
+
+#: a passage --to writes: never read back as a mention of its place
+OWN = re.compile(r"^.+?(?:, in .+?)?: .+  \(\S.*:\d+\)$")
+
+
+def passages(pile: list[dict]) -> dict[str, list[tuple[int, int, str]]]:
+    """Each file's passages as (first line, last line, its title), the
+    title a `title:` line's value, '' where it has none."""
+    out: dict[str, list[tuple[int, int, str]]] = {}
+    for c in pile:
+        lines = c["text"].splitlines()
+        title = next((ln.split(":", 1)[1].strip() for ln in lines
+                      if ln.strip().lower().startswith("title:")), "")  # fmt: skip
+        out.setdefault(c["path"], []).append(
+            (c["line"], c["line"] + len(lines) - 1, title)
+        )
+    return out
+
+
+def written(folder: Path, own: dict[str, list[dict]], up, shown, pile) -> int:
+    """A file for each place on the list the files mention, a passage for
+    each passage that does: where it is, the title of the record (or its
+    line of most words), and the line that says so when that is another; a
+    name said in several files, once."""
+    spans = passages(pile)
+    n = 0
+    for w, ms in sorted(own.items()):
+        if w not in up:
+            continue
+        by_passage: dict[tuple, list[dict]] = {}
+        for m in ms:
+            if OWN.match(m["text"]):
+                continue
+            span = next((s for s in spans.get(m["path"], [])
+                         if s[0] <= m["line"] <= s[1]), (m["line"], m["line"], ""))  # fmt: skip
+            by_passage.setdefault((m["path"], span), []).append(m)
+        blocks: dict[str, str] = {}
+        where = chain(w, up, shown)
+        for (path, span), got in by_passage.items():
+            prose = [
+                m for m in got if "/" not in m["text"]
+            ] or got  # not a path or link
+            m = max(prose, key=lambda m: (len(kernel.words(m["text"])), -m["line"]))
+            name = span[2] or m["text"]
+            said = f", by “{m['text']}”" if span[2] and span[2] not in m["text"] else ""
+            if name.casefold() in blocks:
+                continue
+            blocks[name.casefold()] = (
+                f"{shown[w]}{', in ' + where if where else ''}: {name}{said}"
+                f"  ({path}:{m['line']})"
+            )
+        if not blocks:
+            continue
+        (folder / UNSAFE.sub("-", f"{shown[w]}.txt")).write_text(
+            "\n\n".join(blocks.values()) + "\n", encoding="utf-8"
+        )
+        n += 1
+    return n
+
+
+def read_by(cfg: dict, folder: Path) -> bool:
+    """Whether the box reads the folder: its pile or a source holds it, or
+    it holds them. A box's files are never written to."""
+    here = folder.resolve()
+    reads = [Path(cfg["pile"])] if "pile" in cfg else []
+    reads += list(kernel.sources(cfg).values())
+    return any(
+        here == r or r in here.parents or here in r.parents
+        for r in (x.resolve() for x in reads)
+    )
+
+
 def nowhere(said: str) -> dict:
     return {"addon": "place-names", "state": "empty", "said": said, "groups": []}
 
@@ -264,7 +432,7 @@ def main(argv: list[str]) -> int:
     as_json = "--json" in argv
     opts, args, it = {}, [], iter(a for a in argv if a != "--json")
     for a in it:
-        if a in ("--box", "--at"):
+        if a in ("--box", "--at", "--regions", "--to"):
             if a in opts:
                 args.append(a)
             opts[a] = next(it, "")
@@ -272,7 +440,8 @@ def main(argv: list[str]) -> int:
             args.append(a)
     if (
         not opts.get("--box")
-        or opts.get("--at") == ""
+        or "" in (opts.get("--at"), opts.get("--regions"), opts.get("--to"))
+        or ("--to" in opts and "--regions" not in opts)
         or len(args) > 1
         or any(a.startswith("-") for a in args)
     ):
@@ -285,17 +454,49 @@ def main(argv: list[str]) -> int:
         except (OSError, UnicodeDecodeError, ValueError) as e:
             print(f"refused: --at {opts['--at']}: {e}", file=sys.stderr)
             return kernel.REFUSED
+    up: dict[str, list[str]] = {}
+    alias: dict[str, str] = {}
+    shown: dict[str, str] = {}
+    caps: dict[str, re.Pattern] = {}
+    if "--regions" in opts:
+        try:
+            text = Path(opts["--regions"]).read_text(encoding="utf-8")
+            up, alias, shown = regions(text)
+            caps = capitals(text)
+        except (OSError, UnicodeDecodeError, ValueError) as e:
+            print(f"refused: --regions {opts['--regions']}: {e}", file=sys.stderr)
+            return kernel.REFUSED
     box = Path(opts["--box"])
     if not (box / "kernel.json").exists():
         print("refused: not a kernel box; init first", file=sys.stderr)
         return kernel.REFUSED
-    pile = kernel.pile_of_box(kernel.config(box))
-    names = places(pile)
+    cfg = kernel.config(box)
+    folder = Path(opts.get("--to", "."))
+    if "--to" in opts and (not folder.is_dir() or read_by(cfg, folder)):
+        print(f"refused: --to {opts['--to']}: a folder that is there, apart from "
+              "what the box reads", file=sys.stderr)  # fmt: skip
+        return kernel.REFUSED
+    pile = kernel.pile_of_box(cfg)
+    names = places(pile) | {
+        w for w in alias if w in caps or people.written_as_name(pile, w)
+    }
     if not names:
         said = "No name in your folder is written the way a place is."
         print(json.dumps(nowhere(said), ensure_ascii=False) if as_json else said)
         return kernel.ESCALATE
     found = people.mentions(pile, names)
+    for w, shape in caps.items():
+        if w in found:
+            found[w] = [m for m in found[w] if shape.search(m["text"])]
+    for w in [w for w in found if alias.get(w, w) != w]:  # "CA" is California
+        found.setdefault(alias[w], []).extend(found.pop(w))
+    found = {w: ms for w, ms in found.items() if ms or w not in alias}
+    if "--to" in opts:
+        n = written(folder, found, up, shown, pile)
+        print(f"wrote {n} place{'s' if n != 1 else ''} on the list to {opts['--to']}")
+        return kernel.ALIVE if n else kernel.ESCALATE
+    if up:
+        found = {**found, **within(found, up)}
     at = located(names, recs)
     file = Path(opts.get("--at", "")).name
     if args:
@@ -314,7 +515,8 @@ def main(argv: list[str]) -> int:
     if as_json:
         print(json.dumps(report(found, at, file), ensure_ascii=False))
         return kernel.ALIVE
-    for line in roster(found, at):
+    inside = {w: chain(w, up, shown) for w in found if w in up}
+    for line in roster(found, at, inside):
         print(line)
     return kernel.ALIVE
 
