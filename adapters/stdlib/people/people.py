@@ -762,7 +762,11 @@ def named_things(
                     named = re.search(rf"(?P<n>{name})\s*$", lead)
                     if named and put.group().split()[0].lower() in ("in", "at"):
                         n = re.split(r"(?i)(?:^|\s)(?:the|a|an)\s", named["n"])[-1]
-                        got.append(n)  # Big Ben in London; "Saw the Statue …"
+                        opens = lead[: named.end("n") - len(n)].rstrip()
+                        if " " in n or not re.search(r"(?:^|[.!?:;\"“”])$", opens):
+                            got.append(n)  # Big Ben in London; "Saw the Statue …"
+                        # one word opening its sentence is capitalized by
+                        # being first: "Born in Michigan", "While in New York"
                     elif lead_thing := re.search(
                         rf"\b{OWNER}\s+(?P<t>(?:[\w'’.-]+\s+){{0,3}}?[\w'’.-]+)\s*$",
                         lead,

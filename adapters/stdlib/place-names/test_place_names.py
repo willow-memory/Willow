@@ -750,6 +750,17 @@ def test_a_places_things_famous_or_its_own(tmp_path):
     )
 
 
+def test_a_word_first_in_its_sentence_is_no_places_thing(tmp_path):
+    (tmp_path / "r.txt").write_text("Michigan\nNew York\n")
+    b = box(tmp_path, {"a.txt": "Born in Michigan. While in New York, he wrote."
+                                "\nWe saw Big Ben in New York. Wolverine Stadium in Michigan.\n"})  # fmt: skip
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "--things")
+    assert got.stdout == (
+        "  Michigan  Wolverine Stadium\n  New York  Big Ben\n"
+        "2 places with things your files write as theirs\n"
+    )
+
+
 def test_a_regions_things_are_its_places_things(tmp_path):
     (tmp_path / "r.txt").write_text(FAMOUS_LIST)
     b = box(tmp_path, FAMOUS)
