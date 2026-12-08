@@ -566,3 +566,9 @@ def test_checked_goes_to_every_model_on_the_ladder(box, server):
     assert got.stdout.splitlines()[1] == "Lard, not butter, and anise seed. [1]"
     assert claims(box)[-1].endswith("held to them by sentence-check")
     assert "gemma3:4b" in claims(box)[-1]
+
+
+def test_the_line_is_openai_compatibles_own():
+    """local-model draws the line where openai-compatible draws it: the
+    function itself, so the two can't part."""
+    assert lm.on_this_machine is lm.oc.on_this_machine

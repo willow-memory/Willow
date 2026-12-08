@@ -7,7 +7,7 @@ version: 0.2.0
 writes: record
 network: the endpoint you configure, to ask for suggestions
 role: suggests
-uses: sentence-check
+uses: sentence-check, privacy
 output: suggestions
 -->
 # openai-compatible
@@ -30,6 +30,32 @@ other, and only the passages it served go to the model, numbered, under
 one rule: answer only from them, and cite each one used as [1], [2]. When
 the kernel serves nothing, the model is never asked. A model with no
 passage under it has nothing to say, and is not given the chance.
+
+**What leaves this machine is scrubbed first.** When `--url` is not this
+machine (anything but `localhost` or a loopback address; a host that can't be
+read counts as off it), every passage goes through [privacy](../privacy/)'s
+`scrub` before it is sent, so an email, a key, a password, a card number and
+the rest of that add-on's shapes reach the endpoint as `[withheld: KIND]`. There
+is no option to turn this off, and no admin's `--let` changes it. It prints
+what it took out, by kind, before it asks:
+
+```
+withheld before sending: email 1, key 1
+```
+
+and ends its claim with it (`; scrubbed first, withheld email 1, key 1`, or
+`withheld nothing`), which [sent-log](../sent-log/) shows. The model cites
+passages by number, so a scrubbed passage is cited as the same one, and the
+suggestion cites the same ids. A model on this machine (a loopback URL, as
+[local-model](../local-model/) asks) is sent the passages as they are, since
+nothing leaves. privacy lists what its shapes miss (a street address, a name on
+its own); those go as they are. The whole chat is scrubbed, not only the passages: the question and a
+`--system` voice too. `ask_model`, the function every add-on that asks a model by
+URL goes through (sort-ask, model-exam, model-drift, model-quantized, same-way,
+translate), does the same for any URL off this machine, so none of them can send
+a passage unscrubbed; `scrub_chat` and `note` are there for a caller that
+reaches a model some other way (llm-cli, mcp-sampling) and wants its claim to say
+what was withheld.
 
 **A reply is a suggestion, never an answer.** It goes to `kernel.py
 propose`, citing the passages its brackets name, and waits there for your
@@ -94,8 +120,9 @@ nothing served, the endpoint unreachable, a reply citing nothing, or one
 struck; 2
 refused (a bad command line, a `--system` file that can't be read).
 
-**Uses:** the kernel's `bite` and `propose`, as the kernel's own commands.
+**Uses:** the kernel's `bite` and `propose`, as the kernel's own commands;
+privacy's `scrub`.
 
-**Never:** seals, declines or reads your key; sends the model a passage
+**Never:** sends an off-machine endpoint a passage unscrubbed; seals, declines or reads your key; sends the model a passage
 the bite didn't serve; proposes a reply that cites nothing; asks a model
 when your folder holds nothing.

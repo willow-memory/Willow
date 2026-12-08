@@ -43,6 +43,15 @@ def test_a_csv_statement_gives_dated_lines_oldest_first_and_the_months():
     )
 
 
+def test_amounts_under_one_either_way_count_as_spent_or_received_by_sign():
+    """Interest of 0.50 is received and a fee of 0.75 is spent: the month splits
+    on the sign, never on whether an amount reaches one."""
+    small = b"Date,Description,Amount\n2024-03-01,INTEREST,0.50\n2024-03-02,FEE,-0.75\n"
+    assert mod.convert(small).endswith(
+        "2024-03  spent 0.75  received 0.50  net -0.25  (2 transactions)\n"
+    )
+
+
 OFX = (
     b"OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>GBP<BANKACCTFROM><ACCTID>12345678<BANKTRANLIST>"
     b"<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20240302120000[0:GMT]<TRNAMT>-45.20<FITID>1<NAME>TESCO STORES<MEMO>CARD 3241</STMTTRN>"

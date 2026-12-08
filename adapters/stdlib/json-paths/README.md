@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Any JSON or JSON Lines file as plain lines, one passage per record, each value beside its key.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json, .jsonl, .ndjson
 Any JSON file, read as it is: a value to a line, a record to a passage.
 
     python adapters/stdlib/json-paths/json_paths.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a .json file as raw text. Minified, it is one long line, cut
 every 500 characters with keys torn from their values; pretty-printed, one
@@ -56,7 +59,7 @@ record headed `#12`, its line in the file).
   how many more there were; a file over 50 MB is not read. A mirror bigger
   than the kernel reads from one file (1 MB) is cut between passages into
   `<name>.txt`, `<name>.part2.txt` and on; parts a shorter earlier run left
-  behind are removed.
+  behind are removed. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 
 The readers for one program's export (day-one, trello, karakeep, sbom,
 gh-json and the rest) read their own files with meaning: whose post, which

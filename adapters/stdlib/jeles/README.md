@@ -3,7 +3,7 @@ section: Trust and proof
 line: Your approved answers as Jeles nuggets (question, answer, sources, who sealed it), and Jeles' own verified nuggets read back as passages.
 source: new
 added: 2026-11-01
-version: 0.1.1
+version: 0.1.4
 writes: to
 network: none
 role: makes
@@ -16,6 +16,9 @@ This reads them as passages, and writes your approved answers out as nuggets.
 
     python adapters/stdlib/jeles/jeles.py mirror --from FOLDER --to MIRROR
     python adapters/stdlib/jeles/jeles.py export --box DIR --questions FILE --to OUT.json
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 ## mirror
 
@@ -43,7 +46,8 @@ no answer yet). Each file goes to MIRROR at the same relative path with .txt
 added; a file that isn't either shape is skipped and counted. One the kernel
 would leave out for its size (more than its `MAX_FILE`, as a real store is)
 goes in parts it reads whole, store.db.1.txt, store.db.2.txt and on, cut
-only between nuggets. Point the kernel at MIRROR to ask what Jeles knows.
+between nuggets, at a blank line, and a line over the kernel's 500 characters
+broken at spaces. Point the kernel at MIRROR to ask what Jeles knows.
 
 ## export
 
@@ -65,7 +69,8 @@ bytes, are exported. OUT.json must not exist yet, and its folder must.
 **Exit codes:** mirror, 0 wrote some, 42 nothing readable; export, 0 wrote
 some, 42 no question matched an approval; 2 refused.
 
-**Uses:** the kernel's `read`, `sealed`, `standing` and `bite_key`.
+**Uses:** the kernel's `read`, `sealed`, `standing`, `bite_key`, `places`
+and `where_of`.
 
 **Never:** writes inside FOLDER, copies a signature, reads the key, or
 marks anything verified that Jeles can't check.

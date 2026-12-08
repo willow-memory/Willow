@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Plain-text files the kernel leaves out (UTF-16, an old code page, over 1 MB, lines past 500 characters) as UTF-8 it reads, line for line.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -13,7 +13,10 @@ reads: .txt, .text
 
 Every .txt file in a folder, as text the kernel reads whole.
 
-    python adapters/stdlib/text/text.py mirror --from FOLDER --to MIRROR [--encoding NAME]
+    python adapters/stdlib/text/text.py mirror --from FOLDER --to MIRROR [--encoding NAME | --encoding GLOB=NAME ...]
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The kernel reads a file only when it is UTF-8, has no NUL byte in its first
 8192 bytes and is 1 MB or less, and it keeps only the first 500 characters of
@@ -58,6 +61,40 @@ file is named on stderr with the reason:
 
     skipped minutes.txt: not UTF-8; name its encoding with --encoding
     wrote 4 files to MIRROR; skipped 1
+
+A name with a control character in it (an escape sequence that sets the
+window title or writes the clipboard, say) is shown with each one as
+`\x1b`-style text, never sent to the terminal as one.
+
+### A folder that mixes code pages
+
+Old Windows files (cp1252) and old Mac files (Mac Roman) can sit in one
+folder, and one name for all of them is wrong for some. A single-byte code
+page decodes any bytes without an error, so a wrong name writes mangled text
+that is then searched: Mac Roman's "Naïve café" read as cp1252 is "Na•ve cafŽ".
+So the encoding is named file by file, by you:
+
+    --encoding "mac/*=mac-roman" --encoding "old/notes.txt=cp1250" --encoding cp1252
+
+`--encoding` may be given many times. `GLOB=NAME` names the files whose path
+under FOLDER matches GLOB (`fnmatch`; `*` also crosses folders, so the rule
+in the example takes everything under the mac folder); the first rule that
+matches wins. At most one bare
+`NAME` takes the files no rule matches. A GLOB that matches no file is
+warned of on stderr, so a typo isn't silent. Each rule applies only to files
+the table can't read.
+
+A bare NAME is a bet on every file it reaches, so what it decodes is checked,
+and a file is skipped, counted and named with the word that gave it away when
+its text has the marks of another code page: a C1 control character, a
+bullet, dagger, per mille or trade mark sign inside a word, or a capital
+letter beyond ASCII straight after a lower-case one:
+
+    skipped mac.txt: decoded as cp1252, it reads 'Na•ve', a sign of another code page; skipped, not written. Name this file's own encoding with --encoding 'PATH=cp1252' or another name
+
+The check is not a detector: a Mac Roman text with few accents can pass as
+cp1252, and nothing is guessed from it. It only refuses text that shows it is
+wrong. A file a GLOB names is not checked: that is your say for it.
 
 ## Line for line
 
@@ -110,5 +147,5 @@ encoding Python knows).
 **Uses:** the kernel's exit codes (`ALIVE`, `ESCALATE`, `REFUSED`) and its
 limits (`SNIFF`, `MAX_FILE`, `MAX_CHUNK`); Python's standard library.
 
-**Never:** guesses an encoding, writes inside FOLDER, modifies an original,
+**Never:** guesses an encoding (the check only refuses, it never picks one), writes inside FOLDER, modifies an original,
 writes anything outside MIRROR, or goes online.

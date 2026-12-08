@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: NOAA's hurricane track file (HURDAT2) with each storm's name and id on every track row, so 'Maria' finds Maria's rows.
 source: new
 added: 2026-11-12
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ NOAA's hurricane database, one track row at a time, each row saying whose it
 is: the Atlantic file with 1,988 storms since 1851, or the Pacific one.
 
     python adapters/stdlib/hurdat2/hurdat2.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 HURDAT2 names a storm once, on a header line, and the rows under it are
 numbers and codes. A question naming "Maria" finds none of Maria's rows, and
@@ -47,7 +50,7 @@ the mirror contract asks.
   quadrant).
 - **A long file in parts.** The kernel reads no more than a megabyte of a
   file, so the Atlantic file (7 MB) is written as six parts,
-  `<name>.part0.txt` and on, cut between storms.
+  `<name>.part0.txt` and on, cut between storms. A line over the kernel's 500 characters is broken at spaces, so the kernel reads all of it.
 - **Skipped and counted, never repaired:** a text file that isn't UTF-8, whose
   first line isn't a storm header, or whose header counts rows that aren't
   the rows that follow. Any other text file in the folder is left to

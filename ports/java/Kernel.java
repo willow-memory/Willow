@@ -349,6 +349,34 @@ public final class Kernel {
     }
 
     /** onescript/sign.py hmac_parts(key, "seal", subject). */
+    /** A served file's path as a bite row keeps it: HMAC-SHA-256 under the
+     *  box's place secret, never its name (#424). As kernel.py's place_mark. */
+    static String placeMark(Map<String, Object> cfg, String path) {
+        return hmac(unhex((String) cfg.get("place_key")), path.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A box made before places were marked gets its place secret once, under
+     *  the record's lock, as kernel.py's placed. */
+    static Map<String, Object> placed(Path box, Map<String, Object> cfg) throws IOException {
+        if (cfg.containsKey("place_key")) return cfg;
+        try (FileChannel f = FileChannel.open(box.resolve("record.jsonl"), StandardOpenOption.CREATE,
+                 StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+             FileLock held = f.lock()) {
+            assert held.isValid();
+            cfg = config(box);
+            if (!cfg.containsKey("place_key")) {
+                byte[] k = new byte[32];
+                new SecureRandom().nextBytes(k);
+                cfg.put("place_key", hex(k));
+                Path next = box.resolve("kernel.json.new");
+                Files.writeString(next, dumpsDefault(cfg, true) + "\n");
+                Files.move(next, box.resolve("kernel.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            }
+        }
+        return cfg;
+    }
+
     static String proof(byte[] key, String subject) {
         return proof(key, subject, "seal");
     }
@@ -966,7 +994,38 @@ public final class Kernel {
         return out;
     }
 
-    static List<Chunk> chunks(Path pile) throws IOException {
+    static List<Chunk> chunks(Path pile) throws IOException { return chunks(pile, List.of()); }
+
+    /** os.path.samefile: one file by two paths (a link, a hard link); false when either is not there. */
+    static boolean sameFile(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    static boolean anySame(Path p, List<Path> skip) {
+        for (Path k : skip) if (sameFile(p, k)) return true;
+        return false;
+    }
+
+    /** Whether p really is under one of roots, links followed to the end. */
+    static boolean liesIn(Path p, List<Path> roots) {
+        for (Path r : roots) if (inside(p, r)) return true;
+        return false;
+    }
+
+    static List<Chunk> chunks(Path pile, List<Path> skip) throws IOException {
+        return chunks(pile, skip, List.of(), null);
+    }
+
+    /** A link to a file is read only when the file it comes to lies under pile or one of the folders in
+     *  inside; one that goes out is left out, and its name is added to left when it is given. */
+    static List<Chunk> chunks(Path pile, List<Path> skip, List<Path> inside, List<String> left) throws IOException {
+        List<Path> roots = new ArrayList<>();
+        roots.add(pile);
+        roots.addAll(inside);
         List<List<String>> all = new ArrayList<>();
         walk(pile, new ArrayList<>(), all);
         all.sort(BY_PARTS);
@@ -977,30 +1036,68 @@ public final class Kernel {
             if (!Files.isRegularFile(p)) continue;
             boolean hidden = false;
             for (String part : rel) hidden |= part.startsWith(".");
-            if (hidden) continue;
+            if (hidden || anySame(p, skip)) continue;
+            if (Files.isSymbolicLink(p) && !liesIn(p, roots)) {
+                if (left != null) left.add(String.join("/", rel));
+                continue;
+            }
             out.addAll(chunked(p, String.join("/", rel), rel.get(rel.size() - 1)));
         }
         return out;
     }
 
     // ── sources: the person's files, read where they are kept (CONST-VI-9) ──
-    /** The files a list names, in its order, each once. */
-    static List<Path> listed(Path lst) throws IOException {
-        List<Path> out = new ArrayList<>();
+    /** One line of a list: the line, the path as written made whole with no link followed, the file it comes to. */
+    static final class Entry {
+        final String line;
+        final Path lex, real;
+
+        Entry(String line, Path lex, Path real) { this.line = line; this.lex = lex; this.real = real; }
+    }
+
+    /** The files a list names, in its order. */
+    static List<Entry> entries(Path lst) throws IOException {
+        List<Entry> out = new ArrayList<>();
         Path dir = resolved(lst).getParent();
         for (String raw : splitlines(Files.readString(lst))) {
             String line = strip(raw);
             if (!line.isEmpty() && !line.startsWith("#")) {
                 Path f = Path.of(line);
-                f = resolved(f.isAbsolute() ? f : dir.resolve(f));
-                if (!out.contains(f)) out.add(f);
+                f = f.isAbsolute() ? f : dir.resolve(f);
+                out.add(new Entry(line, f.toAbsolutePath().normalize(), resolved(f)));
             }
         }
         return out;
     }
 
-    static List<Chunk> listChunks(Path lst) throws IOException {
-        List<Path> files = listed(lst);
+    /** The files a list names, in its order, each once. */
+    static List<Path> listed(Path lst) throws IOException {
+        List<Path> out = new ArrayList<>();
+        for (Entry e : entries(lst)) if (!out.contains(e.real)) out.add(e.real);
+        return out;
+    }
+
+    static List<Chunk> listChunks(Path lst, List<Path> skip) throws IOException {
+        return listChunks(lst, skip, List.of(), null);
+    }
+
+    /** A file named by a link, or by a path through one, is read only when it really lies under the folder
+     *  that holds the name or one of the folders in inside; one that goes out is left out, and its line is
+     *  added to left when it is given. */
+    static List<Chunk> listChunks(Path lst, List<Path> skip, List<Path> inside, List<String> left) throws IOException {
+        List<Path> files = new ArrayList<>();
+        for (Entry e : entries(lst)) {
+            if (!e.real.equals(e.lex) && !anySame(e.real, skip)) {
+                List<Path> roots = new ArrayList<>();
+                roots.add(e.lex.getParent());
+                roots.addAll(inside);
+                if (!liesIn(e.real, roots)) {
+                    if (left != null && Files.isRegularFile(e.real)) left.add(e.line);
+                    continue;
+                }
+            }
+            if (!files.contains(e.real)) files.add(e.real);
+        }
         List<Chunk> out = new ArrayList<>();
         if (files.isEmpty()) return out;
         Path root = files.get(0).getParent();
@@ -1017,15 +1114,23 @@ public final class Kernel {
         for (Map.Entry<List<String>, Path> e : rels) {
             boolean hidden = false;
             for (String part : e.getKey()) hidden |= part.startsWith(".");
-            if (!hidden) out.addAll(chunked(e.getValue(), String.join("/", e.getKey()), e.getKey().get(e.getKey().size() - 1)));
+            if (!hidden && !anySame(e.getValue(), skip)) out.addAll(chunked(e.getValue(), String.join("/", e.getKey()), e.getKey().get(e.getKey().size() - 1)));
         }
         return out;
     }
 
     /** Everything the box reads: its pile folder, then each source in name order, as NAME/path. */
+    static List<Chunk> pileOfBox(Map<String, Object> cfg) throws IOException { return pileOfBox(cfg, null); }
+
     @SuppressWarnings("unchecked")
-    static List<Chunk> pileOfBox(Map<String, Object> cfg) throws IOException {
-        List<Chunk> out = cfg.containsKey("pile") ? chunks(Path.of((String) cfg.get("pile"))) : new ArrayList<>();
+    static List<Chunk> pileOfBox(Map<String, Object> cfg, List<String> left) throws IOException {
+        List<Path> skip = new ArrayList<>(); // their keys, never passages
+        for (String k : new String[] {"key", "old_key"}) if (cfg.containsKey(k)) skip.add(Path.of((String) cfg.get(k)));
+        List<Path> here = new ArrayList<>(); // the folders the box reads
+        if (cfg.containsKey("pile")) here.add(Path.of((String) cfg.get("pile")));
+        Map<String, Object> given = (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>());
+        for (Object v : given.values()) if (!((String) v).startsWith("@")) here.add(Path.of((String) v));
+        List<Chunk> out = cfg.containsKey("pile") ? chunks(Path.of((String) cfg.get("pile")), skip, here, left) : new ArrayList<>();
         Set<String> tops = new HashSet<>();
         for (Chunk c : out) tops.add(c.path.split("/", -1)[0]);
         Map<String, Object> srcs = (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>());
@@ -1035,7 +1140,9 @@ public final class Kernel {
             if (tops.contains(name))
                 throw new IllegalArgumentException("the source " + name + " has the name of a file or folder at the top of the pile");
             String at = (String) srcs.get(name);
-            List<Chunk> part = at.startsWith("@") ? listChunks(Path.of(at.substring(1))) : chunks(Path.of(at));
+            List<String> gone = new ArrayList<>();
+            List<Chunk> part = at.startsWith("@") ? listChunks(Path.of(at.substring(1)), skip, here, gone) : chunks(Path.of(at), skip, here, gone);
+            if (left != null) for (String n : gone) left.add(name + "/" + n);
             for (Chunk c : part) {
                 Chunk x = new Chunk(name + "/" + c.path, c.line, c.text);
                 x.source = name;
@@ -1491,6 +1598,22 @@ public final class Kernel {
         }
     }
 
+    /** Whether the box and what it reads overlap: the box inside a folder it
+     * reads, a folder it reads inside the box, or a file a list names inside
+     * the box. `ats` are the pile and the sources' places, a list as @FILE. */
+    static boolean boxReads(Path box, List<String> ats) {
+        for (String at : ats) {
+            if (at.startsWith("@")) {
+                try {
+                    for (Path f : listed(Path.of(at.substring(1)))) if (inside(f, box)) return true;
+                } catch (IOException e) {
+                    // a list not readable now is read as nothing
+                }
+            } else if (inside(box, Path.of(at)) || inside(Path.of(at), box)) return true;
+        }
+        return false;
+    }
+
     static boolean inside(Path p, Path box) { return resolved(p).startsWith(resolved(box)); }
 
     static final class Key {
@@ -1500,8 +1623,32 @@ public final class Kernel {
         Key(byte[] key, String why) { this.key = key; this.why = why; }
     }
 
+    /** Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as kernel.json holds them) would read `key` as a passage. */
+    static boolean inReach(Path key, String pile, Map<String, ?> srcs) {
+        Path k = resolved(key);
+        if (pile != null && inside(k, Path.of(pile))) return true;
+        for (Object v : srcs.values()) {
+            String at = (String) v;
+            try {
+                if (at.startsWith("@") ? listed(Path.of(at.substring(1))).contains(k) : inside(k, Path.of(at))) return true;
+            } catch (IOException e) {
+                // a list that can't be read names nothing
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
     static Key readKey(Path path, Path box) {
         if (inside(path, box)) return new Key(null, "the key can't live inside the box");
+        boolean reach = false;
+        try { // a box whose settings can't be read has no key to hide in it
+            Map<String, Object> cfg = config(box);
+            reach = inReach(path, (String) cfg.get("pile"), (Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>()));
+        } catch (IOException | RuntimeException e) {
+            reach = false;
+        }
+        if (reach) return new Key(null, "the key can't live inside a folder the box reads");
         try {
             try {
                 Set<PosixFilePermission> perms = Files.getPosixFilePermissions(path);
@@ -1525,6 +1672,238 @@ public final class Kernel {
         return "OSError";
     }
 
+    // ── what the box was made with, pinned on its record (#436) ─────────────
+    // As kernel.py's, less the key pair this port doesn't have: no `pub` is
+    // pinned or checked, and a `move` row signed with one (`sig`) is passed
+    // over, as kernel.py passes over a signature no pinned public half proves.
+    static final byte[] KEY_ID = "willow key id".getBytes(StandardCharsets.UTF_8);
+    static final String[] FOLDERS = {"pile_sha256", "sources_sha256"};
+    static final String OTHER_KEY = "kernel.json names another key than the one this box was made with";
+
+    /** What the record keeps of a key: an HMAC under it of a fixed text. */
+    static String keyId(byte[] secret) { return hmac(secret, KEY_ID); }
+
+    /** The hashes of the folders a box's settings read, as its boot row keeps
+     *  them (NULL where it reads none). */
+    static Map<String, Object> foldersOf(Map<String, Object> cfg) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("pile_sha256", cfg.containsKey("pile") ? h256((String) cfg.get("pile")) : NULL);
+        out.put("sources_sha256", truthy(cfg.get("sources")) ? h256(canon(cfg.get("sources"))) : NULL);
+        return out;
+    }
+
+    /** Python's bool(x) for a value read from JSON. */
+    @SuppressWarnings("unchecked")
+    static boolean truthy(Object o) {
+        if (o == null || o == NULL) return false;
+        if (o instanceof Boolean) return (Boolean) o;
+        if (o instanceof String) return !((String) o).isEmpty();
+        if (o instanceof BigInteger) return ((BigInteger) o).signum() != 0;
+        if (o instanceof Map) return !((Map<String, Object>) o).isEmpty();
+        if (o instanceof List) return !((List<Object>) o).isEmpty();
+        return true;
+    }
+
+    /** A row's folders, {f: r.get(f)}: a missing one is NULL. */
+    static Map<String, Object> rowFolders(Map<String, Object> r) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String f : FOLDERS) out.put(f, r.containsKey(f) ? r.get(f) : NULL);
+        return out;
+    }
+
+    /** What a `move` row is proved over: the folders it moves the box to. */
+    static String moved(Map<String, Object> r) { return "folders:" + h256(canon(rowFolders(r))); }
+
+    /** The file of the secret that proves HMAC seals, while the box names it. */
+    static Path hmacAt(Map<String, Object> cfg) {
+        Object at = cfg.get("key");
+        return at instanceof String && !((String) at).isEmpty() ? Path.of((String) at) : null;
+    }
+
+    /** What the record pins: keyId and folders (with foldersAt, its row), each
+     *  only once pinned; why it can't be told, or null. */
+    static final class Pins {
+        String keyId;
+        Map<String, Object> folders;
+        Object foldersAt;
+        String why;
+    }
+
+    static Pins pins(Path box, List<Map<String, Object>> rows, Map<String, Object> cfg) {
+        Pins pin = new Pins();
+        Key[] got = {null}; // the HMAC secret, read once and only if a row needs it
+        for (Map<String, Object> r : rows) {
+            Object kind = r.get("kind");
+            boolean first = r.get("n") instanceof BigInteger && ((BigInteger) r.get("n")).signum() == 0;
+            if ("pin".equals(kind) || ("boot".equals(kind) && first)) {
+                if (pin.keyId == null && r.get("key_id") instanceof String) pin.keyId = (String) r.get("key_id");
+                if (pin.folders == null && (r.containsKey(FOLDERS[0]) || r.containsKey(FOLDERS[1]))) {
+                    pin.folders = rowFolders(r);
+                    pin.foldersAt = r.get("n");
+                }
+            } else if ("move".equals(kind)) {
+                Boolean good;
+                if (r.containsKey("sig")) {
+                    good = false; // no public half is pinned here
+                } else {
+                    if (got[0] == null) {
+                        Path at = hmacAt(cfg);
+                        got[0] = at != null ? readKey(at, box) : new Key(null, "the box names no key");
+                    }
+                    if (got[0].key != null && pin.keyId != null && !keyId(got[0].key).equals(pin.keyId))
+                        got[0] = new Key(null, OTHER_KEY);
+                    if (got[0].key == null) {
+                        good = null;
+                    } else {
+                        good = MessageDigest.isEqual(proof(got[0].key, moved(r), "move").getBytes(StandardCharsets.UTF_8),
+                            pyStr(r.containsKey("proof") ? r.get("proof") : NULL).getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                if (good == null) {
+                    pin.why = "the box's folders were moved at row " + r.get("n")
+                        + ", and that is checked with your key: " + got[0].why;
+                    return pin;
+                }
+                if (good) {
+                    pin.folders = rowFolders(r);
+                    pin.foldersAt = r.get("n");
+                }
+            }
+        }
+        return pin;
+    }
+
+    /** Why the box's settings aren't what its record pins, or null: other
+     *  folders, or with `key` another key. A key that can't be read is not
+     *  drift: what reads it says why. */
+    static String drift(Path box, List<Map<String, Object>> rows, Map<String, Object> cfg, boolean key) {
+        Pins pin = pins(box, rows, cfg);
+        if (pin.why != null) return pin.why;
+        if (pin.folders != null && !pin.folders.equals(foldersOf(cfg)))
+            return "kernel.json names other folders than the record holds (row " + pin.foldersAt
+                + "); if you moved them, run: kernel.py move";
+        return keyDrift(box, cfg, pin, key);
+    }
+
+    /** drift's key: with `key`, the secret kernel.json names against the pinned id. */
+    static String keyDrift(Path box, Map<String, Object> cfg, Pins pin, boolean key) {
+        Path at = key && pin.keyId != null ? hmacAt(cfg) : null;
+        byte[] secret = at != null ? readKey(at, box).key : null;
+        if (secret != null && !keyId(secret).equals(pin.keyId)) return OTHER_KEY;
+        return null;
+    }
+
+    /** A box from before keys and folders were pinned: what it reads now, and
+     *  with `key` the key that is proving an act, pinned once, at first use. */
+    static void pinFirst(Path box, List<Map<String, Object>> rows, Map<String, Object> cfg, String ts, boolean key)
+        throws IOException {
+        Pins pin = pins(box, rows, cfg);
+        Map<String, Object> more = new LinkedHashMap<>();
+        if (pin.folders == null)
+            for (Map.Entry<String, Object> e : foldersOf(cfg).entrySet())
+                if (e.getValue() != NULL) more.put(e.getKey(), e.getValue());
+        Path at = key && pin.keyId == null ? hmacAt(cfg) : null;
+        byte[] secret = at != null ? readKey(at, box).key : null;
+        if (secret != null) more.put("key_id", keyId(secret));
+        if (!more.isEmpty()) append(box, ts, "pin", "kernel", more);
+    }
+
+    /** The sources a command line names (NAME=FOLDER or NAME=@LIST):
+     *  {found, null}, or {null, why not}. */
+    static Object[] givenSources(Path pile, List<String> froms) throws IOException {
+        java.util.TreeMap<String, Object> found = new java.util.TreeMap<>(BY_CODE_POINT);
+        for (String given : froms) {
+            String[] got = sourceOf(given);
+            if (got[0] == null) return new Object[] {null, got[1]};
+            if (found.containsKey(got[0])) return new Object[] {null, got[0] + ": a source's name is given once"};
+            if (pile != null && Files.exists(pile.resolve(got[0])))
+                return new Object[] {null, got[0] + ": the pile already holds that name at its top"};
+            found.put(got[0], got[1]);
+        }
+        if (pile == null && found.isEmpty()) return new Object[] {null, "a box reads a pile folder, sources, or both"};
+        return new Object[] {found, null};
+    }
+
+    /** kernel.py's move: their folders, moved, by a row proved with their key.
+     *  Moving back to the folders the record holds needs no key. */
+    @SuppressWarnings("unchecked")
+    static int move(Path box, Path pile, List<String> froms, String ts) throws IOException {
+        Read r = read(box.resolve("record.jsonl"));
+        if (refusedBreaks(r)) return REFUSED;
+        if (pile != null && !Files.isDirectory(pile)) {
+            System.err.println("refused: " + pile + " is not a folder");
+            return REFUSED;
+        }
+        Object[] given = givenSources(pile, froms);
+        if (given[1] != null) {
+            System.err.println("refused: " + given[1]);
+            return REFUSED;
+        }
+        Map<String, Object> found = (Map<String, Object>) given[0];
+        Map<String, Object> cfg = config(box);
+        Map<String, Object> next = new LinkedHashMap<>(cfg);
+        next.remove("pile");
+        next.remove("sources");
+        if (pile != null) next.put("pile", resolved(pile).toString());
+        if (!found.isEmpty()) next.put("sources", found);
+        String rp = pile != null ? resolved(pile).toString() : null;
+        for (String kk : List.of("key", "old_key")) {
+            if (cfg.containsKey(kk) && inReach(Path.of((String) cfg.get(kk)), rp, found)) {
+                System.err.println("refused: the key can't live inside a folder the box reads");
+                return REFUSED;
+            }
+        }
+        List<String> ats = new ArrayList<>();
+        if (rp != null) ats.add(rp);
+        for (Object v : found.values()) ats.add((String) v);
+        if (boxReads(box, ats)) {
+            System.err.println("refused: the box can't live inside a folder it reads");
+            return REFUSED;
+        }
+        Map<String, Object> target = foldersOf(next);
+        Pins pin = pins(box, r.rows, cfg);
+        String why = pin.why;
+        if (why == null && target.equals(pin.folders)) {
+            if (!next.equals(cfg)) {
+                writeConfig(box, next);
+                System.out.println("ready: this box reads the folders its record holds again");
+            } else {
+                System.out.println("ready: this box already reads these folders");
+            }
+            return ALIVE;
+        }
+        if (why == null) why = keyDrift(box, cfg, pin, true);
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : target.entrySet())
+            if (e.getValue() != NULL) row.put(e.getKey(), e.getValue());
+        Key k = null;
+        if (why == null) {
+            k = readKey(Path.of((String) cfg.get("key")), box);
+            why = k.why;
+        }
+        if (why != null) {
+            System.err.println("refused: " + why);
+            return REFUSED;
+        }
+        pinFirst(box, r.rows, cfg, ts, true);
+        // the row first, as `words` does: settings never say more than the record
+        Map<String, Object> f = new LinkedHashMap<>(row);
+        f.put("proof", proof(k.key, moved(row), "move"));
+        Map<String, Object> got = append(box, ts, "move", "human", f);
+        writeConfig(box, next);
+        System.out.println("moved: this box reads its new folders from now on, row " + got.get("n") + " "
+            + ((String) got.get("hash")).substring(0, 16));
+        return ALIVE;
+    }
+
+    /** kernel.json, replaced whole, never half written. */
+    static void writeConfig(Path box, Map<String, Object> cfg) throws IOException {
+        Path next = box.resolve("kernel.json.new");
+        Files.writeString(next, dumpsDefault(cfg, true) + "\n");
+        Files.move(next, box.resolve("kernel.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+    }
+
     static int init(Path box, Path pile, Path key, String ts, Path wl, List<String> froms) throws IOException {
         if (Files.exists(box.resolve("record.jsonl"))) {
             System.err.println("refused: this box already has a record");
@@ -1534,29 +1913,26 @@ public final class Kernel {
             System.err.println("refused: " + pile + " is not a folder");
             return REFUSED;
         }
-        java.util.TreeMap<String, Object> found = new java.util.TreeMap<>(BY_CODE_POINT);
-        for (String given : froms) {
-            String[] got = sourceOf(given);
-            if (got[0] == null) {
-                System.err.println("refused: " + got[1]);
-                return REFUSED;
-            }
-            if (found.containsKey(got[0])) {
-                System.err.println("refused: " + got[0] + ": a source's name is given once");
-                return REFUSED;
-            }
-            if (pile != null && Files.exists(pile.resolve(got[0]))) {
-                System.err.println("refused: " + got[0] + ": the pile already holds that name at its top");
-                return REFUSED;
-            }
-            found.put(got[0], got[1]);
-        }
-        if (pile == null && found.isEmpty()) {
-            System.err.println("refused: a box reads a pile folder, sources, or both");
+        Object[] given = givenSources(pile, froms);
+        if (given[1] != null) {
+            System.err.println("refused: " + given[1]);
             return REFUSED;
         }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> found = (Map<String, Object>) given[0];
         if (inside(key, box)) {
             System.err.println("refused: the key can't live inside the box");
+            return REFUSED;
+        }
+        if (inReach(key, pile != null ? resolved(pile).toString() : null, found)) {
+            System.err.println("refused: the key can't live inside a folder the box reads");
+            return REFUSED;
+        }
+        List<String> ats = new ArrayList<>();
+        if (pile != null) ats.add(resolved(pile).toString());
+        for (Object v : found.values()) ats.add((String) v);
+        if (boxReads(box, ats)) {
+            System.err.println("refused: the box can't live inside a folder it reads");
             return REFUSED;
         }
         if (wl != null) {
@@ -1581,11 +1957,18 @@ public final class Kernel {
         Map<String, Object> cfg = new LinkedHashMap<>();
         Map<String, Object> placed = new LinkedHashMap<>();
         placed.put("loop", "open");
+        // the key it is made with, by its id (#436); one that can't be read
+        // here is pinned by the first act it proves
+        byte[] secret = readKey(key, box).key;
+        if (secret != null) placed.put("key_id", keyId(secret));
         if (pile != null) {
             cfg.put("pile", resolved(pile).toString());
             placed.put("pile_sha256", h256((String) cfg.get("pile")));
         }
         cfg.put("key", resolved(key).toString());
+        byte[] pk = new byte[32];
+        new SecureRandom().nextBytes(pk);
+        cfg.put("place_key", hex(pk));
         if (!found.isEmpty()) {
             cfg.put("sources", found);
             placed.put("sources_sha256", h256(canon(found)));
@@ -1683,7 +2066,12 @@ public final class Kernel {
 
     @SuppressWarnings("unchecked")
     static Map<String, Map<String, Object>> sealed(Path box, List<Map<String, Object>> rows, String act) throws IOException {
-        Key k = readKey(Path.of((String) config(box).get("key")), box);
+        Map<String, Object> cfg = config(box);
+        Key k = readKey(Path.of((String) cfg.get("key")), box);
+        // only the key the record pins proves anything: a key kernel.json
+        // names in its place proves nothing (#436)
+        String pinned = pins(box, rows, cfg).keyId;
+        if (k.key != null && pinned != null && !keyId(k.key).equals(pinned)) k = new Key(null, OTHER_KEY);
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         for (Map<String, Object> r : rows) {
             if (act.equals(r.get("kind")) && k.key != null) {
@@ -1762,6 +2150,13 @@ public final class Kernel {
             System.err.println("refused: a bite with no words");
             return REFUSED;
         }
+        // the folders it reads are the ones its record pins (#436)
+        String drifted = drift(box, r.rows, config(box), false);
+        if (drifted != null) {
+            System.err.println("refused: " + drifted);
+            return REFUSED;
+        }
+        pinFirst(box, r.rows, config(box), ts, false);
         for (Map.Entry<String, Map<String, Object>> sealedRow : sealed(box, r.rows).entrySet()) { // a sealed answer for these words, first
             String subj = sealedRow.getKey();
             Object[] st = standing(box, r.rows, subj, sealedRow.getValue());
@@ -1776,7 +2171,7 @@ public final class Kernel {
                 return ALIVE;
             }
         }
-        Map<String, Object> cfg = config(box);
+        Map<String, Object> cfg = placed(box, config(box));
         Map<String, List<String>> alias = new LinkedHashMap<>();
         Map<String, Object> listed = new LinkedHashMap<>();
         if (cfg.containsKey("words")) {
@@ -1788,9 +2183,17 @@ public final class Kernel {
             alias = (Map<String, List<String>>) got[0];
             listed.put("words_sha256", got[1]);
         }
+        List<String> reads = new ArrayList<>();
+        if (cfg.containsKey("pile")) reads.add((String) cfg.get("pile"));
+        for (Object v : ((Map<String, Object>) cfg.getOrDefault("sources", new HashMap<String, Object>())).values()) reads.add((String) v);
+        if (boxReads(box, reads)) {
+            System.err.println("refused: the box lives inside a folder it reads; lay it again outside");
+            return REFUSED;
+        }
         List<Chunk> pile;
+        List<String> left = new ArrayList<>();
         try {
-            pile = pileOfBox(cfg);
+            pile = pileOfBox(cfg, left);
         } catch (IllegalArgumentException e) {
             System.err.println("refused: " + e.getMessage());
             return REFUSED;
@@ -1800,7 +2203,7 @@ public final class Kernel {
         List<Chunk> answers = new ArrayList<>();
         for (Chunk c : served) {
             boolean e = echo(text, c.text);
-            refs.add(fields("id", c.id, "where", c.path + ":" + c.line, "echo", e));
+            refs.add(fields("id", c.id, "place", placeMark(cfg, c.path) + ":" + c.line, "echo", e));
             if (!e) answers.add(c);
         }
         Map<String, Object> biteRow = fields("bite_key", key, "served", refs);
@@ -1810,11 +2213,13 @@ public final class Kernel {
         Map<String, Object> doc = new LinkedHashMap<>();
         doc.put("state", state);
         doc.put("bite_key", key);
+        if (!left.isEmpty()) doc.put("left_out", new ArrayList<Object>(left)); // links out of what the box reads, named
         List<Object> shown = new ArrayList<>();
         for (int i = 0; i < served.size(); i++) {
-            Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) refs.get(i));
-            m.put("text", served.get(i).text);
-            shown.add(m);
+            Map<String, Object> ref = (Map<String, Object>) refs.get(i);
+            Chunk c = served.get(i);
+            shown.add(fields("id", ref.get("id"), "where", c.path + ":" + c.line, "echo", ref.get("echo"),
+                "text", c.text));
         }
         doc.put("served", shown);
         List<Map<String, Object>> hints = look(pile, text, answers.isEmpty() ? new ArrayList<>() : served, alias);
@@ -1918,6 +2323,11 @@ public final class Kernel {
             System.err.println("refused: you declined " + subj + " at row " + no.get(subj).get("n"));
             return REFUSED;
         }
+        String why = drift(box, r.rows, config(box), true);
+        if (why != null) {
+            System.err.println("refused: " + why);
+            return REFUSED;
+        }
         Key k = readKey(Path.of((String) config(box).get("key")), box);
         if (k.key == null) {
             System.err.println("refused: " + k.why);
@@ -1933,6 +2343,7 @@ public final class Kernel {
             System.err.println("refused: the record names no question " + subj + " was made under");
             return REFUSED;
         }
+        pinFirst(box, r.rows, config(box), ts, true);
         append(box, ts, "seal", "human", fields("subject", subj, "bite_key", asked, "proof", proof(k.key, subj, "seal", asked)));
         Path out = box.resolve("written").resolve((String) prop.get("path"));
         Files.createDirectories(out.getParent());
@@ -1960,11 +2371,13 @@ public final class Kernel {
             System.err.println("refused: you declined " + subj + " at row " + no.get(subj).get("n"));
             return REFUSED;
         }
-        Key k = readKey(Path.of((String) config(box).get("key")), box);
+        String why = drift(box, r.rows, config(box), true);
+        Key k = why != null ? new Key(null, why) : readKey(Path.of((String) config(box).get("key")), box);
         if (k.key == null) {
             System.err.println("refused: " + k.why);
             return REFUSED;
         }
+        pinFirst(box, r.rows, config(box), ts, true);
         append(box, ts, "decline", "human", fields("subject", subj, "proof", proof(k.key, subj, "decline")));
         System.out.println("declined " + subj + "; it won't be offered again");
         return ALIVE;
@@ -1994,12 +2407,14 @@ public final class Kernel {
                 why = "names another question than the record";
             if (why != null) drifted.add(new String[] {subj, (String) why});
         }
+        String unpinned = drift(box, r.rows, config(box), true);
+        if (unpinned != null) System.out.println("the chain holds; but " + unpinned);
         for (String[] d : drifted) System.out.println("the chain holds; " + d[0] + " is sealed, but its proposal file " + d[1]);
         if (!forged.isEmpty())
             System.out.println("the chain holds; seal rows [" + String.join(", ", forged) + "] don't prove under your key");
         if (!nos.isEmpty())
             System.out.println("the chain holds; decline rows [" + String.join(", ", nos) + "] don't prove under your key");
-        if (!forged.isEmpty() || !nos.isEmpty() || !drifted.isEmpty()) return ESCALATE;
+        if (!forged.isEmpty() || !nos.isEmpty() || !drifted.isEmpty() || unpinned != null) return ESCALATE;
         System.out.println("the chain holds: " + r.rows.size() + " rows, " + good.size() + " sealed");
         return ALIVE;
     }
@@ -2187,6 +2602,7 @@ public final class Kernel {
         "    python kernel.py verify  --box DIR\n" +
         "    python kernel.py out     --box DIR\n" +
         "    python kernel.py words   --box DIR --words FILE\n" +
+        "    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]\n" +
         "    python kernel.py test";
 
     static Path tablesPath() {
@@ -2243,12 +2659,15 @@ public final class Kernel {
             return init(box, opts.getOrDefault("--pile", "").isEmpty() ? null : Path.of(opts.get("--pile")),
                 Path.of(opts.get("--key")), ts,
                 opts.getOrDefault("--words", "").isEmpty() ? null : Path.of(opts.get("--words")), froms);
-        if (!froms.isEmpty()) {
-            System.err.println(USAGE);
-            return REFUSED;
-        }
         if (!Files.exists(box.resolve("kernel.json"))) {
             System.err.println("refused: not a kernel box; init first");
+            return REFUSED;
+        }
+        if (verb.equals("move") && args.isEmpty() && !froms.contains("")
+            && (!opts.containsKey("--pile") || !opts.get("--pile").isEmpty()))
+            return move(box, opts.getOrDefault("--pile", "").isEmpty() ? null : Path.of(opts.get("--pile")), froms, ts);
+        if (!froms.isEmpty()) { // a source is named when the box is made, or moved, only
+            System.err.println(USAGE);
             return REFUSED;
         }
         if (verb.equals("words") && !opts.getOrDefault("--words", "").isEmpty() && args.isEmpty())

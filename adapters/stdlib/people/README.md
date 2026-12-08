@@ -1,9 +1,9 @@
 <!-- willow-addon
 section: Finding things
-line: Everyone your files name, and every place each is mentioned.
+line: Everyone your files name, and every place each is mentioned; who has died, once you sealed it.
 source: new
 added: 2026-10-27
-version: 0.2.0
+version: 0.2.2
 writes: nothing
 network: none
 role: page
@@ -58,6 +58,15 @@ before a year or an anniversary, as a club's or an event's ("Secret Society
 - 2003", "Pharaohs 30th Anniversary"); a name that also does a person's
 thing stands, whatever follows it.
 
+A scene writes a person with their nickname in quotes beside the name
+(Rowan "Bird" Hart, Ines ("Sparky"), Odette "Big Wheel" Marsh): the name
+and the nickname are each a person, the nickname capitalized as the
+nicknames add-on reads it, so a quoted "okay" is speech, and one of
+several words kept whole. Each is held as a credited name is: no one where
+the files also write it before a year or an anniversary. They stand as two
+people; that Bird is Rowan is the nicknames add-on's words list, or a
+keeper's listing (consent-register's `known`).
+
 **What isn't a person's doing.** Called just after a thing's word (a, an,
 the, is, was, also, so, within two words of it) names the thing: "a scooter
 rally called Scotch Turkey Fest" and "the town is called Moab" call no one,
@@ -84,11 +93,21 @@ to seat Willow, Keep and Scotch, from its code and a rally's name; now it
 seats the four its rally notes credit, Sweetpea, Dudley, Fat Bastard and
 Just the Tiph, and not the two clubs credited beside them.
 
+**Who has died.** People die wherever a folder keeps their names, and the
+roster says so once the box's keeper has: a person whose death is sealed in
+the box (consent-register's `died`: who, the day, who said so) is shown
+`died DATE` after their span, and their drill-down, and their group in
+`--json`, opens with that record, cited where it is written. Only a sealed
+death that still stands counts, matched to a roster name in any case; one
+waiting on the seal counts for nothing, and a record that doesn't verify
+gives no one dead. The roster never guesses a death from the files.
+
 It only reads, and the same folder gives the same bytes. Exit codes, the
 kernel's: 0 people found; 42 none, or WHO is no one the files name; 2
 refused.
 
-**Uses:** the kernel's `chunks`, `words`, `newest`, `FUNCTION` and `config`.
+**Uses:** the kernel's `chunks`, `words`, `newest`, `FUNCTION`, `config`,
+`read`, `sealed`, `standing` and `subject_of`.
 
 **Never:** changes your files; writes anything, even the record; keeps a
 list of names; says who matters; takes a host for a person.

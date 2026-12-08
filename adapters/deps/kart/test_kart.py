@@ -113,6 +113,76 @@ echo "home: $(ls ~ 2>/dev/null | wc -l)"
     assert not (walt.dir / "pile" / "new").exists()
 
 
+def hide_things(walt) -> None:
+    """What the kernel's walk leaves out, at the top and below: a key file, a
+    private folder, a repository with a token in its config, a cache."""
+    pile = walt.dir / "pile"
+    for rel, text in {
+        ".env": "TOKEN=hunter2\n",
+        ".private/diary.txt": "dear diary\n",
+        "sub/ok.md": "a plain note\n",
+        "sub/.git/config": "token=abc\n",
+        "sub/deep/.cache/x": "cached\n",
+        "sub/deep/more.md": "more\n",
+    }.items():
+        (pile / rel).parent.mkdir(parents=True, exist_ok=True)
+        (pile / rel).write_text(text)
+
+
+def test_a_job_sees_the_folder_as_the_kernel_reads_it(walt, tmp_path):
+    """The kernel's walk leaves out every path with a part that starts with a
+    dot; a job over the folder must not see more than the box ever reads:
+    not by name, not by a find, not by a glob, at any depth."""
+    hide_things(walt)
+    subj = walt.job("""
+find {pile} -name ".*" -exec cat {} + 2>&1 | wc -c
+for f in .env .private/diary.txt sub/.git/config sub/deep/.cache/x; do cat {pile}/$f 2>&1; done | grep -c "No such"
+find {pile} | sed "s|{pile}||" | sort
+cat {pile}/sub/ok.md {pile}/sub/deep/more.md
+echo x > {pile}/sub/new; echo x > {pile}/new; cat {pile}/sub/ok.md > /dev/null
+""")
+    got = walt.kart("run", "--job", subj, "--to", tmp_path / "out.txt", *NOW)
+    assert got.returncode == 42, got.stdout + got.stderr
+    out = (tmp_path / "out.txt").read_text().splitlines()
+    assert out[:2] == ["0", "4"], out
+    assert out[2:] == ["", "/cases.md", "/sub", "/sub/deep", "/sub/deep/more.md", "/sub/ok.md",
+                       "a plain note", "more"], out  # fmt: skip
+    # a write in a folder the sandbox made to hang mounts on is gone with it
+    assert not (walt.dir / "pile" / "new").exists()
+    assert not (walt.dir / "pile" / "sub" / "new").exists()
+
+
+def test_the_policy_names_what_the_kernel_reads_not_the_whole_folder(walt):
+    hide_things(walt)
+    pile = (walt.dir / "pile").resolve()
+    got = walt.kart("policy")
+    assert got.returncode == 0, got.stderr
+    ro = json.loads(got.stdout)["bind_read_only"]
+    assert ro == ["/usr", str(pile / "cases.md"), str(pile / "sub" / "deep" / "more.md"),
+                  str(pile / "sub" / "ok.md")], ro  # fmt: skip
+    assert not any("/." in m for m in ro)
+
+
+def test_a_folder_that_would_need_too_many_mounts_is_refused_not_mounted_whole(
+    walt, tmp_path
+):
+    """The bound on the cost: past the cap, nothing runs, and the folder is
+    never handed over whole to save the mounts."""
+    pile = walt.dir / "pile"
+    for i in range(300):
+        (pile / f"d{i}").mkdir()
+        (pile / f"d{i}" / "a.md").write_text("x\n")
+    (pile / ".env").write_text("TOKEN=hunter2\n")
+    got = walt.kart("policy")
+    assert got.returncode == 2 and "more than 256 mounts" in got.stderr, got.stderr
+    job = tmp_path / "j.sh"
+    job.write_text("cat {pile}/.env\n")
+    got = walt.kart("try", "--file", job, "--to", tmp_path / "o.txt")
+    assert got.returncode == 42 and "more than 256 mounts" in got.stdout, got.stdout
+    assert (tmp_path / "o.txt").read_text() == ""
+    assert walt.rows()[-1]["status"] == "failed"
+
+
 def test_a_job_runs_on_the_systems_path_and_locale_not_yours(walt, tmp_path):
     """Your PATH and LANG change what a job's grep and sort say; the same job
     over everyone's folders should differ only by what the folders hold."""
@@ -1201,3 +1271,16 @@ def test_a_box_of_sources_is_refused_in_a_line_for_every_job_and_nothing_written
         assert "Traceback" not in got.stderr and got.stdout == "", argv[0]
         assert not out.exists() and not db.exists(), argv[0]
     assert (box / "record.jsonl").read_bytes() == record
+
+
+def test_a_paired_box_s_old_secret_is_hidden_from_a_shell_too(tmp_path):
+    """Between `pair` and `rekey` a box names two secrets; a shell hides both."""
+    p = Person(tmp_path, "ana", {"a.md": "a note\n"})
+    signing = p.dir / "signing" / "key"
+    assert run(KERNEL, "pair", "--box", p.box, "--key", signing, *NOW).returncode == 0
+    (tmp_path / "work").mkdir()
+    _, hidden, _, why = kart_itself().shell_place(
+        p.box, {"--project": str(tmp_path / "work")}
+    )
+    assert why is None
+    assert p.key.resolve() in hidden and signing.resolve() in hidden

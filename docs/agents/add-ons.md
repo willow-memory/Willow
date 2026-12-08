@@ -90,7 +90,14 @@ and raises the moment it breaks one:
   `python adapters/stdlib/similar/similar.py near "your idea in a sentence"`.
   It asks both ways: entries that hold half of your sentence's words, and
   entries half of whose words your sentence holds, so a long line still finds
-  a short entry it contains. It shows, never refuses: you decide.
+  a short entry it contains.
+- **Something near is extended, not built again.** An entry `near` serves
+  is extended or connected to: its card changed, a mode or a step added. A
+  new card beside a near one goes in only on the person's word, never on
+  yours: only a person can say two ideas are not one, and "mine is a
+  little different" is the reason every duplicate on the list was given. In
+  CI, `similar new` holds a pull request that adds one (exit 42) until the
+  person labels it `near-ok`.
 - **`adapters/planned.json` is sorted by name and written as
   `json.dumps(entries, indent=1, ensure_ascii=False)` plus a newline.**
   Rewritten any other way, every line of it changes.

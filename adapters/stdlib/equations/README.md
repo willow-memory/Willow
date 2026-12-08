@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Each displayed equation in LaTeX sources as a passage of its own, with the sentences around it and its label, cited by the .tex file's line.
 source: new
 added: 2026-11-05
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -16,6 +16,9 @@ The equations in your LaTeX papers and notes, each one a passage you can ask
 for by the words around it.
 
     python adapters/stdlib/equations/equations.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 The [latex](../latex/) add-on keeps a paper's prose and drops its math. This
 keeps the math: one passage for each displayed equation, a blank line between
@@ -71,6 +74,8 @@ that can't be read at all, is skipped and counted:
 Point the kernel at MIRROR, or at a folder holding it and latex's mirror, to
 ask questions of both the prose and the math: `kernel.py init --pile MIRROR`,
 or `scan index --from MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

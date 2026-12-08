@@ -122,6 +122,16 @@ def test_long_lines_names_each_line_over_a_chunk(tmp_path):
     assert rd.long_lines(tmp_path) == [("a/x.txt", 2, 501)]
 
 
+def test_big_files_names_each_file_over_what_the_kernel_reads(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "big.txt").write_bytes(b"x" * (rd.kernel.MAX_FILE + 1))
+    (tmp_path / "a" / "ok.txt").write_bytes(b"x" * rd.kernel.MAX_FILE)
+    (tmp_path / ".places").mkdir()
+    (tmp_path / ".places" / "m.json").write_bytes(b"x" * (rd.kernel.MAX_FILE + 1))
+    assert rd.big_files(tmp_path) == [("a/big.txt", rd.kernel.MAX_FILE + 1)]
+    assert rd.big_files(tmp_path / "missing") == []
+
+
 def test_a_reader_runs_mirror_over_the_folder():
     contract = types.SimpleNamespace(COMMANDS={}, READERS={"plain": ("plain.py", {})})
     assert rd.row_of(contract, "plain") == (

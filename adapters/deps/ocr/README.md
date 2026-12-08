@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Text out of photos of letters and scanned PDFs.
 source: new
 added: 2026-10-30
-version: 0.1.0
+version: 0.1.4
 needs: Pillow and pypdf, and the tesseract program, run not linked; MIT-CMU, BSD-3-Clause, Apache-2.0
 programs: tesseract
 floor: Pillow 11.0.0, pypdf 3.1.0; the rule names Pillow 8.0.1, which won't build on Python 3.13, and pypdf 1.9, a Python 2 release; each floor is the first that works
@@ -21,6 +21,9 @@ a mirror folder the kernel can search.
     sudo apt install tesseract-ocr          # or: brew install tesseract
     python adapters/deps/ocr/ocr.py mirror --from FOLDER --to MIRROR [--lang LANGS]
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each picture (.png, .jpg, .jpeg, .tif, .tiff, .bmp, .gif, .webp) becomes
 `MIRROR/<same path>.txt`, its paragraphs kept; a TIFF of several pages, and
@@ -46,8 +49,16 @@ the same bytes at the pins and at the floor.
 folders are skipped; nothing is written inside FOLDER and no original
 changes; MIRROR inside FOLDER, or the other way round, is refused; the same
 file gives the same bytes from the same tesseract; a file that can't be
-read (corrupt, or a picture too big to open safely) is skipped and counted,
-never a crash, and so is one with no text in it.
+read (corrupt, password-protected, or a picture too big to open safely) is
+skipped and counted, never a crash, and so is one with no text in it.
+
+**What was left out is said.** Each skipped file is named on stderr with the
+reason in plain words, as the plain-text reader does:
+`skipped scan.pdf: password-protected; it can't be read without the password`,
+or `damaged or cut short`, `not a PDF (it does not start with %PDF)`,
+`empty file`, `a picture too big to open safely`. pypdf's own warnings are
+kept out. A name with a control character in it (an escape sequence, say) is
+shown with each one as `\x1b`-style text, never sent to the terminal as one.
 
 **Without Pillow, pypdf or tesseract** it refuses and names the
 install: exit 2, never a quiet skip.
@@ -56,3 +67,5 @@ install: exit 2, never a quiet skip.
 readable; 2 refused.
 
 **Never:** writes inside your folder, changes an original, or goes online.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.

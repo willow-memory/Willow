@@ -1,0 +1,1 @@
+`text`: a folder that mixes code pages is read file by file: `--encoding GLOB=NAME` (repeatable, first match wins) names the encoding of the files under a path, and a bare `--encoding NAME` is now checked, so a Mac Roman file read as cp1252 ("Na•ve cafŽ") is skipped and named with the word that gave it away, never written mangled

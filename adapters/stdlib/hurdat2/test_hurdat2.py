@@ -267,11 +267,11 @@ def test_the_next_part_starts_empty_so_two_storms_that_exactly_fit_stay_together
     assert [len(g) for g in mod.parts(found)] == [6, 2]
 
 
-def test_a_storm_longer_than_a_part_is_one_part_of_its_own_with_no_empty_one_before(
+def test_a_storm_longer_than_a_part_goes_on_over_parts_with_no_empty_one_before(
     monkeypatch,
 ):
     monkeypatch.setattr(mod, "PART", 10)
     found = mod.storms(MARIA + UNNAMED)
     grouped = mod.parts(found)
-    assert [len(g) for g in grouped] == [4, 2]
+    assert [len(g) for g in grouped] == [1] * 6, "cut between its rows, not shortened"
     assert all(grouped)

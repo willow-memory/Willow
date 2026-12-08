@@ -141,6 +141,22 @@ def look(box: Path, target: Path) -> list[tuple[str, int, str]]:
     return places(kernel.pile_of_box(cfg), target, cfg)
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     ok = len(argv) >= 3 and argv[1] == "--box"
     if (
@@ -159,7 +175,7 @@ def main(argv: list[str]) -> int:
             target = Path(argv[3])
             found = look(box, target)
             for path, n, line in found:
-                print(f"{path}:{n}  {line}")
+                print(f"{escaped(path)}:{n}  {line}")
             if not found:
                 print(f"Nothing in your files names {target.name}.")
             return kernel.ESCALATE if found else kernel.ALIVE

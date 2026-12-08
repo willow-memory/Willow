@@ -430,7 +430,7 @@ def test_the_files_it_calls_settled_are_the_ones_restack_settles():
     import restack
 
     ours = set(against.SETTLED)
-    assert ours == set(restack.MADE) | set(restack.SETTLE) | {
+    assert ours == set(restack.MADE) | set(restack.SETTLE) | set(restack.VECTORS) | {
         "adapters/planned.json",
         restack.FILES,
     }
@@ -443,10 +443,45 @@ def test_restacks_card_names_each_of_them_in_its_table():
     cells = [row.split("|")[1].strip() for row in table.splitlines()[2:]]
     names = {n.strip().strip("`") for cell in cells for n in cell.split(",")}
     short = {Path(p).name: p for p in against.SETTLED}
-    # restack's rule for any other Markdown file is against.only_added's
-    assert "any other Markdown file" in names
-    names.discard("any other Markdown file")
+    # the rows settled only when the sides fit a rule are by_rule's, which
+    # runs restack's own functions: held by the tests below, not this list
+    rules = {"any other Markdown file", "test_*.py", "demo/*/FROZEN.json",
+             "adapters/stdlib/mutants/accepted.json"}  # fmt: skip
+    assert rules <= names
+    names -= rules
     assert {short.get(n, n) for n in names} == set(against.SETTLED)
+
+
+CARD_AT = (
+    "<!-- willow-addon\nline: x.\nversion: {v}\n-->\n# x\n\n**A:** a.\n\n**Z:** z.\n"
+)
+
+
+def test_by_rule_says_what_restack_settles_by_its_own_rules_and_none_where_it_stops():
+    card = CARD_AT.format(v="0.1.4")
+    mine = CARD_AT.format(v="0.1.5").replace("a.", "a, mine.")
+    other = CARD_AT.format(v="0.1.5").replace("z.", "z, theirs.")
+    assert against.by_rule("adapters/stdlib/x/README.md", card, mine, other) == (
+        "both stepped its version; restack steps it again from REF's"
+    )
+    tests = "import os\n\n\ndef test_a():\n    pass\n"
+    assert against.by_rule("a/test_x.py", tests, tests + "\n\ndef test_b():\n    pass\n",
+                           tests + "\n\ndef test_c():\n    pass\n") == (
+        "both only added lines, restack keeps both")  # fmt: skip
+    inside = "X = {\n    1: 1,\n}\n"
+    assert against.by_rule("a/test_x.py", inside, inside.replace("}", "    2: 2,\n}"),
+                           inside.replace("}", "    3: 3,\n}")) is None, "inside a dict"  # fmt: skip
+    base = '{\n "added": {"a": "1"}\n}\n'
+    mine, other = (
+        base.replace('"1"', '"1", "b": "2"'),
+        base.replace('"1"', '"1", "c": "3"'),
+    )
+    assert against.by_rule("demo/k/FROZEN.json", base, mine, other) == (
+        "restack merges it key by key"
+    )
+    clash = base.replace('"1"', '"9"'), base.replace('"1"', '"8"')
+    assert against.by_rule("demo/k/FROZEN.json", base, *clash) is None
+    assert against.by_rule("adapters/stdlib/x/x.py", "a\n", "b\n", "c\n") is None
 
 
 def test_a_markdown_conflict_where_both_only_added_is_settled_and_one_that_changed_isnt():

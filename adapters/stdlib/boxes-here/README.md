@@ -3,7 +3,7 @@ section: Keeping track
 line: The boxes already in a folder and what waits on each, so one that is there is opened, not made twice; and a list of the ones you choose.
 source: new
 added: 2026-11-11
-version: 0.1.0
+version: 0.1.1
 writes: to
 network: none
 role: tools

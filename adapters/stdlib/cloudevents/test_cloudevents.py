@@ -182,7 +182,7 @@ def test_the_file_is_written_once_private_and_never_over_a_file(tmp_path):
 def test_a_record_that_does_not_verify_is_refused(tmp_path):
     b = box(tmp_path)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("garden.md", "garden.mx", 1))
+    rec.write_text(rec.read_text().replace('"loop":"open"', '"loop":"shut"', 1))
     got = run("--box", str(b), "--to", str(tmp_path / "e.jsonl"))
     assert got.returncode == 2 and not (tmp_path / "e.jsonl").exists()
 

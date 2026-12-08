@@ -192,7 +192,7 @@ def test_a_path_with_a_space_is_a_safe_link(tmp_path):
 def test_a_record_that_does_not_verify_is_refused(tmp_path):
     b, _ = box(tmp_path)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("garden.md", "garden.mx", 1))
+    rec.write_text(rec.read_text().replace('"loop":"open"', '"loop":"shut"', 1))
     assert run("--box", str(b)).returncode == 2
 
 

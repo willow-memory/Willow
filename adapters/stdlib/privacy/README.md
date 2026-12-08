@@ -32,13 +32,14 @@ What a question prints, with personal data and keys withheld.
 | wallet | a Bitcoin or Ethereum address |
 | location | a latitude and longitude to four places |
 | discord | a Discord mention, `<@` and the person's id |
-| key | a private key block; AWS, GitHub (fine-grained too), Slack, Google, Stripe, Groq, Hugging Face, Cerebras, xAI and model-provider API keys; a JWT; a Discord bot token |
+| key | a private key block; AWS, GitHub (fine-grained too), GitLab, npm, SendGrid, Slack, Google, Stripe, Groq, Hugging Face, Cerebras, xAI and model-provider API keys; a JWT; a Discord bot token; an AWS secret access key (40 characters, after its label or beside its key id); a bearer or basic token after `Authorization:`; a long value of letters and digits after `api_key`, `secret`, `token` and the like. The label stays: `api_key = "[withheld: key]"` |
+| password | a value typed after its label (`password: hunter2`, `pw = widgets1998`, `DB_PASSWORD=…`, `Password=…;` in a connection string); one said in a sentence (`the wifi password is CorrectHorse7Staple`: it must look typed, with a digit, a capital inside, or a symbol); the words of a `passphrase:`; the password in a URL (`postgres://admin:[withheld: password]@db/prod`) or a .netrc line; the second half of a login pair (`ana@example.org / Tide2024!`); in a file whose name says it is a list of them, every value that looks like one. The label stays. `password policy`, `password is required`, `changeme`, `env:WIFI`, `${DB_PASS}` are left |
 
 Each becomes `[withheld: KIND]`, and the output counts them
 (`"withheld": {"phone": 2}`). The checksums keep it from crying wolf on order
 numbers and serials.
 
-**Misses, said rather than hidden:** a street address, a name on its own, and a
+**Misses, said rather than hidden:** a password that is one plain word in a sentence (`the password is Wendouree`), a secret with no label and no shape (a bare 40-character string beside nothing), a street address, a name on its own, and a
 secret of a few digits with nothing before it saying what it opens: `4471` alone
 reads as a year, a time or a house number, so it is left. Write what it opens
 beside it (`gate 4471` is not enough; `gate code 4471` is) and it is withheld.

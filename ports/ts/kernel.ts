@@ -11,6 +11,7 @@
  *   node dist/kernel.js seal    --box DIR proposal:<sha256>
  *   node dist/kernel.js verify  --box DIR
  *   node dist/kernel.js out     --box DIR
+ *   node dist/kernel.js move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]
  *   node dist/kernel.js vectors CASES.json RESULTS.json
  *
  * A port held to ../cases.json by ../compare.py, byte for byte and both ways
@@ -227,6 +228,9 @@ const obj = (...kv: [string, J][]): JMap => new Map(kv);
 const sha256 = (data: Buffer | string) => crypto.createHash("sha256").update(data).digest("hex");
 const h256 = (text: string) => sha256(Buffer.from(text, "utf8"));
 const hmac = (key: Buffer, msg: Buffer) => crypto.createHmac("sha256", key).update(msg).digest("hex");
+/** A served file's path as a bite row keeps it: HMAC-SHA-256 under the box's
+ *  place secret, never its name (#424). As kernel.py's place_mark. */
+const placeMark = (cfg: JMap, p: string) => hmac(Buffer.from(cfg.get("place_key") as string, "hex"), Buffer.from(p, "utf8"));
 /** onescript/sign.py hmac_parts(key, "seal", subject). */
 /** A seal that names the question it answers (`asked`) is proved over that question's key too. */
 const proof = (key: Buffer, subject: string, act = "seal", asked: string | null = null) =>
@@ -766,7 +770,34 @@ function chunked(p: string, relPath: string, name: string): Chunk[] {
   return out;
 }
 
-function chunks(pile: string): Chunk[] {
+/** os.path.samefile: one file by two paths (a link, a hard link); false when either is not there. */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const x = fs.statSync(a);
+    const y = fs.statSync(b);
+    return x.ino === y.ino && x.dev === y.dev;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether p really is under one of roots, links followed to the end. */
+const liesIn = (p: string, roots: string[]) => roots.some((r) => inside(p, r));
+
+const isLink = (p: string) => {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A link to a file is read only when the file it comes to lies under pile or one of the folders in
+ * inside; one that goes out is left out, and its name is added to left when it is given.
+ */
+function chunks(pile: string, skip: string[] = [], within: string[] = [], left?: string[]): Chunk[] {
+  const roots = [pile, ...within];
   const all: string[][] = [];
   walk(pile, [], all);
   all.sort(byParts);
@@ -780,22 +811,41 @@ function chunks(pile: string): Chunk[] {
       continue;
     }
     if (!st.isFile() || rel.some((part) => part.startsWith("."))) continue;
+    if (skip.some((k) => sameFile(p, k))) continue;
+    if (isLink(p) && !liesIn(p, roots)) {
+      left?.push(rel.join("/"));
+      continue;
+    }
     out.push(...chunked(p, rel.join("/"), rel[rel.length - 1]));
   }
   return out;
 }
 
 // ── sources: the person's files, read where they are kept (CONST-VI-9) ─────
-/** The files a list names, in its order, each once. */
-function listed(lst: string): string[] {
-  const out: string[] = [];
+/** One line of a list: the line, the path as written made whole with no link followed, the file it comes to. */
+interface Entry {
+  line: string;
+  lex: string;
+  real: string;
+}
+
+/** The files a list names, in its order. */
+function entries(lst: string): Entry[] {
+  const out: Entry[] = [];
   for (const raw of splitlines(UTF8.decode(fs.readFileSync(lst)))) {
     const line = strip(raw);
     if (line && !line.startsWith("#")) {
-      const f = resolved(path.isAbsolute(line) ? line : path.join(path.dirname(resolved(lst)), line));
-      if (!out.includes(f)) out.push(f);
+      const f = path.isAbsolute(line) ? line : path.join(path.dirname(resolved(lst)), line);
+      out.push({ line, lex: path.resolve(f), real: resolved(f) });
     }
   }
+  return out;
+}
+
+/** The files a list names, in its order, each once. */
+function listed(lst: string): string[] {
+  const out: string[] = [];
+  for (const e of entries(lst)) if (!out.includes(e.real)) out.push(e.real);
   return out;
 }
 
@@ -816,28 +866,65 @@ function commonPath(ps: string[]): string {
   return first.slice(0, n).join(path.sep) || path.sep;
 }
 
-function listChunks(lst: string): Chunk[] {
-  const files = listed(lst);
+/**
+ * A file named by a link, or by a path through one, is read only when it really lies under the folder that
+ * holds the name or one of the folders in within; one that goes out is left out, and its line is added to
+ * left when it is given.
+ */
+function listChunks(lst: string, skip: string[] = [], within: string[] = [], left?: string[]): Chunk[] {
+  const files: string[] = [];
+  for (const e of entries(lst)) {
+    if (e.real !== e.lex && !skip.some((k) => sameFile(e.real, k)) && !liesIn(e.real, [path.dirname(e.lex), ...within])) {
+      if (isFile(e.real)) left?.push(e.line);
+      continue;
+    }
+    if (!files.includes(e.real)) files.push(e.real);
+  }
   if (!files.length) return [];
   const root = commonPath(files.map((f) => path.dirname(f)));
   const rels = files.map((f) => [path.relative(root, f).split(path.sep), f] as [string[], string]);
   rels.sort((a, b) => byParts(a[0], b[0]));
   const out: Chunk[] = [];
   for (const [rel, f] of rels) {
-    if (!rel.some((part) => part.startsWith("."))) out.push(...chunked(f, rel.join("/"), rel[rel.length - 1]));
+    if (!rel.some((part) => part.startsWith(".")) && !skip.some((k) => sameFile(f, k)))
+      out.push(...chunked(f, rel.join("/"), rel[rel.length - 1]));
   }
   return out;
 }
 
 /** Everything the box reads: its pile folder, then each source in name order, each as NAME/path. */
-function pileOfBox(cfg: JMap): Chunk[] {
-  const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string) : [];
+/** Whether the box and what it reads overlap: the box inside a folder it
+ * reads, a folder it reads inside the box, or a file a list names inside the
+ * box. `ats` are the pile and the sources' places, a list as @FILE. */
+function boxReads(box: string, ats: string[]): boolean {
+  return ats.some((at) => {
+    if (at.startsWith("@")) {
+      try {
+        return listed(at.slice(1)).some((f) => inside(f, box));
+      } catch {
+        return false; // a list not readable now is read as nothing
+      }
+    }
+    return inside(box, at) || inside(at, box);
+  });
+}
+
+function pileOfBox(cfg: JMap, left?: string[]): Chunk[] {
+  const skip = ["key", "old_key"].filter((k) => cfg.has(k)).map((k) => cfg.get(k) as string); // their keys, never passages
+  const given = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
+  const here = [
+    ...(cfg.has("pile") ? [cfg.get("pile") as string] : []),
+    ...[...given.values()].map((v) => v as string).filter((v) => !v.startsWith("@")),
+  ]; // the folders the box reads
+  const out: Chunk[] = cfg.has("pile") ? chunks(cfg.get("pile") as string, skip, here, left) : [];
   const tops = new Set(out.map((c) => c.path.split("/")[0]));
   const srcs = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
   for (const name of [...srcs.keys()].sort(byCodePoint)) {
     if (tops.has(name)) throw new Error(`the source ${name} has the name of a file or folder at the top of the pile`);
     const at = srcs.get(name) as string;
-    const part = at.startsWith("@") ? listChunks(at.slice(1)) : chunks(at);
+    const gone: string[] = [];
+    const part = at.startsWith("@") ? listChunks(at.slice(1), skip, here, gone) : chunks(at, skip, here, gone);
+    left?.push(...gone.map((n) => `${name}/${n}`));
     out.push(...part.map((c) => ({ ...c, path: `${name}/${c.path}`, source: name })));
   }
   return out;
@@ -1178,6 +1265,22 @@ function withLock<V>(box: string, fn: () => V): V {
   }
 }
 
+/** A box made before places were marked gets its place secret once, under
+ *  the record's lock, as kernel.py's placed. */
+function placed(box: string, cfg: JMap): JMap {
+  if (cfg.has("place_key")) return cfg;
+  return withLock(box, () => {
+    const now = config(box);
+    if (!now.has("place_key")) {
+      now.set("place_key", crypto.randomBytes(32).toString("hex"));
+      const next = path.join(box, "kernel.json.new");
+      fs.writeFileSync(next, dumpsDefault(now, true) + "\n");
+      fs.renameSync(next, path.join(box, "kernel.json"));
+    }
+    return now;
+  });
+}
+
 function append(box: string, ts: string, kind: string, who: string, fields: JMap): JMap {
   const file = path.join(box, "record.jsonl");
   const row = withLock(box, () => {
@@ -1257,8 +1360,26 @@ function pyErrName(e: unknown): string {
   return "OSError";
 }
 
+/** Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as kernel.json holds them) would read `key` as a passage. */
+function inReach(key: string, pile: string | null, srcs: Map<string, string>): boolean {
+  const k = resolved(key);
+  if (pile !== null && inside(k, pile)) return true;
+  for (const at of srcs.values()) {
+    if (at.startsWith("@") ? listed(at.slice(1)).includes(k) : inside(k, at)) return true;
+  }
+  return false;
+}
+
 function readKey(file: string, box: string): [Buffer | null, string | null] {
   if (inside(file, box)) return [null, "the key can't live inside the box"];
+  let reach = false;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(box, "kernel.json"), "utf8"));
+    reach = inReach(file, cfg.pile ?? null, new Map(Object.entries(cfg.sources ?? {}) as [string, string][]));
+  } catch {
+    reach = false; // a box whose settings can't be read has no key to hide in it
+  }
+  if (reach) return [null, "the key can't live inside a folder the box reads"];
   try {
     if (process.platform !== "win32" && fs.statSync(file).mode & 0o077)
       return [null, `${file} is readable beyond its owner; chmod 600 it`];
@@ -1270,6 +1391,199 @@ function readKey(file: string, box: string): [Buffer | null, string | null] {
   }
 }
 
+// ── what the box was made with, pinned on its record (#436) ────────────────
+// As kernel.py: the boot row holds the folders' hashes and the key's id, an
+// HMAC under the key that names it without saying it; a box from before is
+// pinned at its first use. This port has no key pair (no pub, old_key, pair
+// or rekey): a `pair` row is passed over, and so is a `move` row signed with
+// one (`sig`), which proves nothing without a paired public half.
+const KEY_ID = Buffer.from("willow key id", "utf8");
+const FOLDERS = ["pile_sha256", "sources_sha256"];
+
+/** What the record keeps of a key: an HMAC under it of a fixed text. */
+const keyId = (secret: Buffer) => hmac(secret, KEY_ID);
+
+/** Python's truth of a JSON value. */
+const truthy = (v: J | undefined): boolean =>
+  !(v === undefined || v === null || v === false || v === "" || v === 0n || v === 0 ||
+    (Array.isArray(v) && !v.length) || (v instanceof Map && !v.size));
+
+/** The hashes of the folders a box's settings read, as its boot row keeps them. */
+function foldersOf(cfg: JMap): JMap {
+  return obj(
+    ["pile_sha256", cfg.has("pile") ? h256(cfg.get("pile") as string) : null],
+    ["sources_sha256", truthy(cfg.get("sources")) ? h256(canon(cfg.get("sources")!)) : null],
+  );
+}
+
+/** {f: r.get(f) for f in FOLDERS}, a missing one null. */
+const foldersIn = (r: JMap): JMap => new Map(FOLDERS.map((f): [string, J] => [f, r.has(f) ? r.get(f)! : null]));
+
+/** What a `move` row is proved over: the folders it moves the box to. */
+const moved = (r: JMap) => "folders:" + h256(canon(foldersIn(r)));
+
+/** The file of the secret that proves HMAC seals, while the box names it. */
+function hmacAt(cfg: JMap): string | null {
+  const at = cfg.get("key");
+  return typeof at === "string" && at !== "" ? at : null;
+}
+
+interface Pin {
+  keyId?: string;
+  folders?: JMap;
+  foldersAt?: J;
+}
+
+/** [what the record pins, why it can't be told], as kernel.py's pins. */
+function pins(box: string, rows: JMap[], cfg: JMap): [Pin, string | null] {
+  const pin: Pin = {};
+  let got: [Buffer | null, string | null] | null = null; // the HMAC secret, read once and only if a row needs it
+  const under = (r: JMap, subj: string, act: string): boolean | null => {
+    if (got === null) {
+      const at = hmacAt(cfg);
+      got = at !== null ? readKey(at, box) : [null, "the box names no key"];
+    }
+    if (got[0] !== null && pin.keyId !== undefined && keyId(got[0]) !== pin.keyId)
+      got = [null, "kernel.json names another key than the one this box was made with"];
+    if (got[0] === null) return null;
+    const want = Buffer.from(proof(got[0], subj, act), "utf8");
+    const have = Buffer.from(pyStr(r.get("proof")), "utf8");
+    return want.length === have.length && crypto.timingSafeEqual(want, have);
+  };
+  for (const r of rows) {
+    const kind = r.get("kind");
+    if ((kind === "boot" && r.get("n") === 0n) || kind === "pin") {
+      if (pin.keyId === undefined && typeof r.get("key_id") === "string") pin.keyId = r.get("key_id") as string;
+      if (pin.folders === undefined && FOLDERS.some((f) => r.has(f))) {
+        pin.folders = foldersIn(r);
+        pin.foldersAt = r.get("n")!;
+      }
+    } else if (kind === "move") {
+      const good = r.has("sig") ? false : under(r, moved(r), "move"); // no key pair here: a signed move is passed over
+      if (good === null)
+        return [pin, `the box's folders were moved at row ${pyStr(r.get("n"))}, and that is checked with your key: ${got![1]}`];
+      if (good) {
+        pin.folders = foldersIn(r);
+        pin.foldersAt = r.get("n")!;
+      }
+    }
+  }
+  return [pin, null];
+}
+
+/** Why the box's settings aren't what its record pins, or null. */
+function drift(box: string, rows: JMap[], cfg: JMap, key = false): string | null {
+  const [pin, why] = pins(box, rows, cfg);
+  if (why !== null) return why;
+  if (pin.folders !== undefined && canon(pin.folders) !== canon(foldersOf(cfg)))
+    return `kernel.json names other folders than the record holds (row ${pyStr(pin.foldersAt)}); if you moved them, run: kernel.py move`;
+  return keyDrift(box, cfg, pin, key);
+}
+
+/** `drift`'s key: with `key`, the secret kernel.json names against the pinned id. */
+function keyDrift(box: string, cfg: JMap, pin: Pin, key: boolean): string | null {
+  const at = key && pin.keyId !== undefined ? hmacAt(cfg) : null;
+  const secret = at !== null ? readKey(at, box)[0] : null;
+  if (secret !== null && keyId(secret) !== pin.keyId) return "kernel.json names another key than the one this box was made with";
+  return null;
+}
+
+/** A box from before keys and folders were pinned: what it reads now, and
+ *  with `key` the key that is proving an act, pinned once, at first use. */
+function pinFirst(box: string, rows: JMap[], cfg: JMap, ts: string, key: boolean): void {
+  const [pin] = pins(box, rows, cfg);
+  const more: JMap = new Map();
+  if (pin.folders === undefined) for (const [f, v] of foldersOf(cfg)) if (v !== null) more.set(f, v);
+  const at = key && pin.keyId === undefined && !cfg.has("pub") ? hmacAt(cfg) : null;
+  const secret = at !== null ? readKey(at, box)[0] : null;
+  if (secret !== null) more.set("key_id", keyId(secret));
+  if (more.size) append(box, ts, "pin", "kernel", more);
+}
+
+/** The field that proves a seal, No or move, or why not: `proof`, the HMAC
+ *  (this port has no key pair, so never `sig`). */
+function proves(box: string, subj: string, act: string, asked: string | null = null): [JMap | null, string | null] {
+  const [key, why] = readKey(config(box).get("key") as string, box);
+  if (key === null) return [null, why];
+  return [obj(["proof", proof(key, subj, act, asked)]), null];
+}
+
+/** The sources a command line names (NAME=FOLDER or NAME=@LIST), or why not. */
+function givenSources(pile: string | null, froms: string[]): Map<string, string> | string {
+  const found = new Map<string, string>();
+  for (const given of froms) {
+    const got = sourceOf(given);
+    if (typeof got === "string") return got;
+    if (found.has(got[0])) return `${got[0]}: a source's name is given once`;
+    if (pile !== null && fs.existsSync(path.join(pile, got[0]))) return `${got[0]}: the pile already holds that name at its top`;
+    found.set(got[0], got[1]);
+  }
+  if (pile === null && !found.size) return "a box reads a pile folder, sources, or both";
+  return found;
+}
+
+/** kernel.json, replaced whole, never half written. */
+function writeConfig(box: string, cfg: JMap): void {
+  const next = path.join(box, "kernel.json.new");
+  fs.writeFileSync(next, dumpsDefault(cfg, true) + "\n");
+  fs.renameSync(next, path.join(box, "kernel.json"));
+}
+
+/** Their folders, moved: the box reads `pile` and the sources named from now
+ *  on, and a row proved with their key says so (#436). Moving back to the
+ *  folders the record holds needs no key: it only puts the settings right. */
+function move(box: string, pile: string | null, froms: string[], ts: string): number {
+  const r = read(path.join(box, "record.jsonl"));
+  if (refusedBreaks(r)) return REFUSED;
+  if (pile !== null && (!fs.existsSync(pile) || !fs.statSync(pile).isDirectory())) {
+    console.error(`refused: ${pile} is not a folder`);
+    return REFUSED;
+  }
+  const found = givenSources(pile, froms);
+  if (typeof found === "string") {
+    console.error(`refused: ${found}`);
+    return REFUSED;
+  }
+  const cfg = config(box);
+  const next: JMap = new Map([...cfg].filter(([k]) => k !== "pile" && k !== "sources"));
+  if (pile !== null) next.set("pile", resolved(pile));
+  if (found.size) next.set("sources", found);
+  const rp = pile !== null ? resolved(pile) : null;
+  for (const kk of ["key", "old_key"]) {
+    if (cfg.has(kk) && inReach(cfg.get(kk) as string, rp, found)) {
+      console.error("refused: the key can't live inside a folder the box reads");
+      return REFUSED;
+    }
+  }
+  if (boxReads(box, [...(rp !== null ? [rp] : []), ...found.values()])) {
+    console.error("refused: the box can't live inside a folder it reads");
+    return REFUSED;
+  }
+  const target = foldersOf(next);
+  const [pin, whyPin] = pins(box, r.rows, cfg);
+  if (whyPin === null && pin.folders !== undefined && canon(pin.folders) === canon(target)) {
+    if (canon(next) !== canon(cfg)) {
+      writeConfig(box, next);
+      console.log("ready: this box reads the folders its record holds again");
+    } else console.log("ready: this box already reads these folders");
+    return ALIVE;
+  }
+  let why = whyPin ?? keyDrift(box, cfg, pin, true);
+  const row: JMap = new Map([...target].filter(([, v]) => v !== null));
+  let how: JMap | null = null;
+  if (why === null) [how, why] = proves(box, moved(row), "move");
+  if (how === null) {
+    console.error(`refused: ${why}`);
+    return REFUSED;
+  }
+  pinFirst(box, r.rows, cfg, ts, true);
+  // the row first, as `words` does: settings never say more than the record
+  const got = append(box, ts, "move", "human", new Map([...row, ...how]));
+  writeConfig(box, next);
+  console.log(`moved: this box reads its new folders from now on, row ${got.get("n")} ${(got.get("hash") as string).slice(0, 16)}`);
+  return ALIVE;
+}
+
 function init(box: string, pile: string | null, key: string, ts: string, wl: string | null, froms: string[] = []): number {
   if (fs.existsSync(path.join(box, "record.jsonl"))) {
     console.error("refused: this box already has a record");
@@ -1279,29 +1593,22 @@ function init(box: string, pile: string | null, key: string, ts: string, wl: str
     console.error(`refused: ${pile} is not a folder`);
     return REFUSED;
   }
-  const found = new Map<string, string>();
-  for (const given of froms) {
-    const got = sourceOf(given);
-    if (typeof got === "string") {
-      console.error(`refused: ${got}`);
-      return REFUSED;
-    }
-    if (found.has(got[0])) {
-      console.error(`refused: ${got[0]}: a source's name is given once`);
-      return REFUSED;
-    }
-    if (pile !== null && fs.existsSync(path.join(pile, got[0]))) {
-      console.error(`refused: ${got[0]}: the pile already holds that name at its top`);
-      return REFUSED;
-    }
-    found.set(got[0], got[1]);
-  }
-  if (pile === null && !found.size) {
-    console.error("refused: a box reads a pile folder, sources, or both");
+  const found = givenSources(pile, froms);
+  if (typeof found === "string") {
+    console.error(`refused: ${found}`);
     return REFUSED;
   }
   if (inside(key, box)) {
     console.error("refused: the key can't live inside the box");
+    return REFUSED;
+  }
+  if (inReach(key, pile !== null ? resolved(pile) : null, found)) {
+    console.error("refused: the key can't live inside a folder the box reads");
+    return REFUSED;
+  }
+  const ats = [...(pile !== null ? [resolved(pile)] : []), ...found.values()];
+  if (boxReads(box, ats)) {
+    console.error("refused: the box can't live inside a folder it reads");
     return REFUSED;
   }
   if (wl !== null) {
@@ -1321,8 +1628,12 @@ function init(box: string, pile: string | null, key: string, ts: string, wl: str
     }
   }
   fs.mkdirSync(box, { recursive: true });
-  const cfg: JMap = obj(["key", resolved(key)]);
+  const cfg: JMap = obj(["key", resolved(key)], ["place_key", crypto.randomBytes(32).toString("hex")]);
   const placed: [string, J][] = [];
+  // the key it is made with, by its id (#436); one that can't be read here
+  // is pinned by the first act it proves
+  const secret = readKey(key, box)[0];
+  if (secret !== null) placed.push(["key_id", keyId(secret)]);
   if (pile !== null) {
     cfg.set("pile", resolved(pile));
     placed.push(["pile_sha256", h256(cfg.get("pile") as string)]);
@@ -1340,7 +1651,11 @@ function init(box: string, pile: string | null, key: string, ts: string, wl: str
 }
 
 function sealed(box: string, rows: JMap[], act = "seal"): Map<string, JMap> {
-  const [key] = readKey(config(box).get("key") as string, box);
+  const cfg = config(box);
+  const [pin] = pins(box, rows, cfg);
+  let [key] = readKey(cfg.get("key") as string, box);
+  // only the key the record pins proves anything (#436)
+  if (key !== null && pin.keyId !== undefined && keyId(key) !== pin.keyId) key = null;
   const out = new Map<string, JMap>();
   for (const r of rows) {
     if (r.get("kind") === act && key !== null) {
@@ -1436,6 +1751,13 @@ function bite(box: string, text: string, ts: string): number {
     console.error("refused: a bite with no words");
     return REFUSED;
   }
+  // the folders it reads are the ones its record pins (#436)
+  const why0 = drift(box, r.rows, config(box));
+  if (why0 !== null) {
+    console.error(`refused: ${why0}`);
+    return REFUSED;
+  }
+  pinFirst(box, r.rows, config(box), ts, false);
   for (const [subj, row] of sealed(box, r.rows)) {
     // a sealed answer for these words, first
     const [prop, asked, why] = standing(box, r.rows, subj, row);
@@ -1445,7 +1767,7 @@ function bite(box: string, text: string, ts: string): number {
       return ALIVE;
     }
   }
-  const cfg = config(box);
+  const cfg = placed(box, config(box));
   let alias: Alias = new Map();
   const listed: [string, J][] = [];
   if (cfg.has("words")) {
@@ -1457,26 +1779,32 @@ function bite(box: string, text: string, ts: string): number {
     alias = got!;
     listed.push(["words_sha256", sha]);
   }
+  const srcs = (cfg.get("sources") as JMap | undefined) ?? new Map<string, J>();
+  const ats = [...(cfg.has("pile") ? [cfg.get("pile") as string] : []), ...[...srcs.values()].map((v) => v as string)];
+  if (boxReads(box, ats)) {
+    console.error("refused: the box lives inside a folder it reads; lay it again outside");
+    return REFUSED;
+  }
   let pile: Chunk[];
+  const left: string[] = [];
   try {
-    pile = pileOfBox(cfg);
+    pile = pileOfBox(cfg, left);
   } catch (e) {
     console.error(`refused: ${(e as Error).message}`);
     return REFUSED;
   }
   const served = rank(pile, text, alias);
-  const refs = served.map((c) => obj(["id", c.id], ["where", `${c.path}:${c.line}`], ["echo", echo(text, c.text)]));
+  const refs = served.map((c) => obj(["id", c.id], ["place", `${placeMark(cfg, c.path)}:${c.line}`], ["echo", echo(text, c.text)]));
   const answers = served.filter((_, i) => !refs[i].get("echo"));
   append(box, ts, "bite", "kernel", obj(["bite_key", key], ["served", refs], ...listed));
   const state = answers.length ? "populated" : refs.length ? "echo" : "empty";
   const doc: JMap = obj(["state", state], ["bite_key", key]);
+  if (left.length) doc.set("left_out", left); // links out of what the box reads, named
   doc.set(
     "served",
-    refs.map((m, i) => {
-      const shown = new Map(m);
-      shown.set("text", served[i].text);
-      return shown;
-    }),
+    refs.map((m, i) =>
+      obj(["id", m.get("id")!], ["where", `${served[i].path}:${served[i].line}`], ["echo", m.get("echo")!], ["text", served[i].text]),
+    ),
   );
   const hints = look(pile, text, answers.length ? served : [], alias);
   if (hints.length) doc.set("look", hints);
@@ -1533,6 +1861,11 @@ function seal(box: string, subj: string, ts: string): number {
     console.error(`refused: you declined ${subj} at row ${no.get(subj)!.get("n")}`);
     return REFUSED;
   }
+  const drifted = drift(box, r.rows, config(box), true);
+  if (drifted !== null) {
+    console.error(`refused: ${drifted}`);
+    return REFUSED;
+  }
   const [key, why] = readKey(config(box).get("key") as string, box);
   if (key === null) {
     console.error(`refused: ${why}`);
@@ -1548,6 +1881,7 @@ function seal(box: string, subj: string, ts: string): number {
     console.error(`refused: the record names no question ${subj} was made under`);
     return REFUSED;
   }
+  pinFirst(box, r.rows, config(box), ts, true);
   append(box, ts, "seal", "human", obj(["subject", subj], ["bite_key", asked], ["proof", proof(key, subj, "seal", asked)]));
   const out = path.join(box, "written", prop.get("path") as string);
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -1569,12 +1903,15 @@ function decline(box: string, subj: string, ts: string): number {
       return REFUSED;
     }
   }
-  const [key, why] = readKey(config(box).get("key") as string, box);
-  if (key === null) {
+  let why = drift(box, r.rows, config(box), true);
+  let how: JMap | null = null;
+  if (why === null) [how, why] = proves(box, subj, "decline");
+  if (how === null) {
     console.error(`refused: ${why}`);
     return REFUSED;
   }
-  append(box, ts, "decline", "human", obj(["subject", subj], ["proof", proof(key, subj, "decline")]));
+  pinFirst(box, r.rows, config(box), ts, true);
+  append(box, ts, "decline", "human", new Map([["subject", subj] as [string, J], ...how]));
   console.log(`declined ${subj}; it won't be offered again`);
   return ALIVE;
 }
@@ -1596,10 +1933,12 @@ function verify(box: string): number {
     if (why === null && (prop!.get("bite_key") ?? null) !== proposedUnder(r.rows, subj)) why = "names another question than the record";
     if (why !== null) drifted.push([subj, why]);
   }
+  const unpinned = drift(box, r.rows, config(box), true);
+  if (unpinned !== null) console.log(`the chain holds; but ${unpinned}`);
   for (const [subj, why] of drifted) console.log(`the chain holds; ${subj} is sealed, but its proposal file ${why}`);
   if (forged.length) console.log(`the chain holds; seal rows [${forged.join(", ")}] don't prove under your key`);
   if (nos.length) console.log(`the chain holds; decline rows [${nos.join(", ")}] don't prove under your key`);
-  if (forged.length || nos.length || drifted.length) return ESCALATE;
+  if (forged.length || nos.length || drifted.length || unpinned !== null) return ESCALATE;
   console.log(`the chain holds: ${r.rows.length} rows, ${good.size} sealed`);
   return ALIVE;
 }
@@ -1748,6 +2087,7 @@ const USAGE =
   "    python kernel.py verify  --box DIR\n" +
   "    python kernel.py out     --box DIR\n" +
   "    python kernel.py words   --box DIR --words FILE\n" +
+  "    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]\n" +
   "    python kernel.py test";
 
 function main(argv: string[]): number {
@@ -1784,12 +2124,15 @@ function main(argv: string[]): number {
     !args.length
   )
     return init(box, opts.get("--pile") || null, opts.get("--key")!, ts, opts.get("--words") || null, froms);
-  if (froms.length) {
-    console.error(USAGE);
-    return REFUSED;
-  }
   if (!fs.existsSync(path.join(box, "kernel.json"))) {
     console.error("refused: not a kernel box; init first");
+    return REFUSED;
+  }
+  if (verb === "move" && !args.length && !froms.includes("") && (!opts.has("--pile") || opts.get("--pile")))
+    return move(box, opts.get("--pile") || null, froms, ts);
+  if (froms.length) {
+    // a source is named when the box is made, or moved, only
+    console.error(USAGE);
     return REFUSED;
   }
   if (verb === "words" && opts.get("--words") && !args.length) return relist(box, opts.get("--words")!, ts);

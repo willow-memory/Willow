@@ -61,6 +61,19 @@ _ISO = re.compile(
 _TAG = re.compile(r"<timestamp>\s*(.*?)\s*</timestamp>", re.DOTALL)
 
 
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
+
+
 def _instant(value) -> datetime | None:
     """An ISO timestamp as a moment, or None if it is not one."""
     if not isinstance(value, str):
@@ -156,7 +169,7 @@ def turns_of(raw: bytes) -> tuple[str, list[tuple[str, str]], list[str]] | None:
     return sid, turns, when
 
 
-PART = 900_000  # bytes a mirror file holds before it goes on; the kernel reads 1 MB
+PART = kernel.MAX_FILE * 9 // 10  # bytes a mirror file holds before it goes on
 PART_LINE = "part 99999 of 99999\n"  # the widest the "part N of M" line gets
 
 
@@ -235,6 +248,7 @@ def _written(head: list[str], lead: str, blocks: list[str]) -> list[str]:
 def _write_parts(target: Path, texts: list[str]) -> None:
     """`X.txt`, `X.2.txt`, ... written; an `X.N.txt` left from a longer
     session is removed, and nothing else."""
+    texts = ["\n".join(w for ln in t.split("\n") for w in wrap(ln)) for t in texts]
     target.parent.mkdir(parents=True, exist_ok=True)
     keep = {target.name}
     target.write_bytes(texts[0].encode("utf-8"))
@@ -266,6 +280,19 @@ def session_text(raw: bytes) -> str | None:
     return None if got is None else got[0]
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def _sources(folder: Path) -> list[Path]:
     found = []
     for dirpath, dirnames, filenames in os.walk(folder):
@@ -276,7 +303,8 @@ def _sources(folder: Path) -> list[Path]:
             p = Path(dirpath) / name
             if p.is_file():
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def _within(inner: Path, outer: Path) -> bool:

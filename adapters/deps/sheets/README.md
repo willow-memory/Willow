@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Spreadsheets with formulas and formatting kept, beyond what the office add-on reads.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.2
 needs: openpyxl; MIT
 floor: openpyxl 3.0.5
 writes: to
@@ -22,6 +22,9 @@ the notes on it.
     pip install -r adapters/deps/sheets/requirements.txt
     python adapters/deps/sheets/sheets.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each .xlsx or .xlsm becomes `MIRROR/<same path>.txt`, one passage a sheet,
 one line a row:
@@ -67,3 +70,5 @@ skip.
 readable; 2 refused.
 
 **Never:** writes inside your folder, changes an original, or goes online.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.

@@ -1,0 +1,1 @@
+`hook-guard`, `backup` and `kart`: a paired box's old secret (`old_key`, named between `pair` and `rekey`) is held as the key is: the guard refuses a read of it, a backup never goes beside it, and a shell hides it

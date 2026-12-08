@@ -173,3 +173,20 @@ def test_one_question_by_its_words_offers_standing_only_at_the_offer(tmp_path):
     ask(b, q, 1)
     got = run(str(HERE / "asked_again.py"), "--box", str(b), q)
     assert "\n  make it standing? approve an answer for it" in got.stdout
+
+
+def test_a_passage_whose_file_went_after_the_bite_is_said_plainly(tmp_path):
+    """The record keeps a passage's file by mark (#424): once the file has
+    gone from the folder, the line says so rather than naming it or failing."""
+    b = box(tmp_path)
+    q = "how much sun do tomatoes want"
+    ask(b, q, 2)
+    assert (
+        "answered from garden.md:1"
+        in run(str(HERE / "asked_again.py"), "--box", str(b), q).stdout
+    )
+    (tmp_path / "pile" / "garden.md").unlink()
+    got = run(str(HERE / "asked_again.py"), "--box", str(b), q)
+    assert got.returncode == 0, got.stderr
+    assert "answered from a file no longer in the box" in got.stdout
+    assert "garden.md" not in got.stdout

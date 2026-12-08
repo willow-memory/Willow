@@ -27,14 +27,24 @@ kernel's) and withholds, in every passage and approved answer it prints:
                             latitude and longitude to four places
     discord                 a Discord mention, <@ and the person's id
     key                     a private key block; AWS, GitHub (fine-grained too),
-                            Slack, Google, Stripe, Groq, Hugging Face, Cerebras,
-                            xAI and model-provider API keys; a JWT; a Discord
-                            bot token
+                            GitLab, npm, SendGrid, Slack, Google, Stripe, Groq,
+                            Hugging Face, Cerebras, xAI and model-provider API
+                            keys; a JWT; a Discord bot token; an AWS secret
+                            access key (40 characters, after its label or
+                            beside its key id); a bearer or basic token after
+                            `Authorization:`; a long value of letters and
+                            digits after `api_key`, `secret`, `token` and the
+                            like (`api_key = "abcd1234efgh5678"`)
     password                one typed after its label (`password: hunter2`,
                             `pw = widgets1998`, `pw Wendouree#14`, a config's
                             `DB_PASSWORD=Tr1al-pw-01`), the second
                             half of a login pair (`ana@example.org / Tide2024!`,
-                            `HomeNet / x7Kp9q2z`), and, in a file whose name
+                            `HomeNet / x7Kp9q2z`), one said in a sentence
+                            (`the wifi password is CorrectHorse7Staple`), the
+                            words of a `passphrase:`, the password in a URL
+                            (`postgres://admin:[withheld: password]@db/prod`;
+                            the scheme and user stay) or a .netrc line, and,
+                            in a file whose name
                             says it's a list of them (passwords.txt, logins.md),
                             every value that looks like one
 
@@ -46,11 +56,20 @@ A password's label is kept, so the line still reads. A value only looks like
 a password with six characters or more, a letter and a digit:
 "password policy", "pw reset" and "and / or" are prose and left alone, and so
 is a placeholder ("changeme", "example", "None") or a value that names where
-the password comes from (`env:WIFI`, `$PASS`, `lexer.get_token()`). A
-typed password is on its label's line, so code's `if password:` and the line
-under it are left alone.
+the password comes from (`env:WIFI`, `$PASS`, `${DB_PASS}`,
+`lexer.get_token()`). A placeholder is the whole value or its start
+("your-password-here"), not a value that holds the word (`hunter2example` is
+a password). A typed password is on its label's line, so code's `if
+password:` and the line under it are left alone. After "password is" the
+value must look typed (a digit, a capital inside it, or a symbol): "the
+password is required" and "the password policy is reviewed yearly" are prose;
+a plain word ("the password is Wendouree") is a miss, said below. A key's
+value after `api_key`, `secret` or `token` must be 16 characters or more of
+letters and digits, so `token: the lexer's stream` and a bare hash or base64
+image, which no label names, are left.
 
-What it misses, said rather than hidden: a street address, and a person's name
+What it misses, said rather than hidden: a password that is one plain word
+said in a sentence, a secret with no label and no shape, a street address, and a person's name
 on its own (a name is only a word; the kernel's demo found both getting
 through). A home path's account name is transcript-redact's to take out, not
 this. Checksums keep it from crying wolf on order numbers and serials; an EIN
@@ -88,6 +107,14 @@ KEYS = [
     re.compile(r"gh[posur]_[A-Za-z0-9]{36,}"),
     re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),  # a fine-grained GitHub token
     re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(r"xapp-\d-[A-Za-z0-9-]{10,}"),  # a Slack app-level token
+    re.compile(
+        r"hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{16,}"
+    ),
+    re.compile(r"glpat-[A-Za-z0-9_-]{20,}"),  # GitLab
+    re.compile(r"npm_[A-Za-z0-9]{36}"),
+    re.compile(r"SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"),  # SendGrid
+    re.compile(r"pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{40,}"),
     re.compile(r"AIza[0-9A-Za-z_\-]{35,}"),
     re.compile(r"(?:sk|rk)_live_[0-9a-zA-Z]{16,}"),
     re.compile(r"gsk_[A-Za-z0-9]{20,}"),  # Groq
@@ -222,8 +249,86 @@ PAIR = re.compile(rf"(?P<label>(?<![^\s:])[^\s/:]+[ \t]+/[ \t]+)(?P<pw>{SECRET})
 #: in a file of passwords, every value that looks like one, wherever it is on
 #: the line: `ancestry: Considine1911`, `(changed -> Wendouree#15)`
 LISTED = re.compile(rf"(?P<label>)(?<![^\s:(>])(?P<pw>{SECRET})(?![^\s,;)])")
+#: a value that is no secret: a word standing in for one, whole or as its start
+#: ("your-password-here", "example123"), never one that only holds the word
+#: ("hunter2example")
 PLACEHOLDER = re.compile(
-    r"(?i)(your|example|xxxx+|placeholder|none|null|true|false|changeme|redacted|\*\*\*)"
+    r"(?i)^[\"'<\[{(]*(?:(?:your|example|placeholder|changeme|redacted|xxxx+|\*\*\*)"
+    r"|(?:none|null|true|false|password|secret|token|pass|dummy|sample|test)[\"'>\])}]*$)"
+)
+#: a password written in a sentence, the way it is said: `the wifi password is
+#: CorrectHorseBatteryStaple`; only a value that looks typed (`looks_typed`) is
+#: one, so `password is required` is prose
+PROSE = re.compile(
+    rf"(?i)(?P<label>(?<![\w$]){_LABEL}(?:\s+(?:for|of|to)\s+[\w'.-]+(?:\s+[\w'.-]+){{0,3}}?)?"
+    r"\s+(?:is|was|will be|would be|became)[ \t]+)"
+    r"(?P<pw>\"[^\"\n]+\"|'[^'\n]+'|[^\s\"',;)}\]]*[^\s\"',;)}\].])"
+)
+
+
+def names_a_source(value: str) -> bool:
+    """`${DB_PASS}`, `$DB_PASS`, `%(pw)s`, `{{ pw }}`, `<password>`: where the
+    value comes from, not the value."""
+    return bool(re.fullmatch(r"\$\{?\w+\}?|%\(\w+\)s|\{\{.*\}\}|<.*>", value))
+
+
+def looks_typed(value: str) -> bool:
+    """Whether a word after "password is" is a password and not prose: six
+    characters or more with no space, and a digit, a capital inside it
+    (CorrectHorse) or a symbol with a letter; or six digits or more. A plain
+    word ("required", "Wendouree") is prose, and said to be missed."""
+    v = value.strip("\"'")
+    if len(v) < 6 or PLACEHOLDER.search(v) or " " in v:
+        return False
+    if v.isdigit():
+        return True
+    return any(c.isalpha() for c in v) and (
+        any(c.isdigit() for c in v)
+        or re.search(r"[a-z][A-Z]", v) is not None
+        or re.search(r"[!@#$%^&*_+=~]", v) is not None
+    )
+
+
+#: an AWS secret access key, 40 base64 characters, by its label or beside the
+#: access key id on the line; read before KEYS, which would take the id out
+AWS_SECRET = [
+    re.compile(
+        r"(?i)(?P<label>\baws[\w-]*?secret[\w-]*?key\w*[\"']?\s*[:=]\s*[\"']?)"
+        r"(?P<pw>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+])"
+    ),
+    re.compile(
+        r"(?i)(?P<label>\bsecret[_ -]?(?:access[_ -]?)?key\w*[\"']?\s*[:=]\s*[\"']?)"
+        r"(?P<pw>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+])"
+    ),
+    re.compile(
+        r"(?P<label>\b(?:AKIA|ASIA)[0-9A-Z]{16}\b[^A-Za-z0-9\n]{1,6})"
+        r"(?P<pw>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+])"
+    ),
+]
+#: a credential in a URL: `postgres://admin:Tr0ub4dor3xample@db.internal/prod`;
+#: the scheme and the user are kept
+URL_CRED = re.compile(
+    r"(?P<label>\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@\"'<>]*:)(?P<pw>[^\s/@\"'<>]+)(?=@[^\s@])"
+)
+#: a header carrying a credential: `Authorization: Bearer abc...`
+AUTH = re.compile(
+    r"(?i)(?P<label>\bauthorization[\"']?\s*[:=]\s*[\"']?(?:bearer|token|basic|digest)\s+)"
+    r"(?P<pw>[A-Za-z0-9_\-.~+/]{8,}=*)"
+)
+#: a variable named for a credential, a : or =, a long value that mixes
+#: letters and digits: `api_key = "abcd1234efgh5678"`, `client_secret: ...`
+NAMED_KEY = re.compile(
+    r"(?i)(?P<label>(?<![\w$])[\w.-]*(?:api[_-]?key|apikey|secret|token|access[_-]?key"
+    r"|private[_-]?key|auth[_-]?key|credential)s?[\"']?\s*(?<![=!<>])[:=](?!=)\s*[\"']?)"
+    r"(?P<pw>(?=[A-Za-z0-9_\-./+=]*[A-Za-z])(?=[A-Za-z0-9_\-./+=]*\d)[A-Za-z0-9_\-./+=]{16,})"
+)
+#: a passphrase is words: `passphrase: purple monkey dishwasher`, to the line's end
+PASSPHRASE = re.compile(
+    r"(?i)(?P<label>(?<![\w$])passphrase\b[\"']?\s*[:=]\s*)(?P<pw>[^\s\"'$][^\n\"']*[^\s\"'.,;])"
+)
+#: a .netrc line: `machine host login name password value`
+NETRC = re.compile(
+    r"(?i)(?P<label>\bmachine\s+\S+\s+login\s+\S+\s+password\s+)(?P<pw>\S+)"
 )
 #: a file named as a list of them: passwords.txt, my-logins.md, credentials-old;
 #: the singular only on its own, so password-reset-steps.md is notes, not a list;
@@ -284,18 +389,37 @@ def scrub(text: str, found: dict, listed: bool = False) -> str:
 
         return sub
 
+    def withheld_as(kind: str, keep=lambda v: False):
+        """A labelled value hidden, the label kept; `keep` says it is no secret."""
+
+        def sub(m: re.Match) -> str:
+            value = m.group("pw")
+            if (
+                value.startswith("[withheld")
+                or PLACEHOLDER.search(value)
+                or keep(value)
+            ):
+                return m.group(0)
+            found[kind] = found.get(kind, 0) + 1
+            return m.group("label") + MARK.format(kind=kind)
+
+        return sub
+
+    for rx in AWS_SECRET:  # before KEYS, which would take the id out from beside it
+        text = rx.sub(withheld_as("key"), text)
     for rx in KEYS:  # first: a key can hold digits that look like a phone
         text = rx.sub(hide("key"), text)
+    text = URL_CRED.sub(
+        withheld_as("password", names_a_source), text
+    )  # before the email it looks like
+    text = AUTH.sub(withheld_as("key"), text)
+    text = NAMED_KEY.sub(withheld_as("key", lambda v: v.startswith(("/", "."))), text)
     text = EMAIL.sub(hide("email"), text)
-
-    def password(m: re.Match) -> str:
-        if PLACEHOLDER.search(m.group("pw")):
-            return m.group(0)
-        found["password"] = found.get("password", 0) + 1
-        return m.group("label") + MARK.format(kind="password")
-
+    text = NETRC.sub(withheld_as("password"), text)
+    text = PROSE.sub(withheld_as("password", lambda v: not looks_typed(v)), text)
+    text = PASSPHRASE.sub(withheld_as("password", lambda v: v.startswith("env:")), text)
     for rx in (TYPED, SPACED, PAIR, *((LISTED,) if listed else ())):
-        text = rx.sub(password, text)
+        text = rx.sub(withheld_as("password"), text)
     text = IBAN.sub(hide("iban", lambda v: not iban_ok(v)), text)
 
     def account(m: re.Match) -> str:

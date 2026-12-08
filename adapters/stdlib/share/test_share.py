@@ -109,12 +109,12 @@ class Person:
             json.loads(x) for x in (self.box / "record.jsonl").read_text().splitlines()
         ]
 
-    def seal(self, question: str, data: str) -> str:
+    def seal(self, question: str, data: str, claim: str = "my notes") -> str:
         bite = json.loads(run(KERNEL, "bite", "--box", self.box, question, *NOW).stdout)
         cites = [bite["served"][0]["id"]]
         sug = self.dir / "s.jsonl"
         sug.write_text(json.dumps({"path": f"{len(self.rows())}.md", "data": data,
-                                   "cites": cites, "claim": "my notes"}) + "\n")  # fmt: skip
+                                   "cites": cites, "claim": claim}) + "\n")  # fmt: skip
         subj = run(
             KERNEL, "propose", "--box", self.box, "--file", sug, *NOW
         ).stdout.split()[1]
@@ -219,6 +219,21 @@ def test_a_package_holds_the_answers_but_never_the_files_text(three):
     assert pkg["chain"] == {"start": rows[0]["hash"], "rows": len(rows) - 1,
                             "tip": rows[-2]["hash"]}  # fmt: skip
     assert pkg["answers"][1]["rows"][1] == [r for r in rows if r["kind"] == "seal"][1]
+
+
+def test_a_cite_whose_file_left_the_box_goes_with_no_place_and_says_so(three):
+    a, b, _, out, subs = three
+    (a.dir / "pile" / "notes.md").unlink()
+    got = a.send(subs, b, out / "p")
+    assert got.returncode == 0, got.stderr
+    pkg = load(out / "p")
+    cite = pkg["answers"][0]["cites"][0]
+    assert pkg["answers"][0]["places"] == {cite: ""}, "no path, and never the mark"
+    assert f"cites {cite[:12]}…: its file is no longer in the box" in got.stdout
+    got = b.receive(out / "p")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert f"cites {cite[:12]}  {cite[:12]}…" in got.stdout
+    assert "notes.md" not in got.stdout
 
 
 def test_a_second_package_from_the_same_key_is_known(three):
@@ -1073,3 +1088,62 @@ def test_a_new_file_is_never_written_in_any_place_a_box_of_sources_reads(
     monkeypatch.setattr(sys, "argv", ["share.py", "--to", str(tmp_path / "ok")])
     assert share.new_file(tmp_path / "ok", "t", 0o600, bx) is None
     assert (tmp_path / "ok").read_text() == "t"
+
+
+# made-up secrets, never real ones
+KEY_LIKE = "AKIA" + "ABCDEFGHIJKLMNOP"
+PW_LIKE = "password: Tr1al-pw-01"
+
+
+def refused_clean(a: "Person", got, out: Path, *words: str) -> None:
+    """A refusal that wrote no package and no `sent` row, and said no value."""
+    assert got.returncode == 2, got.stdout
+    assert not (out / "p").exists()
+    assert [r for r in a.rows() if r["kind"] == "sent"] == []
+    for w in words:
+        assert w in got.stderr
+    for v in (KEY_LIKE, "Tr1al-pw-01"):
+        assert v not in got.stdout + got.stderr
+    assert "can't be edited" in got.stderr and "new answer" in got.stderr
+
+
+def test_an_answer_holding_a_key_is_not_sent(tmp_path):
+    a, b, out = Person(tmp_path, "a", NOTES), Person(tmp_path, "b"), tmp_path / "out"
+    out.mkdir()
+    s = a.seal("when did the roof leak start", f"After the storm; key {KEY_LIKE}.")
+    got = a.send([s], b, out / "p")
+    refused_clean(a, got, out, "answer holds key", s[:21])
+
+
+def test_a_reason_holding_a_password_is_not_sent(tmp_path):
+    a, b, out = Person(tmp_path, "a", NOTES), Person(tmp_path, "b"), tmp_path / "out"
+    out.mkdir()
+    s2 = a.seal(
+        "when did the roof leak start", "After the storm.", f"from my notes, {PW_LIKE}"
+    )
+    got = a.send([s2], b, out / "p")
+    refused_clean(a, got, out, "reason holds password")
+
+
+def test_a_note_holding_an_email_is_not_sent_or_forwarded(three):
+    a, b, c, out, subs = three
+    got = a.send(subs, b, out / "p", "--note", "ask me at ana@example.org")
+    refused_clean(a, got, out, "note holds email")
+    assert "answer" not in got.stderr.split("; a package")[0]
+    got = a.send(subs, b, out / "p", "--note", "the report")
+    assert got.returncode == 0, got.stderr
+    assert b.receive(out / "p").returncode == 0
+    got = b.forward(out / "p", c, out / "f", "--note", f"my key {KEY_LIKE}")
+    assert got.returncode == 2 and not (out / "f").exists()
+    assert "note holds key" in got.stderr and KEY_LIKE not in got.stderr
+    assert [r for r in b.rows() if r["kind"] == "sent"] == []
+    assert b.forward(out / "p", c, out / "f", "--note", "reviewed").returncode == 0
+
+
+def test_every_part_that_holds_one_is_named(tmp_path):
+    a, b, out = Person(tmp_path, "a", NOTES), Person(tmp_path, "b"), tmp_path / "out"
+    out.mkdir()
+    s = a.seal("when did the roof leak start", f"Call 505-555-0143 {KEY_LIKE}")
+    got = a.send([s], b, out / "p", "--note", "ana@example.org")
+    assert got.returncode == 2
+    assert "answer holds key, phone" in got.stderr and "note holds email" in got.stderr

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Pages Safari saved as .webarchive, as their readable text with the address they came from, and their frames' text after them.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -17,6 +17,9 @@ Pages Safari saved as .webarchive, as the words they show, read the same way
 
     python adapters/stdlib/webarchive/webarchive.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Safari's "Web Archive" save is a property list, not a page: the page's own
 bytes sit inside it beside its pictures, styles and scripts, so the kernel
@@ -79,6 +82,8 @@ web-pages reads the page saved as .html; the demo folders hold no web pages.
 **Can't:** run a page's scripts, so text a page only draws with JavaScript
 isn't there; or keep its pictures. A page's menus and footers come out as
 paragraphs too, as they do in web-pages.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote at least one file; 42 nothing to read; 2 refused
 (FOLDER is not a folder, or the two are inside one another).

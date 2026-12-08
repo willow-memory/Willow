@@ -574,6 +574,48 @@ func hmacHex(key, msg []byte) string {
 // proof is HMAC-SHA-256 under their key, over the act ("seal", or "decline"
 // for a No), a unit separator, the subject; and, for a seal that names the
 // question it answers, another separator and that question's key.
+// placeMark: a served file's path as a bite row keeps it, HMAC-SHA-256
+// under the box's own place secret (kernel.json's place_key), never its name
+// (#424). As kernel.py's place_mark.
+func placeMark(cfg *Obj, path string) string {
+	return hmacHex(unhex(pyStr(get(cfg, "place_key"))), []byte(path))
+}
+
+// placed gives a box made before places were marked its place secret, once,
+// under the record's lock, as kernel.py's placed.
+func placed(box string, cfg *Obj) (*Obj, error) {
+	if cfg.Has("place_key") {
+		return cfg, nil
+	}
+	f, err := os.OpenFile(filepath.Join(box, "record.jsonl"), os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o666)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if err := lockFile(f); err != nil {
+		return nil, err
+	}
+	cfg, err = config(box)
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.Has("place_key") {
+		k := make([]byte, 32)
+		if _, err := rand.Read(k); err != nil {
+			return nil, err
+		}
+		cfg.Set("place_key", hex.EncodeToString(k))
+		next := filepath.Join(box, "kernel.json.new")
+		if err := ioutil.WriteFile(next, []byte(dumpsDefault(cfg, true)+"\n"), 0o666); err != nil {
+			return nil, err
+		}
+		if err := os.Rename(next, filepath.Join(box, "kernel.json")); err != nil {
+			return nil, err
+		}
+	}
+	return cfg, nil
+}
+
 func proof(key []byte, subject, act string, asked *string) string {
 	msg := act + "\x1f" + subject
 	if asked != nil {
@@ -1405,7 +1447,47 @@ func hiddenPart(rel []string) bool {
 	return false
 }
 
-func chunks(pile string) []*Chunk {
+// sameFile is os.path.samefile: one file by two paths (a link, a hard link);
+// false when either is not there.
+func sameFile(a, b string) bool {
+	x, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	y, err := os.Stat(b)
+	return err == nil && os.SameFile(x, y)
+}
+
+func anySame(p string, skip []string) bool {
+	for _, k := range skip {
+		if sameFile(p, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// liesIn is whether p really is under one of roots, links followed to the end.
+func liesIn(p string, roots []string) bool {
+	for _, r := range roots {
+		if inside(p, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// isLink is whether p itself, the last name of it, is a link.
+func isLink(p string) bool {
+	st, err := os.Lstat(p)
+	return err == nil && st.Mode()&os.ModeSymlink != 0
+}
+
+// chunks reads a folder. A link to a file is read only when the file it
+// comes to lies under pile or one of the folders in inside; one that goes out
+// is left out, and its name is added to left when it is given.
+func chunks(pile string, skip []string, inside []string, left *[]string) []*Chunk {
+	roots := append([]string{pile}, inside...)
 	var all [][]string
 	walk(pile, nil, &all)
 	sort.SliceStable(all, func(i, j int) bool { return byParts(all[i], all[j]) })
@@ -1413,7 +1495,13 @@ func chunks(pile string) []*Chunk {
 	for _, rel := range all {
 		p := filepath.Join(append([]string{pile}, rel...)...)
 		st, err := os.Stat(p)
-		if err != nil || !st.Mode().IsRegular() || hiddenPart(rel) {
+		if err != nil || !st.Mode().IsRegular() || hiddenPart(rel) || anySame(p, skip) {
+			continue
+		}
+		if isLink(p) && !liesIn(p, roots) {
+			if left != nil {
+				*left = append(*left, strings.Join(rel, "/"))
+			}
 			continue
 		}
 		out = append(out, chunked(p, strings.Join(rel, "/"), rel[len(rel)-1])...)
@@ -1423,9 +1511,13 @@ func chunks(pile string) []*Chunk {
 
 // ── sources: the person's files, read where they are kept (CONST-VI-9) ────
 
-// listed is the files a list names, in its order, each once.
-func listed(lst string) []string {
-	out := []string{}
+// entry is one line of a list: the line, the path as written made whole with
+// no link followed, and the file it comes to.
+type entry struct{ line, lex, real string }
+
+// entries is the files a list names, in its order.
+func entries(lst string) []entry {
+	out := []entry{}
 	raw, err := ioutil.ReadFile(lst)
 	if err != nil || !utf8.Valid(raw) {
 		return out
@@ -1440,13 +1532,25 @@ func listed(lst string) []string {
 		if !filepath.IsAbs(f) {
 			f = filepath.Join(dir, f)
 		}
-		f = resolved(f)
+		lex, err := filepath.Abs(f)
+		if err != nil {
+			lex = f
+		}
+		out = append(out, entry{line, lex, resolved(f)})
+	}
+	return out
+}
+
+// listed is the files a list names, in its order, each once.
+func listed(lst string) []string {
+	out := []string{}
+	for _, e := range entries(lst) {
 		seen := false
 		for _, x := range out {
-			seen = seen || x == f
+			seen = seen || x == e.real
 		}
 		if !seen {
-			out = append(out, f)
+			out = append(out, e.real)
 		}
 	}
 	return out
@@ -1477,8 +1581,30 @@ func commonPath(ps []string) string {
 	return root
 }
 
-func listChunks(lst string) []*Chunk {
-	files := listed(lst)
+// listChunks reads a list. A file named by a link, or by a path through one,
+// is read only when it really lies under the folder that holds the name or
+// one of the folders in inside; one that goes out is left out, and its line
+// is added to left when it is given.
+func listChunks(lst string, skip []string, inside []string, left *[]string) []*Chunk {
+	files := []string{}
+	for _, e := range entries(lst) {
+		if e.real != e.lex && !anySame(e.real, skip) {
+			roots := append([]string{filepath.Dir(e.lex)}, inside...)
+			if !liesIn(e.real, roots) {
+				if left != nil && isFile(e.real) {
+					*left = append(*left, e.line)
+				}
+				continue
+			}
+		}
+		seen := false
+		for _, x := range files {
+			seen = seen || x == e.real
+		}
+		if !seen {
+			files = append(files, e.real)
+		}
+	}
 	out := []*Chunk{}
 	if len(files) == 0 {
 		return out
@@ -1502,7 +1628,7 @@ func listChunks(lst string) []*Chunk {
 	}
 	sort.SliceStable(rels, func(i, j int) bool { return byParts(rels[i].parts, rels[j].parts) })
 	for _, r := range rels {
-		if !hiddenPart(r.parts) {
+		if !hiddenPart(r.parts) && !anySame(r.file, skip) {
 			out = append(out, chunked(r.file, strings.Join(r.parts, "/"), r.parts[len(r.parts)-1])...)
 		}
 	}
@@ -1511,10 +1637,28 @@ func listChunks(lst string) []*Chunk {
 
 // pileOfBox is everything the box reads: its pile folder, then each source
 // in name order, each as NAME/path.
-func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
+func pileOfBox(cfg *Obj, left *[]string) ([]*Chunk, *string) {
 	out := []*Chunk{}
+	skip := []string{} // their keys, never passages
+	for _, k := range []string{"key", "old_key"} {
+		if cfg.Has(k) {
+			skip = append(skip, pyStr(get(cfg, k)))
+		}
+	}
+	here := []string{} // the folders the box reads
 	if cfg.Has("pile") {
-		out = chunks(pyStr(get(cfg, "pile")))
+		here = append(here, pyStr(get(cfg, "pile")))
+	}
+	if v, ok := cfg.Get("sources"); ok {
+		srcs := v.(*Obj)
+		for _, name := range srcs.Keys() {
+			if at := pyStr(get(srcs, name)); !strings.HasPrefix(at, "@") {
+				here = append(here, at)
+			}
+		}
+	}
+	if cfg.Has("pile") {
+		out = chunks(pyStr(get(cfg, "pile")), skip, here, left)
 	}
 	tops := map[string]bool{}
 	for _, c := range out {
@@ -1530,10 +1674,16 @@ func pileOfBox(cfg *Obj) ([]*Chunk, *string) {
 			}
 			at := pyStr(get(srcs, name))
 			var part []*Chunk
+			gone := []string{}
 			if strings.HasPrefix(at, "@") {
-				part = listChunks(at[1:])
+				part = listChunks(at[1:], skip, here, &gone)
 			} else {
-				part = chunks(at)
+				part = chunks(at, skip, here, &gone)
+			}
+			if left != nil {
+				for _, n := range gone {
+					*left = append(*left, name+"/"+n)
+				}
 			}
 			for _, c := range part {
 				x := newChunk(name+"/"+c.path, c.line, c.text)
@@ -2171,9 +2321,47 @@ func modeBeyondOwner(path string) (bool, error) {
 	return posix && st.Mode().Perm()&0o077 != 0, nil
 }
 
+// inReach is whether a box reading `pile` and `srcs` (NAME -> folder or
+// @list, as kernel.json holds them) would read `key` as a passage.
+func inReach(key string, pile *string, srcs *Obj) bool {
+	k := resolved(key)
+	if pile != nil && inside(k, *pile) {
+		return true
+	}
+	if srcs == nil {
+		return false
+	}
+	for _, name := range srcs.Keys() {
+		at := pyStr(get(srcs, name))
+		if strings.HasPrefix(at, "@") {
+			for _, f := range listed(at[1:]) {
+				if f == k {
+					return true
+				}
+			}
+		} else if inside(k, at) {
+			return true
+		}
+	}
+	return false
+}
+
 func readKey(path, box string) ([]byte, *string) {
 	if inside(path, box) {
 		return nil, str("the key can't live inside the box")
+	}
+	if cfg, err := config(box); err == nil {
+		var pile *string
+		if cfg.Has("pile") {
+			pile = str(pyStr(get(cfg, "pile")))
+		}
+		var srcs *Obj
+		if v, ok := cfg.Get("sources"); ok {
+			srcs, _ = v.(*Obj)
+		}
+		if inReach(path, pile, srcs) {
+			return nil, str("the key can't live inside a folder the box reads")
+		}
 	}
 	open, err := modeBeyondOwner(path)
 	if err != nil {
@@ -2304,6 +2492,24 @@ func refuse(msg string) int {
 	return REFUSED
 }
 
+// boxReads is whether the box and what it reads overlap: the box inside a
+// folder it reads, a folder it reads inside the box, or a file a list names
+// inside the box. ats are the pile and the sources' places, a list as @FILE.
+func boxReads(box string, ats []string) bool {
+	for _, at := range ats {
+		if strings.HasPrefix(at, "@") {
+			for _, f := range listed(at[1:]) {
+				if inside(f, box) {
+					return true
+				}
+			}
+		} else if inside(box, at) || inside(at, box) {
+			return true
+		}
+	}
+	return false
+}
+
 func initBox(box string, pile *string, key, ts string, wl *string, froms []string) (int, error) {
 	if _, err := os.Stat(filepath.Join(box, "record.jsonl")); err == nil {
 		return refuse("refused: this box already has a record"), nil
@@ -2313,27 +2519,31 @@ func initBox(box string, pile *string, key, ts string, wl *string, froms []strin
 			return refuse("refused: " + *pile + " is not a folder"), nil
 		}
 	}
-	found := newObj()
-	for _, given := range froms {
-		name, at, why := sourceOf(given)
-		if why != nil {
-			return refuse("refused: " + *why), nil
-		}
-		if found.Has(name) {
-			return refuse("refused: " + name + ": a source's name is given once"), nil
-		}
-		if pile != nil {
-			if _, err := os.Stat(filepath.Join(*pile, name)); err == nil {
-				return refuse("refused: " + name + ": the pile already holds that name at its top"), nil
-			}
-		}
-		found.Set(name, at)
-	}
-	if pile == nil && len(found.Keys()) == 0 {
-		return refuse("refused: a box reads a pile folder, sources, or both"), nil
+	found, why := givenSources(pile, froms)
+	if why != nil {
+		return refuse("refused: " + *why), nil
 	}
 	if inside(key, box) {
 		return refuse("refused: the key can't live inside the box"), nil
+	}
+	{
+		var rp *string
+		if pile != nil {
+			rp = str(resolved(*pile))
+		}
+		if inReach(key, rp, found) {
+			return refuse("refused: the key can't live inside a folder the box reads"), nil
+		}
+	}
+	ats := []string{}
+	if pile != nil {
+		ats = append(ats, resolved(*pile))
+	}
+	for _, k := range found.Keys() {
+		ats = append(ats, pyStr(get(found, k)))
+	}
+	if boxReads(box, ats) {
+		return refuse("refused: the box can't live inside a folder it reads"), nil
 	}
 	if wl != nil {
 		if _, _, why := readWords(*wl, box); why != nil {
@@ -2358,8 +2568,17 @@ func initBox(box string, pile *string, key, ts string, wl *string, froms []strin
 	if err := os.MkdirAll(box, 0o777); err != nil {
 		return 0, err
 	}
-	cfg := obj("key", resolved(key))
+	pk := make([]byte, 32)
+	if _, err := rand.Read(pk); err != nil {
+		return 0, err
+	}
+	cfg := obj("key", resolved(key), "place_key", hex.EncodeToString(pk))
 	placed := obj("loop", "open")
+	// the key it is made with, by its id (#436); one that can't be read here
+	// is pinned by the first act it proves
+	if secret, _ := readKey(key, box); secret != nil {
+		placed.Set("key_id", keyID(secret))
+	}
 	if pile != nil {
 		cfg.Set("pile", resolved(*pile))
 		placed.Set("pile_sha256", h256(get(cfg, "pile").(string)))
@@ -2451,6 +2670,347 @@ func relist(box, wl, ts string) (int, error) {
 	return ALIVE, nil
 }
 
+// givenSources is kernel.py's given_sources: the sources a command line names
+// (NAME=FOLDER or NAME=@LIST), or why not.
+func givenSources(pile *string, froms []string) (*Obj, *string) {
+	found := newObj()
+	for _, given := range froms {
+		name, at, why := sourceOf(given)
+		if why != nil {
+			return nil, why
+		}
+		if found.Has(name) {
+			return nil, str(name + ": a source's name is given once")
+		}
+		if pile != nil {
+			if _, err := os.Stat(filepath.Join(*pile, name)); err == nil {
+				return nil, str(name + ": the pile already holds that name at its top")
+			}
+		}
+		found.Set(name, at)
+	}
+	if pile == nil && len(found.keys) == 0 {
+		return nil, str("a box reads a pile folder, sources, or both")
+	}
+	return found, nil
+}
+
+// move is kernel.py's: their folders, moved, by a row proved with their key
+// (#436). Moving back to the folders the record holds needs no key.
+func move(box string, pile *string, froms []string, ts string) (int, error) {
+	r, err := record(box)
+	if err != nil {
+		return 0, err
+	}
+	if refusedBreaks(r) {
+		return REFUSED, nil
+	}
+	if pile != nil {
+		if st, err := os.Stat(*pile); err != nil || !st.IsDir() {
+			return refuse("refused: " + *pile + " is not a folder"), nil
+		}
+	}
+	found, why := givenSources(pile, froms)
+	if why != nil {
+		return refuse("refused: " + *why), nil
+	}
+	cfg, err := config(box)
+	if err != nil {
+		return 0, err
+	}
+	next := cfg.Copy()
+	next.Del("pile")
+	next.Del("sources")
+	if pile != nil {
+		next.Set("pile", resolved(*pile))
+	}
+	if len(found.keys) > 0 {
+		next.Set("sources", found)
+	}
+	{
+		var rp *string
+		ats := []string{}
+		if pile != nil {
+			rp = str(resolved(*pile))
+			ats = append(ats, *rp)
+		}
+		for _, k := range found.Keys() {
+			ats = append(ats, pyStr(get(found, k)))
+		}
+		for _, kk := range []string{"key", "old_key"} {
+			if cfg.Has(kk) && inReach(pyStr(get(cfg, kk)), rp, found) {
+				return refuse("refused: the key can't live inside a folder the box reads"), nil
+			}
+		}
+		if boxReads(box, ats) {
+			return refuse("refused: the box can't live inside a folder it reads"), nil
+		}
+	}
+	target := foldersOf(next)
+	pin, why := pins(box, r.rows, cfg)
+	if why == nil && sameFolders(pin.folders, target) {
+		if canon(next) != canon(cfg) {
+			if err := writeConfig(box, next); err != nil {
+				return 0, err
+			}
+			fmt.Println("ready: this box reads the folders its record holds again")
+		} else {
+			fmt.Println("ready: this box already reads these folders")
+		}
+		return ALIVE, nil
+	}
+	if why == nil {
+		why = keyDrift(box, cfg, pin, true)
+	}
+	row := newObj()
+	for _, f := range FOLDERS {
+		if v := get(target, f); v != nil {
+			row.Set(f, v)
+		}
+	}
+	if why == nil {
+		key, whyNot := readKey(pyStr(get(cfg, "key")), box)
+		if key == nil {
+			why = whyNot
+		} else {
+			row.Set("proof", proof(key, moved(row), "move", nil))
+		}
+	}
+	if why != nil {
+		return refuse("refused: " + *why), nil
+	}
+	if err := pinFirst(box, r.rows, cfg, ts, true); err != nil {
+		return 0, err
+	}
+	// the row first, as `words` does: settings never say more than the record
+	got, err := appendRow(box, ts, "move", "human", row)
+	if err != nil {
+		return 0, err
+	}
+	if err := writeConfig(box, next); err != nil {
+		return 0, err
+	}
+	fmt.Println("moved: this box reads its new folders from now on, row " + pyStr(get(got, "n")) + " " + get(got, "hash").(string)[:16])
+	return ALIVE, nil
+}
+
+// writeConfig is kernel.json, replaced whole, never half written.
+func writeConfig(box string, cfg *Obj) error {
+	next := filepath.Join(box, "kernel.json.new")
+	if err := ioutil.WriteFile(next, []byte(dumpsDefault(cfg, true)+"\n"), 0o666); err != nil {
+		return err
+	}
+	return os.Rename(next, filepath.Join(box, "kernel.json"))
+}
+
+// ── what the box was made with, pinned on its record ────────────────────────
+// As kernel.py's (#436): the boot row holds the folders' hashes and the key's
+// id, an HMAC under the key that names it without saying it; a box from
+// before is pinned at its first use. This port has no key pair (no pub, no
+// pair or rekey), so a `pair` row pins nothing here and a `move` row signed
+// with `sig` is passed over, as kernel.py passes one over with no pair pinned.
+
+var KEY_ID = []byte("willow key id")
+var FOLDERS = []string{"pile_sha256", "sources_sha256"}
+
+// keyID is what the record keeps of a key: an HMAC under it of a fixed text.
+func keyID(secret []byte) string { return hmacHex(secret, KEY_ID) }
+
+// truthy is Python's bool(o) for what JSON can hold.
+func truthy(o interface{}) bool {
+	switch v := o.(type) {
+	case nil:
+		return false
+	case bool:
+		return v
+	case string:
+		return v != ""
+	case *big.Int:
+		return v.Sign() != 0
+	case float64:
+		return v != 0
+	case []interface{}:
+		return len(v) > 0
+	case *Obj:
+		return len(v.keys) > 0
+	}
+	return true
+}
+
+// foldersOf is kernel.py's folders_of: the hashes of the folders a box's
+// settings read, nil for one it doesn't.
+func foldersOf(cfg *Obj) *Obj {
+	out := obj("pile_sha256", nil, "sources_sha256", nil)
+	if cfg.Has("pile") {
+		out.Set("pile_sha256", h256(pyStr(get(cfg, "pile"))))
+	}
+	if truthy(get(cfg, "sources")) {
+		out.Set("sources_sha256", h256(canon(get(cfg, "sources"))))
+	}
+	return out
+}
+
+// foldersIn is {f: r.get(f) for f in FOLDERS}.
+func foldersIn(r *Obj) *Obj {
+	out := newObj()
+	for _, f := range FOLDERS {
+		out.Set(f, get(r, f))
+	}
+	return out
+}
+
+// sameFolders is Python's == between a pinned folders dict and folders_of's,
+// whose values are str or None.
+func sameFolders(a, b *Obj) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	for _, f := range FOLDERS {
+		x, y := get(a, f), get(b, f)
+		xs, xok := x.(string)
+		ys, yok := y.(string)
+		if !((x == nil && y == nil) || (xok && yok && xs == ys)) {
+			return false
+		}
+	}
+	return true
+}
+
+// moved is what a `move` row is proved over: the folders it moves the box to.
+func moved(r *Obj) string { return "folders:" + h256(canon(foldersIn(r))) }
+
+// hmacAt is the file of the secret that proves HMAC seals, while the box names it.
+func hmacAt(cfg *Obj) *string {
+	if at, ok := get(cfg, "key").(string); ok && at != "" {
+		return &at
+	}
+	return nil
+}
+
+// pinned is what the record pins, each only once pinned (nil until then).
+type pinned struct {
+	keyID     *string
+	folders   *Obj
+	foldersAt interface{}
+}
+
+// pins is kernel.py's: (what the record pins, why it can't be told). A move
+// row that doesn't prove is passed over; one that can't be checked, since the
+// key that proves it can't be read now, is the why.
+func pins(box string, rows []*Obj, cfg *Obj) (*pinned, *string) {
+	pin := &pinned{}
+	read := false // the HMAC secret, read once and only if a row needs it
+	var secret []byte
+	var why *string
+	under := func(r *Obj, subj, act string) *bool {
+		if !read {
+			read = true
+			if at := hmacAt(cfg); at != nil {
+				secret, why = readKey(*at, box)
+			} else {
+				secret, why = nil, str("the box names no key")
+			}
+		}
+		if secret != nil && pin.keyID != nil && keyID(secret) != *pin.keyID {
+			secret, why = nil, str("kernel.json names another key than the one this box was made with")
+		}
+		if secret == nil {
+			return nil
+		}
+		got := "None"
+		if r.Has("proof") {
+			got = pyStr(get(r, "proof"))
+		}
+		good := subtle.ConstantTimeCompare([]byte(proof(secret, subj, act, nil)), []byte(got)) == 1
+		return &good
+	}
+	for _, r := range rows {
+		kind := get(r, "kind")
+		n, isN := asInt(get(r, "n"))
+		if kind == "pin" || (kind == "boot" && isN && n == 0) {
+			if s, ok := get(r, "key_id").(string); ok && pin.keyID == nil {
+				pin.keyID = &s
+			}
+			if pin.folders == nil && (r.Has(FOLDERS[0]) || r.Has(FOLDERS[1])) {
+				pin.folders, pin.foldersAt = foldersIn(r), get(r, "n")
+			}
+		} else if kind == "move" {
+			var good *bool
+			if r.Has("sig") { // signed with a key pair: none is pinned in this port
+				no := false
+				good = &no
+			} else {
+				good = under(r, moved(r), "move")
+			}
+			if good == nil {
+				return pin, str("the box's folders were moved at row " + pyStr(get(r, "n")) +
+					", and that is checked with your key: " + *why)
+			}
+			if *good {
+				pin.folders, pin.foldersAt = foldersIn(r), get(r, "n")
+			}
+		}
+	}
+	return pin, nil
+}
+
+// drift is why the box's settings aren't what its record pins, or nil: other
+// folders, or with `key` (when the person's key is read anyway) another key.
+func drift(box string, rows []*Obj, cfg *Obj, key bool) *string {
+	pin, why := pins(box, rows, cfg)
+	if why != nil {
+		return why
+	}
+	if pin.folders != nil && !sameFolders(pin.folders, foldersOf(cfg)) {
+		return str("kernel.json names other folders than the record holds (row " +
+			pyStr(pin.foldersAt) + "); if you moved them, run: kernel.py move")
+	}
+	return keyDrift(box, cfg, pin, key)
+}
+
+// keyDrift is drift's key: with `key`, the secret kernel.json names now.
+func keyDrift(box string, cfg *Obj, pin *pinned, key bool) *string {
+	if !key || pin.keyID == nil {
+		return nil
+	}
+	at := hmacAt(cfg)
+	if at == nil {
+		return nil
+	}
+	if secret, _ := readKey(*at, box); secret != nil && keyID(secret) != *pin.keyID {
+		return str("kernel.json names another key than the one this box was made with")
+	}
+	return nil
+}
+
+// pinFirst is kernel.py's pin_first: a box from before keys and folders were
+// pinned gets what it reads now, and with `key` the key proving an act, once.
+func pinFirst(box string, rows []*Obj, cfg *Obj, ts string, key bool) error {
+	pin, _ := pins(box, rows, cfg)
+	more := newObj()
+	if pin.folders == nil {
+		now := foldersOf(cfg)
+		for _, f := range FOLDERS {
+			if v := get(now, f); v != nil {
+				more.Set(f, v)
+			}
+		}
+	}
+	if key && pin.keyID == nil {
+		if at := hmacAt(cfg); at != nil {
+			if secret, _ := readKey(*at, box); secret != nil {
+				more.Set("key_id", keyID(secret))
+			}
+		}
+	}
+	if len(more.keys) > 0 {
+		if _, err := appendRow(box, ts, "pin", "kernel", more); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ── the loop ────────────────────────────────────────────────────────────────
 
 // bySubject is a dict of rows by subject: a later row for the same subject
@@ -2476,8 +3036,14 @@ func sealed(box string, rows []*Obj, act string) (*bySubject, error) {
 	if err != nil {
 		return nil, err
 	}
+	pin, _ := pins(box, rows, cfg)
 	keyPath, _ := get(cfg, "key").(string)
 	key, _ := readKey(keyPath, box)
+	// only the key the record pins proves anything: a key kernel.json names
+	// in its place proves nothing (#436)
+	if key != nil && pin.keyID != nil && keyID(key) != *pin.keyID {
+		key = nil
+	}
 	out := &bySubject{rows: map[string]*Obj{}}
 	for _, r := range rows {
 		if get(r, "kind") != act || key == nil {
@@ -2610,6 +3176,17 @@ func bite(box, text, ts string) (int, error) {
 	if key == nil {
 		return refuse("refused: a bite with no words"), nil
 	}
+	// the folders it reads are the ones its record pins (#436)
+	set, err := config(box)
+	if err != nil {
+		return 0, err
+	}
+	if why := drift(box, r.rows, set, false); why != nil {
+		return refuse("refused: " + *why), nil
+	}
+	if err := pinFirst(box, r.rows, set, ts, false); err != nil {
+		return 0, err
+	}
 	good, err := sealed(box, r.rows, "seal")
 	if err != nil {
 		return 0, err
@@ -2628,6 +3205,9 @@ func bite(box, text, ts string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if cfg, err = placed(box, cfg); err != nil {
+		return 0, err
+	}
 	al := alias{}
 	listed := newObj()
 	if cfg.Has("words") {
@@ -2638,7 +3218,20 @@ func bite(box, text, ts string) (int, error) {
 		al = got
 		listed.Set("words_sha256", sha)
 	}
-	pile, why := pileOfBox(cfg)
+	ats := []string{}
+	if cfg.Has("pile") {
+		ats = append(ats, pyStr(get(cfg, "pile")))
+	}
+	if v, ok := cfg.Get("sources"); ok {
+		for _, k := range v.(*Obj).Keys() {
+			ats = append(ats, pyStr(get(v.(*Obj), k)))
+		}
+	}
+	if boxReads(box, ats) {
+		return refuse("refused: the box lives inside a folder it reads; lay it again outside"), nil
+	}
+	left := []string{}
+	pile, why := pileOfBox(cfg, &left)
 	if why != nil {
 		return refuse("refused: " + *why), nil
 	}
@@ -2647,7 +3240,7 @@ func bite(box, text, ts string) (int, error) {
 	var answers []*Chunk
 	for _, c := range served {
 		e := echo(text, c.text)
-		refs = append(refs, obj("id", c.id, "where", c.path+":"+strconv.Itoa(c.line), "echo", e))
+		refs = append(refs, obj("id", c.id, "place", placeMark(cfg, c.path)+":"+strconv.Itoa(c.line), "echo", e))
 		if !e {
 			answers = append(answers, c)
 		}
@@ -2666,11 +3259,17 @@ func bite(box, text, ts string) (int, error) {
 		state = "echo"
 	}
 	doc := obj("state", state, "bite_key", *key)
+	if len(left) > 0 { // links out of what the box reads, named; their targets never read
+		names := []interface{}{}
+		for _, n := range left {
+			names = append(names, n)
+		}
+		doc.Set("left_out", names)
+	}
 	shown := []interface{}{}
 	for i, c := range served {
-		m := refs[i].(*Obj).Copy()
-		m.Set("text", c.text)
-		shown = append(shown, m)
+		r := refs[i].(*Obj)
+		shown = append(shown, obj("id", get(r, "id"), "where", c.path+":"+strconv.Itoa(c.line), "echo", get(r, "echo"), "text", c.text))
 	}
 	doc.Set("served", shown)
 	var forLook []*Chunk
@@ -2841,6 +3440,9 @@ func seal(box, subj, ts string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if why := drift(box, r.rows, cfg, true); why != nil {
+		return refuse("refused: " + *why), nil
+	}
 	key, why := readKey(pyStr(get(cfg, "key")), box)
 	if key == nil {
 		return refuse("refused: " + *why), nil
@@ -2860,6 +3462,9 @@ func seal(box, subj, ts string) (int, error) {
 	asked := proposedUnder(r.rows, subj, -1) // the question this is the answer to
 	if asked == nil {
 		return refuse("refused: the record names no question " + subj + " was made under"), nil
+	}
+	if err := pinFirst(box, r.rows, cfg, ts, true); err != nil {
+		return 0, err
 	}
 	if _, err := appendRow(box, ts, "seal", "human", obj("subject", subj, "bite_key", *asked, "proof", proof(key, subj, "seal", asked))); err != nil {
 		return 0, err
@@ -2900,9 +3505,16 @@ func decline(box, subj, ts string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	key, why := readKey(pyStr(get(cfg, "key")), box)
+	why := drift(box, r.rows, cfg, true)
+	var key []byte
+	if why == nil {
+		key, why = readKey(pyStr(get(cfg, "key")), box)
+	}
 	if key == nil {
 		return refuse("refused: " + *why), nil
+	}
+	if err := pinFirst(box, r.rows, cfg, ts, true); err != nil {
+		return 0, err
 	}
 	if _, err := appendRow(box, ts, "decline", "human", obj("subject", subj, "proof", proof(key, subj, "decline", nil))); err != nil {
 		return 0, err
@@ -2958,6 +3570,14 @@ func verify(box string) (int, error) {
 			drifted = append(drifted, [2]string{subj, *why})
 		}
 	}
+	cfg, err := config(box)
+	if err != nil {
+		return 0, err
+	}
+	unpinned := drift(box, r.rows, cfg, true)
+	if unpinned != nil {
+		fmt.Println("the chain holds; but " + *unpinned)
+	}
 	for _, d := range drifted {
 		fmt.Println("the chain holds; " + d[0] + " is sealed, but its proposal file " + d[1])
 	}
@@ -2967,7 +3587,7 @@ func verify(box string) (int, error) {
 	if len(nos) > 0 {
 		fmt.Println("the chain holds; decline rows " + joinInts(nos) + " don't prove under your key")
 	}
-	if len(forged) > 0 || len(nos) > 0 || len(drifted) > 0 {
+	if len(forged) > 0 || len(nos) > 0 || len(drifted) > 0 || unpinned != nil {
 		return ESCALATE, nil
 	}
 	fmt.Println("the chain holds: " + strconv.Itoa(len(r.rows)) + " rows, " + strconv.Itoa(len(good.order)) + " sealed")
@@ -3133,7 +3753,7 @@ func vectors(casesPath, results string) (int, error) {
 				return 0, err
 			}
 		}
-		ch := chunks(root)
+		ch := chunks(root, nil, nil, nil)
 		piles = append(piles, ch)
 		js := []interface{}{}
 		for _, x := range ch {
@@ -3226,6 +3846,7 @@ const USAGE = `kernel.py: answers questions from your own files. Python 3.9+, st
     python kernel.py verify  --box DIR
     python kernel.py out     --box DIR
     python kernel.py words   --box DIR --words FILE
+    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]
     python kernel.py test`
 
 func tablesPath() string {
@@ -3316,11 +3937,18 @@ func run(argv []string) (int, error) {
 		}
 		return initBox(box, pile, opts["--key"], ts, wl, froms)
 	}
-	if len(froms) > 0 {
-		return refuse(USAGE), nil
-	}
 	if _, err := os.Stat(filepath.Join(box, "kernel.json")); err != nil {
 		return refuse("refused: not a kernel box; init first"), nil
+	}
+	if verb == "move" && len(args) == 0 && !emptyFrom && (!pileGiven || opts["--pile"] != "") {
+		var pile *string
+		if opts["--pile"] != "" {
+			pile = str(opts["--pile"])
+		}
+		return move(box, pile, froms, ts)
+	}
+	if len(froms) > 0 { // a source is named when the box is made, or moved, only
+		return refuse(USAGE), nil
 	}
 	switch {
 	case verb == "words" && opts["--words"] != "" && len(args) == 0:

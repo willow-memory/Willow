@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Home Assistant's history export: sensor readings as dated numbers the readings add-on can trend.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 Your Home Assistant sensors, as a table of daily numbers the readings add-on can read.
 
     python adapters/stdlib/home-sensors/home_sensors.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 What Home Assistant's history API returns (a list with one list of states for
 each entity) is written as a comma-separated table with a header and one row
@@ -38,6 +41,8 @@ crash:
     wrote 2 files to MIRROR; skipped 1
 
 Point the kernel at MIRROR to ask questions of it: `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

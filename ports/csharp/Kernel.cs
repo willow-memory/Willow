@@ -851,8 +851,25 @@ public static class Kernel
         return o;
     }
 
-    static List<Chunk> Chunks(string pile)
+    /** os.path.samefile, for a link: the same real path. (A hard link is not seen: .NET has no
+     *  device and inode without a libc struct per platform.) */
+    static bool SameFile(string a, string b) => File.Exists(a) && File.Exists(b) && Resolved(a) == Resolved(b);
+
+    /** Whether p really is under one of roots, links followed to the end. */
+    static bool LiesIn(string p, IEnumerable<string> roots) => roots.Any(r => Inside(p, r));
+
+    static bool IsLink(string p)
     {
+        try { return new FileInfo(p).LinkTarget != null; }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
+    }
+
+    /** A link to a file is read only when the file it comes to lies under pile or one of the folders in
+     *  within; one that goes out is left out, and its name is added to left when it is given. */
+    static List<Chunk> Chunks(string pile, string[]? skip = null, IEnumerable<string>? within = null, List<string>? left = null)
+    {
+        var roots = new List<string> { pile };
+        if (within != null) roots.AddRange(within);
         var all = new List<List<string>>();
         Walk(pile, new List<string>(), all);
         all.Sort(ByParts);
@@ -861,16 +878,25 @@ public static class Kernel
         {
             var p = System.IO.Path.Combine(new[] { pile }.Concat(rel).ToArray());
             if (!File.Exists(p) || rel.Any(x => x.StartsWith('.'))) continue;
+            if (skip != null && skip.Any(k => SameFile(p, k))) continue;
+            if (IsLink(p) && !LiesIn(p, roots))
+            {
+                left?.Add(string.Join("/", rel));
+                continue;
+            }
             o.AddRange(Chunked(p, string.Join("/", rel), rel[^1]));
         }
         return o;
     }
 
     // ── sources: the person's files, read where they are kept (CONST-VI-9) ──
-    /** The files a list names, in its order, each once. */
-    static List<string> Listed(string lst)
+    /** One line of a list: the line, the path as written made whole with no link followed, the file it comes to. */
+    record Entry(string Line, string Lex, string Real);
+
+    /** The files a list names, in its order. */
+    static List<Entry> Entries(string lst)
     {
-        var o = new List<string>();
+        var o = new List<Entry>();
         string text;
         try { text = Utf8.GetString(File.ReadAllBytes(lst)); }
         catch (Exception e) when (e is IOException || e is DecoderFallbackException || e is UnauthorizedAccessException) { return o; }
@@ -879,9 +905,17 @@ public static class Kernel
         {
             var line = Strip(raw);
             if (line == "" || line.StartsWith('#')) continue;
-            var f = Resolved(System.IO.Path.IsPathRooted(line) ? line : System.IO.Path.Combine(dir, line));
-            if (!o.Contains(f)) o.Add(f);
+            var f = System.IO.Path.IsPathRooted(line) ? line : System.IO.Path.Combine(dir, line);
+            o.Add(new Entry(line, System.IO.Path.GetFullPath(f), Resolved(f)));
         }
+        return o;
+    }
+
+    /** The files a list names, in its order, each once. */
+    static List<string> Listed(string lst)
+    {
+        var o = new List<string>();
+        foreach (var e in Entries(lst)) if (!o.Contains(e.Real)) o.Add(e.Real);
         return o;
     }
 
@@ -901,23 +935,45 @@ public static class Kernel
         return root == "" ? "/" : root;
     }
 
-    static List<Chunk> ListChunks(string lst)
+    /** A file named by a link, or by a path through one, is read only when it really lies under the folder
+     *  that holds the name or one of the folders in within; one that goes out is left out, and its line is
+     *  added to left when it is given. */
+    static List<Chunk> ListChunks(string lst, string[]? skip = null, IEnumerable<string>? within = null, List<string>? left = null)
     {
-        var files = Listed(lst);
+        var files = new List<string>();
+        foreach (var e in Entries(lst))
+        {
+            if (e.Real != e.Lex && !(skip != null && skip.Any(k => SameFile(e.Real, k))))
+            {
+                var roots = new List<string> { System.IO.Path.GetDirectoryName(e.Lex)! };
+                if (within != null) roots.AddRange(within);
+                if (!LiesIn(e.Real, roots))
+                {
+                    if (File.Exists(e.Real)) left?.Add(e.Line);
+                    continue;
+                }
+            }
+            if (!files.Contains(e.Real)) files.Add(e.Real);
+        }
         var o = new List<Chunk>();
         if (files.Count == 0) return o;
         var root = CommonPath(files.Select(f => System.IO.Path.GetDirectoryName(f)!).ToList());
         var rels = files.Select(f => (parts: System.IO.Path.GetRelativePath(root, f).Split('/').ToList(), file: f)).ToList();
         rels.Sort((x, y) => ByParts(x.parts, y.parts));
         foreach (var (parts, file) in rels)
-            if (!parts.Any(x => x.StartsWith('.'))) o.AddRange(Chunked(file, string.Join("/", parts), parts[^1]));
+            if (!parts.Any(x => x.StartsWith('.')) && !(skip != null && skip.Any(k => SameFile(file, k)))) o.AddRange(Chunked(file, string.Join("/", parts), parts[^1]));
         return o;
     }
 
     /** Everything the box reads: its pile folder, then each source in name order, as NAME/path. */
-    static (List<Chunk>? pile, string? why) PileOfBox(JObj cfg)
+    static (List<Chunk>? pile, string? why) PileOfBox(JObj cfg, List<string>? left = null)
     {
-        var o = cfg.Has("pile") ? Chunks((string)cfg["pile"]!) : new List<Chunk>();
+        var skip = new[] { "key", "old_key" }.Where(k => cfg.Has(k)).Select(k => (string)cfg[k]!).ToArray(); // their keys, never passages
+        var here = new List<string>(); // the folders the box reads
+        if (cfg.Has("pile")) here.Add((string)cfg["pile"]!);
+        if (cfg.Get("sources") is JObj given)
+            foreach (var k in given.Keys) if (!((string)given[k]!).StartsWith('@')) here.Add((string)given[k]!);
+        var o = cfg.Has("pile") ? Chunks((string)cfg["pile"]!, skip, here, left) : new List<Chunk>();
         var tops = new HashSet<string>(o.Select(c => c.Path.Split('/')[0]), StringComparer.Ordinal);
         if (cfg.Get("sources") is JObj srcs)
         {
@@ -927,7 +983,9 @@ public static class Kernel
             {
                 if (tops.Contains(name)) return (null, $"the source {name} has the name of a file or folder at the top of the pile");
                 var at = (string)srcs[name]!;
-                var part = at.StartsWith('@') ? ListChunks(at.Substring(1)) : Chunks(at);
+                var gone = new List<string>();
+                var part = at.StartsWith('@') ? ListChunks(at.Substring(1), skip, here, gone) : Chunks(at, skip, here, gone);
+                left?.AddRange(gone.Select(n => name + "/" + n));
                 foreach (var c in part) o.Add(new Chunk(name + "/" + c.Path, c.Line, c.Text) { Source = name });
             }
         }
@@ -1381,6 +1439,32 @@ public static class Kernel
         return f;
     }
 
+    // A served file's path as a bite row keeps it: HMAC-SHA-256 under the box's
+    // place secret, never its name (#424). As kernel.py's place_mark.
+    static string PlaceMark(JObj cfg, string path) =>
+        Hmac(Convert.FromHexString((string)cfg["place_key"]!), Utf8.GetBytes(path));
+
+    // A box made before places were marked gets its place secret once, under
+    // the record's lock, as kernel.py's placed.
+    static JObj Placed(string box, JObj cfg)
+    {
+        if (cfg.Has("place_key")) return cfg;
+        using (Locked(System.IO.Path.Combine(box, "record.jsonl")))
+        {
+            var now = Config(box);
+            if (!now.Has("place_key"))
+            {
+                var secret = new byte[32];
+                RandomNumberGenerator.Fill(secret);
+                now["place_key"] = Hex(secret);
+                var next = System.IO.Path.Combine(box, "kernel.json.new");
+                File.WriteAllText(next, DumpsDefault(now, true) + "\n", Utf8);
+                File.Move(next, System.IO.Path.Combine(box, "kernel.json"), true);
+            }
+            return now;
+        }
+    }
+
     static JObj Append(string box, string ts, string kind, string who, JObj fields)
     {
         var path = System.IO.Path.Combine(box, "record.jsonl");
@@ -1431,6 +1515,18 @@ public static class Kernel
         return tail.Count == 0 ? real : System.IO.Path.Combine(new[] { real }.Concat(tail).ToArray());
     }
 
+    /** Whether the box and what it reads overlap: the box inside a folder it
+     * reads, a folder it reads inside the box, or a file a list names inside
+     * the box. `ats` are the pile and the sources' places, a list as @FILE. */
+    static bool BoxReads(string box, IEnumerable<string> ats)
+    {
+        foreach (var at in ats)
+        {
+            if (at.StartsWith('@')) { if (Listed(at.Substring(1)).Any(f => Inside(f, box))) return true; }
+            else if (Inside(box, at) || Inside(at, box)) return true;
+        }
+        return false;
+    }
     static bool Inside(string p, string box)
     {
         var a = Resolved(p);
@@ -1438,9 +1534,27 @@ public static class Kernel
         return a == b || a.StartsWith(b.EndsWith('/') ? b : b + "/", StringComparison.Ordinal);
     }
 
+    /** Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as kernel.json holds them) would read `key` as a passage. */
+    static bool InReach(string key, string? pile, IEnumerable<string> srcs)
+    {
+        var k = Resolved(key);
+        if (pile != null && Inside(k, pile)) return true;
+        foreach (var at in srcs)
+            if (at.StartsWith('@') ? Listed(at.Substring(1)).Contains(k) : Inside(k, at)) return true;
+        return false;
+    }
+
     static (byte[]? key, string? why) ReadKey(string file, string box)
     {
         if (Inside(file, box)) return (null, "the key can't live inside the box");
+        var reach = false;
+        try // a box whose settings can't be read has no key to hide in it
+        {
+            var cfg = Config(box);
+            reach = InReach(file, cfg.Get("pile") as string, cfg.Get("sources") is JObj ss ? ss.Keys.Select(n => (string)ss[n]!).ToList() : new List<string>());
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidCastException || e is FormatException) { reach = false; }
+        if (reach) return (null, "the key can't live inside a folder the box reads");
         try
         {
             if (!OperatingSystem.IsWindows() && (Libc.Mode(file) & 0x3F) != 0) // 0o077
@@ -1453,22 +1567,247 @@ public static class Kernel
         catch (IOException) { return (null, "the key could not be read: OSError"); }
     }
 
-    static int Init(string box, string? pile, string key, string ts, string? wl, List<string> froms)
+    // ── what the box was made with, pinned on its record (#436) ────────────
+    // As kernel.py's, less the key pair this port doesn't have: no `pub` is
+    // pinned or checked, and a `move` row signed with one (`sig`) is passed
+    // over, as kernel.py passes over a signature no pinned public half proves.
+    static readonly byte[] KEY_ID = Encoding.ASCII.GetBytes("willow key id");
+    static readonly string[] FOLDERS = { "pile_sha256", "sources_sha256" };
+    const string OTHER_KEY = "kernel.json names another key than the one this box was made with";
+
+    /** What the record keeps of a key: an HMAC under it of a fixed text. */
+    static string KeyId(byte[] secret) => Hmac(secret, KEY_ID);
+
+    /** Python's bool(x) for a value read from JSON. */
+    static bool Truthy(object? o) => o switch
     {
-        if (File.Exists(System.IO.Path.Combine(box, "record.jsonl"))) { Console.Error.WriteLine("refused: this box already has a record"); return REFUSED; }
-        if (pile != null && !Directory.Exists(pile)) { Console.Error.WriteLine($"refused: {pile} is not a folder"); return REFUSED; }
+        null => false,
+        bool b => b,
+        string str => str.Length > 0,
+        BigInteger n => !n.IsZero,
+        JObj m => m.Count > 0,
+        List<object?> l => l.Count > 0,
+        _ => true,
+    };
+
+    /** The hashes of the folders a box's settings read, as its boot row keeps
+     *  them (null where it reads none). */
+    static JObj FoldersOf(JObj cfg) => Obj(
+        "pile_sha256", cfg.Has("pile") ? H256((string)cfg["pile"]!) : null,
+        "sources_sha256", Truthy(cfg.Get("sources")) ? H256(Canon(cfg["sources"])) : null);
+
+    /** A row's folders, {f: r.get(f)}: a missing one is null. */
+    static JObj RowFolders(JObj r) => Obj("pile_sha256", r.Get("pile_sha256"), "sources_sha256", r.Get("sources_sha256"));
+
+    /** Python's == for values read from JSON. */
+    static bool JEquals(object? a, object? b)
+    {
+        if (a is JObj x && b is JObj y)
+            return x.Count == y.Count && x.Keys.All(k => y.Has(k) && JEquals(x[k], y[k]));
+        if (a is List<object?> la && b is List<object?> lb)
+            return la.Count == lb.Count && la.Zip(lb).All(t => JEquals(t.First, t.Second));
+        return object.Equals(a, b);
+    }
+
+    /** What a `move` row is proved over: the folders it moves the box to. */
+    static string Moved(JObj r) => "folders:" + H256(Canon(RowFolders(r)));
+
+    /** The file of the secret that proves HMAC seals, while the box names it. */
+    static string? HmacAt(JObj cfg) => cfg.Get("key") is string at && at != "" ? at : null;
+
+    /** What the record pins: KeyId and Folders (with FoldersAt, its row), each
+     *  only once pinned; Why it can't be told, or null. */
+    sealed class Pins
+    {
+        public string? KeyId;
+        public JObj? Folders;
+        public object? FoldersAt;
+        public string? Why;
+    }
+
+    static Pins PinsOf(string box, List<JObj> rows, JObj cfg)
+    {
+        var pin = new Pins();
+        (byte[]? key, string? why)? got = null; // the HMAC secret, read once and only if a row needs it
+        foreach (var r in rows)
+        {
+            var kind = r.Get("kind");
+            bool first = r.Get("n") is BigInteger n0 && n0.IsZero;
+            if (kind is "pin" || (kind is "boot" && first))
+            {
+                if (pin.KeyId == null && r.Get("key_id") is string kid) pin.KeyId = kid;
+                if (pin.Folders == null && FOLDERS.Any(r.Has))
+                {
+                    pin.Folders = RowFolders(r);
+                    pin.FoldersAt = r.Get("n");
+                }
+            }
+            else if (kind is "move")
+            {
+                bool? good;
+                if (r.Has("sig")) good = false; // no public half is pinned here
+                else
+                {
+                    if (got == null)
+                    {
+                        var at = HmacAt(cfg);
+                        got = at != null ? ReadKey(at, box) : (null, "the box names no key");
+                    }
+                    if (got.Value.key != null && pin.KeyId != null && KeyId(got.Value.key) != pin.KeyId)
+                        got = (null, OTHER_KEY);
+                    if (got.Value.key == null) good = null;
+                    else
+                    {
+                        var want = Utf8.GetBytes(Proof(got.Value.key, Moved(r), "move"));
+                        var said = Utf8.GetBytes(PyStr(r.Get("proof")));
+                        good = want.Length == said.Length && CryptographicOperations.FixedTimeEquals(want, said);
+                    }
+                }
+                if (good == null)
+                {
+                    pin.Why = $"the box's folders were moved at row {PyStr(r.Get("n"))}, and that is checked with your key: {got!.Value.why}";
+                    return pin;
+                }
+                if (good == true)
+                {
+                    pin.Folders = RowFolders(r);
+                    pin.FoldersAt = r.Get("n");
+                }
+            }
+        }
+        return pin;
+    }
+
+    /** Why the box's settings aren't what its record pins, or null: other
+     *  folders, or with `key` another key. A key that can't be read is not
+     *  drift: what reads it says why. */
+    static string? Drift(string box, List<JObj> rows, JObj cfg, bool key)
+    {
+        var pin = PinsOf(box, rows, cfg);
+        if (pin.Why != null) return pin.Why;
+        if (pin.Folders != null && !JEquals(pin.Folders, FoldersOf(cfg)))
+            return $"kernel.json names other folders than the record holds (row {PyStr(pin.FoldersAt)}); if you moved them, run: kernel.py move";
+        return KeyDrift(box, cfg, pin, key);
+    }
+
+    /** Drift's key: with `key`, the secret kernel.json names against the pinned id. */
+    static string? KeyDrift(string box, JObj cfg, Pins pin, bool key)
+    {
+        var at = key && pin.KeyId != null ? HmacAt(cfg) : null;
+        var secret = at != null ? ReadKey(at, box).key : null;
+        if (secret != null && KeyId(secret) != pin.KeyId) return OTHER_KEY;
+        return null;
+    }
+
+    /** A box from before keys and folders were pinned: what it reads now, and
+     *  with `key` the key that is proving an act, pinned once, at first use. */
+    static void PinFirst(string box, List<JObj> rows, JObj cfg, string ts, bool key)
+    {
+        var pin = PinsOf(box, rows, cfg);
+        var more = new JObj();
+        if (pin.Folders == null)
+        {
+            var now = FoldersOf(cfg);
+            foreach (var f in FOLDERS) if (now[f] != null) more[f] = now[f];
+        }
+        var at = key && pin.KeyId == null ? HmacAt(cfg) : null;
+        var secret = at != null ? ReadKey(at, box).key : null;
+        if (secret != null) more["key_id"] = KeyId(secret);
+        if (more.Count > 0) Append(box, ts, "pin", "kernel", more);
+    }
+
+    /** The sources a command line names (NAME=FOLDER or NAME=@LIST): (found,
+     *  null), or (null, why not). */
+    static (JObj? found, string? why) GivenSources(string? pile, List<string> froms)
+    {
         var found = new SortedDictionary<string, string>(CodePointOrder.It);
         foreach (var given in froms)
         {
             var (name, place, why0) = SourceOf(given);
-            if (why0 != null) { Console.Error.WriteLine($"refused: {why0}"); return REFUSED; }
-            if (found.ContainsKey(name!)) { Console.Error.WriteLine($"refused: {name}: a source's name is given once"); return REFUSED; }
+            if (why0 != null) return (null, why0);
+            if (found.ContainsKey(name!)) return (null, $"{name}: a source's name is given once");
             var top = pile == null ? null : System.IO.Path.Combine(pile, name!);
-            if (top != null && (File.Exists(top) || Directory.Exists(top))) { Console.Error.WriteLine($"refused: {name}: the pile already holds that name at its top"); return REFUSED; }
+            if (top != null && (File.Exists(top) || Directory.Exists(top))) return (null, $"{name}: the pile already holds that name at its top");
             found[name!] = place!;
         }
-        if (pile == null && found.Count == 0) { Console.Error.WriteLine("refused: a box reads a pile folder, sources, or both"); return REFUSED; }
+        if (pile == null && found.Count == 0) return (null, "a box reads a pile folder, sources, or both");
+        var srcs = new JObj();
+        foreach (var kv in found) srcs[kv.Key] = kv.Value;
+        return (srcs, null);
+    }
+
+    /** kernel.py's move: their folders, moved, by a row proved with their key.
+     *  Moving back to the folders the record holds needs no key. */
+    static int Move(string box, string? pile, List<string> froms, string ts)
+    {
+        var r = ReadRecord(System.IO.Path.Combine(box, "record.jsonl"));
+        if (RefusedBreaks(r)) return REFUSED;
+        if (pile != null && !Directory.Exists(pile)) { Console.Error.WriteLine($"refused: {pile} is not a folder"); return REFUSED; }
+        var (found0, why0) = GivenSources(pile, froms);
+        if (why0 != null) { Console.Error.WriteLine($"refused: {why0}"); return REFUSED; }
+        var found = found0!;
+        var cfg = Config(box);
+        var next = cfg.Copy();
+        next.Remove("pile");
+        next.Remove("sources");
+        if (pile != null) next["pile"] = Resolved(pile);
+        if (found.Count > 0) next["sources"] = found;
+        var given = found.Keys.Select(k => (string)found[k]!).ToList();
+        var pileNow = pile == null ? null : Resolved(pile);
+        foreach (var kk in new[] { "key", "old_key" })
+            if (cfg.Has(kk) && InReach((string)cfg[kk]!, pileNow, given))
+            { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        if (BoxReads(box, (pileNow == null ? new List<string>() : new List<string> { pileNow }).Concat(given)))
+        { Console.Error.WriteLine("refused: the box can't live inside a folder it reads"); return REFUSED; }
+        var target = FoldersOf(next);
+        var pin = PinsOf(box, r.Rows, cfg);
+        var why = pin.Why;
+        if (why == null && pin.Folders != null && JEquals(pin.Folders, target))
+        {
+            if (!JEquals(next, cfg))
+            {
+                WriteConfig(box, next);
+                Console.WriteLine("ready: this box reads the folders its record holds again");
+            }
+            else Console.WriteLine("ready: this box already reads these folders");
+            return ALIVE;
+        }
+        why ??= KeyDrift(box, cfg, pin, true);
+        var row = new JObj();
+        foreach (var f in FOLDERS) if (target[f] != null) row[f] = target[f];
+        byte[]? key = null;
+        if (why == null) (key, why) = ReadKey((string)cfg["key"]!, box);
+        if (why != null) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
+        PinFirst(box, r.Rows, cfg, ts, true);
+        // the row first, as `words` does: settings never say more than the record
+        var fields = row.Copy();
+        fields["proof"] = Proof(key!, Moved(row), "move");
+        var got = Append(box, ts, "move", "human", fields);
+        WriteConfig(box, next);
+        Console.WriteLine($"moved: this box reads its new folders from now on, row {PyStr(got["n"])} {((string)got["hash"]!).Substring(0, 16)}");
+        return ALIVE;
+    }
+
+    /** kernel.json, replaced whole, never half written. */
+    static void WriteConfig(string box, JObj cfg)
+    {
+        var next = System.IO.Path.Combine(box, "kernel.json.new");
+        File.WriteAllText(next, DumpsDefault(cfg, true) + "\n", Utf8);
+        File.Move(next, System.IO.Path.Combine(box, "kernel.json"), true);
+    }
+
+    static int Init(string box, string? pile, string key, string ts, string? wl, List<string> froms)
+    {
+        if (File.Exists(System.IO.Path.Combine(box, "record.jsonl"))) { Console.Error.WriteLine("refused: this box already has a record"); return REFUSED; }
+        if (pile != null && !Directory.Exists(pile)) { Console.Error.WriteLine($"refused: {pile} is not a folder"); return REFUSED; }
+        var (found0, why0) = GivenSources(pile, froms);
+        if (why0 != null) { Console.Error.WriteLine($"refused: {why0}"); return REFUSED; }
+        var found = found0!;
         if (Inside(key, box)) { Console.Error.WriteLine("refused: the key can't live inside the box"); return REFUSED; }
+        var given = found.Keys.Select(k => (string)found[k]!).ToList();
+        if (InReach(key, pile == null ? null : Resolved(pile), given)) { Console.Error.WriteLine("refused: the key can't live inside a folder the box reads"); return REFUSED; }
+        if (BoxReads(box, (pile == null ? new List<string>() : new List<string> { Resolved(pile) }).Concat(given)))
+        { Console.Error.WriteLine("refused: the box can't live inside a folder it reads"); return REFUSED; }
         if (wl != null && ReadWords(wl, box).why is string why) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
         if (!File.Exists(key))
         {
@@ -1479,8 +1818,13 @@ public static class Kernel
             f.Write(Encoding.ASCII.GetBytes(Hex(secret) + "\n"));
         }
         Directory.CreateDirectory(box);
-        var cfg = Obj("key", Resolved(key));
+        var placeSecret = new byte[32];
+        RandomNumberGenerator.Fill(placeSecret);
+        var cfg = Obj("key", Resolved(key), "place_key", Hex(placeSecret));
         var placed = Obj("loop", "open");
+        // the key it is made with, by its id (#436); one that can't be read
+        // here is pinned by the first act it proves
+        if (ReadKey(key, box).key is byte[] made) placed["key_id"] = KeyId(made);
         if (pile != null)
         {
             cfg["pile"] = Resolved(pile);
@@ -1488,10 +1832,8 @@ public static class Kernel
         }
         if (found.Count > 0)
         {
-            var srcs = new JObj();
-            foreach (var kv in found) srcs[kv.Key] = kv.Value;
-            cfg["sources"] = srcs;
-            placed["sources_sha256"] = H256(Canon(srcs));
+            cfg["sources"] = found;
+            placed["sources_sha256"] = H256(Canon(found));
         }
         if (wl != null) cfg["words"] = Resolved(wl);
         File.WriteAllText(System.IO.Path.Combine(box, "kernel.json"), DumpsDefault(cfg, true) + "\n", Utf8);
@@ -1569,7 +1911,12 @@ public static class Kernel
 
     static Dictionary<string, JObj> Sealed(string box, List<JObj> rows, List<string> order, string act = "seal")
     {
-        var (key, _) = ReadKey((string)Config(box)["key"]!, box);
+        var cfg = Config(box);
+        var (key, _) = ReadKey((string)cfg["key"]!, box);
+        // only the key the record pins proves anything: a key kernel.json
+        // names in its place proves nothing (#436)
+        var pinned = PinsOf(box, rows, cfg).KeyId;
+        if (key != null && pinned != null && KeyId(key) != pinned) key = null;
         var o = new Dictionary<string, JObj>(StringComparer.Ordinal);
         foreach (var r in rows)
         {
@@ -1642,6 +1989,9 @@ public static class Kernel
         if (RefusedBreaks(r)) return REFUSED;
         var key = BiteKey(text);
         if (key == null) { Console.Error.WriteLine("refused: a bite with no words"); return REFUSED; }
+        // the folders it reads are the ones its record pins (#436)
+        if (Drift(box, r.Rows, Config(box), false) is string drifted) { Console.Error.WriteLine($"refused: {drifted}"); return REFUSED; }
+        PinFirst(box, r.Rows, Config(box), ts, false);
         var order = new List<string>();
         var sealedRows = Sealed(box, r.Rows, order);
         foreach (var subj in order) // a sealed answer for these words, first
@@ -1654,7 +2004,7 @@ public static class Kernel
                 return ALIVE;
             }
         }
-        var cfg = Config(box);
+        var cfg = Placed(box, Config(box));
         var alias = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         string? listed = null;
         if (cfg.Has("words"))
@@ -1664,7 +2014,12 @@ public static class Kernel
             alias = got!;
             listed = sha;
         }
-        var (pile0, why1) = PileOfBox(cfg);
+        var reads = new List<string>();
+        if (cfg.Has("pile")) reads.Add((string)cfg["pile"]!);
+        if (cfg.Get("sources") is JObj srcs0) foreach (var k in srcs0.Keys) reads.Add((string)srcs0[k]!);
+        if (BoxReads(box, reads)) { Console.Error.WriteLine("refused: the box lives inside a folder it reads; lay it again outside"); return REFUSED; }
+        var left = new List<string>();
+        var (pile0, why1) = PileOfBox(cfg, left);
         if (why1 != null) { Console.Error.WriteLine($"refused: {why1}"); return REFUSED; }
         var pile = pile0!;
         var served = Rank(pile, text, alias);
@@ -1673,7 +2028,7 @@ public static class Kernel
         foreach (var c in served)
         {
             bool e = Echo(text, c.Text);
-            refs.Add(Obj("id", c.Id, "where", c.Path + ":" + c.Line, "echo", e));
+            refs.Add(Obj("id", c.Id, "place", PlaceMark(cfg, c.Path) + ":" + c.Line, "echo", e));
             if (!e) answers.Add(c);
         }
         var biteRow = Obj("bite_key", key, "served", refs);
@@ -1681,12 +2036,13 @@ public static class Kernel
         Append(box, ts, "bite", "kernel", biteRow);
         var state = answers.Count > 0 ? "populated" : refs.Count > 0 ? "echo" : "empty";
         var doc = Obj("state", state, "bite_key", key);
+        if (left.Count > 0) doc["left_out"] = left.Select(n => (object?)n).ToList(); // links out of what the box reads, named
         var shown = new List<object?>();
         for (int i = 0; i < served.Count; i++)
         {
-            var m = ((JObj)refs[i]!).Copy();
-            m["text"] = served[i].Text;
-            shown.Add(m);
+            var shownRef = (JObj)refs[i]!;
+            shown.Add(Obj("id", shownRef["id"], "where", served[i].Path + ":" + served[i].Line, "echo", shownRef["echo"],
+                "text", served[i].Text));
         }
         doc["served"] = shown;
         var hints = Look(pile, text, answers.Count > 0 ? served : new List<Chunk>(), alias);
@@ -1741,12 +2097,14 @@ public static class Kernel
         { Console.Error.WriteLine($"refused: {subj} is not a proposal in this box"); return REFUSED; }
         var no = Declined(box, r.Rows);
         if (no.ContainsKey(subj)) { Console.Error.WriteLine($"refused: you declined {subj} at row {PyStr(no[subj]["n"])}"); return REFUSED; }
+        if (Drift(box, r.Rows, Config(box), true) is string drifted) { Console.Error.WriteLine($"refused: {drifted}"); return REFUSED; }
         var (key, why) = ReadKey((string)Config(box)["key"]!, box);
         if (key == null) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
         var prop = (JObj)Parser.Loads(File.ReadAllText(PropFile(box, subj), Utf8))!;
         if (SubjectOf(prop) != subj) { Console.Error.WriteLine("refused: the proposal's bytes changed since it was proposed"); return REFUSED; }
         var asked = ProposedUnder(r.Rows, subj); // the question this is the answer to
         if (asked == null) { Console.Error.WriteLine($"refused: the record names no question {subj} was made under"); return REFUSED; }
+        PinFirst(box, r.Rows, Config(box), ts, true);
         Append(box, ts, "seal", "human", Obj("subject", subj, "bite_key", asked, "proof", Proof(key, subj, "seal", asked)));
         var outPath = System.IO.Path.Combine(box, "written", (string)prop["path"]!);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(outPath)!);
@@ -1763,8 +2121,10 @@ public static class Kernel
         { Console.Error.WriteLine($"refused: {subj} is not a proposal in this box"); return REFUSED; }
         foreach (var (done, said) in new[] { (Sealed(box, r.Rows, new List<string>()), "sealed"), (Declined(box, r.Rows), "declined") })
             if (done.ContainsKey(subj)) { Console.Error.WriteLine($"refused: you {said} {subj} at row {PyStr(done[subj]["n"])}"); return REFUSED; }
-        var (key, why) = ReadKey((string)Config(box)["key"]!, box);
+        var drifted = Drift(box, r.Rows, Config(box), true);
+        var (key, why) = drifted != null ? (null, drifted) : ReadKey((string)Config(box)["key"]!, box);
         if (key == null) { Console.Error.WriteLine($"refused: {why}"); return REFUSED; }
+        PinFirst(box, r.Rows, Config(box), ts, true);
         Append(box, ts, "decline", "human", Obj("subject", subj, "proof", Proof(key, subj, "decline")));
         Console.WriteLine($"declined {subj}; it won't be offered again");
         return ALIVE;
@@ -1787,10 +2147,12 @@ public static class Kernel
             if (why == null && !object.Equals(prop!.Get("bite_key"), ProposedUnder(r.Rows, subj))) why = "names another question than the record";
             if (why != null) drifted.Add((subj, why));
         }
+        var unpinned = Drift(box, r.Rows, Config(box), true);
+        if (unpinned != null) Console.WriteLine($"the chain holds; but {unpinned}");
         foreach (var (subj, why) in drifted) Console.WriteLine($"the chain holds; {subj} is sealed, but its proposal file {why}");
         if (forged.Count > 0) Console.WriteLine($"the chain holds; seal rows [{string.Join(", ", forged)}] don't prove under your key");
         if (nos.Count > 0) Console.WriteLine($"the chain holds; decline rows [{string.Join(", ", nos)}] don't prove under your key");
-        if (forged.Count > 0 || nos.Count > 0 || drifted.Count > 0) return ESCALATE;
+        if (forged.Count > 0 || nos.Count > 0 || drifted.Count > 0 || unpinned != null) return ESCALATE;
         Console.WriteLine($"the chain holds: {r.Rows.Count} rows, {good.Count} sealed");
         return ALIVE;
     }
@@ -1894,6 +2256,7 @@ public static class Kernel
         "    python kernel.py verify  --box DIR\n" +
         "    python kernel.py out     --box DIR\n" +
         "    python kernel.py words   --box DIR --words FILE\n" +
+        "    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]\n" +
         "    python kernel.py test";
 
     static int Run(string[] argv)
@@ -1925,8 +2288,10 @@ public static class Kernel
         if (verb == "init" && (Opt("--pile") != "" || froms.Count > 0) && !froms.Contains("")
             && (!opts.ContainsKey("--pile") || Opt("--pile") != "") && Opt("--key") != "" && args.Count == 0)
             return Init(box, Opt("--pile") != "" ? Opt("--pile") : null, Opt("--key"), ts, Opt("--words") != "" ? Opt("--words") : null, froms);
-        if (froms.Count > 0) { Console.Error.WriteLine(USAGE); return REFUSED; }
         if (!File.Exists(System.IO.Path.Combine(box, "kernel.json"))) { Console.Error.WriteLine("refused: not a kernel box; init first"); return REFUSED; }
+        if (verb == "move" && args.Count == 0 && !froms.Contains("") && (!opts.ContainsKey("--pile") || Opt("--pile") != ""))
+            return Move(box, Opt("--pile") != "" ? Opt("--pile") : null, froms, ts);
+        if (froms.Count > 0) { Console.Error.WriteLine(USAGE); return REFUSED; } // a source is named when the box is made, or moved, only
         if (verb == "words" && Opt("--words") != "" && args.Count == 0) return Relist(box, Opt("--words"), ts);
         if (verb == "bite" && args.Count == 1) return Bite(box, args[0], ts);
         if (verb == "propose" && Opt("--file") != "" && args.Count == 0) return Propose(box, Splitlines(Utf8.GetString(File.ReadAllBytes(Opt("--file")))), ts);

@@ -1,0 +1,1 @@
+The kernel's `read`, in a process that already read the record whole, holds those bytes to their SHA-256, parses them again into new rows, and checks only the rows after them, as `append` has since #415: on a 17.9 MB record a second read took 451 ms and now takes 192 ms, the same rows. Anything changed since, and every row is checked again.

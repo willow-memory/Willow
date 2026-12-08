@@ -114,6 +114,44 @@ def test_a_break_cached_by_a_python_dash_i_test_is_not_run_as_the_next(repo, cap
     assert len(survivors) == 1 and "toy.py:2  number: 2" in survivors[0]
 
 
+#: cut into pieces of at most w; its one break, `>` made `<=`, never leaves the
+#: loop once the line is empty, and the list grows each pass
+ENDLESS = """def wrap(s, w):
+    out = []
+    while len(s) > w:
+        out.append(s[:w])
+        s = s[w:]
+    return out + [s]
+"""
+ENDLESS_TEST = """import sys
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+import toy
+
+
+def test_wrap():
+    # a line shorter than w first: under the break it is cut to "", which is
+    # never long enough to leave the loop
+    assert toy.wrap("a", 2) == ["a"]
+    assert toy.wrap("abcde", 2) == ["ab", "cd", "e"]
+"""
+
+
+@pytest.mark.skipif(mu.capped(1) is None, reason="no memory limit on this system")
+def test_a_break_that_grows_memory_without_end_is_stopped_and_killed(
+    repo, capsys, monkeypatch
+):
+    """Held to MEMORY, the endless break ends at a MemoryError and is killed,
+    long before its time is up; unheld, it would fill the machine."""
+    here, _ = repo
+    (here / "toy.py").write_text(ENDLESS)
+    (here / "test_toy.py").write_text(ENDLESS_TEST)
+    # a small hold and the usual time: a loaded runner filling a large one
+    # slowly would have the break called too slow for CI, and the run fail
+    monkeypatch.setattr(mu, "MEMORY", 256 * 1024**2)
+    assert mu.run(["toy"], 6) == 0
+    assert "toy: 1 of 1 killed" in capsys.readouterr().out
+
+
 def test_tests_that_cant_run_kill_nothing(repo, capsys):
     here, _ = repo
     (here / "test_toy.py").write_text("import no_such_module\n")

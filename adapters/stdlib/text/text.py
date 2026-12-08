@@ -20,6 +20,19 @@ How a file is decoded, only when it is certain:
   files the rules above can't decode. Nothing is guessed: without it such a file
   is skipped, counted and named on stderr.
 
+A folder that mixes code pages is named file by file: `--encoding` may be given
+many times, each `GLOB=NAME` (`--encoding "mac/*=mac-roman"`) for the files
+whose path under FOLDER matches GLOB (fnmatch, `*` crosses folders; the first
+rule that matches wins), and at most one bare `NAME` for the rest. A bare NAME
+is a bet on every file it reaches, and a single-byte code page decodes any
+bytes without an error, so a wrong bet writes mangled text. So a file it
+decodes is checked, and skipped (named, with the word that gave it away) when
+the text has marks of the wrong code page: a C1 control character, a bullet,
+dagger, per mille or trade mark sign inside a word, or a capital letter beyond
+ASCII straight after a lower-case one ("Na•ve", "cafŽ"). The check can't
+find every wrong choice (a Mac Roman text with few accents may pass as
+cp1252), and is not made on a file a GLOB names: that is your say for it.
+
 A decoded text holding a NUL character is not text (a binary named .txt): it is
 skipped and counted, whatever the encoding.
 
@@ -59,6 +72,7 @@ text encoding Python knows).
 from __future__ import annotations
 
 import codecs
+import fnmatch
 import os
 import re
 import sys
@@ -101,8 +115,31 @@ def bare_utf16(data: bytes) -> str | None:
     return None
 
 
-def decode(data: bytes, encoding: str | None = None) -> str:
-    """The text of `data` by the rules above, or Skip saying why not."""
+#: marks of cp1252's 0x80-0x9F that are never inside a word (bullet, daggers,
+#: per mille, trade mark, florin, the modifier letters): what other code pages'
+#: accented letters become when read as cp1252
+MARKS = "•†‡‰™ƒˆ˜"
+WORDISH = re.compile(rf"\w*(?:[\x80-\x9f]|\w[{MARKS}]\w)\w*|\w+")
+
+
+def suspect(text: str) -> str | None:
+    """The first word of `text` with a mark of the wrong code page in it: a C1
+    control, one of MARKS between word characters, or a capital letter beyond
+    ASCII straight after an ASCII lower-case one (Mac Roman's e-acute read as
+    cp1252 is a capital Z-caron). None when there is none."""
+    for m in WORDISH.finditer(text):
+        word = m.group()
+        if any("\x80" <= c <= "\x9f" or c in MARKS for c in word):
+            return word
+        if any(a.islower() and a.isascii() and b.isupper() and not b.isascii()
+               for a, b in zip(word, word[1:])):  # fmt: skip
+            return word
+    return None
+
+
+def decode(data: bytes, encoding: str | None = None, trusted: bool = False) -> str:
+    """The text of `data` by the rules above, or Skip saying why not. A text
+    that `encoding` decoded is checked with `suspect` unless `trusted`."""
     if len(data) > BIGGEST:
         raise Skip("over 50 MB")
     codec = next((c for bom, c in BOMS if data.startswith(bom)), None)
@@ -116,6 +153,7 @@ def decode(data: bytes, encoding: str | None = None) -> str:
         tried.append("utf-8")
     elif bare := bare_utf16(data):
         tried.append(bare)
+    certain = list(tried)
     if encoding:
         tried.append(encoding)
     for name in tried:
@@ -125,6 +163,13 @@ def decode(data: bytes, encoding: str | None = None) -> str:
             continue
         if "\0" in text:
             raise Skip("binary: it holds NUL characters")
+        if name == encoding and name not in certain and not trusted:
+            if word := suspect(text):
+                raise Skip(
+                    f"decoded as {encoding}, it reads {word!r}, a sign of another "
+                    f"code page; skipped, not written. Name this file's own "
+                    f"encoding with --encoding 'PATH={encoding}' or another name"
+                )
         return text
     if encoding:
         raise Skip(f"not {encoding}, and not UTF-8 or UTF-16 by the rules")
@@ -165,10 +210,12 @@ def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
 Row = Tuple[str, int]
 
 
-def convert(data: bytes, encoding: str | None = None) -> list[Row]:
+def convert(
+    data: bytes, encoding: str | None = None, trusted: bool = False
+) -> list[Row]:
     """The mirror's lines, each with the source line it is: a long line broken
     in pieces that all name it. Skip when there is nothing to read."""
-    lines = lines_of(decode(data, encoding))
+    lines = lines_of(decode(data, encoding, trusted))
     if not any(line.strip() for line in lines):
         raise Skip("empty")
     out: list[Row] = []
@@ -223,7 +270,23 @@ def _map_name(name: str) -> str:
     return f".{name}.lines"
 
 
-USAGE = "usage: text.py mirror --from FOLDER --to MIRROR [--encoding NAME]"
+USAGE = (
+    "usage: text.py mirror --from FOLDER --to MIRROR "
+    "[--encoding NAME | --encoding GLOB=NAME ...]"
+)
+
+
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
 
 
 def _sources(folder: Path) -> list[Path]:
@@ -236,20 +299,59 @@ def _sources(folder: Path) -> list[Path]:
             p = Path(dirpath) / name
             if not name.startswith(".") and name.lower().endswith(EXTS) and p.is_file():
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def _within(inner: Path, outer: Path) -> bool:
     return inner == outer or outer in inner.parents
 
 
-def mirror(src: Path, dst: Path, encoding: str | None = None) -> tuple[int, int]:
+Rule = Tuple[str, str]
+
+
+def choose(rel: str, rules: list[Rule], default: str | None) -> tuple[str | None, bool]:
+    """The encoding named for the file at `rel`, and whether a GLOB named it
+    (trusted) rather than the bare default: the first matching rule wins."""
+    for glob, name in rules:
+        if fnmatch.fnmatchcase(rel, glob):
+            return name, True
+    return default, False
+
+
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
+def mirror(
+    src: Path,
+    dst: Path,
+    encoding: str | None = None,
+    rules: list[Rule] | None = None,
+) -> tuple[int, int]:
     """Write the mirror of `src` into `dst`. Returns (written, skipped)."""
     wrote = skipped = 0
+    rules = rules or []
+    used: set[str] = set()
     for path in _sources(src):
         rel = path.relative_to(src)
         try:
-            pieces = parts(convert(path.read_bytes(), encoding))
+            name, trusted = choose(rel.as_posix(), rules, encoding)
+            if trusted:
+                used.update(g for g, _ in rules if fnmatch.fnmatchcase(rel.as_posix(), g))  # fmt: skip
+            pieces = parts(convert(path.read_bytes(), name, trusted))
             folder = dst.joinpath(rel.parent)
             folder.mkdir(parents=True, exist_ok=True)
             starts = []
@@ -268,10 +370,15 @@ def mirror(src: Path, dst: Path, encoding: str | None = None) -> tuple[int, int]
             elif lines_map.is_file():
                 lines_map.unlink()
         except (OSError, Skip) as e:
-            print(f"skipped {rel.as_posix()}: {e}", file=sys.stderr)
+            print(
+                f"skipped {escaped(rel.as_posix())}: {escaped(str(e))}", file=sys.stderr
+            )
             skipped += 1
             continue
         wrote += 1
+    for glob, _ in rules:
+        if glob not in used:
+            print(f"warning: no file matched --encoding {glob}=...", file=sys.stderr)
     return wrote, skipped
 
 
@@ -284,20 +391,41 @@ def text_encoding(name: str) -> bool:
     return getattr(info, "_is_text_encoding", True)
 
 
-# differs on purpose: it takes --encoding
+# differs on purpose: it takes --encoding, which may be given many times
 def main(argv: list[str]) -> int:
-    opts = dict(zip(argv[1::2], argv[2::2])) if argv[:1] == ["mirror"] else {}
-    keys = sorted(opts)
-    if len(argv) not in (5, 7) or keys not in (
-        ["--from", "--to"],
-        ["--encoding", "--from", "--to"],
-    ):
+    opts: dict[str, str] = {}
+    named: list[str] = []
+    args = argv[1:]
+    ok = argv[:1] == ["mirror"] and len(args) % 2 == 0
+    for key, value in zip(args[0::2], args[1::2]):
+        if key == "--encoding":
+            named.append(value)
+        elif key in ("--from", "--to") and key not in opts:
+            opts[key] = value
+        else:
+            ok = False
+    if not ok or sorted(opts) != ["--from", "--to"]:
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
-    encoding = opts.get("--encoding")
-    if encoding is not None and not text_encoding(encoding):
-        print(f"refused: not a text encoding Python knows: {encoding}", file=sys.stderr)
-        return kernel.REFUSED
+    encoding = None
+    rules: list[Rule] = []
+    for value in named:
+        glob, eq, name = value.rpartition("=")
+        if not eq:
+            glob, name = "", value
+        if not text_encoding(name):
+            print(f"refused: not a text encoding Python knows: {name}", file=sys.stderr)
+            return kernel.REFUSED
+        if not eq:
+            if encoding is not None:
+                print(USAGE, file=sys.stderr)
+                return kernel.REFUSED
+            encoding = name
+        elif glob:
+            rules.append((glob, name))
+        else:
+            print(USAGE, file=sys.stderr)
+            return kernel.REFUSED
     if not Path(opts["--from"]).is_dir():
         print(f"refused: not a folder: {opts['--from']}", file=sys.stderr)
         return kernel.REFUSED
@@ -308,7 +436,7 @@ def main(argv: list[str]) -> int:
             "refused: MIRROR and FOLDER must not be inside one another", file=sys.stderr
         )
         return kernel.REFUSED
-    wrote, skipped = mirror(src, dst, encoding)
+    wrote, skipped = mirror(src, dst, encoding, rules)
     print(f"wrote {wrote} files to {opts['--to']}; skipped {skipped}")
     return kernel.ALIVE if wrote else kernel.ESCALATE
 

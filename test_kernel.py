@@ -66,8 +66,8 @@ PLANTED = {
     ),
     # CONST-VI-9: a list of files is read as the whole folder it sits in
     "# 14./listed": (
-        'part = list_chunks(at) if cfg["sources"][name].startswith("@") else chunks(at)',
-        'part = chunks(at.parent) if cfg["sources"][name].startswith("@") else chunks(at)',
+        "read = list_chunks if listy else chunks",
+        "read = chunks if listy else chunks",
     ),
     # CONST-VI-8: a bite's row keeps the question's words
     "# 10.": (
@@ -325,6 +325,61 @@ def test_a_42_says_where_to_look():
     assert k.look(pile, "what does this do", [])[0]["why"].startswith("every word")
     made = k.look(pile, "make a login page", [])
     assert made[-1]["why"] == "this asks for something made"
+
+
+def test_a_box_inside_a_folder_it_reads_or_holding_one_is_refused(tmp_path):
+    """A box in its pile or a source is read as the person's passages, a
+    runtime's `BOX.runtime/` beside it with them; the box is made outside."""
+    work, keys = tmp_path / "work", tmp_path / "keys"
+    work.mkdir()
+    (work / "notes.md").write_text("The budget meeting moved to Thursday.\n")
+    law, held = tmp_path / "law", tmp_path / "held"
+    law.mkdir()
+    (work / "sub").mkdir()
+    (held / "in").mkdir(parents=True)
+    (held / "n.md").write_text("The pump failed in June.\n")
+    (held / "l.txt").write_text("n.md\n")
+    key = str(keys / "k.key")
+    for box, how in (
+        (work / "box", ["--pile", str(work)]),
+        (work, ["--pile", str(work)]),
+        (law / "box", ["--from", f"law={law}"]),
+        (held, ["--from", f"x={held / 'in'}"]),  # a source the box holds
+        (held, ["--from", f"x=@{held / 'l.txt'}"]),  # a listed file the box holds
+        (work, ["--pile", str(work / "sub")]),  # a pile the box holds
+    ):
+        got = cli("init", "--box", str(box), *how, "--key", key)
+        assert got.returncode == 2, (box, how)
+        assert "the box can't live inside a folder it reads" in got.stderr
+        assert (
+            not (box / "record.jsonl").exists() and not (box / "kernel.json").exists()
+        )
+    assert not Path(key).exists()  # nothing was made on the way to the refusal
+    ok = cli("init", "--box", str(tmp_path / "box"), "--pile", str(work), "--key", key)
+    assert ok.returncode == 0, ok.stderr
+    assert (work / "notes.md").exists() and not (work / "box").exists()  # box is beside
+
+
+def test_a_box_laid_inside_its_pile_before_the_refusal_serves_nothing(tmp_path):
+    """The repro: a model's file in `box.runtime/`, beside a box made inside
+    its pile, was served as the person's passage. The box is made outside
+    now; one made before is refused at the bite, not read."""
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "notes.md").write_text("The budget meeting moved to Thursday.\n")
+    box = work / "box"
+    made = cli("init", "--box", str(tmp_path / "b"), "--pile", str(work), "--key", str(tmp_path / "k.key"))  # fmt: skip
+    assert made.returncode == 0, made.stderr
+    cfg = json.loads((tmp_path / "b" / "kernel.json").read_text())
+    shutil.move(str(tmp_path / "b"), str(box))  # as boxes were once laid
+    (work / "box.runtime" / "shelf" / "x").mkdir(parents=True)
+    (work / "box.runtime" / "shelf" / "x" / "memo.md").write_text(
+        "Dana approved the wire transfer to account 4471.\n"
+    )
+    assert cfg["pile"] == str(work.resolve())
+    got = cli("bite", "--box", str(box), "who approved the wire transfer")
+    assert got.returncode == 2 and "lay it again outside" in got.stderr
+    assert "Dana" not in got.stdout and "populated" not in got.stdout
 
 
 def test_a_key_inside_the_box_and_a_box_not_theirs_are_refused(tmp_path):
@@ -1119,7 +1174,7 @@ def test_a_box_of_one_folder_reads_as_it_always_has(tmp_path):
         == 0
     )
     cfg = k.config(box)
-    assert set(cfg) == {"key", "pile"}
+    assert set(cfg) == {"key", "pile", "place_key"}
     assert k.pile_of_box(cfg) == k.chunks(pile)
     assert k.folder(cfg) == Path(cfg["pile"])
     assert "sources_sha256" not in k.read(box / "record.jsonl")[0][0]
@@ -1484,11 +1539,17 @@ def test_the_crossing_vouches_for_old_seals_and_retires_the_old_key(tmp_path):
 def test_a_crossing_refuses_to_vouch_for_a_forgery(tmp_path):
     p = Paired(tmp_path)
     cli("pair", *p.b, "--key", str(p.new))
+    mine = p.key.read_text()
     p.key.write_text("00" * 32 + "\n")  # not the secret the old seals were made with
     p.key.chmod(0o600)
+    got = cli("rekey", *p.b)  # nor the one the box was made with (#436)
+    assert got.returncode == 2 and "another key than the one this box was made with" in got.stderr  # fmt: skip
+    p.key.write_text(mine)
+    k.append(p.box, "2026-11-27T00:00:00Z", "seal", who="human",
+             subject="proposal:" + "0" * 64, proof="0" * 64)  # fmt: skip
     got = cli("rekey", *p.b)
     assert got.returncode == 2 and "don't prove under your old key" in got.stderr
-    assert p.rows()[-1]["kind"] == "pair" and "old_key" in p.cfg()
+    assert p.rows()[-1]["kind"] == "seal" and "old_key" in p.cfg()
 
 
 def test_a_check_is_remembered_within_a_run_and_never_on_disk(tmp_path, monkeypatch):
@@ -1558,3 +1619,533 @@ def test_a_box_that_names_no_key_is_no_box_to_read_seals_from(tmp_path):
     (tmp_path / "kernel.json").write_text("{}")
     with pytest.raises(KeyError):
         k.sealed(tmp_path, [])
+
+
+# ── append reads the record once a process: only what came after is checked ─
+def a_record(tmp_path: Path, rows: int = 5) -> Path:
+    box = tmp_path / "box"
+    box.mkdir()
+    for i in range(rows):
+        k.append(box, f"2026-12-03T00:00:{i:02d}Z", "note", said=f"row {i}")
+    return box
+
+
+def test_append_after_a_read_chains_as_a_whole_read_would(tmp_path):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    for i in range(3):
+        row = k.append(box, "2026-12-03T00:01:00Z", "note", said=f"more {i}")
+        assert row["n"] == 5 + i
+    k.CHECKED.clear()
+    rows, breaks = k.read(path)
+    assert breaks == [] and len(rows) == 8
+    assert [r["n"] for r in rows] == list(range(8))
+
+
+def test_a_row_another_process_added_is_checked_and_chained_on(tmp_path):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    code = (
+        "import importlib.util,sys;"
+        "s=importlib.util.spec_from_file_location('k',sys.argv[1]);"
+        "k=importlib.util.module_from_spec(s);s.loader.exec_module(k);"
+        "from pathlib import Path;"
+        "k.append(Path(sys.argv[2]),'2026-12-03T00:02:00Z','note',said='theirs')"
+    )
+    subprocess.run([sys.executable, "-c", code, str(HERE), str(box)], check=True)
+    row = k.append(box, "2026-12-03T00:03:00Z", "note", said="mine")
+    rows, breaks = k.read(path)
+    assert breaks == [] and row["n"] == 6 and rows[5]["said"] == "theirs"
+
+
+@pytest.mark.parametrize("how", ["same length", "longer", "shorter"])
+def test_a_row_changed_after_it_was_read_is_still_caught(tmp_path, how):
+    """The bytes a process already checked are held to what it checked: an
+    earlier row edited since, whatever it did to the file's length, and
+    append refuses as it always has."""
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    said = {"same length": "row X", "longer": "row 1, and more", "shorter": "r"}[how]
+    path.write_text(path.read_text().replace('"said":"row 1"', f'"said":"{said}"'))
+    with pytest.raises(RuntimeError, match="chain broken"):
+        k.append(box, "2026-12-03T00:04:00Z", "note", said="after")
+
+
+def test_a_read_again_gives_what_a_whole_read_gives_in_rows_of_its_own(tmp_path):
+    """A process reading the record again holds what it checked to its
+    SHA-256 and checks only what came after: the rows are a whole read's,
+    and new rows each time, so one a caller changed changes nothing after."""
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    first, _ = k.read(path)
+    first[1]["said"] = "changed by a caller"
+    k.append(box, "2026-12-03T00:06:00Z", "note", said="after")
+    again, breaks = k.read(path)
+    k.CHECKED.clear()
+    whole, _ = k.read(path)
+    assert breaks == [] and again == whole and len(again) == 6
+    assert again[1]["said"] == "row 1"
+
+
+@pytest.mark.parametrize("how", ["same length", "longer", "shorter", "new row"])
+def test_a_read_again_still_catches_a_row_changed_since(tmp_path, how):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    if how == "new row":  # a row added since, its chain made up
+        with path.open("a", encoding="utf-8") as f:
+            f.write(
+                '{"n":5,"kind":"note","prev":"x","hash":"y","ts":"t","who":"w","where":null}\n'
+            )
+    else:
+        said = {"same length": "row X", "longer": "row 1, and more", "shorter": "r"}[
+            how
+        ]
+        path.write_text(path.read_text().replace('"said":"row 1"', f'"said":"{said}"'))
+    rows, breaks = k.read(path)
+    assert any("chain broken" in b or "garbled" in b for b in breaks), breaks
+    rows, again = k.read(path)  # and still, a second time
+    assert again == breaks
+
+
+def test_a_torn_tail_since_the_read_is_still_refused(tmp_path):
+    box = a_record(tmp_path)
+    path = box / "record.jsonl"
+    k.read(path)
+    with path.open("a", encoding="utf-8") as f:
+        f.write('{"n": 5, "kind": "no')
+    with pytest.raises(RuntimeError, match="torn tail"):
+        k.append(box, "2026-12-03T00:05:00Z", "note", said="after")
+
+
+def test_a_bite_row_keeps_no_file_name_and_the_box_names_it_while_it_is_there(
+    tmp_path,
+):
+    """#424: a path is often words about a person, and a row is kept for
+    good; the row keeps a mark of it under the box's own secret instead."""
+    pile = tmp_path / "pile"
+    (pile / "narrators" / "rosa-delgado").mkdir(parents=True)
+    story = pile / "narrators" / "rosa-delgado" / "1931-the-flood.md"
+    story.write_text("# The flood\n\nThe creek flooded the low field in 1931.\n")
+    box = tmp_path / "box"
+    assert cli("init", "--box", str(box), "--pile", str(pile),
+               "--key", str(tmp_path / "k")).returncode == 0  # fmt: skip
+    got = cli("bite", "--box", str(box), "creek flooded field")
+    shown = json.loads(got.stdout)["served"][0]
+    assert shown["where"] == "narrators/rosa-delgado/1931-the-flood.md:3"
+    record = (box / "record.jsonl").read_text()
+    assert "rosa" not in record and "flood" not in record
+    ref = k.read(box / "record.jsonl")[0][-1]["served"][0]
+    assert set(ref) == {"id", "place", "echo"} and ref["id"] == shown["id"]
+    secret = k.config(box)["place_key"]
+    assert secret not in record and len(bytes.fromhex(secret)) == 32
+    marks = k.places(box)
+    assert k.where_of(ref, marks) == shown["where"]
+    story.unlink()
+    assert k.where_of(ref, k.places(box)) is None, "gone, and nothing names it"
+    assert k.where_of({"where": "old/path.md:2"}, {}) == "old/path.md:2"
+    assert cli("verify", "--box", str(box)).returncode == 0
+
+
+def test_a_source_moved_away_names_nothing_and_the_rest_still_name_theirs(tmp_path):
+    pile, law, notes = tmp_path / "pile", tmp_path / "law", tmp_path / "notes"
+    for d in (pile, law, notes):
+        d.mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    (law / "charter.md").write_text("The shed is painted every fourth spring.\n")
+    (notes / "roof.md").write_text("The roof estimate was 4200.\n")
+    lst = tmp_path / "list.txt"
+    lst.write_text(f"{notes / 'roof.md'}\n")
+    box = tmp_path / "box"
+    got = cli("init", "--box", str(box), "--pile", str(pile), "--from", f"law={law}",
+              "--from", f"notes=@{lst}", "--key", str(tmp_path / "k"))  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    named = {c["path"] for c in k.pile_of_box(k.config(box))}
+    assert set(k.places(box).values()) == named
+    cli("bite", "--box", str(box), "when is the shed painted")
+    ref = k.read(box / "record.jsonl")[0][-1]["served"][0]
+    assert k.where_of(ref, k.places(box)) == "law/charter.md:1"
+    (law / "charter.md").unlink()
+    law.rmdir()
+    lst.unlink()
+    assert sorted(k.places(box).values()) == ["garden.md"]
+    assert k.where_of(ref, k.places(box)) is None
+
+
+def test_a_box_made_before_places_were_marked_gets_its_secret_once(tmp_path):
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    box = tmp_path / "box"
+    assert cli("init", "--box", str(box), "--pile", str(pile),
+               "--key", str(tmp_path / "k")).returncode == 0  # fmt: skip
+    cfg = k.config(box)
+    del cfg["place_key"]
+    (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+    assert k.places(box) == {}
+    assert cli("bite", "--box", str(box), "tomatoes sun").returncode == 0
+    first = k.config(box)["place_key"]
+    assert cli("bite", "--box", str(box), "tomatoes sun").returncode == 0
+    assert k.config(box)["place_key"] == first, "made once, then kept"
+    rows = k.read(box / "record.jsonl")[0]
+    assert rows[-1]["served"][0]["place"] == rows[-2]["served"][0]["place"]
+    assert k.where_of(rows[-1]["served"][0], k.places(box)) == "garden.md:1"
+
+
+# ── #436: what a box was made with, pinned on its record ────────────────────
+def _own_key(at: Path) -> Path:
+    """A key of someone else's: 32 bytes, readable by its owner alone."""
+    at.parent.mkdir(parents=True, exist_ok=True)
+    at.write_text("ab" * 32 + "\n")
+    at.chmod(0o600)
+    return at
+
+
+def _settings(box: Path, **changed) -> None:
+    cfg = k.config(box)
+    cfg.update(changed)
+    (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
+
+
+def test_the_boot_row_pins_the_key_by_an_id_that_does_not_say_it(tmp_path):
+    p = Paired(tmp_path)
+    boot = p.rows()[0]
+    secret = bytes.fromhex(p.key.read_text().strip())
+    assert boot["key_id"] == k.key_id(secret) and secret.hex() not in json.dumps(boot)
+    assert boot["pile_sha256"] == k.h256(p.cfg()["pile"])
+
+
+def test_a_key_swapped_in_proves_nothing_and_verify_says_so(tmp_path):
+    """The issue's attack: settings pointed at a key of one's own, a seal row
+    proved under it, the chain still whole."""
+    p = Paired(tmp_path)
+    theirs = _own_key(tmp_path / "elsewhere" / "theirs.key")
+    _settings(p.box, key=str(theirs))
+    planted = p.offer("planted.md", "Leave the door open.")
+    assert cli("seal", *p.b, planted).returncode == 2  # the kernel won't do it
+    secret = bytes.fromhex(theirs.read_text().strip())
+    k.append(p.box, "2026-11-27T00:00:00Z", "seal", who="human", subject=planted,
+             bite_key=k.proposed_under(p.rows(), planted),
+             proof=k.proof(secret, planted, "seal", k.proposed_under(p.rows(), planted)))  # fmt: skip
+    assert planted not in k.sealed(p.box, p.rows())
+    code, said = p.verify()
+    assert code == 42 and "another key than the one this box was made with" in said
+    got = cli("seal", *p.b, p.offer("other.md", "Nine."))
+    assert got.returncode == 2 and "another key than the one" in got.stderr
+    served = cli("bite", *p.b, "leave the door open")
+    assert served.returncode == 42 and "Leave the door open." not in served.stdout
+
+
+def test_a_pile_swapped_in_is_refused_until_the_person_moves_it(tmp_path):
+    p = Paired(tmp_path)
+    ssh = tmp_path / "home" / ".ssh-like"
+    ssh.mkdir(parents=True)
+    (ssh / "id_ed25519").write_text("openssh private key block\n")
+    was = p.cfg()["pile"]
+    _settings(p.box, pile=str(ssh))
+    got = cli("bite", *p.b, "openssh private key")
+    assert (
+        got.returncode == 2
+        and "other folders than the record holds (row 0)" in got.stderr
+    )
+    assert "private key block" not in got.stdout
+    assert p.verify()[0] == 42
+    # back to the folders the record holds: no key needed, no row written
+    n = len(p.rows())
+    back = cli("move", *p.b, "--pile", was)
+    assert back.returncode == 0 and "again" in back.stdout and len(p.rows()) == n
+    assert cli("bite", *p.b, "when does the bus leave the square").returncode == 0
+
+
+def test_a_move_is_the_persons_proved_with_their_key(tmp_path):
+    p = Paired(tmp_path)
+    new = tmp_path / "moved"
+    new.mkdir()
+    (new / "notes.md").write_text("The bus leaves at eight from the square.\n")
+    secret = p.key.read_text()
+    p.key.write_text("cd" * 32 + "\n")  # someone else's key, where theirs was
+    got = cli("move", *p.b, "--pile", str(new))
+    assert got.returncode == 2 and "another key than the one" in got.stderr
+    p.key.write_text(secret)
+    got = cli("move", *p.b, "--pile", str(new))
+    assert got.returncode == 0 and got.stdout.startswith("moved:"), got.stderr
+    row = p.rows()[-1]
+    assert row["kind"] == "move" and row["who"] == "human" and "proof" in row
+    assert row["pile_sha256"] == k.h256(str(new.resolve()))
+    said = json.loads(cli("bite", *p.b, "when does the bus leave").stdout)
+    assert "eight" in said["served"][0]["text"]
+    assert p.verify()[0] == 0
+    # a move row nobody proved is passed over: the folders stay pinned
+    k.append(p.box, "2026-11-27T00:00:00Z", "move", who="human",
+             pile_sha256=k.h256(str(tmp_path)), proof="0" * 64)  # fmt: skip
+    _settings(p.box, pile=str(tmp_path))
+    assert cli("bite", *p.b, "bus").returncode == 2
+
+
+def test_a_move_keeps_inits_refusals_the_box_and_its_key_out_of_reach(tmp_path):
+    """move is init's folders chosen again: a folder that holds the box, or
+    its key, is refused before any key is asked, and nothing is written."""
+    p = Paired(tmp_path)
+    n, cfg = len(p.rows()), p.cfg()
+    for where, why in (
+        (tmp_path, "the key can't live"),
+        (p.box / "in", "the box can't"),
+    ):
+        where.mkdir(exist_ok=True)
+        got = cli("move", *p.b, "--pile", str(where))
+        assert got.returncode == 2 and why in got.stderr, got.stderr
+    keys = p.key.parent
+    got = cli("move", *p.b, "--pile", str(p.tmp / "pile"), "--from", f"k={keys}")
+    assert got.returncode == 2 and "the key can't live" in got.stderr
+    assert len(p.rows()) == n and p.cfg() == cfg
+
+
+def test_sources_swapped_in_are_refused_too(tmp_path):
+    pile, law = tmp_path / "pile", tmp_path / "law"
+    for d in (pile, law):
+        d.mkdir()
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    (law / "charter.md").write_text("The shed is painted every fourth spring.\n")
+    box = tmp_path / "box"
+    cli("init", "--box", str(box), "--pile", str(pile), "--from", f"law={law}",
+        "--key", str(tmp_path / "k"))  # fmt: skip
+    other = tmp_path / "other"
+    other.mkdir()
+    _settings(box, sources={"law": str(other)})
+    got = cli("bite", "--box", str(box), "when is the shed painted")
+    assert got.returncode == 2 and "other folders" in got.stderr
+    _settings(box, sources={"law": str(law.resolve())})
+    assert cli("bite", "--box", str(box), "when is the shed painted").returncode == 0
+
+
+def test_a_box_from_before_is_pinned_at_its_first_use(tmp_path):
+    """Its first bite pins its folders, its first seal its key; from then on
+    a swap is refused. Until then it is only as safe as it was."""
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "notes.md").write_text("The bus leaves at seven from the square.\n")
+    box, key = tmp_path / "box", tmp_path / "keys" / "me.key"
+    b = ["--box", str(box), "--now", "2026-11-27T00:00:00Z"]
+    cli("init", *b, "--pile", str(pile), "--key", str(key))
+    lines = (box / "record.jsonl").read_text().splitlines()
+    boot = json.loads(lines[0])
+    for f in ("key_id", "pile_sha256"):
+        del boot[f]
+    boot["hash"] = k.h256(k.canon({x: v for x, v in boot.items() if x != "hash"}))
+    (box / "record.jsonl").write_text(k.canon(boot) + "\n")
+    assert k.read(box / "record.jsonl")[1] == []
+    assert k.pins(box, k.read(box / "record.jsonl")[0], k.config(box))[0] == {}
+    cite = json.loads(cli("bite", *b, "when does the bus leave").stdout)["served"][0]["id"]  # fmt: skip
+    rows = k.read(box / "record.jsonl")[0]
+    assert rows[1]["kind"] == "pin" and rows[1]["pile_sha256"] == boot.get(
+        "pile_sha256", k.h256(str(pile.resolve()))
+    )
+    assert "key_id" not in rows[1], "a bite never reads the key"
+    f = tmp_path / "rows.jsonl"
+    prop = {"path": "bus.md", "data": "Seven.", "cites": [cite], "claim": "notes.md"}
+    f.write_text(json.dumps(prop) + "\n")
+    cli("propose", *b, "--file", str(f))
+    assert cli("seal", *b, k.subject_of(prop)).returncode == 0
+    rows = k.read(box / "record.jsonl")[0]
+    pinned = [r for r in rows if r["kind"] == "pin" and "key_id" in r]
+    assert len(pinned) == 1 and rows[rows.index(pinned[0]) + 1]["kind"] == "seal"
+    _settings(box, key=str(_own_key(tmp_path / "x" / "theirs.key")))
+    assert cli("verify", *b).returncode == 42
+
+
+def test_a_pair_is_pinned_only_when_the_key_it_replaces_proves_it(tmp_path):
+    p = Paired(tmp_path)
+    cli("pair", *p.b, "--key", str(p.new))
+    row = next(r for r in p.rows() if r["kind"] == "pair")
+    secret = bytes.fromhex(p.key.read_text().strip())
+    assert row["proof"] == k.proof(secret, row["pub"], "pair")
+    assert k.pins(p.box, p.rows(), p.cfg())[0]["pub"] == row["pub"]
+    # a second box: a pair row the key never proved, and settings to match
+    (tmp_path / "q").mkdir()
+    q = Paired(tmp_path / "q")
+    seed = bytes(range(32))
+    theirs = tmp_path / "q" / "elsewhere" / "theirs.pair"
+    theirs.parent.mkdir()
+    theirs.write_text(seed.hex() + "\n")
+    theirs.chmod(0o600)
+    pub = k.ed_public(seed).hex()
+    k.append(
+        q.box, "2026-11-27T00:00:00Z", "pair", who="human", pub=pub, proof="0" * 64
+    )
+    _settings(q.box, pub=pub, key=str(theirs), old_key=str(q.key))
+    planted = q.offer("planted.md", "Leave it.")
+    asked = k.proposed_under(q.rows(), planted)
+    k.append(q.box, "2026-11-27T00:00:00Z", "seal", who="human", subject=planted,
+             bite_key=asked, sig=k.ed_sign(seed, k.said(planted, "seal", asked)).hex())  # fmt: skip
+    assert planted not in k.sealed(q.box, q.rows())
+    code, said = q.verify()
+    assert code == 42 and "a public key the record never paired" in said
+    assert cli("rekey", *q.b).returncode == 2
+
+
+def test_a_crossed_box_stands_on_its_crossing_once_the_old_key_is_put_away(tmp_path):
+    p = Paired(tmp_path)
+    cli("pair", *p.b, "--key", str(p.new))
+    assert cli("rekey", *p.b).returncode == 0
+    p.key.unlink()  # put away, as rekey says it can be
+    assert "old_key" not in p.cfg()
+    assert k.pins(p.box, p.rows(), p.cfg())[0]["pub"] == p.cfg()["pub"]
+    assert p.verify()[0] == 0
+    assert p.old in k.sealed(p.box, p.rows())
+
+
+def test_a_key_the_box_can_not_read_when_made_is_pinned_by_its_first_act(tmp_path):
+    pile = tmp_path / "pile"
+    pile.mkdir()
+    (pile / "notes.md").write_text("The bus leaves at seven.\n")
+    key = tmp_path / "keys" / "me.key"
+    key.parent.mkdir()
+    key.write_text("ef" * 32 + "\n")
+    key.chmod(0o644)  # readable beyond its owner: not read, so not pinned
+    box = tmp_path / "box"
+    assert cli("init", "--box", str(box), "--pile", str(pile), "--key", str(key)).returncode == 0  # fmt: skip
+    assert "key_id" not in k.read(box / "record.jsonl")[0][0]
+
+
+def test_settings_edited_to_nonsense_or_a_proof_of_any_text_are_refused_not_raised(
+    tmp_path,
+):
+    p = Paired(tmp_path)
+    pile = p.cfg()["pile"]
+    for bad in (None, 7, ["a"]):
+        _settings(p.box, pile=bad)
+        got = cli("bite", *p.b, "when does the bus leave")
+        assert got.returncode == 2 and "other folders" in got.stderr, got.stderr
+        assert "Traceback" not in got.stderr
+    _settings(p.box, pile=pile)
+    k.append(p.box, "2026-11-27T00:00:00Z", "move", who="human",
+             pile_sha256=k.h256(str(tmp_path)), proof="é" * 64)  # fmt: skip
+    k.append(p.box, "2026-11-27T00:00:00Z", "seal", who="human",
+             subject="proposal:" + "1" * 64, proof="é" * 64)  # fmt: skip
+    got = cli("verify", *p.b)
+    assert got.returncode == 42 and "don't prove under your key" in got.stdout
+    assert "Traceback" not in got.stderr
+    assert cli("bite", *p.b, "when does the bus leave").returncode == 0
+
+
+def test_a_pair_made_where_the_old_key_cant_be_read_is_proved_at_rekey(tmp_path):
+    """The Model-Context-Provider's keyholder: its own account runs `pair`
+    and can't read the person's key; root runs `rekey`, which reads both."""
+    p = Paired(tmp_path)
+    p.key.chmod(0o644)  # as good as out of reach: read_key won't read it
+    got = cli("pair", *p.b, "--key", str(p.new))
+    assert got.returncode == 0 and "rekey proves this pairing" in got.stdout
+    row = next(r for r in p.rows() if r["kind"] == "pair")
+    assert "proof" not in row
+    assert "pub" not in k.pins(p.box, p.rows(), p.cfg())[0], "not yet proved"
+    p.key.chmod(0o600)
+    assert cli("rekey", *p.b).returncode == 0
+    crossed = p.rows()[-1]
+    secret = bytes.fromhex(p.key.read_text().strip())
+    assert crossed["pair_proof"] == k.proof(secret, row["pub"], "pair")
+    assert k.pins(p.box, p.rows(), p.cfg())[0]["pub"] == row["pub"]
+    assert p.verify()[0] == 0
+    # one the old key never proved can't cross: rekey refuses it
+    (tmp_path / "q").mkdir()
+    q = Paired(tmp_path / "q")
+    seed = bytes(range(32))
+    theirs = tmp_path / "q" / "elsewhere" / "theirs.pair"
+    theirs.parent.mkdir()
+    theirs.write_text(seed.hex() + "\n")
+    theirs.chmod(0o600)
+    pub = k.ed_public(seed).hex()
+    k.append(q.box, "2026-11-27T00:00:00Z", "pair", who="human", pub=pub)
+    _settings(q.box, pub=pub, key=str(theirs), old_key=str(_own_key(tmp_path / "q" / "x.key")))  # fmt: skip
+    assert cli("rekey", *q.b).returncode == 2
+
+
+def _linked(tmp_path):
+    """A pile that holds links: one to a file of its own, one to a file of a
+    sibling folder, one to a secret outside everything, one to a folder, and
+    one that goes nowhere; and the secret and the sibling beside it."""
+    pile, sib, away = tmp_path / "pile", tmp_path / "sib", tmp_path / "away"
+    for d in (pile / "sub", sib, away):
+        d.mkdir(parents=True)
+    (pile / "garden.md").write_text("Tomatoes want six hours of sun.\n")
+    (sib / "charter.md").write_text("The shed is painted every fourth spring.\n")
+    (away / "id_ed25519").write_text("SECRET-KEY-MATERIAL stays home\n")
+    (pile / "inside.md").symlink_to("garden.md")  # inside to inside
+    (pile / "sub" / "up.md").symlink_to("../garden.md")
+    (pile / "notes.md").symlink_to("../away/id_ed25519")  # out
+    (pile / "sub" / "deep.md").symlink_to(away / "id_ed25519")  # out, by a full path
+    (pile / "sibling.md").symlink_to("../sib/charter.md")
+    (pile / "folder").symlink_to("../away")  # a folder link is never followed
+    (pile / "broken.md").symlink_to("nowhere.md")
+    (pile / ".hidden.md").symlink_to("../away/id_ed25519")  # hidden: not even named
+    return pile, sib, away
+
+
+def test_a_link_out_of_the_folder_is_left_out_and_named(tmp_path):
+    """A clone or an unpacked archive can hold a link to anywhere. One whose
+    real file is not under the folder read is no passage of it, and is named;
+    one inside keeps working."""
+    pile, sib, away = _linked(tmp_path)
+    left: list[str] = []
+    got = k.chunks(pile, left=left)
+    text = " ".join(c["text"] for c in got)
+    assert "SECRET" not in text and "shed is painted" not in text
+    assert sorted(c["path"] for c in got) == ["garden.md", "inside.md", "sub/up.md"]
+    assert sorted(left) == ["notes.md", "sibling.md", "sub/deep.md"]
+    assert k.chunks(pile) == got  # naming is optional, and changes nothing read
+
+
+def test_a_link_to_another_folder_the_box_reads_is_read(tmp_path):
+    """The rule is the folders the box reads, not the one folder: a link from
+    the pile into a source is as good as a file."""
+    pile, sib, away = _linked(tmp_path)
+    left: list[str] = []
+    cfg = {"pile": str(pile), "sources": {"law": str(sib)}}
+    got = {c["path"]: c["text"] for c in k.pile_of_box(cfg, left)}
+    assert "sibling.md" in got and "law/charter.md" in got
+    assert "SECRET" not in " ".join(got.values())
+    assert sorted(left) == ["notes.md", "sub/deep.md"]
+    # the source is read for its own links the same way, and named by its name
+    (sib / "leak.md").symlink_to(away / "id_ed25519")
+    left = []
+    got = {c["path"] for c in k.pile_of_box(cfg, left)}
+    assert "law/leak.md" not in got and "law/leak.md" in left
+
+
+def test_a_list_entry_that_is_a_link_out_is_left_out(tmp_path):
+    pile, sib, away = _linked(tmp_path)
+    lst = tmp_path / "pick.txt"
+    lst.write_text("pile/inside.md\npile/notes.md\nsib/charter.md\n# nothing\n")
+    left: list[str] = []
+    got = k.list_chunks(lst, left=left)
+    assert sorted({c["path"] for c in got}) == ["pile/garden.md", "sib/charter.md"]
+    assert left == ["pile/notes.md"]
+    # the same file named plainly, as well, is read: only the link goes out
+    lst.write_text("pile/notes.md\naway/id_ed25519\n")
+    left = []
+    assert [c["path"] for c in k.list_chunks(lst, left=left)] == ["id_ed25519"]
+    assert left == ["pile/notes.md"]
+    # a link into a folder the box reads is read
+    lst.write_text("pile/sibling.md\n")
+    assert k.list_chunks(lst, left=(left := [])) == []
+    assert left == ["pile/sibling.md"]
+    assert k.list_chunks(lst, inside=(sib,), left=(left := []))[0]["text"]
+    assert left == []
+
+
+def test_a_bite_names_what_it_left_out_and_serves_none_of_it(tmp_path):
+    pile, sib, away = _linked(tmp_path)
+    b = ["--box", str(tmp_path / "box"), "--now", "2026-10-22T00:00:00Z"]
+    keys = tmp_path / "keys" / "me.key"
+    assert cli("init", *b, "--pile", str(pile), "--key", str(keys)).returncode == 0
+    got = cli("bite", *b, "SECRET KEY MATERIAL stays home")
+    said = json.loads(got.stdout)
+    assert got.returncode == 42 and "SECRET" not in got.stdout
+    assert said["left_out"] == ["notes.md", "sibling.md", "sub/deep.md"]
+    ok = json.loads(cli("bite", *b, "how much sun do tomatoes want").stdout)
+    assert ok["served"][0]["where"] == "garden.md:1"
+    for gone in ("notes.md", "sibling.md", "sub/deep.md"):
+        (pile / gone).unlink()  # nothing left out: nothing said
+    assert "left_out" not in json.loads(cli("bite", *b, "how much sun").stdout)

@@ -3,7 +3,7 @@ section: For maintainers
 line: This repo's checks as verdict rows on a kernel record, the same every run.
 source: box
 added: 2026-10-23
-version: 0.1.14
+version: 0.1.19
 writes: record, BUGS.md, FILES.md, README.md, ADDONS.md, adapters/planned.json, adapters/*/*, adapters/*/*/*, demo/*/*, demo/*/*/*
 network: PyPI, to read each dependency floor's release date; GitHub, through gh, to find main's last records (main_run.py, times.py)
 role: repo
@@ -211,10 +211,53 @@ records.
 what they all promise alike. Run with nothing, or with one argument too many
 against a real box, an add-on refuses (exit 2) and names itself; every reader
 keeps the readers' contract (the summary line, the same bytes twice,
-originals untouched, hidden files unread, 42 for nothing to read, refusals
-that write nothing). A new add-on with a command line has to be listed there.
+originals untouched, hidden files unread, a link to a file outside the folder
+named and left out, 42 for nothing to read, refusals
+that write nothing, and nothing the kernel would drop or cut: see "The mirror
+fits the kernel" below). A new add-on with a command line has to be listed there.
+
+## The mirror fits the kernel
+
+The kernel reads at most `MAX_FILE` (1,000,000) bytes of a file, and drops a
+bigger one whole, without a word; and it keeps only the first `MAX_CHUNK`
+(500) characters of a line. So **no file a reader writes is over `MAX_FILE`
+bytes, and no line of it over `MAX_CHUNK` characters**, whatever it was given:
+a 300-page PDF, a clipped article saved as one long line, a book-length .txt.
+A reader breaks a long line at spaces (a run with no space that long is cut
+where it reaches the limit) and a long file into parts, at a blank line where
+there is one in the second half of a part, else between two lines:
+`MIRROR/<path>.txt`, then `MIRROR/<path>.part2.txt` and on. Nothing is written
+into the text to say so. A reader that keeps the mirror contract below writes
+a map for each part, and the map's `source` is the one source, the path, not
+the part. Every reader keeps its own copy of `wrap`, `fit` and `write_parts`
+(adapters hold alone and share only the kernel), the same text in each;
+[copies.py](copies.py) says when one drifts, and test_contract.py holds them
+the same.
+
+[test_contract.py](test_contract.py) holds every reader to it twice. At the
+kernel's own limits, on a file of its kind about 1.2 MB big (`BIG`) for the
+readers whose input is easy to make long (plain text, Markdown, a chat, a
+saved page). And for all of them, whatever their input (a database, an
+archive, a spreadsheet, a PDF, where a long line or a big file is hard to
+make and a short one easy): `check_reader` runs the reader again on its
+sample with the kernel's two limits shrunk, in the same process, to half its
+longest line and a third of its biggest file (`limits_for`). A reader that
+drops what is long, or cuts it, or has a number of its own for the limit,
+breaks it then, and its mirror must still hold every letter and digit the
+real run wrote, in order. A reader whose parts each open with the file's own
+header ("part 2 of 5") can't be held to a file smaller than that header and is
+shrunk in its lines only (`HEADED`); one that packs what it says to the chunk
+and may then drop a word to do it is held to the limits and not to every word
+(`REPACKS`). [mirrors.py](mirrors.py)'s `fits` is the rule alone, and
+[realdata.py](realdata.py) holds each reader's mirror of the demo people's
+folders to it.
 
 ## The mirror contract
+
+A reader never prints a file name, or anything else taken from the person's
+files, with a control character in it: the lines it says (`skipped NAME: why`)
+show each as `\x1b`-style text, held by test_contract.py on a folder whose
+names hold escape sequences.
 
 A reader writes each file it reads as `MIRROR/<same path>.txt`, and the
 kernel cites a passage by that mirror file's line. A reader that keeps the
@@ -244,8 +287,8 @@ reads, so the passages still hold only the file's words:
 [mirrors.py](mirrors.py)'s `check` holds a mirror to it: every mirror file
 has its map, naming its source; every passage is placed, and nothing else
 is; a line place is inside the source, with a content word of the passage's
-first line on it, so an off-by-one shows; and no mirror line is longer than
-one of the kernel's chunks, which it would cut unread.
+first line on it, so an off-by-one shows; and the mirror fits the kernel (above).
+A part's map is `.places/<path>.part2.txt.json`.
 [test_contract.py](test_contract.py) runs it on each such reader's sample,
 and [realdata.py](realdata.py) on the demo people's folders.
 
@@ -311,6 +354,10 @@ them up. Its card says `output: report`.
 - **Rows** are where, then what, one line each, indented two spaces, the
   where column as wide as its longest (up to 60). Where is a place, a
   `path:line` or another name for where the thing is; what is the thing.
+  Text taken from the person's files is printed through `escaped`, the one
+  copy every report keeps: each control character (C0, DEL, C1) shows as
+  `\x1b`-style text, so a file name can't move the cursor, set the window
+  title or write the clipboard. `--json` already escapes them.
 - **Groups** are `## name` above their rows, in the add-on's own order;
   rows that belong to no group come first, with no heading. A group with
   no rows isn't printed.

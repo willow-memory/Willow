@@ -196,6 +196,22 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     opts, args, it = {}, [], iter(argv)
     for a in it:
@@ -235,14 +251,16 @@ def main(argv: list[str]) -> int:
     for m in models:
         if not m.path.is_file():
             print(
-                f"{m.runtime:<13} {m.name}  its file is missing ({shown(m.path, home)})"
+                f"{m.runtime:<13} {escaped(m.name)}  its file is missing ({escaped(shown(m.path, home))})"
             )
             continue
         if not m.sha and "--hash" in opts:
             m.sha, m.why = sha256_file(m.path), "hashed now"
         sha = f"sha256={m.sha} ({m.why})" if m.sha else "not hashed"
         size = m.path.stat().st_size
-        print(f"{m.runtime:<13} {m.name}  {size} bytes  {quantization(m.path)}  {sha}")
+        print(
+            f"{m.runtime:<13} {escaped(m.name)}  {size} bytes  {quantization(m.path)}  {sha}"
+        )
     for line in absent:
         print(line)
     by_sha: dict[str, list[Model]] = {}

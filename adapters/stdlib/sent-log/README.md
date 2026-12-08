@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Which of your passages went to which online model, read from the record by model card: what left this machine and where to.
 source: new
 added: 2026-11-01
-version: 0.1.0
+version: 0.1.2
 writes: nothing
 network: none
 role: page
@@ -38,7 +38,18 @@ file is the bytes the subject hashes (otherwise it's `broken`, not read), and
 the passages are the ones the proposal's bite served, minus any marked echo,
 which that add-on never sends. `went` is said only when the claim counts its passages and its M equals
 that count; otherwise the passages are `served, may have gone`. A loopback
-address is `this machine`; any other host is `online: HOST`.
+address is `this machine` (openai-compatible's line: `localhost` or an IP
+loopback address, so `127.0.0.1.example.com` is online); any other host is
+`online: HOST`.
+
+**Scrubbed or as it was.** openai-compatible scrubs every passage it sends off
+this machine with [privacy](../privacy/)'s shapes and says so at the end of its
+claim, `; scrubbed first, withheld email 2, key 1` (or `withheld nothing`).
+This shows it under `went`: `sent scrubbed, withheld: email 2, key 1`. An
+online claim without it, from before that, or another proposer's, is shown as
+`sent as they were: its claim does not say they were scrubbed`. The text of a
+passage is never on the record, only its fingerprint, so this reads what was
+withheld from the claim, which is the proposer's own word.
 
 **What it cannot tell**, and prints rather than hides:
 

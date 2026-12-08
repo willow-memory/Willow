@@ -1,6 +1,6 @@
 """why_not.py: why a question got "not enough to say". Python 3.9+.
 
-    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come" [--json]
+    python adapters/stdlib/why-not/why_not.py --box DIR "when does the frost come" [--served | --bite FILE] [--json]
     python adapters/stdlib/why-not/why_not.py --box DIR --questions FILE [--of SCANNED] [--json]
 
 A bite that finds nothing says only that. This asks the same question of the
@@ -31,7 +31,22 @@ answered: for "when", a dated note or a deadline; for "how much", a line with
 the number and what it counts; for "who", a line naming the person.
 
 If your files do hold the question, it says so and where in the first line
-(an empty report: nothing to explain), and stops. A words
+(an empty report: nothing to explain), and stops. With --served it says
+instead, for each passage the kernel serves, which of the question's words
+it doesn't hold: the kernel serves a passage holding half of them, and on a
+broad folder that half is often the ordinary words, so a passage that
+missed the one that mattered shows as that. It changes nothing served:
+
+    why-not: populated, "when does the first frost come": 1 passage served; what each lacks
+    ## what each passage served lacks
+      garden.md:1  holds every word
+      diary.txt:9  lacks frost
+
+That report is populated with exit 0: it says what was served, and nothing
+waits on you. --bite FILE does the same for a bite already asked: FILE is
+what `kernel.py bite` printed for the question, and only the passages it
+served are read, not the folder again, so on a large folder it takes
+milliseconds where asking again takes seconds. A words
 list (the box's own, if it has one) is read as the bite reads it.
 
 --questions FILE asks every question of a file (one a line, or
@@ -86,16 +101,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
     """A report as every report add-on prints it: the same twenty lines each
     keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 
@@ -125,6 +159,22 @@ def want_of(question: str) -> list[str]:
 def places(held: list[dict]) -> str:
     shown = ", ".join(f"{c['path']}:{c['line']}" for c in held[:SHOWN])
     return shown + (f" and {len(held) - SHOWN} more" if len(held) > SHOWN else "")
+
+
+def lacking(
+    pile: list[dict], question: str, alias: dict, served: list[dict] | None = None
+) -> list[tuple[str, str]]:
+    """Each passage the kernel serves for QUESTION (or SERVED, those a bite
+    already served), by its place, with the question's words it doesn't
+    hold, by the kernel's own matching."""
+    want = want_of(question)
+    rows = []
+    for c in kernel.rank(pile, question, alias) if served is None else served:
+        t = kernel.toks(c)
+        lacks = [w for w in want if not kernel.held_by(w, t, alias)]
+        rows.append((f"{c['path']}:{c['line']}",
+                     f"lacks {', '.join(lacks)}" if lacks else "holds every word"))  # fmt: skip
+    return rows
 
 
 def explain(pile: list[dict], question: str, alias: dict) -> tuple[bool, list[str]]:
@@ -181,11 +231,22 @@ def explain(pile: list[dict], question: str, alias: dict) -> tuple[bool, list[st
     return False, lines
 
 
-def one(pile: list[dict], question: str, alias: dict) -> tuple[str, str, list]:
+def one(
+    pile: list[dict], question: str, alias: dict, served: bool = False
+) -> tuple[str, str, list]:
     """(the state, the line said, the groups) for one question: empty when
-    your files hold it, unreachable when every word is a common one."""
+    your files hold it, unreachable when every word is a common one. With
+    SERVED, one your files hold is populated with what each passage lacks."""
     held, lines = explain(pile, question, alias)
     asked = " ".join(question.split())
+    if held and served:
+        rows = lacking(pile, question, alias)
+        n = f"{len(rows)} passage{'s' if len(rows) != 1 else ''}"
+        return (
+            "populated",
+            f'"{asked}": {n} served; what each lacks',
+            [("what each passage served lacks", rows)],
+        )
     if held or not want_of(question):
         said = f'"{asked}": {lines[0][0].lower()}{lines[0][1:].rstrip(".")}'
         return ("empty" if held else "unreachable"), said, []
@@ -260,12 +321,34 @@ def several(pile: list[dict], asked: list[tuple[str, str]], alias: dict, as_json
     return kernel.ESCALATE
 
 
+def bitten(path: str) -> tuple[list[dict] | None, str | None]:
+    """The passages a bite printed to PATH served, each with its path and
+    line as the pile has them; or why they can't be read."""
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as e:
+        return None, f"{path} can't be read as a bite: {type(e).__name__}"
+    rows = doc.get("served") if isinstance(doc, dict) else None
+    if not isinstance(rows, list):
+        return None, f"{path} isn't what kernel.py bite prints"
+    out = []
+    for r in rows:
+        if not isinstance(r, dict):
+            return None, f"{path} isn't what kernel.py bite prints"
+        where, text = r.get("where"), r.get("text")
+        if not isinstance(where, str) or not isinstance(text, str) or ":" not in where:
+            return None, f"{path} isn't what kernel.py bite prints"
+        path_, line = where.rsplit(":", 1)
+        out.append({"path": path_, "line": line, "text": text})
+    return out, None
+
+
 def main(argv: list[str]) -> int:
-    as_json = "--json" in argv
-    argv = [a for a in argv if a != "--json"]
+    as_json, served = "--json" in argv, "--served" in argv
+    argv = [a for a in argv if a not in ("--json", "--served")]
     opts, args, it = {}, [], iter(argv)
     for a in it:
-        if a in ("--box", "--questions", "--of"):
+        if a in ("--box", "--questions", "--of", "--bite"):
             opts[a] = next(it, "")
         else:
             args.append(a)
@@ -275,6 +358,8 @@ def main(argv: list[str]) -> int:
         or len(args) > 1
         or any(a.startswith("--") for a in args)
         or ("--of" in opts and not (opts["--of"] and opts.get("--questions")))
+        or ((served or "--bite" in opts) and "--questions" in opts)
+        or (served and "--bite" in opts)
     ):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return kernel.REFUSED
@@ -317,12 +402,29 @@ def main(argv: list[str]) -> int:
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
             return kernel.REFUSED
+    if "--bite" in opts:  # what a bite served: read those, not the folder again
+        got, why = bitten(opts["--bite"])
+        if got is None:
+            print(f"refused: {why}", file=sys.stderr)
+            return kernel.REFUSED
+        asked = " ".join(args[0].split())
+        rows = lacking([], args[0], alias or {}, got)
+        n = f"{len(rows)} passage{'s' if len(rows) != 1 else ''}"
+        groups = [("what each passage served lacks", rows)] if rows else []
+        state = "populated" if rows else "empty"
+        say(
+            report(NAME, state, f'"{asked}": {n} served; what each lacks', groups),
+            as_json,
+        )
+        return kernel.ALIVE
     pile = kernel.pile_of_box(cfg)
     if many is not None:
         return several(pile, many, alias or {}, as_json)
-    state, said, groups = one(pile, args[0], alias or {})
+    state, said, groups = one(pile, args[0], alias or {}, served)
     say(report(NAME, state, said, groups), as_json)
-    return kernel.ALIVE if state == "empty" else kernel.ESCALATE
+    if state == "empty" or (served and groups and groups[0][0].startswith("what each")):
+        return kernel.ALIVE  # what was served: nothing waits on you
+    return kernel.ESCALATE
 
 
 if __name__ == "__main__":

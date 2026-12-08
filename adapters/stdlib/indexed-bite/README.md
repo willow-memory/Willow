@@ -3,7 +3,7 @@ section: Finding things
 line: The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network.
 source: new
 added: 2026-12-02
-version: 0.1.0
+version: 0.1.2
 writes: record
 network: none
 role: ways
@@ -25,6 +25,7 @@ in a fraction of the time on a big folder.
 | nothing holds it | `empty`; 42 |
 | an answer you sealed for these words | `sealed`, with it; 0 |
 | the box can't be asked (a broken record, an unreadable words list, no words) | the kernel's own refusal on stderr; 2 |
+| the index holds a passage its files don't (changed after it was made) | a refusal on stderr saying to make it again; 2; nothing on the record |
 
 From the index only while [index-cache](../index-cache/)'s manifest says it
 is current for everything the box reads (its pile and, for a box laid with
@@ -33,6 +34,18 @@ batch-ask and index-cache, the kernel reads the folder itself, so what you
 get is always the kernel's bite. With `--keep`, the index is brought current
 first, in the same program: index-cache's own check, and a rebuild only when
 a file the box reads moved.
+
+**An index changed after it was made is said, never served.** Nothing in
+the manifest vouches for the passages' own text, so each passage about to be
+served is checked: its text must hash to its id, and the file it names, cut
+as the kernel cuts it, must still hold it at that line (a few files read a
+question; on 4,800 passages an ask took the same 53 ms with the check as
+without, nearly all of it the manifest). When one fails the bite is refused:
+exit 2, a message naming the passage and saying the index was changed or
+damaged and how to make it again with index-cache, and nothing on the
+record. It does not fall back to the kernel's own read or serve it
+anyway. An index that is merely behind its files is as before: the manifest
+sees it and the kernel reads the folder.
 
 Only the kernel's `look` hints, worked out from every passage for a person
 to read, aren't given from an index.

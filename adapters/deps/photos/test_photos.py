@@ -194,3 +194,24 @@ def test_without_pillow_it_refuses_and_names_the_install(tmp_path):
     )
     got = run("-c", script, "mirror", "--from", str(src), "--to", str(tmp_path / "m"))
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_a_link_to_a_photo_outside_the_folder_is_named_and_not_read(tmp_path):
+    """A clone or an unpacked archive can hold a link to anywhere: one that
+    goes out is skipped by name; one that stays in is read as a photo is."""
+    src, dst = folder(tmp_path), tmp_path / "mirror"
+    away = tmp_path / "away"
+    away.mkdir()
+    photo(away / "private.jpg", gps=EIFFEL)
+    (src / "out.jpg").symlink_to(away / "private.jpg")
+    (src / "holidays" / "up.jpg").symlink_to("../../away/private.jpg")
+    (src / "in.jpg").symlink_to("holidays/eiffel.jpg")
+    got = mirror(src, dst)
+    assert got.returncode == 0, got.stderr
+    assert got.stderr.splitlines() == [
+        "skipped holidays/up.jpg: a link to a file outside the folder",
+        "skipped out.jpg: a link to a file outside the folder",
+    ]
+    assert got.stdout.strip().endswith("; 1 with no date or place; skipped 3")
+    assert sorted(p.name for p in dst.rglob("*") if p.is_file()) == [
+        "beach.png.txt", "eiffel.jpg.txt", "in.jpg.txt"]  # fmt: skip

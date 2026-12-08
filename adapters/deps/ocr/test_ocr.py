@@ -53,6 +53,26 @@ def text_pdf(text: str) -> bytes:
     return bytes(out)
 
 
+def locked_pdf(tmp_path: Path) -> bytes:
+    """A PDF that needs a password to open, made by pypdf's own writer."""
+    import inspect
+
+    from pypdf import PdfReader, PdfWriter
+
+    plain = tmp_path / "plain.pdf"
+    plain.write_bytes(text_pdf("Secret page"))
+    writer = PdfWriter()
+    for one in PdfReader(str(plain)).pages:  # calls the floor release has too
+        writer.add_page(one)
+    # RC4 needs no other package; newer pypdf names it, the floor has only it
+    named = "algorithm" in inspect.signature(writer.encrypt).parameters
+    writer.encrypt("hunter2", **({"algorithm": "RC4-128"} if named else {}))
+    out = tmp_path / "locked.pdf"
+    with open(out, "wb") as f:
+        writer.write(f)
+    return out.read_bytes()
+
+
 def run(*argv: str, **kw) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, *argv], capture_output=True, text=True, **kw)
 
@@ -97,6 +117,49 @@ def test_pictures_and_scanned_pages_are_read(tmp_path):
     assert (dst / "scan.pdf.txt").read_text() == "== page 1\nGas bill paid in March\n"
     assert sorted(p.name for p in dst.rglob("*") if p.is_file()) == [
         "county.png.txt", "scan.pdf.txt", "two.tif.txt"]  # fmt: skip
+
+
+def test_each_skipped_file_is_named_with_its_reason_and_nothing_else_is_said(tmp_path):
+    src = folder(tmp_path / "a")
+    good = text_pdf("Typed")
+    (src / "cut.pdf").write_bytes(good[: len(good) // 2])  # truncated
+    (src / "page.pdf").write_bytes(b"<html><body>Not found</body></html>")
+    (src / "locked.pdf").write_bytes(locked_pdf(tmp_path))
+    (src / "empty.png").write_bytes(b"")
+    got = mirror(src, tmp_path / "mirror")
+    assert got.returncode == 0, got.stderr
+    assert got.stderr.splitlines() == [
+        "skipped broken.jpg: damaged or cut short, so the picture can't be read",
+        "skipped cut.pdf: damaged or cut short, so the PDF can't be read",
+        "skipped empty.png: empty file",
+        "skipped locked.pdf: password-protected; it can't be read without the password",
+        "skipped page.pdf: not a PDF (it does not start with %PDF)",
+    ]
+    assert got.stdout.strip().endswith("skipped 5")
+
+
+def test_a_picture_too_big_to_open_safely_is_named(tmp_path):
+    import struct
+    import zlib
+
+    src = tmp_path / "post"
+    src.mkdir()
+    page("fine").save(src / "ok.png")
+
+    # a PNG claiming 40000 x 40000 pixels, far over Pillow's limit: it is
+    # refused when opened, before any pixel is read
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    (src / "huge.png").write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", 40000, 40000, 8, 0, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"\0"))
+        + chunk(b"IEND", b"")
+    )
+    got = mirror(src, tmp_path / "mirror")
+    assert got.stderr == "skipped huge.png: a picture too big to open safely\n"
 
 
 def test_tidy_keeps_paragraphs_and_drops_the_rest():
@@ -161,3 +224,29 @@ def test_without_pypdf_it_refuses_and_names_the_install(tmp_path):
     )
     got = run("-c", script, "mirror", "--from", str(src), "--to", str(tmp_path / "m"))
     assert got.returncode == 2 and "requirements.txt" in got.stderr
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    """A name that holds an escape sequence never reaches the terminal as one."""
+    src = folder(tmp_path / "a")
+    (src / "z\x1b]0;PDF\x07.pdf").write_bytes(b"<html>Not found</html>")
+    got = mirror(src, tmp_path / "mirror")
+    assert "skipped z\\x1b]0;PDF\\x07.pdf: not a PDF" in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")
+
+
+def test_a_link_to_a_picture_outside_the_folder_is_named_and_not_read(tmp_path):
+    src = folder(tmp_path / "a")
+    away = tmp_path / "away"
+    away.mkdir()
+    page("Private words").save(away / "private.png")
+    (src / "out.png").symlink_to(away / "private.png")
+    (src / "letters" / "in.png").symlink_to("county.png")
+    got = mirror(src, tmp_path / "mirror")
+    assert got.returncode == 0, got.stderr
+    assert got.stderr.splitlines() == [
+        "skipped broken.jpg: damaged or cut short, so the picture can't be read",
+        "skipped out.png: a link to a file outside the folder",
+    ]
+    assert sorted(p.name for p in (tmp_path / "mirror").rglob("*") if p.is_file()) == [
+        "county.png.txt", "in.png.txt", "scan.pdf.txt", "two.tif.txt"]  # fmt: skip

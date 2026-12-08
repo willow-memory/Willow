@@ -152,12 +152,12 @@ says how to pick one up:
 <!-- willow:front show=pick week=2026-W50 -->
 **Add-on of the week**
 
-**[forecast-ask](adapters/stdlib/forecast-ask/)** \
-Write down what a question will come to before you ask it, and grade it after; the record counts how often it was right.
+**[play-horoscope](adapters/stdlib/play-horoscope/)** \
+A daily horoscope keyed on your name and the date: same name, same day, same reading, always.
 
-*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 410 built add-ons in name order.*
+*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 412 built add-ons in name order.*
 
-[Every add-on, 410 built of 635, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 412 built of 633, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 
@@ -195,6 +195,7 @@ python kernel.py decline --box DIR proposal:<sha256>
 python kernel.py verify  --box DIR
 python kernel.py out     --box DIR
 python kernel.py words   --box DIR --words FILE
+python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER ...]
 python kernel.py test
 ```
 
@@ -208,6 +209,7 @@ python kernel.py test
 | `verify` | checks every line of the log, every approval and every No |
 | `out` | lists what is waiting for your approval |
 | `words` | gives the record a words list after it was made, or another one: read from the next question on, and a line on the log says so by its hash |
+| `move` | your folders, moved: the record reads the ones you name from now on, and a line on the log, proved with your key, says so. The log holds which folders and which key a record was made with, so settings edited to name others are refused until you move them, or put them back |
 | `test` | runs the whole cycle in a temporary folder and checks twelve properties |
 
 The commands that write to the log also take `--now TIMESTAMP`, to fix the
@@ -322,7 +324,7 @@ The top of it. [FILES.md](FILES.md) lists every file and what it is, and
 
 ```
 willow/
-├── kernel.py                 the whole program (about 1,820 lines)
+├── kernel.py                 the whole program (about 2,440 lines)
 ├── test_kernel.py            its tests
 ├── test_docs.py              holds every doc to the files that exist, and the trees to the repo
 ├── test_docs_fires.py        plants a violation for each docs check and makes sure it fails

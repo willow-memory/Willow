@@ -298,3 +298,17 @@ def test_a_feed_inside_the_box_or_the_folder_it_reads_is_refused(tmp_path):
         assert not to.exists()
     beside = tmp_path / "feed.xml"
     assert run("--box", str(b), "--to", str(beside)).returncode == 0
+
+
+def test_a_cited_passage_whose_file_is_gone_is_said_to_be_no_longer_in_the_box(
+    tmp_path,
+):
+    b, _ = box(tmp_path)
+    (tmp_path / "pile" / "garden.md").unlink()
+    got, root = feed(b, tmp_path)
+    assert got.returncode == 0, got.stderr
+    (item,) = root.find("channel").findall("item")
+    assert item.findtext("description") == (
+        "Six hours of sun.\n\nWhy: the garden notes 0\n"
+        "From: a file no longer in the box"
+    )

@@ -38,6 +38,19 @@ import kernel  # noqa: E402
 USAGE = "usage: codebase_memory.py mirror --from FOLDER --to MIRROR"
 
 
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
+
+
 def _one_line(value) -> str:
     return " ".join(str(value).split()) if value is not None else ""
 
@@ -155,6 +168,19 @@ def parts(text: str, most: int = kernel.MAX_FILE) -> list[str]:
     ]
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def _sources(folder: Path) -> list[Path]:
     found = []
     for dirpath, dirnames, filenames in os.walk(folder):
@@ -165,7 +191,8 @@ def _sources(folder: Path) -> list[Path]:
             p = Path(dirpath) / name
             if p.is_file():
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def _within(inner: Path, outer: Path) -> bool:
@@ -187,6 +214,7 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
                 name = f"{rel.name}.txt" if len(cut) == 1 else f"{rel.name}.{i}.txt"
                 target = dst.joinpath(rel.parent, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                part = "\n".join(w for ln in part.split("\n") for w in wrap(ln))
                 target.write_bytes(part.encode("utf-8"))
         except OSError:
             skipped += 1

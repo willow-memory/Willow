@@ -1113,3 +1113,22 @@ def test_an_add_on_takes_now_only_when_its_usage_lines_say_so(tmp_path):
     assert not st.takes_now(told) and not st.takes_now(after)
     assert not st.takes_now(None) and not st.takes_now(tmp_path / "gone.py")
     assert not st.takes_now(bad)
+
+
+def test_escaped_shows_control_characters_as_text_and_leaves_the_rest():
+    assert st.escaped("y\x1b]52;c;ZWNobyBwd25lZA==\x07.txt") == (
+        "y\\x1b]52;c;ZWNobyBwd25lZA==\\x07.txt"
+    )
+    assert st.escaped("z\x9b31m\x7f\n\t") == "z\\x9b31m\\x7f\\x0a\\x09"
+    assert st.escaped("日本語 é ü – “ok”") == "日本語 é ü – “ok”"
+    assert st.escaped("bad\udcffbyte") == "bad\\xffbyte"  # not UTF-8, kept by the OS
+
+
+def test_a_report_prints_a_name_escaped_and_its_json_is_as_it_was():
+    doc = {"addon": "x", "state": "populated", "said": "in z\x1b]0;T\x07.md",
+           "groups": [{"name": "g\x1b[2J", "rows": [
+               {"where": "y\x1b]52;c;Wk==\x07.txt:1", "what": "a\x07b"}]}]}  # fmt: skip
+    text = st.report_text(doc)
+    assert "\x1b" not in text and "\x07" not in text
+    assert "y\\x1b]52;c;Wk==\\x07.txt:1  a\\x07b" in text
+    assert json.loads(json.dumps(doc)) == doc

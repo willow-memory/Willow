@@ -5,15 +5,14 @@
   "all-passages": {
     "32622b64e069": "The cap that stands for every passage when no --top is given: 10**9 and 11**9 both exceed any pile's passages, so either serves the same list."
   },
-  "assistant-scores": {
-    "37337c7fbb46": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
+  "bite-serve": {
+    "05b0ba4ad080": "How many bytes each read of a request takes: the read goes on until the line ends or the cap, so 4096 and 4097 read the same request."
   },
   "coming-up": {
     "059bb44076f5": "The kernel's dates are exactly eight characters, so d[6:9] is d[6:8]."
   },
   "consent-register": {
-    "0a7e111e2d27": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report.",
-    "0a4f7b6e06e4": "The floor a grant's files start at before their newest seal: a seal's number is its row in the kernel's log, never below 0, so -1 and -2 both sit under every seal and the newest is the same."
+    "044d909aae8a": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
   },
   "flashcards": {
     "02e79d23c4db": "`last` is None only on a card's first review, when `card` is None too and step() returns before it reads `days`, so the days passed there (0 or 1) change no result."
@@ -33,20 +32,11 @@
   "play-bureau": {
     "06401a082af5": "The seed a Session falls back to when none is given: the default is never used, since every game is built with the seed its record holds, so any number there plays the same."
   },
-  "red-on-main": {
-    "3fe0b0e60f12": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
-  },
   "removed": {
     "2dc6bc910193": "The block a file is read in to fingerprint it: any size reads every byte once, so the SHA-256 and the size on the row are the same."
   },
-  "restack-open": {
-    "2007109c09fd": "How much of git's own message a refusal quotes: any length names the same git failure, and only a message longer than 200 characters would read differently."
-  },
   "run-answer": {
     "21deb2a9f8c4": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
-  },
-  "secrets-audit": {
-    "245feee800fc": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
   },
   "three-two-one": {
     "1857a4e63913": "box_rows starts at 0 only to exist before the loop; the box is always the first copy parsed and sets it before any other copy is compared, so the starting number never reaches a comparison."
@@ -59,11 +49,5 @@
   },
   "unpinned": {
     "0c539d7b4204": "Which of --box and --from were given: of two options, exactly one given and exactly one not given are the same test, and the source is read from the options themselves after."
-  },
-  "web-pages": {
-    "0abe737e5954": "The test in Chrome.handle_endtag that a closing '>' was found: it is searched for from the end tag's own place, which always follows its opening tag, so it is never at 0 and >= 0 and >= 1 hold alike."
-  },
-  "why-not": {
-    "0a2392676768": "The 1 caps how many times \"A passage\" is made lower case in the line that says how many words a passage has to hold; that line holds the phrase once, so any cap of one or more gives the same words."
   }
 }

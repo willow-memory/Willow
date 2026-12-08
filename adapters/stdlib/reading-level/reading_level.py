@@ -92,13 +92,29 @@ def rows(pile: list[dict]) -> tuple[list[tuple], list[tuple]]:
     return sorted(scored, key=lambda r: (-r[0], r[4])), short
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def show(scored: list[tuple], short: list[tuple]) -> list[str]:
     out = [
         f"{score:>4}  {band(score):<11} {wps:>5.1f} words a sentence"
-        f"  {spw:.2f} syllables a word  {n:>6} words  {path}"
+        f"  {spw:.2f} syllables a word  {n:>6} words  {escaped(path)}"
         for score, wps, spw, n, path in scored
     ]
-    out += [f"too short to score ({n} word{'s' if n != 1 else ''})  {path}"
+    out += [f"too short to score ({n} word{'s' if n != 1 else ''})  {escaped(path)}"
             for n, path in short]  # fmt: skip
     out.append(f"{len(scored)} files scored, {len(short)} too short")
     return out

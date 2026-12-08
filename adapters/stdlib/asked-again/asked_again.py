@@ -39,10 +39,13 @@ import kernel  # noqa: E402
 NAME = "asked-again"
 NOTICE_AT = 2  # willow-bot's ladder: the second ask is noticed
 OFFER_AT = 3  # and every third ask is offered
+GONE = "a file no longer in the box"  # a served passage whose file has gone
 
 
-def repeats(rows: list[dict]) -> dict[str, dict]:
-    """Per bite key: how often asked, when last, and the last thing served."""
+def repeats(rows: list[dict], marks: dict[str, str] | None = None) -> dict[str, dict]:
+    """Per bite key: how often asked, when last, and the last thing served.
+    A row keeps its passage's file by mark (#424); MARKS (the kernel's
+    `places`) names it while the box still reads it."""
     out: dict[str, dict] = {}
     for r in rows:
         if r["kind"] != "bite" or not r.get("bite_key"):
@@ -51,7 +54,13 @@ def repeats(rows: list[dict]) -> dict[str, dict]:
         e["times"] += 1
         e["last"] = r["ts"]
         e["by"] = r.get("answered_by")
-        e["served"] = [s["where"] for s in r.get("served", []) if not s.get("echo")]
+        e["served"] = list(  # two passages of one gone file are said once
+            dict.fromkeys(
+                kernel.where_of(s, marks or {}) or GONE
+                for s in r.get("served", [])
+                if not s.get("echo")
+            )
+        )
     return out
 
 
@@ -99,14 +108,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
+    """A report as every report add-on prints it: the same twenty lines each
+    keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 
@@ -149,7 +179,7 @@ def main(argv: list[str]) -> int:
     if breaks:
         print("refused:", *breaks, sep="\n  ", file=sys.stderr)
         return kernel.REFUSED
-    every = repeats(rows)
+    every = repeats(rows, kernel.places(box))
     if len(argv) == 3:
         key = kernel.bite_key(argv[2])
         e = every.get(key or "")

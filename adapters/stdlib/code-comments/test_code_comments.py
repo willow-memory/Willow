@@ -194,3 +194,21 @@ def test_a_bad_command_line_says_how_to_run_it():
     ):
         got = run(*argv)
         assert got.returncode == 2 and "code_comments.py" in got.stderr
+
+
+def test_a_line_comment_on_a_last_line_with_no_line_end_is_read_whole_and_ends():
+    """No newline after the last comment: it runs to the end of the file, and
+    the scan stops there. Run apart, with a time limit, so a scan that went
+    back to the start would fail here rather than run on."""
+    code = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('cc', {str(SCRIPT)!r})\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(mod)\n"
+        "print(mod.c_like_comments('x; // last', '.c'))\n"
+        "print(mod.c_like_comments('x = 1 # last', '.rb'))\n"
+    )
+    got = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30
+    )
+    assert got.stdout == "{1: ['last']}\n{1: ['last']}\n"

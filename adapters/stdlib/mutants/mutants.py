@@ -176,6 +176,29 @@ LIMIT = 600
 #: request's mutants-reach timed out on them. A break whose tests would pass
 #: LIMIT at that pace fails here, before it's CI's to find.
 CI_SLOWER = 2.5
+#: bytes of memory one break's tests may reserve, in CI as here. A break can
+#: make a loop endless that grows a list each pass (a wrap's `while len(line)
+#: > width` made `<=`: an empty line is never long enough to leave), and it
+#: fills the machine long before LIMIT's seconds are up: books' did, past 10 GB,
+#: and the kernel killed the terminal it ran from. Held to this, it stops at a
+#: MemoryError, its tests fail, and the break is killed, as it should be.
+MEMORY = 4 * 1024**3
+
+
+def capped(most: int):
+    """What the tests' process runs first: its memory held to `most` bytes,
+    where the system has such a limit (not Windows: None there)."""
+    try:
+        import resource
+    except ImportError:
+        return None
+
+    def cap() -> None:
+        # the data limit counts what is written, not address space only
+        # reserved, so a test's threads don't count against it until used
+        resource.setrlimit(resource.RLIMIT_DATA, (most, most))
+
+    return cap
 
 
 def too_slow(took: float, limit: int = LIMIT) -> bool:
@@ -226,6 +249,7 @@ def run(names: list[str], per: int, limit: int = LIMIT) -> int:
                         [sys.executable, "-m", "pytest", "-q", "-x", "-p",
                          "no:cacheprovider", *map(str, targets)],
                         capture_output=True, text=True, timeout=limit,
+                        preexec_fn=capped(MEMORY),
                         # no bytecode cache: a mutant the same size as the last
                         # one, written in the same second, would otherwise run
                         # the last one's cached code. A test that runs

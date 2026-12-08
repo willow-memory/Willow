@@ -62,8 +62,21 @@ COMMIT_COLS = (
     "v2AiPercentage",
 )
 HASH_COLS = ("fileExtension", "conversationId", "timestamp", "model")
-PART = 900_000  # bytes a mirror file holds before it goes on; the kernel reads 1 MB
+PART = kernel.MAX_FILE * 9 // 10  # bytes a mirror file holds before it goes on
 IN_CONV = "conversationId IS NOT NULL AND conversationId != ''"
+
+
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
 
 
 def _one_line(value) -> str:
@@ -213,6 +226,19 @@ def _split(paras: list[str]) -> list[str]:
     return files
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def _sources(src: Path) -> list[Path]:
     if src.is_file():
         return [src]
@@ -223,7 +249,7 @@ def _sources(src: Path) -> list[Path]:
             if name.startswith(".") or not name.endswith(".db"):
                 continue
             p = Path(dirpath) / name
-            if p.is_file():
+            if p.is_file() and not _goes_out(p, src):
                 found.append(p)
     return sorted(found, key=lambda p: p.relative_to(src).as_posix())
 
@@ -246,6 +272,7 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
                 suffix = ".txt" if i == 1 else f".{i}.txt"
                 target = dst.joinpath(rel.parent, rel.name + suffix)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                text = "\n".join(w for ln in text.split("\n") for w in wrap(ln))
                 target.write_bytes(text.encode("utf-8"))
         except OSError:
             skipped += 1
@@ -263,16 +290,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
     """A report as every report add-on prints it: the same twenty lines each
     keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 

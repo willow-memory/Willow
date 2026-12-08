@@ -12,7 +12,7 @@ makes the cuts; they're never written by hand.
 
 ```
 willow/
-├── kernel.py                 the whole program (about 1,820 lines)
+├── kernel.py                 the whole program (about 2,440 lines)
 ├── test_kernel.py            its tests
 ├── test_docs.py              holds every doc to the files that exist, and the trees to the repo
 ├── test_docs_fires.py        plants a violation for each docs check and makes sure it fails
@@ -498,6 +498,14 @@ willow/
 │   │   │   ├── subtitles.py  .srt and .vtt transcripts mirrored, each cue a line cited by its start
 │   │   │   ├── test_subtitles.py
 │   │   │   └── README.md
+│   │   ├── turns/
+│   │   │   ├── turns.py      An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart
+│   │   │   ├── test_turns.py
+│   │   │   └── README.md     its card
+│   │   ├── videos/
+│   │   │   ├── videos.py     When and where each video clip was recorded, and how long it runs, as dated lines
+│   │   │   ├── test_videos.py
+│   │   │   └── README.md     its card
 ```
 
 ### adapters/stdlib/: Reading more kinds of files: What it makes for elsewhere
@@ -571,6 +579,10 @@ willow/
 ### adapters/stdlib/: Finding things: In your terminal
 
 ```
+│   │   ├── bite-serve/
+│   │   │   ├── bite_serve.py the kernel's bite, from one process that keeps a box's
+│   │   │   ├── test_bite_serve.py
+│   │   │   └── README.md     its card
 │   │   ├── indexed-bite/
 │   │   │   ├── indexed_bite.py the kernel's bite answered from scan's kept index
 │   │   │   ├── test_indexed_bite.py
@@ -793,6 +805,19 @@ willow/
 │   │   │   ├── words_tr.py   a question in Turkish, its common words out, then the kernel's bite
 │   │   │   ├── test_words_tr.py
 │   │   │   └── README.md
+```
+
+### adapters/stdlib/: Your own words: Tools you run yourself
+
+```
+│   │   ├── fuzzy-people/
+│   │   │   ├── fuzzy_people.py Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn), births weighed with their doubt; you seal which are
+│   │   │   ├── test_fuzzy_people.py
+│   │   │   └── README.md     its card
+│   │   ├── interview-prep/
+│   │   │   ├── interview_prep.py Interview questions drawn from a curator's folder, sealed by the curator before they're asked, and a sheet for the interviewer
+│   │   │   ├── test_interview_prep.py
+│   │   │   └── README.md     its card
 ```
 
 ### adapters/stdlib/: Keeping track: What runs on your page
@@ -1074,6 +1099,10 @@ willow/
 ### adapters/stdlib/: Trust and proof: Checking a model before you trust it
 
 ```
+│   │   ├── narrator-review/
+│   │   │   ├── narrator_review.py A narrator's corrections to their transcript, each against the line it fixes and sealed by them; the original stays
+│   │   │   ├── test_narrator_review.py
+│   │   │   └── README.md     its card
 │   │   ├── sentence-check/
 │   │   │   ├── example-boxes.json
 │   │   │   ├── LICENSE-willows-grove
@@ -2195,6 +2224,12 @@ willow/
 │   │   │   ├── requirements-floor.txt  snowballstemmer at its floor, also tested
 │   │   │   ├── test_stems.py
 │   │   │   └── README.md
+│   │   ├── transcripts/
+│   │   │   ├── requirements-floor.txt
+│   │   │   ├── requirements.txt
+│   │   │   ├── transcripts.py Dictation, calls and lectures transcribed into dated text
+│   │   │   ├── test_transcripts.py
+│   │   │   └── README.md     its card
 │   │   ├── wake-gate/
 │   │   │   ├── LICENSE-openWakeWord
 │   │   │   ├── LICENSE-willow-mcp
@@ -2205,17 +2240,17 @@ willow/
 │   │   │   ├── wake_gate.py  ask out loud only after a wake word you chose
 │   │   │   ├── test_wake_gate.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from wasi-python/
+
+```
 │   │   ├── wasi-python/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── wasi_py.py    a job someone sent you, as a Python script, run on wasi-python's
 │   │   │   ├── test_wasi_py.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from wasm/
-
-```
 │   │   └── wasm/
 │   │       ├── requirements-floor.txt
 │   │       ├── requirements.txt
@@ -2344,22 +2379,6 @@ willow/
 │   │   ├── PLANTED.md        PLANTED: answer key (testers: do not read until after scoring)
 │   │   ├── QUESTIONS.md      Questions Corwin might type
 │   │   └── STRIP.md          Corwin, blind: the strip-down
-│   ├── describe-read/        a study: does a small model do better describing a line, read by code, than choosing?
-│   │   ├── README.md         the question, the two ways, the rules, and what was seen before the freeze
-│   │   ├── FROZEN.json       the pre-registration: file, tool and model hashes, the pass rules
-│   │   ├── FROZEN-2.json     freeze 2: both questions cut to one plain question, and why
-│   │   ├── items.json        100 lines the habits add-on finds, each labelled habit or not from its generator
-│   │   ├── questions.json    each item's line and three of its days, labelled by file
-│   │   ├── study.py          the questions, both ways of asking, the readers, the score and the rules
-│   │   ├── study2.py         freeze 2's two questions, over study.py's everything else
-│   │   ├── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
-│   │   └── results/
-│   │       ├── run.jsonl     run 1: every reply, and how it was read
-│   │       ├── score.json    run 1's scores and rules
-│   │       ├── record-1.jsonl  run 1's verdict rows
-│   │       ├── run-2.jsonl   run 2: every reply, and how it was read
-│   │       ├── score-2.json  run 2's scores and rules
-│   │       └── record-2.jsonl  run 1's and run 2's verdict rows
 ```
 
 #### demo/, from craft-assembly/
@@ -2386,6 +2405,27 @@ willow/
 │   │       ├── run-3.json    the third run's, from freeze 3: every rule held
 │   │       ├── record.jsonl  a copy of the record the verdicts are rows on, without its key
 │   │       └── checks.md     what the kernel, xref and claim-check say of the report
+│   ├── describe-read/        a study: does a small model do better describing a line, read by code, than choosing?
+│   │   ├── README.md         the question, the two ways, the rules, and what was seen before the freeze
+│   │   ├── FROZEN.json       the pre-registration: file, tool and model hashes, the pass rules
+│   │   ├── FROZEN-2.json     freeze 2: both questions cut to one plain question, and why
+│   │   ├── items.json        100 lines the habits add-on finds, each labelled habit or not from its generator
+│   │   ├── questions.json    each item's line and three of its days, labelled by file
+│   │   ├── study.py          the questions, both ways of asking, the readers, the score and the rules
+│   │   ├── study2.py         freeze 2's two questions, over study.py's everything else
+│   │   ├── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
+│   │   └── results/
+│   │       ├── run.jsonl     run 1: every reply, and how it was read
+│   │       ├── score.json    run 1's scores and rules
+│   │       ├── record-1.jsonl  run 1's verdict rows
+│   │       ├── run-2.jsonl   run 2: every reply, and how it was read
+│   │       ├── score-2.json  run 2's scores and rules
+│   │       └── record-2.jsonl  run 1's and run 2's verdict rows
+```
+
+#### demo/, from five-repos/
+
+```
 │   ├── five-repos/           five repositories through the stacks: the stacks, the words list, the reports, two records without their keys
 │   │   ├── README.md         what was run, what held, what failed and became #211, and the rule: proposed, never sealed
 │   │   ├── exam.txt          the twelve questions the model was asked
@@ -2407,11 +2447,6 @@ willow/
 │   │   │   ├── 10-timeline.md
 │   │   │   ├── 11-ways-in.md
 │   │   │   └── 12-landed.md
-```
-
-#### demo/five-repos/, from results/
-
-```
 │   │   ├── results/
 │   │   │   ├── play-record/
 │   │   │   │   └── record.jsonl  five games as rows, without its key
@@ -2436,6 +2471,11 @@ willow/
 │   │       ├── proof.md
 │   │       ├── voice.md
 │   │       └── ways-in.md
+```
+
+#### demo/, from game-box/
+
+```
 │   ├── game-box/
 │   │   ├── author.py         a story written as markdown, made into a world game-master plays
 │   │   ├── binder/
@@ -2466,11 +2506,6 @@ willow/
 │   │   │   └── wasp-nest.md  The Wasp Nest
 │   │   ├── table/
 │   │   │   └── test_game_box.py
-```
-
-#### demo/game-box/, from worlds/
-
-```
 │   │   ├── worlds/
 │   │   │   ├── aetheris.json
 │   │   │   ├── clockwork-cellar.json
@@ -2493,6 +2528,11 @@ willow/
 │   │       ├── blind-reporters.txt  the reporters' lines, reworded three ways, blind
 │   │       ├── blind-claims.txt     the claims, reworded three ways, blind
 │   │       └── null.txt        thirty questions about the policy with nothing to do with ads
+```
+
+#### demo/, from hollis/
+
+```
 │   ├── hollis/               built blind, by an agent that never saw the code
 │   │   ├── make_life.py
 │   │   ├── CHARACTER.md

@@ -369,6 +369,19 @@ def test_an_encoding_python_does_not_know_as_text_is_refused(tmp_path, name):
         ["mirror", "--from", "a", "--to", "b", "--stray", "c"],
         ["mirror", "--from", "a", "--to", "b", "--encoding"],
         ["mirror", "--from", "a", "--to", "b", "--encoding", "x", "y", "z"],
+        ["mirror", "--from", "a", "--from", "c", "--to", "b"],
+        [
+            "mirror",
+            "--from",
+            "a",
+            "--to",
+            "b",
+            "--encoding",
+            "cp1252",
+            "--encoding",
+            "latin-1",
+        ],  # fmt: skip
+        ["mirror", "--from", "a", "--to", "b", "--encoding", "=cp1252"],
         ["copy", "--from", "a", "--to", "b"],
     ],
 )
@@ -417,3 +430,113 @@ def test_it_adds_no_word_so_a_question_about_something_absent_gets_nothing(tmp_p
         ("When was the boiler serviced?", "Keane Heating"),
     ):
         assert any(needle in c["text"] for c in ask(q)), q
+
+
+# ── a folder that mixes code pages ──────────────────────────────────────────
+MAC = "Naïve café\r".encode("mac-roman")
+WIN = "Naïve café\r\n".encode("cp1252")
+
+
+def test_one_bare_encoding_on_a_mixed_folder_no_longer_writes_mangled_text(tmp_path):
+    """Mac Roman read as cp1252 decodes without an error to 'Na•ve cafŽ'."""
+    assert MAC.decode("cp1252") == "Na•ve cafŽ\r", "the silent failure"
+    got, out = mirror_of(tmp_path, {"win.txt": WIN, "mac.txt": MAC}, "--encoding", "cp1252")  # fmt: skip
+    assert got.returncode == 0 and "skipped 1" in got.stdout
+    assert "skipped mac.txt:" in got.stderr and "'Na•ve'" in got.stderr
+    assert not (out / "mac.txt.txt").exists(), "nothing mangled is written"
+    assert (out / "win.txt.txt").read_text(encoding="utf-8") == "Naïve café\n"
+
+
+def test_each_file_is_given_its_own_encoding_by_its_path(tmp_path):
+    files = {"win/a.txt": WIN, "mac/b.txt": MAC, "mac/deep/c.txt": MAC}
+    got, out = mirror_of(
+        tmp_path, files, "--encoding", "mac/*=mac-roman", "--encoding", "cp1252"
+    )
+    assert got.returncode == 0 and got.stderr == "", got.stderr
+    for rel in files:
+        assert (out / (rel + ".txt")).read_text(encoding="utf-8") == "Naïve café\n"
+
+
+def test_the_first_matching_rule_wins_and_a_bare_name_is_only_the_rest(tmp_path):
+    files = {"mac/a.txt": MAC, "mac/win.txt": WIN}
+    got, out = mirror_of(
+        tmp_path,
+        files,
+        "--encoding",
+        "mac/win.txt=cp1252",
+        "--encoding",
+        "mac/*=mac-roman",  # fmt: skip
+    )
+    assert got.returncode == 0 and got.stderr == ""
+    assert (out / "mac/win.txt.txt").read_text(encoding="utf-8") == "Naïve café\n"
+    assert (out / "mac/a.txt.txt").read_text(encoding="utf-8") == "Naïve café\n"
+
+
+def test_a_file_a_glob_names_is_not_second_guessed(tmp_path):
+    got, out = mirror_of(tmp_path, {"mac.txt": MAC}, "--encoding", "mac.txt=cp1252")
+    assert got.returncode == 0 and got.stderr == ""
+    assert (out / "mac.txt.txt").read_text(encoding="utf-8") == "Na•ve cafŽ\n"
+
+
+def test_a_glob_that_matches_nothing_is_said(tmp_path):
+    got, _ = mirror_of(tmp_path, {"a.txt": WIN}, "--encoding", "mc/*=mac-roman")
+    assert "warning: no file matched --encoding mc/*=..." in got.stderr
+
+
+def test_a_glob_never_overrides_a_file_that_is_certain(tmp_path):
+    got, out = mirror_of(tmp_path, {"u.txt": "Grüße\n".encode()}, "--encoding", "*=cp1252")  # fmt: skip
+    assert (out / "u.txt.txt").read_text(encoding="utf-8") == "Grüße\n"
+
+
+def test_a_glob_with_an_unknown_encoding_is_refused(tmp_path):
+    got, out = mirror_of(tmp_path, {"a.txt": WIN}, "--encoding", "*=base64")
+    assert got.returncode == kernel.REFUSED and not out.exists()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Na•ve cafŽ",
+        "cafŽ",
+        "Na†ve",
+        "a™b",
+        "a\x85b",
+        "d\x81j\x8d",
+    ],
+)
+def test_marks_of_the_wrong_code_page_are_suspect(text):
+    assert mod.suspect(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Naïve café, Žižka, ÜBER, Straße, ÉCOLE",
+        "The rent rose to €45 – “agreed” … 5–7 • one • two ™",
+        "word—word and e.g. 3†",
+        "Привет мир",
+        "",
+    ],
+)
+def test_ordinary_text_is_not_suspect(text):
+    assert mod.suspect(text) is None
+
+
+def test_the_check_names_the_word_and_never_changes_a_decode_that_passes():
+    with pytest.raises(mod.Skip, match="'Na•ve'.*another code page"):
+        mod.decode(MAC, "cp1252")
+    assert mod.decode(MAC, "mac-roman") == "Naïve café\r"
+    assert mod.decode(WIN, "cp1252") == "Naïve café\r\n"
+    assert mod.decode(MAC, "cp1252", trusted=True) == "Na•ve cafŽ\r"
+
+
+def test_a_skipped_name_with_control_characters_is_shown_escaped(tmp_path):
+    """A name that holds an escape sequence (OSC 52 writes the clipboard on
+    some terminals) is printed as text, never as the sequence; a name in
+    Japanese or with accents reads as it is."""
+    png = b"\x89PNG\r\n\x1a\n" + bytes(64)
+    name = "y\x1b]52;c;ZWNobyBwd25lZA==\x07.txt"
+    got, _ = mirror_of(tmp_path, {name: png, "日本語é.txt": b"\x00\x00 binary"})
+    assert "skipped y\\x1b]52;c;ZWNobyBwd25lZA==\\x07.txt: " in got.stderr
+    assert "skipped 日本語é.txt: " in got.stderr
+    assert not any(c in got.stdout + got.stderr for c in "\x1b\x07")

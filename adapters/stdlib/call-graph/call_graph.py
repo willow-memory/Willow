@@ -246,6 +246,19 @@ def own_calls(fn: ast.AST) -> list[ast.Call]:
     return sorted(out, key=lambda c: (c.lineno, c.col_offset))
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def sources(folder: Path) -> list[Path]:
     found = []
     for dirpath, dirnames, filenames in os.walk(folder):
@@ -254,7 +267,8 @@ def sources(folder: Path) -> list[Path]:
             p = Path(dirpath) / name
             if not name.startswith(".") and name.endswith(".py") and p.is_file():
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def parsed(folder: Path) -> tuple[dict[str, File], int]:
@@ -308,24 +322,54 @@ def text_of(rel: str, f: File, fns: dict[str, Fn]) -> str:
 
 def parts(text: str, most: int | None = None) -> list[str]:
     """TEXT as one file when the kernel reads one that long, else cut between
-    paragraphs into parts that each fit, every part saying which it is."""
+    paragraphs into parts that each fit, every part saying which it is. Where
+    the kernel's files are too small for that, the parts say only their
+    number, or nothing, the head goes first in the first part, and a
+    paragraph too long for a part of its own is cut between its lines."""
     most = most or kernel.MAX_FILE
     if len(text.encode("utf-8")) <= most:
         return [text]
     head, _, body = text.partition("\n\n")
-    room = most - len(head.encode("utf-8")) - 64
-    out: list[list[str]] = [[]]
-    size = 0
-    for para in body.split("\n\n"):
-        n = len(para.encode("utf-8")) + 2
-        if out[-1] and size + n > room:
+
+    def size(s: str) -> int:
+        return len(s.encode("utf-8"))
+
+    longest = max(size(x) for x in text.split("\n")) + 2
+    paras = [p.split("\n") for p in body.strip("\n").split("\n\n")]
+    full = head + ", part 9999 of 9999"
+    if len(full) <= kernel.MAX_CHUNK and most - size(full) - 2 >= longest:
+        label = head + ", part {} of {}"
+    else:
+        short = "part 9999 of 9999"
+        fits = len(short) <= kernel.MAX_CHUNK and most - size(short) - 2 >= longest
+        label = "part {} of {}" if fits else ""
+        paras.insert(0, fitted(head))
+    room = most - (size(label.format(9999, 9999)) + 2 if label else 0)
+    # each part a list of paragraphs, each paragraph a list of lines
+    out: list[list[list[str]]] = [[]]
+    used = 0
+    for para in paras:
+        n = size("\n".join(para)) + 2
+        if out[-1] and used + n > room and n <= room:
             out.append([])
-            size = 0
-        out[-1].append(para)
-        size += n
+            used = 0
+        if used + n <= room:
+            out[-1].append(para)
+            used += n
+            continue
+        out[-1].append([])
+        for line in para:
+            if out[-1][-1] and used + size(line) + 1 > room:
+                out.append([[]])
+                used = 2
+            out[-1][-1].append(line)
+            used += size(line) + 1
+    out = [part for part in out if part]
     return [
-        f"{head}, part {i} of {len(out)}\n\n" + "\n\n".join(ps).rstrip("\n") + "\n"
-        for i, ps in enumerate(out, 1)
+        (label.format(i, len(out)) + "\n\n" if label else "")
+        + "\n\n".join("\n".join(para) for para in part if para).rstrip("\n")
+        + "\n"
+        for i, part in enumerate(out, 1)
     ]
 
 

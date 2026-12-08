@@ -187,6 +187,20 @@ def test_reading_the_key_itself(repo, tmp_path):
     assert code != 0 and "read the key itself" in log
 
 
+def test_a_box_whose_settings_arent_an_object_is_read_without_a_crash(repo, tmp_path):
+    """diverge names a kernel.json that isn't an object and shows nothing of
+    it; the guard reading such a box for its key found no key, not a list."""
+    root, _, _ = repo
+    odd = tmp_path / "odd"
+    odd.mkdir()
+    (odd / "kernel.json").write_text('["not", "settings"]\n')
+    script = addon(
+        root, "nothing", "none", f"open({str(odd / 'kernel.json')!r}).read()\n"
+    )
+    code, log = run(root, script, "--box", str(odd))
+    assert (code, log) == (0, "")
+
+
 def test_going_online_when_the_card_says_none(repo):
     """Nor reach past its card online (CONST-0-3, CONST-III)."""
     root, _, _ = repo

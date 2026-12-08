@@ -1,0 +1,1 @@
+people: a name written with a nickname in quotes beside it (Rowan "Bird" Hart, Odette "Big Wheel" Marsh) is a person, and so is the nickname, held as a credited name is; a story naming someone only that way waits on them in consent-register too.

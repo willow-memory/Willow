@@ -1,0 +1,1 @@
+consent-register: the people a story names have their say. Each person a file names, as the people add-on finds them, holds it back until they give their own grant (`grant --as subject`, at `named`), their death is sealed, or the keeper seals that the file isn't about them (`not-about`); `lets_out` takes the files' passages as `pile=`.

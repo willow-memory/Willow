@@ -6,14 +6,19 @@
 Every line of your files (the box's, or any folder's) that holds one of:
 
     password   a password you typed with its label: `password: hunter2`,
-               `pw = widgets1998`, `pw Wendouree#14`; the second half of a
-               login pair, `ana@example.org / Tide2024!`; and in a file
+               `pw = widgets1998`, `pw Wendouree#14`; one said in a sentence,
+               `the wifi password is CorrectHorse7Staple`; one in a URL,
+               `postgres://admin:Tr0ub4dor3x@db/prod`, or a .netrc line;
+               the second half of a login pair,
+               `ana@example.org / Tide2024!`; and in a file
                whose name says it's a list of them (passwords.txt,
                logins.md), every value that looks like one. A label with
                no value, a comparison, a placeholder ("changeme",
                "example"), or prose ("password policy") is left alone
-    key        a private key block, or an AWS, GitHub, Slack, Google,
-               Stripe or model-provider API key, or a JWT
+    key        a private key block, or an AWS (secret access keys too),
+               GitHub, GitLab, Slack, Google, Stripe or model-provider API
+               key, a JWT, a bearer token in an Authorization header, or a
+               long value after `api_key`, `secret` or `token`
     card       a card number that passes the Luhn check, or 4x4 groups
     iban       an IBAN whose mod-97 check holds
     ssn        a US social security number
@@ -66,8 +71,11 @@ TYPED_PASSWORD = re.compile(
     r"(?!" + _SKIP + r")"
     r"(\"[^\"\n]+\"|'[^'\n]+'|[^\s\"',;)}\]]+)"
 )
+#: a word standing in for a value, whole or as its start (privacy's, kept for
+#: when the add-on isn't here)
 PLACEHOLDER = re.compile(
-    r"(?i)(your|example|xxxx+|placeholder|none|null|true|false|changeme|redacted|\*\*\*)"
+    r"(?i)^[\"'<\[{(]*(?:(?:your|example|placeholder|changeme|redacted|xxxx+|\*\*\*)"
+    r"|(?:none|null|true|false|password|secret|token|pass|dummy|sample|test)[\"'>\])}]*$)"
 )
 
 
@@ -83,16 +91,35 @@ def report(addon: str, state: str, said: str, groups: list) -> dict:
                        for g, rows in groups if rows]}  # fmt: skip
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def report_text(doc: dict) -> str:
     """A report as every report add-on prints it: the same twenty lines each
     keeps, held to this one by test_contract.py."""
     rows = [r for g in doc["groups"] for r in g["rows"]]
-    w = min(max((len(r["where"]) for r in rows), default=0), 60)
-    out = [f"{doc['addon']}: {doc['state']}, {doc['said']}"]
+    w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+    out = [f"{doc['addon']}: {doc['state']}, {escaped(doc['said'])}"]
     for g in doc["groups"]:
         if g["name"] is not None:
-            out.append(f"## {g['name']}")
-        out += [f"  {r['where']:<{w}}  {r['what']}".rstrip() for r in g["rows"]]
+            out.append(f"## {escaped(g['name'])}")
+        out += [
+            f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip()
+            for r in g["rows"]
+        ]
     return "\n".join(out)
 
 

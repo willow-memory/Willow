@@ -164,7 +164,7 @@ def test_it_writes_nothing_not_even_an_out_row(tmp_path):
 def test_a_record_that_does_not_verify_adds_nothing_and_says_why(tmp_path):
     b = life(tmp_path)
     rec = b / "record.jsonl"
-    rec.write_text(rec.read_text().replace("car.txt", "car.tzt", 1))
+    rec.write_text(rec.read_text().replace('"kind":"bite"', '"kind":"bitE"', 1))
     got = run("--box", str(b), *NOW)
     assert got.returncode == 2 and got.stdout == "" and "refused:" in got.stderr
 

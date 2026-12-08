@@ -3,9 +3,9 @@ r"""markdown.py: Markdown files as plain text, line for line. Python 3.9+.
     python adapters/stdlib/markdown/markdown.py mirror --from FOLDER --to MIRROR
 
 Walks FOLDER for .md and .markdown files (hidden folders and files skipped)
-and writes each as the text it shows, with the markup taken off. The mirror
-has the same number of lines as the source and each line is the source's
-line, so a passage found in the mirror is on that line of the .md file:
+and writes each as the text it shows, with the markup taken off, line for
+line: each mirror line is a source line, so a passage found in the mirror is
+on that line of the .md file:
 
     ## Tomatoes                          ->   Tomatoes
     | APMA | passed | 71% |              ->   APMA; passed; 71%
@@ -21,13 +21,20 @@ comments, escapes and footnote markers are taken off; a link is its text,
 with an outside address after it; an image is its alt text; a wikilink is the
 text it shows. A task keeps its [ ] or [x]. A fenced code block is
 kept as written. Fence lines, table separators, rules, setext underlines and
-reference definitions are blank, so the numbering holds.
+reference definitions are blank, so the numbering holds. A quoted callout's
+`[!type]` marker is dropped and its title kept; Obsidian's ==highlight== marks,
+%%hidden comments%% and trailing ^block-ids are taken off.
+
+One thing moves lines: a line longer than `kernel.MAX_CHUNK` characters, which
+the kernel would cut short (a paragraph saved as one line), is broken at spaces
+into lines it reads whole, as text.py does, every piece the same source line.
+Nothing is written into the text to say so; the map of places names each piece.
 
 Each file is written to MIRROR at the same relative path with `.txt` added,
 and its map of places beside it, hidden, as the mirror contract says
 (adapters/stdlib/ci/README.md): `MIRROR/.places/<path>.txt.json`, each
-passage's line, which is the source's own, or the header's and the
-separator's for a table's first passage. FOLDER is only read. A file with no text after reading, or that cannot be
+passage's source line, or the header's and the separator's for a table's first
+passage; once a long line has moved the numbering, each piece's too. FOLDER is only read. A file with no text after reading, or that cannot be
 read, is skipped and counted.
 
 Exit codes, the kernel's: 0 wrote some; 42 nothing readable; 2 refused (FOLDER
@@ -42,6 +49,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import kernel  # noqa: E402
@@ -60,6 +68,9 @@ TABLE_SEP = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 LIST = re.compile(r"^\s*(?:([-*+])|(\d{1,9})([.)]))[ \t]+")
 TASK = re.compile(r"^\[([ xX])\][ \t]+")
 QUOTE = re.compile(r"^\s{0,3}>[ \t]?")
+#: an Obsidian or GitHub callout's marker, `[!warning]`, `[!note]-` (folded),
+#: at the start of a quoted line: the type is the marker's, not the file's words
+CALLOUT = re.compile(r"^\[![A-Za-z0-9_-]+\][+-]?(?:[ \t]+|$)")
 REF_DEF = re.compile(
     r"^ {0,3}\[([^\]^][^\]]*)\]:\s*<?(\S+?)>?(?:\s+[\"'(].*[\"')])?\s*$"
 )
@@ -82,6 +93,10 @@ INLINE_LINK = re.compile(TEXT + TAIL)
 REF_LINK = re.compile(r"!?" + TEXT + r"\[([^\]]*)\]")
 SHORT_REF = re.compile(r"!?\[([^\]\[^]+)\](?!\(|:)")
 WIKI = re.compile(r"!?\[\[([^\]|]+?)(?:\|([^\]]*))?\]\]")
+#: Obsidian's ==highlight==, its %%hidden comment%% and a trailing ^block-id
+HIGHLIGHT = re.compile(r"==(?=[^\s=])(.+?)(?<=[^\s=])==")
+HIDDEN = re.compile(r"%%.*?%%")
+BLOCK_ID = re.compile(r"(?:(?<=\s)|^)\^[A-Za-z0-9-]+[ \t]*$")
 FOOT_REF = re.compile(r"\[\^[^\]\s]+\]")
 STRIKE = re.compile(r"~~(?=\S)(.+?)(?<=\S)~~")
 STRONG_STAR = re.compile(r"\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*")
@@ -172,6 +187,7 @@ def inline(text: str, refs: dict[str, str]) -> str:
     text = ESCAPE.sub(lambda m: hold(m.group(1)), text)
     text = AUTOLINK.sub(lambda m: hold(m.group(1)), text)
     text = COMMENT.sub("", text)
+    text = HIDDEN.sub("", text)
     text = BREAK_TAG.sub(" ", text)
     text = TAG.sub("", text)
     text = WIKI.sub(
@@ -196,10 +212,10 @@ def inline(text: str, refs: dict[str, str]) -> str:
     text = SHORT_REF.sub(
         lambda m: m.group(1) if m.group(1).strip().lower() in refs else m.group(0), text
     )
-    for rule in (STRIKE, STRONG_STAR, STRONG_UNDER, EM_STAR, EM_UNDER):
+    for rule in (HIGHLIGHT, STRIKE, STRONG_STAR, STRONG_UNDER, EM_STAR, EM_UNDER):
         text = rule.sub(r"\1", text)
     text = CLOSES.sub("", OPENS.sub("", text))
-    text = html.unescape(text)
+    text = BLOCK_ID.sub("", html.unescape(text))
     while HELD.search(text):  # a held span may hold another (an escape in code)
         text = HELD.sub(lambda m: held[int(m.group(1))], text)
     return " ".join(text.split())
@@ -234,7 +250,32 @@ def _paragraph_line(line: str) -> bool:
     )  # fmt: skip
 
 
+def wrap(line: str, width: int = kernel.MAX_CHUNK) -> list[str]:
+    """`line` broken at spaces into pieces of at most `width` characters; a
+    run with no space that long is cut where it reaches it."""
+    out = []
+    while len(line) > width:
+        cut = line.rfind(" ", 1, width + 1)
+        if cut <= 0:
+            cut = width
+        out.append(line[:cut].rstrip())
+        line = line[cut:].lstrip(" ")
+    return out + [line]
+
+
+Row = Tuple[str, int]
+
+
 def convert(data: bytes) -> str | None:
+    """The mirror's text; None when the file shows no text."""
+    found = rows(data)
+    return "\n".join(t for t, _ in found) + "\n" if found else None
+
+
+def rows(data: bytes) -> list[Row]:
+    """The mirror's lines, each with the source line it is: a line over the
+    kernel's chunk broken in pieces that all name it. Empty when the file
+    shows no text."""
     text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     lines = text.split("\n")
     out: list[str] = [""] * len(lines)
@@ -324,14 +365,21 @@ def convert(data: bytes) -> str | None:
             continue
         out[i] = block_line(line, refs)
         i += 1
-    result = "\n".join(out)
-    return result.rstrip("\n") + "\n" if result.strip() else None
+    while out and not out[-1].strip():
+        out.pop()
+    if not out:
+        return []
+    return [(piece, n) for n, line in enumerate(out, 1) for piece in wrap(line)]
 
 
 def block_line(line: str, refs: dict[str, str]) -> str:
     """A line of prose: quote markers, list markers and a hard break off."""
+    quoted = False
     while QUOTE.match(line):
         line = QUOTE.sub("", line, count=1)
+        quoted = True
+    if quoted:
+        line = CALLOUT.sub("", line, count=1)
     if line.rstrip().endswith("\\") and not line.rstrip().endswith("\\\\"):
         line = line.rstrip()[:-1]
     f = FOOT_DEF.match(line)
@@ -355,6 +403,19 @@ ERRORS = (OSError, UnicodeDecodeError, ValueError)
 USAGE = "usage: markdown.py mirror --from FOLDER --to MIRROR"
 
 
+def _goes_out(p: Path, folder: Path) -> bool:
+    """Whether `p` is a link to a file outside `folder`: a clone or an unpacked
+    archive can hold one to a key or a history. It is named on stderr and left
+    unread; a link that stays inside is read as a file is."""
+    if not p.is_symlink():
+        return False
+    if Path(os.path.realpath(p)).is_relative_to(Path(os.path.realpath(folder))):
+        return False
+    rel = p.relative_to(folder).as_posix()
+    print(f"skipped {rel}: a link to a file outside the folder", file=sys.stderr)
+    return True
+
+
 def _sources(folder: Path) -> list[Path]:
     """Files under `folder` this reads, sorted by relative path. Hidden folders
     and files are skipped; symlinked folders are not followed."""
@@ -365,32 +426,110 @@ def _sources(folder: Path) -> list[Path]:
             p = Path(dirpath) / name
             if not name.startswith(".") and name.lower().endswith(EXTS) and p.is_file():
                 found.append(p)
-    return sorted(found, key=lambda p: p.relative_to(folder).as_posix())
+    found.sort(key=lambda p: p.relative_to(folder).as_posix())
+    return [p for p in found if not _goes_out(p, folder)]
 
 
 def _within(inner: Path, outer: Path) -> bool:
     return inner == outer or outer in inner.parents
 
 
-def places(text: str, source: list[str]) -> dict[str, str]:
-    """The mirror contract's places: the line each passage starts on is the
-    source's same line, but a table's header, moved onto its separator's
-    line, came from the line above it too."""
-    lines = text.splitlines()
+def places(found: list[Row], source: list[str]) -> dict[str, str]:
+    """The mirror contract's places, by mirror line: each passage's first
+    line, and each line of a long source line's pieces (and the line after
+    them), since the mirror's numbering is no longer the source's there. A
+    table's header, moved onto its separator's line, came from the line above
+    it too."""
     out = {}
-    for i, s in enumerate(lines, 1):
-        if s.strip() and (i == 1 or not lines[i - 2].strip()):
-            moved = i >= 2 and _is_table_start(source, i - 2)
-            out[str(i)] = f"lines {i - 1}-{i}" if moved else f"line {i}"
+    wrapped = {n for k, (_, n) in enumerate(found) if k and found[k - 1][1] == n}
+    wrapped |= {n for k, (_, n) in enumerate(found) if k + 1 < len(found) and found[k + 1][1] == n}  # fmt: skip
+    for i, (s, n) in enumerate(found, 1):
+        if not s.strip():
+            continue
+        start = i == 1 or not found[i - 2][0].strip()
+        after = i > 1 and found[i - 2][1] in wrapped
+        if start or n in wrapped or after:
+            moved = n >= 2 and _is_table_start(source, n - 2)
+            out[str(i)] = f"lines {n - 1}-{n}" if moved else f"line {n}"
     return out
 
 
-def write_places(dst: Path, rel: str, found: dict[str, str]) -> None:
-    """The map, hidden beside the mirror, where the kernel never reads."""
-    out = dst / ".places" / (rel + ".txt.json")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    doc = {"source": rel, "places": found}
-    out.write_bytes((json.dumps(doc, ensure_ascii=False) + "\n").encode("utf-8"))
+def fit(
+    text: str, places: dict[str, str] | None = None, limit: int = kernel.MAX_FILE
+) -> list[tuple[str, dict[str, str]]]:
+    """`text` as the files the kernel reads whole: each line broken at spaces
+    to the kernel's chunk (`wrap`), and the lines cut into parts of at most
+    `limit` bytes as UTF-8, where a passage ends (a blank line, or a line the
+    map places) in the second half of a part, else between two lines. Each
+    part comes with its own map of places, by its own line numbers: a line's
+    place goes with its first piece, and a part that opens inside a passage
+    says the place that passage is at."""
+    found = places or {}
+    ends = text.endswith("\n")
+    rows = [(w, k, j) for k, ln in enumerate((text[:-1] if ends else text).split("\n"), 1)
+            for j, w in enumerate(wrap(ln))]  # fmt: skip
+    out: list[list[tuple[str, int, int]]] = []
+    piece: list[tuple[str, int, int]] = []
+    size = cut = 0
+    for row in rows:
+        raw = len(row[0].encode("utf-8")) + 1
+        if piece and size >= limit // 2 and (not piece[-1][0].strip() or (row[2] == 0 and str(row[1]) in found)):  # fmt: skip
+            cut = len(piece)
+        if piece and size + raw > limit:
+            out.append(piece[: cut or len(piece)])
+            piece = piece[cut or len(piece) :]
+            size = sum(len(r[0].encode("utf-8")) + 1 for r in piece)
+            cut = 0
+        piece.append(row)
+        size += raw
+    out.append(piece)
+    done = []
+    for i, part in enumerate(out):
+        while i and part and not part[0][0].strip():
+            part = part[1:]
+        while i < len(out) - 1 and part and not part[-1][0].strip():
+            part = part[:-1]
+        mine = {}
+        for n, (line, k, j) in enumerate(part, 1):
+            if j == 0 and str(k) in found:
+                mine[str(n)] = found[str(k)]
+            elif line.strip() and (n == 1 or not part[n - 2][0].strip()):
+                before = [int(x) for x in found if int(x) <= k]
+                if before:
+                    at = max(before)
+                    mine[str(n)] = found[str(at)]
+                    if mine[str(n)] == f"line {at}":  # a line its own place
+                        mine[str(n)] = f"line {k}"
+        body = "\n".join(line for line, _, _ in part)
+        done.append((body + ("\n" if ends or i < len(out) - 1 else ""), mine))
+    return done
+
+
+def write_parts(
+    dst: Path, rel: str, text: str, places: dict[str, str] | None = None
+) -> None:
+    """Write `text` as `MIRROR/<rel>.txt` and, when the kernel would not read
+    it whole, as its parts, `<rel>.part2.txt` and on; with `places`, each
+    file's map in `MIRROR/.places/`, as the mirror contract says. Parts an
+    earlier, longer run left behind are removed."""
+    pieces = fit(text, places)
+    for n, (piece, found) in enumerate(pieces, 1):
+        name = f"{rel}.txt" if n == 1 else f"{rel}.part{n}.txt"
+        (dst / name).parent.mkdir(parents=True, exist_ok=True)
+        (dst / name).write_bytes(piece.encode("utf-8", "replace"))
+        if places is not None:
+            doc = {"source": rel, "places": found}
+            (dst / ".places" / (name + ".json")).parent.mkdir(
+                parents=True, exist_ok=True
+            )
+            (dst / ".places" / (name + ".json")).write_bytes(
+                (json.dumps(doc, ensure_ascii=False) + "\n").encode("utf-8")
+            )
+    n = len(pieces) + 1
+    while (dst / f"{rel}.part{n}.txt").is_file():
+        (dst / f"{rel}.part{n}.txt").unlink()
+        (dst / ".places" / f"{rel}.part{n}.txt.json").unlink(missing_ok=True)
+        n += 1
 
 
 def mirror(src: Path, dst: Path) -> tuple[int, int]:
@@ -400,15 +539,13 @@ def mirror(src: Path, dst: Path) -> tuple[int, int]:
         rel = path.relative_to(src)
         try:
             data = path.read_bytes()
-            text = convert(data)
-            if text is None:
+            found = rows(data)
+            if not found:
                 skipped += 1
                 continue
-            target = dst.joinpath(rel.parent, rel.name + ".txt")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(text.encode("utf-8"))
+            text = "\n".join(t for t, _ in found) + "\n"
             source = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
-            write_places(dst, rel.as_posix(), places(text, source.split("\n")))
+            write_parts(dst, rel.as_posix(), text, places(found, source.split("\n")))
         except ERRORS:
             skipped += 1
             continue

@@ -3,7 +3,7 @@ section: Trust and proof
 line: A sentence said about your boxes, checked by code: each cite served, each box cited, no word or number the boxes lack, your words exact.
 source: new
 added: 2026-11-11
-version: 0.1.0
+version: 0.1.1
 writes: nothing
 network: none
 role: suggests

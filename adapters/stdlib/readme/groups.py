@@ -34,7 +34,7 @@ ROLES = (
 #: under Assistants on their cards; as a role, they're ways in like the rest.
 WAYS = (
     ("In your terminal", ("shell", "pipe", "sentences", "first-run", "tui", "warm",
-                          "indexed-bite")),
+                          "indexed-bite", "bite-serve")),
     ("In your editor", ("vscode", "vim", "emacs", "jetbrains", "zed", "cursor",
                         "windsurf", "copilot", "obsidian")),
     ("With an AI assistant", ("claude-code", "codex-cli", "gemini-cli", "opencode",
@@ -72,7 +72,7 @@ READERS = (
                        "build-logs", "logs", "shell-history", "agent-transcript", "ai-code-tracking", "cursor-chats",
                        "corpus-lens", "csv-rows", "json-paths", "jupyter", "parallel-read",
                        "star-system", "hurdat2")),
-    ("Media", ("photos", "subtitles", "musicxml", "chordpro")),
+    ("Media", ("photos", "videos", "subtitles", "transcripts", "turns", "musicxml", "chordpro")),
 )  # fmt: skip
 READER = {n: (i, h) for i, (h, ns) in enumerate(READERS) for n in ns}
 OTHER_READERS = "Other readers"

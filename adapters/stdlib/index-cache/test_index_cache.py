@@ -390,3 +390,62 @@ def test_a_check_that_finds_nothing_moved_writes_nothing(tmp_path, monkeypatch):
     was = (index / "cache.json").read_bytes()
     assert ic.main(["--from", str(folder), "--to", str(index)]) == 0
     assert (index / "cache.json").read_bytes() == was
+
+
+def test_the_walk_takes_what_os_walk_took(tmp_path, monkeypatch):
+    """folder_files by os.scandir names the files os.walk named: hidden
+    folders and files left out, a linked folder not walked into, a linked
+    file taken, a broken link not, at any depth."""
+    import os
+
+    in_process(monkeypatch)
+    import index_cache as ic
+
+    top = tmp_path / "pile"
+    (top / "a" / "b").mkdir(parents=True)
+    (top / "a" / "b" / "deep.md").write_text("x\n")
+    (top / "top.md").write_text("x\n")
+    (top / ".hid").mkdir()
+    (top / ".hid" / "no.md").write_text("x\n")
+    (top / "a" / ".dot.md").write_text("x\n")
+    away = tmp_path / "away"
+    away.mkdir()
+    (away / "far.md").write_text("x\n")
+    (top / "linked").symlink_to(away, target_is_directory=True)
+    (top / "a" / "alias.md").symlink_to(top / "top.md")
+    (top / "a" / "broken.md").symlink_to(tmp_path / "gone.md")
+
+    def walked(folder):  # the walk as it was, by os.walk
+        out = []
+        for here, dirs, files in os.walk(str(folder)):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for name in files:
+                full = os.path.join(here, name)
+                if not name.startswith(".") and os.path.isfile(full):
+                    out.append((os.path.relpath(full, str(folder)), full))
+        return sorted(out)
+
+    got = ic.folder_files(top)
+    assert got == walked(top)
+    assert [n for n, _ in got] == [
+        os.path.join("a", "alias.md"),
+        os.path.join("a", "b", "deep.md"),
+        "top.md",
+    ]
+
+
+def test_a_manifest_is_parsed_again_when_a_byte_of_it_moved(tmp_path, monkeypatch):
+    """head_of keeps its last parse only while the manifest's bytes are the
+    same: one rewritten, even to the same length, is read again."""
+    in_process(monkeypatch)
+    import index_cache as ic
+
+    folder, index = a_folder(tmp_path)
+    assert ic.main(["--from", str(folder), "--to", str(index)]) == 0
+    first = ic.head_of(index)
+    assert ic.head_of(index) is first  # the same bytes: the same parse
+    path = index / ic.CACHE
+    text = path.read_text()
+    path.write_text(text.replace('"since":', '"sinc_":', 1))
+    again = ic.head_of(index)
+    assert again is not first and "sinc_" in again and "since" not in again

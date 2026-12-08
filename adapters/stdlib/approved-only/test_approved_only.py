@@ -258,3 +258,20 @@ def test_scope_takes_no_scope_to_serve(tmp_path):
         run(SERVE, "scope", "--box", str(box), "--scope", "proposal:x", *NOW).returncode
         == 2
     )
+
+
+def test_scope_says_plainly_when_a_passages_file_went_after_the_bite(tmp_path):
+    """The record keeps a passage's file by mark (#424): once the file has
+    gone from the folder, scope pools it under a plain heading, by id, and a
+    scope sealed on it still serves nothing (it isn't whole)."""
+    box, _ = a_box(tmp_path)
+    (tmp_path / "pile" / "roof.md").unlink()
+    got = run(SERVE, "scope", "--box", str(box), *NOW)
+    assert got.returncode == 42, got.stdout + got.stderr
+    assert "## a file no longer in the box  (1)" in got.stdout
+    assert "roof.md" not in got.stdout
+    seal_the_scope(box)
+    out = tmp_path / "served.md"
+    got = run(SERVE, "--box", str(box), "--to", str(out), *NOW)
+    assert got.returncode == 2 and "not whole" in got.stderr
+    assert not out.exists()

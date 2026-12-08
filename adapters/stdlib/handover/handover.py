@@ -96,6 +96,22 @@ def said(run: Path, n: int, name: str, width: int) -> str:
     return line if len(line) <= SHOWN else line[:SHOWN].rsplit(" ", 1)[0] + "…"
 
 
+def escaped(text: str) -> str:
+    """Text taken from the person's files, safe to print: each control
+    character (C0, DEL, C1) is shown as \\xNN, so a name can't move the cursor,
+    set the window title or write the clipboard; the rest is left as it is."""
+    out = []
+    for c in text:
+        n = ord(c)
+        if 0xDC80 <= n <= 0xDCFF:  # a byte that isn't UTF-8, kept by the OS
+            n -= 0xDC00
+        elif not (n < 0x20 or 0x7F <= n < 0xA0):
+            out.append(c)
+            continue
+        out.append(f"\\x{n:02x}")
+    return "".join(out)
+
+
 def main(argv: list[str]) -> int:
     as_json = "--json" in argv
     argv = [a for a in argv if a != "--json"]
@@ -200,12 +216,12 @@ def main(argv: list[str]) -> int:
         print(json.dumps(doc, ensure_ascii=False))
     else:
         rows = [r for g in doc["groups"] for r in g["rows"]]
-        w = min(max((len(r["where"]) for r in rows), default=0), 60)
-        print(f"{NAME}: {doc['state']}, {doc['said']}")
+        w = min(max((len(escaped(r["where"])) for r in rows), default=0), 60)
+        print(f"{NAME}: {doc['state']}, {escaped(doc['said'])}")
         for g in doc["groups"]:
-            print(f"## {g['name']}")
+            print(f"## {escaped(g['name'])}")
             for r in g["rows"]:
-                print(f"  {r['where']:<{w}}  {r['what']}".rstrip())
+                print(f"  {escaped(r['where']):<{w}}  {escaped(r['what'])}".rstrip())
     return kernel.ESCALATE if waiting or broken or flagged else kernel.ALIVE
 
 

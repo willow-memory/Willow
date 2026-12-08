@@ -3,7 +3,7 @@ section: Trust and proof
 line: Approved answers whose cited passage has changed or gone. Citations are content hashes, so it's exact.
 source: box
 added: 2026-10-23
-version: 0.1.2
+version: 0.1.4
 writes: nothing
 network: none
 role: page
@@ -51,7 +51,7 @@ With [pieces](../pieces/) beside it, the folder is read a folder at a time
 and only the cited passages are looked for, so a big folder is never held in
 memory all at once.
 
-**Uses:** the kernel's `read`, `sealed`, `standing`, `config`, `chunks` and
-`pile_of_box`; pieces' `box_passages` when it is beside.
+**Uses:** the kernel's `read`, `sealed`, `standing`, `config`, `chunks`,
+`pile_of_box`, `places` and `where_of`; pieces' `box_passages` when it is beside.
 
 **Never:** writes anything, or takes an approval back; that stays yours.

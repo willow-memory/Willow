@@ -350,3 +350,62 @@ def test_the_text_of_many_is_a_heading_a_question(tmp_path):
     )
     assert "## frost: when does the frost come in autumn" in lines
     assert "## roof: who mended the roof slates" in lines
+
+
+def test_served_says_what_each_passage_the_kernel_serves_lacks(tmp_path):
+    """A question the files hold, with --served: each passage the bite would
+    serve, and the question's words it doesn't hold. The ordinary half
+    served without the word that mattered shows as that."""
+    b = box(tmp_path)
+    got = run("--box", str(b), "how much sun do tomatoes want", "--served")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout == (
+        'why-not: populated, "how much sun do tomatoes want": 1 passage served; '
+        "what each lacks\n## what each passage served lacks\n"
+        "  diary.txt:1  lacks want\n"
+    )
+    doc = json.loads(run("--box", str(b), "when did the frosts come early",
+                         "--served", "--json").stdout)  # fmt: skip
+    rows = {r["where"]: r["what"] for g in doc["groups"] for r in g["rows"]}
+    assert doc["state"] == "populated" and rows["diary.txt:3"] == "lacks come"
+    served = json.loads(subprocess.run(
+        [sys.executable, str(KERNEL), "bite", "--box", str(b), *NOW,
+         "when did the frosts come early"], capture_output=True, text=True,
+    ).stdout)["served"]  # fmt: skip
+    assert sorted(rows) == sorted(s["where"] for s in served)  # the bite's own
+
+
+def test_served_leaves_a_question_nothing_holds_as_it_was(tmp_path):
+    b = box(tmp_path)
+    plain = run("--box", str(b), "when does the frost come in autumn")
+    served = run("--box", str(b), "when does the frost come in autumn", "--served")
+    assert (served.returncode, served.stdout) == (plain.returncode, plain.stdout)
+    got = run("--box", str(b), "--questions", str(tmp_path / "q.txt"), "--served")
+    assert got.returncode == 2
+
+
+def test_a_bite_already_asked_is_read_and_not_the_folder_again(tmp_path):
+    b = box(tmp_path)
+    q = "when did the frosts come early"
+    bite = tmp_path / "bite.json"
+    bite.write_text(subprocess.run([sys.executable, str(KERNEL), "bite", "--box", str(b),
+                                    *NOW, q], capture_output=True, text=True).stdout)  # fmt: skip
+    asked = run("--box", str(b), q, "--served")
+    given = run("--box", str(b), q, "--bite", str(bite))
+    assert given.returncode == 0 and given.stdout == asked.stdout
+    for f in (b / "pile").glob("*"):  # it reads what the bite served, not the folder
+        f.unlink()
+    assert run("--box", str(b), q, "--bite", str(bite)).stdout == asked.stdout
+    bite.write_text('{"state": "empty"}')
+    assert run("--box", str(b), q, "--bite", str(bite)).returncode == 2
+    assert run("--box", str(b), q, "--bite", str(bite), "--served").returncode == 2
+
+
+def test_a_bite_whose_rows_are_not_passages_is_refused(tmp_path):
+    b = box(tmp_path)
+    bite = tmp_path / "bite.json"
+    for served in ([1], [{"where": 1, "text": "x"}], [{"where": "a:1", "text": None}],
+                   [{"where": "no line", "text": "x"}]):  # fmt: skip
+        bite.write_text(json.dumps({"served": served}))
+        got = run("--box", str(b), "frost come", "--bite", str(bite))
+        assert got.returncode == 2 and "isn't what kernel.py bite prints" in got.stderr

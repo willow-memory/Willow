@@ -1036,7 +1036,10 @@ def test_with_a_current_index_the_answer_is_the_kernels_and_on_the_record(tmp_pa
         assert "Your files say" in text and "dentist.txt:1" in text
         assert not asked, "the folder was not read again: the index answered"
         row = json.loads((b / "record.jsonl").read_text().splitlines()[-1])
-        assert row["kind"] == "bite" and row["served"][0]["where"] == "dentist.txt:1"
+        # the row keeps the file by mark (#424), named while the box reads it
+        marks = br.kernel.places(b)
+        assert row["kind"] == "bite"
+        assert br.kernel.where_of(row["served"][0], marks) == "dentist.txt:1"
         # a file changed since: the index is stale, and the kernel reads the folder
         (tmp_path / "pile" / "new.txt").write_text("The dentist moved to Friday.\n")
         _, text = s.post("/ask", q="when is the dentist")
@@ -1117,7 +1120,11 @@ def test_piles_beside_are_asked_too_and_kept_apart_from_your_folder(tmp_path):
         rows = [json.loads(x) for x in (b / "record.jsonl").read_text().splitlines()]
         last = rows[-1]
         assert last["kind"] == "bite"
-        assert [r["where"] for r in last["served"]] == ["dentist.txt:1"]
+        # the row keeps the file by mark (#424), named while the box reads it
+        marks = br.kernel.places(b)
+        assert [br.kernel.where_of(r, marks) for r in last["served"]] == [
+            "dentist.txt:1"
+        ]
         # your folder holds nothing; the other pile still says what it holds
         _, text = s.post("/ask", q="teeth twice")
         assert "Nothing in your folder holds that" in text and "teeth/a.txt:1" in text
@@ -1683,3 +1690,30 @@ def test_a_suggestion_passed_twice_in_an_older_record_is_owed_once(tmp_path):
     br.kernel.append(b, NOW[1], "proposal", subject=subj, verdict="pass",
                      bite_row=held["bite_row"])  # fmt: skip
     assert br.Willow(b, None).owed() == ([subj], [])
+
+
+def test_a_passage_whose_file_went_after_the_bite_is_said_plainly(site, tmp_path):
+    """The record keeps a passage's file by mark (#424): once the file has
+    gone from the folder, the page still opens, asks and shows a suggestion
+    citing it, and says plainly the passage is no longer in your folder."""
+    b = site.willow.box
+    served = json.loads(k("bite", "--box", str(b), *NOW, "when is the dentist").stdout)[
+        "served"
+    ]
+    row = {"path": "dentist.md", "data": "Tuesday at 3pm",
+           "cites": [served[0]["id"]], "claim": "the dentist note"}  # fmt: skip
+    (tmp_path / "s.jsonl").write_text(json.dumps(row) + "\n")
+    assert k("propose", "--box", str(b), "--file", str(tmp_path / "s.jsonl"), *NOW).returncode == 42  # fmt: skip
+    (tmp_path / "pile" / "dentist.txt").unlink()
+    last = [json.loads(x) for x in (b / "record.jsonl").read_text().splitlines()]
+    bite = next(r for r in reversed(last) if r["kind"] == "bite")
+    assert br.kernel.where_of(bite["served"][0], br.kernel.places(b)) is None
+    site.start()
+    r, front = site.req("GET", "/")
+    assert r.status == 200 and "dentist.txt" not in front
+    r, text = site.req("GET", "/waiting")
+    assert r.status == 200 and "This passage is no longer in your folder." in text
+    assert "dentist.txt" not in text
+    r, text = site.post("/ask", q="when is the dentist")
+    assert r.status == 200 and "Nothing in your folder holds that" in newest(text)
+    assert "asked before" in newest(text)

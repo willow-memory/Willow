@@ -30,6 +30,10 @@ import kernel  # noqa: E402
 import pile_rank  # noqa: E402
 import pile_rungs  # noqa: E402
 
+_spec = importlib.util.spec_from_file_location("pile_serve_kept", PSV)
+psv = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(psv)
+
 pytestmark = pytest.mark.skipif(
     not hasattr(socket, "AF_UNIX"), reason="no Unix sockets here"
 )
@@ -121,6 +125,72 @@ def test_its_answers_are_each_ranks_own(short):
         assert run("stop", "--at", str(sock)).returncode == 0
         assert p.wait(timeout=10) == 0
     assert not sock.exists() and "stopped" in p.stdout.read()
+
+
+DEMO = HERE.parents[2] / "demo"
+
+
+def questions(pile: list[dict], n: int = 8) -> list[str]:
+    """Questions made from the pile's own words: a passage's first words, a
+    few rare ones from two passages, a word with a digit, one word, none."""
+    out = ["the", "how do I", "kayak paddles", "2026", "invoice 0042"]
+    step = max(1, len(pile) // n)
+    for k, c in enumerate(pile[::step][:n]):
+        ws = kernel.words(c["text"])
+        other = kernel.words(pile[(k * 7919) % len(pile)]["text"])
+        out.append(" ".join(ws[:6]))
+        out.append(" ".join(ws[-3:] + other[:2]))
+    return [q for q in out if q.strip()]
+
+
+@pytest.mark.parametrize(
+    "demo",
+    sorted(d.name for d in DEMO.iterdir() if d.is_dir()) if DEMO.is_dir() else [],
+)
+def test_the_kept_rank_answers_as_the_kernel_does(demo):
+    """Kept's answer is the kernel's, passage for passage and in order, over
+    each demo's folder: the index only chooses what the kernel is asked of."""
+    pile = kernel.chunks(DEMO / demo)
+    if not pile:
+        pytest.skip("an empty demo")
+    kept = psv.Kept(pile)
+    for q in questions(pile):  # a smaller top is the head of this one
+        want = [(c["path"], c["line"]) for c in kernel.rank(pile, q, top=10)]
+        assert [(c["path"], c["line"]) for c in kept.rank(q, 10)] == want, q
+
+
+def test_pile_ranks_counts_wait_for_a_question_that_wants_them(short):
+    """The kernel's rank never reads pile-rank's counts, so a server asked
+    only that way never counts them; the first pile-rank question does, and
+    a folder read again lets them go until they are wanted again."""
+    folder = a_folder(short)
+    held = psv.Held(folder, None)
+    held.answer("tomatoes sun", "kernel", 5)
+    assert held._ranker is None
+    held.answer("sourdough bread", "pile-rank", 2)
+    assert held._ranker is not None
+    (folder / "garden.md").write_text("Tomatoes want sun.\n")
+    held.answer("tomatoes sun", "kernel", 5)
+    assert held._ranker is None and held.reads == 2
+
+
+def test_the_quick_look_sees_the_files_the_kernel_reads(short):
+    """The scandir look finds what the rglob look finds, as the kernel walks:
+    nested folders, hidden ones left out, a symlinked file followed. A tree
+    with a symlinked folder is looked at the rglob way."""
+    folder = a_folder(short)
+    (folder / "a" / "b").mkdir(parents=True)
+    (folder / "a" / "b" / "deep.md").write_text("deep\n")
+    (folder / ".hidden").mkdir()
+    (folder / ".hidden" / "no.md").write_text("no\n")
+    (folder / "a" / ".no.md").write_text("no\n")
+    (folder / "link.md").symlink_to(folder / "garden.md")
+    got = psv.looks(folder)
+    assert got == psv._globbed(folder)
+    assert "a/b/deep.md" in [r for r, *_ in got] and "link.md" in [r for r, *_ in got]
+    (folder / "elsewhere").symlink_to(folder / "a")
+    assert psv.looks(folder) == psv._globbed(folder)
+    assert psv.looks(short / "gone") == ()
 
 
 def test_an_edit_is_seen_on_the_next_question(short):

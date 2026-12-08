@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: WARC web archives (Webrecorder, Heritrix, the Internet Archive) read without unpacking: each page's text with its address and capture time.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.3
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ The pages in your web archives, searchable by what they said, where they
 were and when they were captured.
 
     python adapters/stdlib/warc/warc.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 A WARC file is what Heritrix, wget's `--warc-file`, the Internet Archive and
 Webrecorder (ArchiveWeb.page, Browsertrix, pywb) save a crawl in: every
@@ -85,8 +88,9 @@ so the kernel can cut it into passages of its own size. A page's text past
 20,000 characters is left out, and the file's printed line counts it
 (`1 cut short`), not the mirror.
 A mirror file that would pass the kernel's 1,000,000-byte limit, which the
-kernel won't read, goes on in `<same path>.2.txt`, `<same path>.3.txt` and so on, a
-page never split between two.
+kernel won't read, goes on in `<same path>.2.txt`, `<same path>.3.txt` and so on, cut at a blank line,
+between a page's paragraphs where it can; a line over the kernel's 500
+characters is broken at spaces, so the kernel reads all of it.
 
 Each file is written to MIRROR at the same relative path with .txt added.
 FOLDER is only read: hidden folders and files are skipped, and nothing is

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: Docker Compose and Kubernetes YAML: each service, image, port and volume as a passage.
 source: new
 added: 2026-10-29
-version: 0.1.0
+version: 0.1.2
 needs: PyYAML; MIT
 floor: PyYAML 6.0.1; the rule names 5.3.1, but it has a known advisory (PYSEC-2021-142, code run by full_load), and 5.4 to 6.0 don't build on the deps job's 3.13, so 6.0.1 is the first safe one that installs
 writes: to
@@ -22,6 +22,9 @@ answer, into a mirror folder the kernel can search.
     pip install -r adapters/deps/manifests/requirements.txt
     python adapters/deps/manifests/manifests.py mirror --from FOLDER --to MIRROR
     python kernel.py init --box BOX --pile MIRROR --key KEY
+
+A link to a file outside FOLDER is named on stderr, counted as skipped and never read;
+a link that stays inside is read as the file it comes to.
 
 Each .yml or .yaml that is a Compose file (it has `services:`) or holds
 Kubernetes objects (each with `apiVersion` and `kind`) becomes
@@ -79,3 +82,5 @@ readable; 2 refused.
 
 **Never:** writes inside your folder, changes an original, writes a value of
 a secret or an environment, or goes online.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.

@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: OPML feed and podcast lists, a line per feed under its folder, and outliner exports as indented items with their notes.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.1.2
 writes: to
 network: none
 role: reads
@@ -15,6 +15,9 @@ Your feed reader's and podcast app's subscriptions, and your outlines from
 OmniOutliner, Workflowy, Dynalist, Logseq or Bike, as lines you can ask about.
 
     python adapters/stdlib/opml/opml.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 It reads .opml files, and .xml files whose root is `<opml>`; any other .xml
 (a plist, an RSS feed) is left alone and not counted. Only the file's own
@@ -67,6 +70,8 @@ skipped and counted, never a crash:
     wrote 2 files to MIRROR; skipped 1
 
 Point the kernel at MIRROR to ask questions of it: `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).

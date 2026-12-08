@@ -10,14 +10,16 @@
     python kernel.py words   --box DIR --words FILE
     python kernel.py pair    --box DIR --key FILE
     python kernel.py rekey   --box DIR
+    python kernel.py move    --box DIR [--pile FOLDER] [--from NAME=FOLDER|NAME=@LIST ...]
     python kernel.py test
 
 The pile (--pile) is your own folder, and it is only ever read. Your files
 may live in several places instead, or as well: each --from is a source,
 a folder or a list of files (one path a line), read where it is, never
 copied; its passages are named under NAME. The box
-(--box) is a folder this script keeps its record in. The key (--key) is a
-file of 32 random bytes, readable only by you and kept outside the box: it
+(--box) is a folder this script keeps its record in, never inside a folder it
+reads (what is kept beside a box would be read as your files). The key (--key)
+is a file of 32 random bytes, readable only by you and kept outside the box: it
 is what approves an answer.
 
     init     makes the box and your key, and links your folder. --words names
@@ -49,13 +51,17 @@ is what approves an answer.
     rekey    after pair, once: checks every approval and No made with the
              old key a last time and signs for them all in one row. From
              then on the old key is not read, and can be put away
+    move     your folders, moved: the box reads the pile and sources you name
+             from now on, and a row proved with your key says so. The record
+             pins the folders and the key a box was made with; settings
+             edited to name others are refused until you move them
     test     runs every step once in a temporary folder and checks eight
              properties
 
 The record is one JSON line per step. Each row holds the SHA-256 of the row
 before it, starting from 64 zeros, so editing any past row breaks the chain.
-It keeps hashes and places (file and line), never the words of a question or
-of your files. Writes take a file lock and are fsynced; a half-written last
+It keeps hashes and places (a file's mark under the box's own secret, and
+the line), never the words of a question or of your files, nor a file's name. Writes take a file lock and are fsynced; a half-written last
 line is refused, not repaired.
 
 Exit codes:
@@ -76,6 +82,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 import tempfile
 import unicodedata
@@ -131,20 +138,99 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# What this process has read whole and found holding, by the record's path:
+# how many bytes, their SHA-256 (and the hash object, to go on from), how
+# many rows, and the last row's hash. In
+# this process's memory only, never on disk: `append` reads the record again
+# under its lock, and while the file still starts with exactly those bytes
+# (the record only grows), only the rows after them need reading and checking.
+CHECKED: dict[str, tuple] = {}
+
+
 def read(path: Path) -> tuple[list[dict], list[str]]:
-    """(rows, breaks). Every break is said; an empty list means the chain holds."""
+    """(rows, breaks). Every break is said; an empty list means the chain holds.
+    The bytes this process already read whole and found holding are held
+    to them by their SHA-256 and parsed again into rows of their own (never
+    rows handed out before, which a caller may have changed); only the rows
+    after them are checked again. Anything else, and every row is checked."""
     if not path.exists():
         return [], []
-    data = path.read_bytes().decode("utf-8")
-    if data and not data.endswith("\n"):
+    raw = path.read_bytes()
+    if raw and not raw.endswith(b"\n"):
         # append-only; repairing it is a person's act, never this code's (CONST-0-5)
         return [], ["torn tail: the last line is unterminated; a human looks first"]
-    rows, breaks, prev = [], [], GENESIS
+    held = _since(path, raw)
+    if held is not None:
+        size, rows = held
+        before = [
+            json.loads(line) for line in raw[:size].decode("utf-8").split("\n")[:-1]
+        ]
+        return before + rows, []
+    rows, breaks = _chained(raw.decode("utf-8"), 0, GENESIS)
+    if not breaks:
+        last = rows[-1]["hash"] if rows else GENESIS
+        seen = hashlib.sha256(raw)
+        CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, len(rows), last)
+    return rows, breaks
+
+
+def _since(path: Path, raw: bytes) -> tuple[int, list[dict]] | None:
+    """When `raw` starts with exactly the bytes this process checked whole
+    (compared by their SHA-256) and every row after them holds: (how many
+    bytes were checked before, the rows after them), CHECKED brought up to
+    the whole of `raw`. Otherwise None, and nothing is kept from it."""
+    kept = CHECKED.get(str(path))
+    if kept is None or len(raw) < kept[0] or not raw.endswith(b"\n"):
+        return None
+    size, sha, _, n, last = kept
+    seen = hashlib.sha256(raw[:size])
+    if seen.hexdigest() != sha:
+        return None
+    rows, breaks = _chained(raw[size:].decode("utf-8"), n, last)
+    if breaks:
+        return None
+    n, last = n + len(rows), rows[-1]["hash"] if rows else last
+    seen.update(raw[size:])
+    CHECKED[str(path)] = (len(raw), seen.hexdigest(), seen, n, last)
+    return size, rows
+
+
+def tail(path: Path) -> tuple[int, str, list[str]]:
+    """(how many rows, the last row's hash, breaks): what `append` needs,
+    with every byte of the record held to what was checked. The bytes this
+    process already read whole and found holding are only compared, by
+    their SHA-256; the rows after them are read and checked as `read` does.
+    Anything else, and the whole record is read again."""
+    raw = path.read_bytes() if path.exists() else b""
+    if _since(path, raw) is not None:
+        _, _, _, n, last = CHECKED[str(path)]
+        return n, last, []
+    rows, breaks = read(path)
+    return len(rows), rows[-1]["hash"] if rows else GENESIS, breaks
+
+
+def _wrote(path: Path, line: bytes, row: dict) -> None:
+    """The row `append` just wrote, under its lock, after a `tail` that held:
+    what this process has checked now ends with it."""
+    kept = CHECKED.get(str(path))
+    if kept is None or kept[3] != row["n"] or kept[4] != row["prev"]:
+        return
+    seen = kept[2].copy()
+    seen.update(line)
+    n = row["n"] + 1
+    CHECKED[str(path)] = (kept[0] + len(line), seen.hexdigest(), seen, n, row["hash"])
+
+
+def _chained(data: str, n: int, prev: str) -> tuple[list[dict], list[str]]:
+    """The rows in `data`, the first of them row `n` after `prev`, each held
+    to the one before it, and every break said."""
+    rows: list[dict] = []
+    breaks: list[str] = []
     # "\n" only: canon keeps a raw U+2028,
     # U+2029 or U+0085 in a string (a file name in a served `where`), and
     # str.splitlines() would cut the row there and brick the box
     lines = data.split("\n")[:-1] if data else []
-    for i, line in enumerate(lines):
+    for i, line in enumerate(lines, n):
         try:
             row = json.loads(line)
         except ValueError:
@@ -155,8 +241,8 @@ def read(path: Path) -> tuple[list[dict], list[str]]:
         body = {k: v for k, v in row.items() if k != "hash"}
         if row["prev"] != prev or h256(canon(body)) != row["hash"]:
             breaks.append(f"row {row['n']}: chain broken")
-        if isinstance(row["n"], bool) or row["n"] != len(rows):
-            breaks.append(f"row {row['n']!r}: out of place, it is row {len(rows)}")
+        if isinstance(row["n"], bool) or row["n"] != n + len(rows):
+            breaks.append(f"row {row['n']!r}: out of place, it is row {n + len(rows)}")
         rows.append(row)
         prev = row["hash"]
     return rows, breaks
@@ -167,19 +253,20 @@ def append(box: Path, ts: str, kind: str, who: str = "kernel", **fields) -> dict
     path = box / "record.jsonl"
     with path.open("a+", encoding="utf-8", newline="") as f:
         lock(f)
-        rows, breaks = read(path)  # the true tail, read under the lock
+        n, last, breaks = tail(path)  # the true tail, read under the lock
         if breaks:
             raise RuntimeError("; ".join(breaks))
         # only the person ratifies (CONST-0-2)
         sealed = kind == "seal" and who == "human"
-        row = {"n": len(rows), "kind": kind, "who": who, "family": "kernel"}
+        row = {"n": n, "kind": kind, "who": who, "family": "kernel"}
         row.update(standing="sealed" if sealed else "unattested", version=VERSION)
         row.update(ts=ts, where=fields.pop("where", None), **fields)
-        row["prev"] = rows[-1]["hash"] if rows else GENESIS
+        row["prev"] = last
         row["hash"] = h256(canon(row))
         f.write(canon(row) + "\n")
         f.flush()
         os.fsync(f.fileno())
+        _wrote(path, (canon(row) + "\n").encode("utf-8"), row)
     if row["n"] == 0 and hasattr(os, "O_DIRECTORY"):  # the new name survives a crash
         d = os.open(box, os.O_DIRECTORY)
         try:
@@ -217,6 +304,232 @@ def said(subject: str, act: str = "seal", asked: str | None = None) -> bytes:
 def proof(key: bytes, subject: str, act: str = "seal", asked: str | None = None) -> str:
     """HMAC-SHA-256 under their key, over what is said (`said`)."""
     return hmac.new(key, said(subject, act, asked), hashlib.sha256).hexdigest()
+
+
+# ── a place, kept by the record without its name ────────────────────────────
+# A file's path is often words about a person (narrators/rosa-delgado/...),
+# and a row on the chain is kept for good. So a bite row keeps where it
+# served a passage as `place`: HMAC-SHA-256 of the path under the box's own
+# place secret (kernel.json's `place_key`, never in the record), then the
+# line. The box names it again while the file is there (`places`); a copy
+# of the record alone can't be matched to a guessed path, and once the file
+# is gone nothing in the record names it. Rows from before keep `where`.
+def place_mark(cfg: dict, path: str) -> str:
+    """The mark a bite row keeps for a file in place of its name: HMAC-SHA256
+    of the path under the box's own secret, so the record alone names no
+    file, and the box, while it reads that file, names it again (#424)."""
+    return hmac.new(
+        bytes.fromhex(cfg["place_key"]), path.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def placed(box: Path, cfg: dict) -> dict:
+    """CFG with a place secret: a box made before places were kept this way
+    gets one, written once under the record's lock, so two bites at once
+    keep the same secret."""
+    if "place_key" in cfg:
+        return cfg
+    with (box / "record.jsonl").open("a+", encoding="utf-8") as f:
+        lock(f)
+        cfg = config(box)
+        if "place_key" not in cfg:
+            cfg["place_key"] = secrets.token_hex(32)
+            new = box / "kernel.json.new"
+            new.write_text(json.dumps(cfg, sort_keys=True) + "\n")
+            os.replace(new, box / "kernel.json")
+    return cfg
+
+
+def places(box: Path) -> dict[str, str]:
+    """Each file the box reads now, by its place mark: what a bite row's
+    `place` names, while the file is there. A part that can't be read now
+    (a source moved away) names nothing, and the rest still do."""
+    cfg = config(box)
+    if "place_key" not in cfg:
+        return {}
+    parts = [("", Path(cfg["pile"]), False)] if "pile" in cfg else []
+    for name, at in sorted(sources(cfg).items()):
+        parts.append((f"{name}/", at, cfg["sources"][name].startswith("@")))
+    paths = set()
+    for under, at, is_list in parts:
+        try:
+            paths |= {
+                under + c["path"] for c in (list_chunks if is_list else chunks)(at)
+            }
+        except OSError:
+            continue
+    return {place_mark(cfg, p): p for p in sorted(paths)}
+
+
+def where_of(ref: dict, marks: dict[str, str]) -> str | None:
+    """Where a served passage was, as `path:line`, from a bite row's entry:
+    its `where` on a row from before places were marked, else its `place`
+    named by MARKS (from `places`); None once the file isn't in the box."""
+    if "where" in ref:
+        return ref["where"]
+    mark, _, line = str(ref.get("place", "")).rpartition(":")
+    return f"{marks[mark]}:{line}" if mark in marks else None
+
+
+# ── what the box was made with, pinned on its record ────────────────────────
+# kernel.json is a file in the box, and whoever can write the box can write
+# it: point it at a key of their own, a public half of their own, or another
+# folder (~/.ssh), and every row still chains (#436). So the record pins what
+# it was made with: the boot row holds the folders' hashes and the key's id,
+# an HMAC under the key that names it without saying it. A box from before
+# is pinned at its first use (a bite pins its folders, a seal or No its key),
+# and is only as safe as it was then. A key pair is pinned by the first
+# `pair` row, proved with the key it replaces (or by `rekey`, where `pair`
+# couldn't read it); folders move only by `move`, proved with the person's
+# key. A record rewritten whole is a new record: a pin of its tip kept
+# outside the box (tip-pin) is what catches that. Nor can a symmetric key
+# vouch once it is put away: a crossing to a key pair stands on its rekey
+# row, so one appended whole by someone with a key pair of their own is
+# caught by the public half written down outside the box, not by this.
+KEY_ID = b"willow key id"
+FOLDERS = ("pile_sha256", "sources_sha256")
+
+
+def key_id(secret: bytes) -> str:
+    """What the record keeps of a key: an HMAC under it of a fixed text,
+    which only that key makes and from which the key can't be had."""
+    return hmac.new(secret, KEY_ID, hashlib.sha256).hexdigest()
+
+
+def folders_of(cfg: dict) -> dict[str, str | None]:
+    """The hashes of the folders a box's settings read, as its boot row
+    keeps them: the pile folder's path, the sources' names and paths."""
+    return {
+        "pile_sha256": h256(pin_text(cfg["pile"])) if "pile" in cfg else None,
+        "sources_sha256": h256(canon(cfg["sources"])) if cfg.get("sources") else None,
+    }
+
+
+def pin_text(v: object) -> str:
+    """A pile's path as its hash is taken: the text itself, and anything an
+    edit put in its place as its canon, so it differs and never raises."""
+    return v if isinstance(v, str) else canon({"not a path": v})
+
+
+def moved(r: dict) -> str:
+    """What a `move` row is proved over: the folders it moves the box to."""
+    return "folders:" + h256(canon({f: r.get(f) for f in FOLDERS}))
+
+
+def hmac_at(cfg: dict) -> Path | None:
+    """The file of the secret that proves HMAC seals: the key, or with a
+    key pair the one from before it, while the box names it."""
+    at = cfg.get("old_key") if "pub" in cfg else cfg.get("key")
+    return Path(at) if isinstance(at, str) and at else None
+
+
+def pins(box: Path, rows: list[dict], cfg: dict) -> tuple[dict, str | None]:
+    """(what the record pins, why it can't be told): `key_id`, `folders`
+    (with `folders_at`, its row) and `pub` (with `pub_at`), each only once
+    pinned. A `pair` or `move` row that doesn't prove is passed over; one
+    that can't be checked, since the key that proves it can't be read now,
+    is the why."""
+    pin: dict = {}
+    got: list = []  # the HMAC secret, read once and only if a row needs it
+
+    def under(r: dict, subj: str, act: str, field: str = "proof") -> bool | None:
+        if not got:
+            at = hmac_at(cfg)
+            got.extend(read_key(at, box) if at else (None, "the box names no key"))
+        if got[0] is not None and "key_id" in pin and key_id(got[0]) != pin["key_id"]:
+            got[:] = [None, "kernel.json names another key than the one this box was made with"]  # fmt: skip
+        if got[0] is None:
+            return None
+        return hmac.compare_digest(proof(got[0], subj, act).encode(), str(r.get(field)).encode())  # fmt: skip
+
+    for r in rows:
+        kind = r["kind"]
+        if kind in ("boot", "pin") and (kind == "pin" or r["n"] == 0):
+            if "key_id" not in pin and isinstance(r.get("key_id"), str):
+                pin["key_id"] = r["key_id"]
+            if "folders" not in pin and any(f in r for f in FOLDERS):
+                pin["folders"] = {f: r.get(f) for f in FOLDERS}
+                pin["folders_at"] = r["n"]
+        elif kind == "pair" and "pub" not in pin and isinstance(r.get("pub"), str):
+            if "proof" not in r and "key_id" not in pin:
+                good: bool | None = True  # paired before keys were pinned
+            elif "proof" in r:
+                good = under(r, r["pub"], "pair")
+            else:  # paired where the old key couldn't be read: rekey proves it
+                later = [x for x in rows if x["kind"] == "rekey" and x["n"] > r["n"]]
+                good = (
+                    under(later[0], r["pub"], "pair", "pair_proof") if later else False
+                )
+            if good is None:  # its key is put away: the crossing stands for it
+                pub = pub_of({"pub": r["pub"]})
+                at = crossing(pub, rows)[0] if pub else None
+                good = at is not None and at > r["n"]
+            if good:
+                pin["pub"], pin["pub_at"] = r["pub"], r["n"]
+        elif kind == "move":
+            if "sig" in r:
+                pub = pub_of({"pub": pin["pub"]}) if "pub" in pin else None
+                good = pub is not None and ed_holds(
+                    pub, said(moved(r), "move"), r["sig"]
+                )
+            else:
+                good = under(r, moved(r), "move")
+            if good is None:
+                return pin, (
+                    f"the box's folders were moved at row {r['n']}, and that is "
+                    f"checked with your key: {got[1]}"
+                )
+            if good:
+                pin["folders"] = {f: r.get(f) for f in FOLDERS}
+                pin["folders_at"] = r["n"]
+    return pin, None
+
+
+def drift(box: Path, rows: list[dict], cfg: dict, key: bool = False) -> str | None:
+    """Why the box's settings aren't what its record pins, or None: other
+    folders, another public half, or with `key` (when the person's key is
+    read anyway) another key. A key that can't be read is not drift: what
+    reads it says why. Without `key` the key is read only to check a `move`
+    proved by HMAC (a key pair's is checked with its public half): a box
+    whose folders were moved reads its key to know they were its person's."""
+    pin, why = pins(box, rows, cfg)
+    if why is not None:
+        return why
+    if "folders" in pin and pin["folders"] != folders_of(cfg):
+        return (
+            f"kernel.json names other folders than the record holds "
+            f"(row {pin['folders_at']}); if you moved them, run: kernel.py move"
+        )
+    return key_drift(box, cfg, pin, key)
+
+
+def key_drift(box: Path, cfg: dict, pin: dict, key: bool) -> str | None:
+    """`drift`'s keys: with `key` the secret, then the public half (a pair
+    the wrong secret can't prove is never pinned, so the secret says why)."""
+    at = hmac_at(cfg) if key and "key_id" in pin else None
+    secret = read_key(at, box)[0] if at else None
+    if secret is not None and key_id(secret) != pin["key_id"]:
+        return "kernel.json names another key than the one this box was made with"
+    if "pub" in pin and cfg.get("pub") != pin["pub"]:
+        return f"kernel.json names another public key than the one paired at row {pin['pub_at']}"  # fmt: skip
+    if "pub" not in pin and "pub" in cfg:
+        return "kernel.json names a public key the record never paired"
+    return None
+
+
+def pin_first(box: Path, rows: list[dict], cfg: dict, ts: str, key: bool) -> None:
+    """A box from before keys and folders were pinned: what it reads now, and
+    with `key` the key that is proving an act, pinned once, at first use."""
+    pin, _ = pins(box, rows, cfg)
+    more: dict = {}
+    if "folders" not in pin:
+        more.update({f: v for f, v in folders_of(cfg).items() if v is not None})
+    at = hmac_at(cfg) if key and "key_id" not in pin and "pub" not in cfg else None
+    secret = read_key(at, box)[0] if at else None
+    if secret is not None:
+        more["key_id"] = key_id(secret)
+    if more:
+        append(box, ts, "pin", **more)
 
 
 # ── the key pair: Ed25519 (RFC 8032), checked by one rule ───────────────────
@@ -379,11 +692,71 @@ def config(box: Path) -> dict:
     return json.loads((box / "kernel.json").read_text(encoding="utf-8"))
 
 
+def in_reach(key: Path, pile: str | None, srcs: dict[str, str]) -> bool:
+    """Whether a box reading `pile` and `srcs` (NAME -> folder or @list, as
+    kernel.json holds them) would read `key` as a passage: it lies in the pile
+    folder or a source folder, or a source list names it. Where it lies is
+    judged by where it really is, so a link or a `..` doesn't hide it. A
+    hidden folder is not read, but a key kept there is refused all the same:
+    the folder is theirs, and that rule of reading is not a place to hide."""
+    k = key.resolve()
+    for at in ([pile] if pile else []) + list(srcs.values()):
+        if at.startswith("@"):
+            if k in listed(Path(at[1:])):
+                return True
+        elif k.is_relative_to(Path(at).resolve()):
+            return True
+    return False
+
+
+def identities(paths: tuple[Path, ...]) -> set[tuple[int, int]]:
+    """Each file's (device, inode), taken once before a folder is read: a file
+    there with one of these is that file, by any name, link or hard link.
+    One not there is left out."""
+    out = set()
+    for k in paths:
+        try:
+            st = os.stat(k)
+        except (OSError, ValueError):
+            continue
+        out.add((st.st_dev, st.st_ino))
+    return out
+
+
+def one_of(p: Path, ids: set[tuple[int, int]]) -> bool:
+    """Whether `p` is one of the files `ids` names; no stat when there are none."""
+    if not ids:
+        return False
+    try:
+        st = p.stat()
+    except (OSError, ValueError):
+        return False
+    return (st.st_dev, st.st_ino) in ids
+
+
+def regular(p: Path, ids: set[tuple[int, int]]) -> bool:
+    """Whether `p` is a regular file (through a link) and none of `ids`, by
+    the one stat `is_file` would have made."""
+    try:
+        st = p.stat()
+    except (OSError, ValueError):
+        return False
+    return stat.S_ISREG(st.st_mode) and (st.st_dev, st.st_ino) not in ids
+
+
 def read_key(path: Path, box: Path) -> tuple[bytes | None, str | None]:
-    """Their key: hex in a file outside the box, readable only by them. It is
-    the human key the constitution requires (CONST-0-4)."""
+    """Their key: hex in a file outside the box and outside every folder the
+    box reads, readable only by them. It is the human key the constitution
+    requires (CONST-0-4)."""
     if path.resolve().is_relative_to(box.resolve()):
         return None, "the key can't live inside the box"
+    try:  # a box whose settings can't be read has no key to hide in it
+        cfg = config(box)
+        reach = in_reach(path, cfg.get("pile"), cfg.get("sources", {}))
+    except (OSError, ValueError, AttributeError):
+        reach = False
+    if reach:
+        return None, "the key can't live inside a folder the box reads"
     try:
         if os.name == "posix" and path.stat().st_mode & 0o077:
             return None, f"{path} is readable beyond its owner; chmod 600 it"
@@ -451,6 +824,49 @@ def source_of(given: str) -> tuple[str, str] | str:
     return name, str(where.resolve())
 
 
+def given_sources(pile: Path | None, froms: list[str]) -> dict[str, str] | str:
+    """The sources a command line names (NAME=FOLDER or NAME=@LIST), or why
+    not: each name once, none a name at the top of the pile, and a box reads
+    a pile folder, sources, or both."""
+    found: dict[str, str] = {}
+    for given in froms:
+        got = source_of(given)
+        if isinstance(got, str):
+            return got
+        if got[0] in found:
+            return f"{got[0]}: a source's name is given once"
+        if pile is not None and (pile / got[0]).exists():
+            return f"{got[0]}: the pile already holds that name at its top"
+        found[got[0]] = got[1]
+    if pile is None and not found:
+        return "a box reads a pile folder, sources, or both"
+    return found
+
+
+def box_reads(box: Path, pile: str | None, sources_: dict[str, str]) -> str | None:
+    """Which folder the box and what it reads overlap, or None. A box inside
+    its pile or a source folder is read as the person's passages, with
+    whatever is kept beside it (a runtime's `BOX.runtime/`); a folder it
+    reads that lies inside the box would serve the box's own files. A list
+    source overlaps when a file it names lies inside the box."""
+    mine = box.resolve()
+    here = [pile] if pile is not None else []
+    for at in [*here, *sources_.values()]:
+        if at.startswith("@"):
+            try:
+                files = listed(Path(at[1:]))
+            except (OSError, UnicodeDecodeError):
+                continue  # a list not readable now is read as nothing
+            hit = next((f for f in files if f.is_relative_to(mine)), None)
+            if hit is not None:
+                return str(hit)
+        else:
+            there = Path(at).resolve()
+            if mine.is_relative_to(there) or there.is_relative_to(mine):
+                return str(there)
+    return None
+
+
 def init(
     box: Path,
     pile: Path | None,
@@ -465,27 +881,18 @@ def init(
     if pile is not None and not pile.is_dir():
         print(f"refused: {pile} is not a folder", file=sys.stderr)
         return REFUSED
-    found: dict[str, str] = {}
-    for given in froms or []:
-        got = source_of(given)
-        if isinstance(got, str):
-            print(f"refused: {got}", file=sys.stderr)
-            return REFUSED
-        if got[0] in found:
-            print(f"refused: {got[0]}: a source's name is given once", file=sys.stderr)
-            return REFUSED
-        if pile is not None and (pile / got[0]).exists():
-            print(
-                f"refused: {got[0]}: the pile already holds that name at its top",
-                file=sys.stderr,
-            )
-            return REFUSED
-        found[got[0]] = got[1]
-    if pile is None and not found:
-        print("refused: a box reads a pile folder, sources, or both", file=sys.stderr)
+    found = given_sources(pile, froms or [])
+    if isinstance(found, str):
+        print(f"refused: {found}", file=sys.stderr)
         return REFUSED
     if key.resolve().is_relative_to(box.resolve()):
         print("refused: the key can't live inside the box", file=sys.stderr)
+        return REFUSED
+    if in_reach(key, str(pile.resolve()) if pile is not None else None, found):
+        print("refused: the key can't live inside a folder the box reads", file=sys.stderr)  # fmt: skip
+        return REFUSED
+    if box_reads(box, str(pile.resolve()) if pile is not None else None, found):
+        print("refused: the box can't live inside a folder it reads", file=sys.stderr)
         return REFUSED
     if wl is not None and (why := read_words(wl, box)[2]) is not None:
         print(f"refused: {why}", file=sys.stderr)
@@ -496,8 +903,12 @@ def init(
         with os.fdopen(fd, "w") as f:
             f.write(secrets.token_hex(32) + "\n")
     box.mkdir(parents=True, exist_ok=True)
-    cfg = {"key": str(key.resolve())}
+    cfg = {"key": str(key.resolve()), "place_key": secrets.token_hex(32)}
     placed = {}
+    # the key it is made with, by its id (#436); one that can't be read here
+    # is pinned by the first act it proves
+    if (secret := read_key(key, box)[0]) is not None:
+        placed["key_id"] = key_id(secret)
     if pile is not None:
         cfg["pile"] = str(pile.resolve())
         placed["pile_sha256"] = h256(cfg["pile"])
@@ -559,6 +970,68 @@ def relist(box: Path, wl: Path, ts: str) -> int:
 # ── the pile: their own folder, chunked by paragraph ────────────────────────
 _HIDDEN = re.compile(r"<(script|style)\b.*?</\1\s*>|<!--.*?-->", re.S | re.I)
 _TAG = re.compile(r"<[^>]*>", re.S)
+
+
+def move(box: Path, pile: Path | None, froms: list[str], ts: str) -> int:
+    """Their folders, moved: the box reads `pile` and the sources named from
+    now on, in place of what it read before, and a row proved with their key
+    says so, as `seal` proves an approval (#436). Settings edited to name
+    other folders are drift, and bite refuses them; this is the move that is
+    theirs. Moving back to the folders the record holds needs no key: it
+    only puts the settings right."""
+    rows, breaks = read(box / "record.jsonl")
+    if breaks:
+        print("refused:", *breaks, sep="\n  ", file=sys.stderr)
+        return REFUSED
+    if pile is not None and not pile.is_dir():
+        print(f"refused: {pile} is not a folder", file=sys.stderr)
+        return REFUSED
+    found = given_sources(pile, froms)
+    if isinstance(found, str):
+        print(f"refused: {found}", file=sys.stderr)
+        return REFUSED
+    cfg = config(box)
+    new = {k: v for k, v in cfg.items() if k not in ("pile", "sources")}
+    if pile is not None:
+        new["pile"] = str(pile.resolve())
+    if found:
+        new["sources"] = found
+    srcs = new.get("sources", {})
+    if any(in_reach(Path(cfg[k]), new.get("pile"), srcs) for k in ("key", "old_key") if k in cfg):  # fmt: skip
+        print("refused: the key can't live inside a folder the box reads", file=sys.stderr)  # fmt: skip
+        return REFUSED
+    if box_reads(box, new.get("pile"), srcs):
+        print("refused: the box can't live inside a folder it reads", file=sys.stderr)
+        return REFUSED
+    target = folders_of(new)
+    pin, why = pins(box, rows, cfg)
+    if why is None and pin.get("folders") == target:
+        if new != cfg:
+            write_config(box, new)
+            print("ready: this box reads the folders its record holds again")
+        else:
+            print("ready: this box already reads these folders")
+        return ALIVE
+    why = why or key_drift(box, cfg, pin, key=True)
+    row = {f: v for f, v in target.items() if v is not None}
+    subj = moved(row)
+    how, why = (None, why) if why else proves(box, subj, "move")
+    if how is None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    pin_first(box, rows, cfg, ts, key=True)
+    # the row first, as `words` does: settings never say more than the record
+    got = append(box, ts, "move", who="human", **row, **how)
+    write_config(box, new)
+    print(f"moved: this box reads its new folders from now on, row {got['n']} {got['hash'][:16]}")  # fmt: skip
+    return ALIVE
+
+
+def write_config(box: Path, cfg: dict) -> None:
+    """kernel.json, replaced whole, never half written."""
+    new = box / "kernel.json.new"
+    new.write_text(json.dumps(cfg, sort_keys=True) + "\n")
+    os.replace(new, box / "kernel.json")
 
 
 def _lines_kept(m: re.Match) -> str:
@@ -675,49 +1148,115 @@ def _chunked(p: Path, rel: str) -> list[dict]:
     return out
 
 
-def chunks(pile: Path) -> list[dict]:
+def walk(top: Path):
+    """Every file under `top` that isn't in a hidden folder or hidden itself,
+    as (path, its name from `top`, whether it is a link): a folder is entered,
+    a link to one is not and is not a file. The kind of each name comes with
+    the listing, so telling a link from a file costs no stat."""
+    stack = [(top, "")]
+    while stack:
+        here, up = stack.pop()
+        try:
+            with os.scandir(here) as it:
+                found = list(it)
+        except OSError:
+            continue
+        for e in found:
+            if e.name.startswith("."):
+                continue
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    stack.append((here / e.name, up + e.name + os.sep))
+                else:
+                    yield here / e.name, up + e.name, e.is_symlink()
+            except OSError:
+                continue
+
+
+def lies_in(p: Path, roots: tuple[Path, ...]) -> bool:
+    """Whether `p` really is under one of `roots`, links followed to the end."""
+    real = Path(os.path.realpath(p))
+    return any(real.is_relative_to(r) for r in roots)
+
+
+def chunks(
+    pile: Path,
+    skip: tuple[Path, ...] = (),
+    inside: tuple[Path, ...] = (),
+    left: list[str] | None = None,
+) -> list[dict]:
     """Every paragraph of every text file under `pile` (any name; UTF-8 with no
     NUL byte in its first `SNIFF` bytes), cut into runs of at most
     `MAX_CHUNK` characters (a file with no blank lines would otherwise be one
     chunk holding every word, served for any bite): where it starts, its text,
-    its SHA-256. Hidden folders, binaries and anything not UTF-8 are left out."""
-    out = []
-    for p in sorted(pile.rglob("*")):
-        rel = p.relative_to(pile)
-        if not p.is_file() or any(part.startswith(".") for part in rel.parts):
+    its SHA-256. Hidden folders, binaries and anything not UTF-8 are left out,
+    and so is any file `skip` names (their keys, read by no one).
+    A link to a file is read only when the file it comes to lies under `pile`
+    or one of the folders `inside` names (the others the box reads): a clone
+    or an unpacked archive can hold a link to anywhere, to a key or a
+    history, and that is never a passage of the pile. One that goes out is
+    left out, and its name, never its target, is added to `left` when given."""
+    out, ids = [], identities(skip)
+    roots = tuple(Path(os.path.realpath(r)) for r in (pile, *inside))
+    for p, rel, link in sorted(walk(pile), key=lambda w: w[0]):
+        if not regular(p, ids):
             continue
-        out += _chunked(p, str(rel))
+        if link and not lies_in(p, roots):
+            if left is not None:
+                left.append(rel)
+            continue
+        out += _chunked(p, rel)
     return out
 
 
 # ── sources: the person's files, read where they are kept (CONST-VI-9) ─────
-def listed(lst: Path) -> list[Path]:
-    """The files a list names, in its order, each once: one path a line, a
-    blank line or a # line skipped, a relative path from the list's folder."""
-    out: list[Path] = []
-    seen: set[Path] = set()  # each once, looked up in one step, not along the list
+def entries(lst: Path) -> list[tuple[str, Path, Path]]:
+    """The files a list names, in its order: one path a line, a blank line or
+    a # line skipped, a relative path from the list's folder. Each is (the
+    line, the path as written made whole with no link followed, the file it
+    comes to)."""
+    out: list[tuple[str, Path, Path]] = []
     for line in lst.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             f = Path(line)
-            f = (f if f.is_absolute() else lst.parent / f).resolve()
-            if f not in seen:
-                seen.add(f)
-                out.append(f)
+            f = f if f.is_absolute() else lst.parent / f
+            out.append((line, Path(os.path.abspath(f)), f.resolve()))
     return out
 
 
-def list_chunks(lst: Path) -> list[dict]:
+def listed(lst: Path) -> list[Path]:
+    """The files a list names, each where it really is, each once."""
+    return list(dict.fromkeys(real for _, _, real in entries(lst)))
+
+
+def list_chunks(
+    lst: Path,
+    skip: tuple[Path, ...] = (),
+    inside: tuple[Path, ...] = (),
+    left: list[str] | None = None,
+) -> list[dict]:
     """A list's files read where they are, each named by its path from the
     folder the listed files share, in that name's order, as `chunks` orders a
-    folder's; a file not there now is read as nothing, as a deleted one is."""
-    files = listed(lst)
+    folder's; a file not there now is read as nothing, as a deleted one is.
+    A file the list names by a link, or by a path through one, is read only
+    when it really lies under the folder that holds the name or one of the
+    folders `inside` names; one that goes out is left out, and the line that
+    named it is added to `left` when given, as `chunks` does."""
+    out, ids, files = [], identities(skip), {}  # the files, each once, in order
+    for line, lex, real in entries(lst):
+        if real != lex and not one_of(real, ids):
+            roots = tuple(Path(os.path.realpath(r)) for r in (lex.parent, *inside))
+            if not lies_in(real, roots):
+                if left is not None and regular(real, ids):
+                    left.append(line)
+                continue
+        files[real] = None
     if not files:
         return []
     root = Path(os.path.commonpath([str(f.parent) for f in files]))
-    out = []
     for rel, f in sorted((f.relative_to(root), f) for f in files):
-        if not any(part.startswith(".") for part in rel.parts):
+        if not any(part.startswith(".") for part in rel.parts) and not one_of(f, ids):
             out += _chunked(f, str(rel))
     return out
 
@@ -730,19 +1269,30 @@ def sources(cfg: dict) -> dict[str, Path]:
     }
 
 
-def pile_of_box(cfg: dict) -> list[dict]:
+def pile_of_box(cfg: dict, left: list[str] | None = None) -> list[dict]:
     """Everything the box reads: its pile folder's passages, as `chunks` reads
     them, then each source's in name order, each named NAME/ and its path.
     ValueError when a source's name is a name at the top of the pile folder,
-    since their passages could not be told apart."""
-    out = chunks(Path(cfg["pile"])) if "pile" in cfg else []
+    since their passages could not be told apart. A link is read only where
+    the file it comes to lies in a folder the box reads (the pile folder or a
+    source folder); one that goes out is left out and named in `left`, as
+    `chunks` does, a source's under its name."""
+    key = tuple(Path(cfg[k]) for k in ("key", "old_key") if k in cfg)  # never passages
+    dirs = tuple(Path(v) for v in cfg.get("sources", {}).values() if v[:1] != "@")
+    here = (*([Path(cfg["pile"])] if "pile" in cfg else []), *dirs)  # the folders read
+    out = chunks(Path(cfg["pile"]), key, here, left) if "pile" in cfg else []
     tops = {Path(c["path"]).parts[0] for c in out}
     for name, at in sorted(sources(cfg).items()):
         if name in tops:
             raise ValueError(
                 f"the source {name} has the name of a file or folder at the top of the pile"
             )
-        part = list_chunks(at) if cfg["sources"][name].startswith("@") else chunks(at)
+        listy = cfg["sources"][name].startswith("@")
+        gone: list[str] = []
+        read = list_chunks if listy else chunks
+        part = read(at, key, here, gone)
+        if left is not None:
+            left += [f"{name}/{n}" for n in gone]
         out += [{**c, "path": f"{name}/{c['path']}", "source": name} for c in part]
     return out
 
@@ -1042,7 +1592,10 @@ def proved(
     question's key, a seal that names another question is passed over
     unchecked: it could not answer this one, and a check takes time."""
     cfg = config(box)
-    pub = pub_of(cfg) if "pub" in cfg else None
+    pin, _ = pins(box, rows, cfg)
+    # only the key the record pins proves anything: a public half or a key
+    # kernel.json names in its place proves nothing (#436)
+    pub = pub_of(cfg) if "pub" in cfg and cfg["pub"] == pin.get("pub") else None
     at, held = crossing(pub, rows) if pub else (None, {})
     # the secret an HMAC is checked with: the box's key, or with a key pair
     # the one from before it, for as long as the box still names it
@@ -1067,8 +1620,10 @@ def proved(
             if read:
                 read = False
                 secret, _ = read_key(where, box)
+                if secret is not None and key_id(secret) != pin.get("key_id", key_id(secret)):  # fmt: skip
+                    secret = None
             good = secret is not None and hmac.compare_digest(
-                proof(secret, subj, act, asked), str(r.get("proof"))
+                proof(secret, subj, act, asked).encode(), str(r.get("proof")).encode()
             )
         if good:
             out.append(r)
@@ -1214,6 +1769,11 @@ def bite(box: Path, text: str, ts: str) -> int:
     if k is None:
         print("refused: a bite with no words", file=sys.stderr)
         return REFUSED
+    # the folders it reads are the ones its record pins (#436)
+    if (why := drift(box, rows, config(box))) is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    pin_first(box, rows, config(box), ts, key=False)
     # a sealed answer for these words, first; of the seals that name a
     # question, only those naming this one are checked
     for subj, row in sealed(box, rows, only=k).items():
@@ -1223,14 +1783,24 @@ def bite(box: Path, text: str, ts: str) -> int:
             print(json.dumps({"state": "sealed", "answer": prop["data"], "by": subj}))
             return ALIVE
     alias, listed = {}, {}
-    if "words" in (cfg := config(box)):
+    if "words" in (cfg := placed(box, config(box))):
         alias, sha, why = read_words(Path(cfg["words"]), box)
         if why is not None:
             print(f"refused: {why}", file=sys.stderr)
             return REFUSED
         listed = {"words_sha256": sha}
+    if box_reads(box, cfg.get("pile"), cfg.get("sources", {})):
+        # a box laid before init refused this: its folder's own files, and a
+        # runtime's beside it, would be served as the person's. Skipping the
+        # box would not cover what is beside it, so nothing is served.
+        print(
+            "refused: the box lives inside a folder it reads; lay it again outside",
+            file=sys.stderr,
+        )
+        return REFUSED
+    left: list[str] = []
     try:
-        passages = pile_of_box(cfg)
+        passages = pile_of_box(cfg, left)
     except ValueError as e:
         print(f"refused: {e}", file=sys.stderr)
         return REFUSED
@@ -1238,17 +1808,24 @@ def bite(box: Path, text: str, ts: str) -> int:
     refs = [
         {
             "id": c["id"],
-            "where": f"{c['path']}:{c['line']}",
+            "place": f"{place_mark(cfg, c['path'])}:{c['line']}",
             "echo": echo(text, c["text"]),
         }
         for c in served
     ]
-    # hashes and places, never the words asked or served (CONST-VI-8)
+    # hashes and marked places, never the words asked or served, nor the
+    # name of a file they came from (CONST-VI-8)
     append(box, ts, "bite", bite_key=k, served=refs, **listed)
     answers = [r for r in refs if not r["echo"]]
     state = "populated" if answers else "echo" if refs else "empty"
     doc = {"state": state, "bite_key": k}
-    doc["served"] = [{**r, "text": c["text"]} for r, c in zip(refs, served)]
+    if left:  # links out of what the box reads, named; their targets never read
+        doc["left_out"] = left
+    doc["served"] = [
+        {"id": r["id"], "where": f"{c['path']}:{c['line']}", "echo": r["echo"],
+         "text": c["text"]}
+        for r, c in zip(refs, served)
+    ]  # fmt: skip
     if hints := look(passages, text, served if answers else [], alias):
         doc["look"] = hints  # printed for them; the record keeps no words
     print(json.dumps(doc, ensure_ascii=False))
@@ -1324,6 +1901,9 @@ def seal(box: Path, subj: str, ts: str) -> int:
     if subj in (no := declined(box, rows)):  # a no is final (CONST-V-10)
         print(f"refused: you declined {subj} at row {no[subj]['n']}", file=sys.stderr)
         return REFUSED
+    if (why := drift(box, rows, config(box), key=True)) is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
     if (why := proves(box, subj, "seal")[1]) is not None:
         print(f"refused: {why}", file=sys.stderr)
         return REFUSED
@@ -1342,6 +1922,7 @@ def seal(box: Path, subj: str, ts: str) -> int:
         )
         return REFUSED
     how, _ = proves(box, subj, "seal", asked)
+    pin_first(box, rows, config(box), ts, key=True)
     append(box, ts, "seal", who="human", subject=subj, bite_key=asked, **how)
     out = box / "written" / prop["path"]
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1367,10 +1948,12 @@ def decline(box: Path, subj: str, ts: str) -> int:
                 f"refused: you {said} {subj} at row {done[subj]['n']}", file=sys.stderr
             )
             return REFUSED
-    how, why = proves(box, subj, "decline")
+    why = drift(box, rows, config(box), key=True)
+    how, why = (None, why) if why else proves(box, subj, "decline")
     if how is None:
         print(f"refused: {why}", file=sys.stderr)
         return REFUSED
+    pin_first(box, rows, config(box), ts, key=True)
     append(box, ts, "decline", who="human", subject=subj, **how)
     print(f"declined {subj}; it won't be offered again")
     return ALIVE
@@ -1378,9 +1961,10 @@ def decline(box: Path, subj: str, ts: str) -> int:
 
 def pair(box: Path, key: Path, ts: str) -> int:
     """A key pair for a box that has none: the private half made in a new
-    file, readable by its owner alone; the public half in the box. From here
-    `seal` and `decline` sign. The seals from before keep their HMAC, checked
-    with the old secret the box still names, until `rekey`."""
+    file, readable by its owner alone; the public half in the box, and on the
+    record by a row the old key proves. From here `seal` and `decline` sign.
+    The seals from before keep their HMAC, checked with the old secret the
+    box still names, until `rekey`."""
     rows, breaks = read(box / "record.jsonl")
     if breaks:
         print("refused:", *breaks, sep="\n  ", file=sys.stderr)
@@ -1392,9 +1976,20 @@ def pair(box: Path, key: Path, ts: str) -> int:
     if key.resolve().is_relative_to(box.resolve()):
         print("refused: the key can't live inside the box", file=sys.stderr)
         return REFUSED
+    if in_reach(key, cfg.get("pile"), cfg.get("sources", {})):
+        print("refused: the key can't live inside a folder the box reads", file=sys.stderr)  # fmt: skip
+        return REFUSED
     if key.exists():
         print(f"refused: {key} is already there; a private half is made new", file=sys.stderr)  # fmt: skip
         return REFUSED
+    # the key it replaces proves the pairing, so the record holds to it
+    # (#436); made where that key can't be read (an account of its own),
+    # `rekey`, which reads both, proves it
+    old = read_key(Path(cfg["key"]), box)[0]
+    if (why := drift(box, rows, cfg, key=True)) is not None:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    pin_first(box, rows, cfg, ts, key=True)
     seed = secrets.token_bytes(32)
     key.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -1403,9 +1998,12 @@ def pair(box: Path, key: Path, ts: str) -> int:
     pub = ed_public(seed).hex()
     cfg.update(pub=pub, key=str(key.resolve()), old_key=cfg["key"])
     (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
-    append(box, ts, "pair", who="human", pub=pub)
+    how = {"proof": proof(old, pub, "pair")} if old is not None else {}
+    append(box, ts, "pair", who="human", pub=pub, **how)
     print(f"paired: seals are signed from here; the public half is {pub[:16]}…")
     print("the seals before this keep the old key until you run: rekey")
+    if old is None:
+        print("your old key couldn't be read here: rekey proves this pairing with it")
     return ALIVE
 
 
@@ -1426,6 +2024,15 @@ def rekey(box: Path, ts: str) -> int:
         why = "the key is not the private half of this box's public key"
     if why is None:
         why = read_key(Path(cfg["old_key"]), box)[1]
+    paired = next((r for r in rows if r["kind"] == "pair"), None)
+    pp = {}  # a pairing made where the old key couldn't be read, proved now
+    if why is None and paired is not None and "proof" not in paired:
+        old_secret = read_key(Path(cfg["old_key"]), box)[0]
+        pp = {"pair_proof": proof(old_secret, paired["pub"], "pair")}
+    if why is None:  # the pair it crosses to is the one the old key proves
+        why = drift(
+            box, [*rows, {"kind": "rekey", "n": len(rows), **pp}], cfg, key=True
+        )
     if why is not None:
         print(f"refused: {why}", file=sys.stderr)
         return REFUSED
@@ -1442,7 +2049,7 @@ def rekey(box: Path, ts: str) -> int:
     tip = rows[-1]["hash"]
     sig = ed_sign(seed, vouch(tip, held["seal"], held["decline"])).hex()
     append(box, ts, "rekey", who="human", tip=tip, seal=held["seal"],
-           decline=held["decline"], sig=sig)  # fmt: skip
+           decline=held["decline"], sig=sig, **pp)  # fmt: skip
     old = cfg.pop("old_key")
     (box / "kernel.json").write_text(json.dumps(cfg, sort_keys=True) + "\n")
     print(f"crossed: {len(held['seal'])} seals and {len(held['decline'])} declines "
@@ -1471,13 +2078,15 @@ def verify(box: Path) -> int:
             why = "names another question than the record"
         if why is not None:
             drifted.append((subj, why))
+    if (unpinned := drift(box, rows, config(box), key=True)) is not None:
+        print(f"the chain holds; but {unpinned}")
     for subj, why in drifted:
         print(f"the chain holds; {subj} is sealed, but its proposal file {why}")
     if forged:
         print(f"the chain holds; seal rows {forged} don't prove under your key")
     if nos:
         print(f"the chain holds; decline rows {nos} don't prove under your key")
-    if forged or nos or drifted:
+    if forged or nos or drifted or unpinned:
         return ESCALATE
     print(f"the chain holds: {len(rows)} rows, {len(good)} sealed")
     return ALIVE
@@ -1687,6 +2296,15 @@ def test() -> None:
         for r in read(box / "record.jsonl")[0]:
             held |= set(words(" ".join(kept({**r, **dict.fromkeys(LABELS)}))))
         assert "tomatoes" in said and not said & held, said & held
+        #     nor the name of a file a passage it served came from: a bite
+        #     keeps its place marked, and the box alone names it (#424)
+        named = {c["path"] for c in pile_of_box(config(box))}
+        bites = [r for r in read(box / "record.jsonl")[0] if r["kind"] == "bite"]
+        assert named and any(r["served"] for r in bites)
+        assert not [p for p in named for r in bites if p in json.dumps(r)]
+        marks = places(box)
+        for s in (s for r in bites for s in r["served"]):
+            assert where_of(s, marks).rsplit(":", 1)[0] in named, s
         # 11. offered once, counted once (CONST-V-11): what was sealed, was
         #     declined or waits is refused at the door, and counted once
         quiet(bite, box, "tomatoes want how much sun", ts)
@@ -1783,11 +2401,14 @@ def main(argv: list[str]) -> int:
         wl = Path(opts["--words"]) if opts.get("--words") else None
         pile_at = Path(opts["--pile"]) if opts.get("--pile") else None
         return init(box, pile_at, Path(opts["--key"]), ts, wl, froms)
-    if froms:  # a source is named when the box is made, and only then
-        print(__doc__.split("\n\n")[0], file=sys.stderr)
-        return REFUSED
     if not (box / "kernel.json").exists():
         print("refused: not a kernel box; init first", file=sys.stderr)
+        return REFUSED
+    if verb == "move" and not args and "" not in froms and opts.get("--pile", "-"):
+        pile_at = Path(opts["--pile"]) if opts.get("--pile") else None
+        return move(box, pile_at, froms, ts)
+    if froms:  # a source is named when the box is made, or moved, only
+        print(__doc__.split("\n\n")[0], file=sys.stderr)
         return REFUSED
     if verb == "words" and opts.get("--words") and not args:
         return relist(box, Path(opts["--words"]), ts)

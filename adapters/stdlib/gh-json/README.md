@@ -3,7 +3,7 @@ section: Reading more kinds of files
 line: What gh prints with --json, or GitHub's API answers (issues, pull requests, runs), saved to a file and read as dated passages.
 source: new
 added: 2026-10-29
-version: 0.2.0
+version: 0.2.2
 writes: to
 network: none
 role: reads
@@ -14,6 +14,9 @@ reads: .json
 What gh printed, searchable by number, title, author and day.
 
     python adapters/stdlib/gh-json/gh_json.py mirror --from FOLDER --to MIRROR
+
+A link to a file outside FOLDER is named on stderr and left out, never read;
+a link that stays inside is read as the file it comes to.
 
 Save `gh issue list --json ...`, `gh pr list --json ...` or `gh run list --json ...`
 to a file and each item is written, oldest first, as a dated passage:
@@ -49,6 +52,8 @@ crash:
     wrote 2 files to MIRROR; skipped 1
 
 Point the kernel at MIRROR to ask questions of it: `kernel.py init --pile MIRROR`.
+
+A line over the kernel's 500 characters is broken at spaces, and a mirror over its 1 MB is written in parts, `<same path>.part2.txt` and on (each with its own map of places, where this reader keeps one), so the kernel reads all of it: it drops a bigger file whole and cuts a longer line, without a word.
 
 **Exit codes:** 0 wrote some; 42 nothing readable; 2 refused (FOLDER is not a
 folder, or MIRROR and FOLDER are inside one another).
