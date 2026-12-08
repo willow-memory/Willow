@@ -19,19 +19,19 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **398 of 625 built** · 562 need no install · 63 need one
+`█████████████░░░░░░░` **411 of 634 built** · 571 need no install · 63 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
-| Reading more kinds of files | 99 | 43 | 132 | 10 |
-| Finding things | 40 | 20 | 50 | 10 |
-| Your own words | 22 | 8 | 27 | 3 |
+| Reading more kinds of files | 102 | 41 | 133 | 10 |
+| Finding things | 43 | 20 | 53 | 10 |
+| Your own words | 25 | 8 | 30 | 3 |
 | Keeping track | 46 | 19 | 63 | 2 |
-| Trust and proof | 38 | 33 | 62 | 9 |
+| Trust and proof | 41 | 31 | 63 | 9 |
 | Privacy and safety | 15 | 5 | 18 | 2 |
 | Assistants | 52 | 24 | 68 | 8 |
 | Ways to use it | 32 | 20 | 44 | 8 |
-| Play | 28 | 31 | 53 | 6 |
+| Play | 29 | 31 | 54 | 6 |
 | For maintainers | 26 | 24 | 45 | 5 |
 <!-- /willow:pools -->
 
@@ -68,25 +68,25 @@ its list: someone who speaks the language can add one without much Python.
 ## Newest
 
 <!-- willow:newest -->
-- 2026-11-26 · [**seals-waiting**](adapters/stdlib/seals-waiting/) \
-  What waits on your seal, by subject, read from the record with no row added: what kernel.py out says, for a program that asks often.
-- 2026-11-26 · [**play-dominoes**](adapters/stdlib/play-dominoes/) \
-  All Fives dominoes on the record, shuffled by the record's tip: the first double a spinner, every multiple of five scored, to 250.
-- 2026-11-23 · [**story-ideas**](adapters/stdlib/story-ideas/) \
-  Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open.
-- 2026-11-23 · [**play-fight5e**](adapters/deps/play-fight5e/) \
-  Tabletop combat run from stat blocks on dice5e's rolls, every attack on the record and replayable.
-- 2026-11-23 · [**play-fight**](adapters/deps/play-fight/) \
-  A fight blow by blow on dice dropped in the tower, every blow a row, played again from the record to check it.
+- 2026-12-06 · [**videos**](adapters/stdlib/videos/) \
+  When and where each video clip was recorded, and how long it runs, as dated lines.
+- 2026-12-06 · [**turns**](adapters/stdlib/turns/) \
+  An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart.
+- 2026-12-06 · [**transcripts**](adapters/deps/transcripts/) \
+  Recordings transcribed on this machine into lines by time, a track per speaker when each had their own mic.
+- 2026-12-06 · [**narrator-review**](adapters/stdlib/narrator-review/) \
+  A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays.
+- 2026-12-06 · [**interview-prep**](adapters/stdlib/interview-prep/) \
+  Questions for an interview from a curator's folder (its photos, places, people, disagreements), sealed by the curator before they're asked.
 <!-- /willow:newest -->
 
 ## Add-on of the week
 
-<!-- willow:pick week=2026-W49 -->
-**[play-dice](adapters/stdlib/play-dice/)** \
-Seeded dice rolls as rows: every roll replayable and checkable.
+<!-- willow:pick week=2026-W50 -->
+**[sheets](adapters/deps/sheets/)** \
+Spreadsheets with formulas and formatting kept, beyond what the office add-on reads.
 
-*Drawn for 2026-W49: SHA-256 of "willow add-on of the week 2026-W49", modulo the 398 built add-ons in name order.*
+*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 411 built add-ons in name order.*
 <!-- /willow:pick -->
 
 <!-- willow:list -->
@@ -105,13 +105,13 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `markup` `documents` · near: org, markdown, latex
 - <a id="bibtex"></a>[**bibtex**](adapters/stdlib/bibtex/) \
   .bib files: each reference as a passage, so you can ask which paper said it and get its key. \
-  *new* `no-install` `offline` `reference` · near: ris, equations, pgn
+  *new* `no-install` `offline` `reference` · near: ris, equations, code-comments
 - <a id="books"></a>[**books**](adapters/stdlib/books/) \
   Kindle "My Clippings.txt" highlights and .epub text. \
   *new* `no-install` `offline` `highlights` `book` · near: almanac, oakenscroll, text
 - <a id="clauses"></a>[**clauses**](adapters/stdlib/clauses/) \
   A policy, contract or terms as one sentence a passage, so an answer lands on its clause; and what changed between two versions, by sentence. \
-  *new* `no-install` `offline` `policies` · near: web-pages, photos, pdf
+  *new* `no-install` `offline` `policies` · near: videos, web-pages, photos
 - <a id="equations"></a>[**equations**](adapters/stdlib/equations/) \
   Each displayed equation in LaTeX sources as a passage of its own, with the sentences around it and its label, cited by the .tex file's line. \
   *new* `no-install` `offline` `latex` `sources` · near: latex, notation, code-comments
@@ -123,7 +123,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` · near: rtf, notion, books
 - <a id="markdown"></a>[**markdown**](adapters/stdlib/markdown/) \
   Any Markdown file as the text it shows, with no word the file doesn't hold; a long one-line paragraph broken so the kernel reads it all. \
-  *new* `no-install` `offline` `markdown` `documents` · near: asciidoc, rtf, rst
+  *new* `no-install` `offline` `documents` · near: asciidoc, rtf, rst
 - <a id="mediawiki"></a>[**mediawiki**](adapters/stdlib/mediawiki/) \
   A MediaWiki XML dump: each page's latest text, with its title and when it changed. \
   *new* `no-install` `offline` `title` `xml` · near: notion, warc, jira
@@ -139,7 +139,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   pdf, photos, sheets
 - <a id="office"></a>[**office**](adapters/stdlib/office/) \
   .docx, .odt, .pptx, .xlsx and .ods, which are all zipped XML. \
-  *new* `no-install` `offline` `office` · near: calendar, mail, text
+  *new* `no-install` `offline` `office` `turns` · near: calendar, mail, text
 - <a id="pdf"></a>[**pdf**](adapters/deps/pdf/) \
   Text out of PDFs. \
   Needs pypdf; BSD-3-Clause. *new* `needs-install` `offline` `pdf` · near: ocr, photos, sheets
@@ -148,16 +148,16 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `zotero` `citation` · near: zotero, bibtex, day-one
 - <a id="rst"></a>[**rst**](adapters/stdlib/rst/) \
   reStructuredText files as plain prose, line for line, with directives, roles, links and tables read. \
-  *new* `no-install` `offline` `prose` `link` · near: markdown, asciidoc, latex
+  *new* `no-install` `offline` `prose` `link` · near: asciidoc, latex, rtf
 - <a id="rtf"></a>[**rtf**](adapters/stdlib/rtf/) \
   RTF documents as plain text. \
-  *new* `no-install` `offline` `documents` · near: markdown, asciidoc, rst
+  *new* `no-install` `offline` `documents` · near: asciidoc, markdown, rst
 - <a id="screenplay"></a>[**screenplay**](adapters/stdlib/screenplay/) \
   Fountain and Final Draft scripts: scenes, characters and lines, cited by scene. \
   *new* `no-install` `offline` · near: code-comments, bibtex, jupyter
 - <a id="sheets"></a>[**sheets**](adapters/deps/sheets/) \
   Spreadsheets with formulas and formatting kept, beyond what the office add-on reads. \
-  Needs openpyxl; MIT. *new* `needs-install` `offline` `address` · near: pdf, photos, ocr
+  Needs openpyxl; MIT. *new* `needs-install` `offline` · near: pdf, photos, ocr
 - <a id="text"></a>[**text**](adapters/stdlib/text/) \
   Plain-text files the kernel leaves out (UTF-16, an old code page, over 1 MB, lines past 500 characters) as UTF-8 it reads, line for line. \
   *new* `no-install` `offline` · near: mail, calendar, books
@@ -178,7 +178,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `messages` `channel` · near: slack, irc, matrix
 - <a id="irc"></a>[**irc**](adapters/stdlib/irc/) \
   IRC logs from WeeChat, irssi or ZNC, one dated line per message, by network and channel. \
-  *new* `no-install` `offline` `messages` `channel` · near: slack, matrix, discord
+  *new* `no-install` `offline` `messages` `channel` · near: slack, matrix, chats
 - <a id="linkedin"></a>[**linkedin**](adapters/stdlib/linkedin/) \
   LinkedIn's data export: messages, posts and connections as dated lines. \
   *new* `no-install` `offline` `posts` `messages` · near: reddit, meta-archive, discord
@@ -238,7 +238,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `title` `zip` · near: mediawiki, slack, joplin
 - <a id="opml"></a>[**opml**](adapters/stdlib/opml/) \
   OPML feed and podcast lists, a line per feed under its folder, and outliner exports as indented items with their notes. \
-  *new* `no-install` `offline` `feed` `listed` · near: notes, rss-out, slack
+  *new* `no-install` `offline` `feed` `listed` · near: rss-out, notes, slack
 
 #### Notes, journals and saved pages, o to w
 
@@ -286,7 +286,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` · near: mastodon, discord, linkedin
 - <a id="calendar"></a>[**calendar**](adapters/stdlib/calendar/) \
   .ics events and .vcf contacts as dated lines. \
-  *new* `no-install` `offline` · near: chats, office, sms
+  *new* `no-install` `offline` · near: chats, sms, office
 - <a id="family-tree"></a>[**family-tree**](adapters/stdlib/family-tree/) \
   Family trees from GEDCOM files: who was born where and when, and which record says so. \
   *new* `no-install` `offline` · near: places, bibtex, code-comments
@@ -307,7 +307,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `data` `download` · near: discord, linkedin, reddit
 - <a id="location-history"></a>[**location-history**](adapters/stdlib/location-history/) \
   Google Maps Timeline and other location exports: where you were, by day. \
-  *new* `no-install` `offline` `google` `history` · near: google-keep, orders, day-one
+  *new* `no-install` `offline` `google` `history` · near: google-keep, orders, slack
 - <a id="oakenscroll"></a>[**oakenscroll**](adapters/stdlib/oakenscroll/) \
   Oakenscroll's Office prediction ledger as dated passages you can ask: what you believed, how sure you were, and how it turned out. \
   *new* `no-install` `offline` `office` · near: almanac, jeles, books
@@ -319,7 +319,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `annotations` · near: bibtex, letterboxd, matrix
 - <a id="places"></a>[**places**](adapters/stdlib/places/) \
   KML and GeoJSON files: each place's name, note and coordinates as a passage. \
-  *new* `no-install` `offline` · near: sarif, readwise, day-one
+  *new* `no-install` `offline` · near: place-names, sarif, readwise
 - <a id="strava"></a>[**strava**](adapters/stdlib/strava/) \
   Strava's export and GPX files: each run, ride and walk as a dated line with its distance and time. \
   *new* `no-install` `offline` · near: takeout, chats, slack
@@ -373,10 +373,10 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `comments` `xml` · near: mediawiki, linkedin, day-one
 - <a id="json-paths"></a>[**json-paths**](adapters/stdlib/json-paths/) \
   Any JSON or JSON Lines file as plain lines, one passage per record, each value beside its key. \
-  *new* `no-install` `offline` `key` `value` · near: org, csv-rows, rst
+  *new* `no-install` `offline` `value` `key` · near: org, csv-rows, rst
 - <a id="jupyter"></a>[**jupyter**](adapters/stdlib/jupyter/) \
   Jupyter notebooks: Markdown cells, code and text outputs as passages, cited by cell. \
-  *new* `no-install` `offline` `markdown` `notebook` · near: code-comments, markdown, evernote
+  *new* `no-install` `offline` `markdown` `notebook` · near: code-comments, evernote, joplin
 - <a id="lockfiles"></a>[**lockfiles**](adapters/stdlib/lockfiles/) \
   Lockfiles as passages (package-lock.json, pnpm-lock.yaml, poetry.lock, uv.lock, Cargo.lock, go.sum): each package and its locked version. \
   *new* `no-install` `offline` `json` `version` · near: sbom, unpinned, discord
@@ -391,7 +391,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `core` `mail` · near: fast-tests, test-shards, index-cache
 - <a id="sarif"></a>[**sarif**](adapters/stdlib/sarif/) \
   SARIF reports from code scanners such as CodeQL and Semgrep: each finding as a passage with its rule and place. \
-  *new* `no-install` `offline` · near: code-comments, places, codebase-memory
+  *new* `no-install` `offline` `reports` · near: code-comments, places, codebase-memory
 - <a id="sbom"></a>[**sbom**](adapters/stdlib/sbom/) \
   SBOMs in SPDX or CycloneDX JSON: each component, its version and licence, as passages. \
   *new* `no-install` `offline` `json` `version` · near: lockfiles, day-one, gh-json
@@ -400,7 +400,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `bash` `fish` · near: jrnl, subtitles, shell
 - <a id="star-system"></a>[**star-system**](adapters/deps/star-system/) \
   A friend's star-system simulation (science_bitch) run deterministically: each body's Kepler period, and how well the run conserves momentum. \
-  Needs numpy; BSD-3-Clause. *bot* `needs-install` `offline` · near: kart, wasm, wasi-python
+  Needs numpy; BSD-3-Clause. *bot* `needs-install` `offline` · near: wasm, kart, wasi-python
 
 ### Media
 
@@ -415,14 +415,14 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Needs Pillow; MIT-CMU. *new* `needs-install` `offline` `photos` · near: pdf, ocr, sheets
 - <a id="subtitles"></a>[**subtitles**](adapters/stdlib/subtitles/) \
   Subtitle and transcript files (.vtt, .srt) as lines cited by timestamp, for podcasts and videos already transcribed. \
-  *new* `no-install` `offline` · near: shell-history, calendar, text
+  *new* `no-install` `offline` `transcript` `transcribed` · near: transcripts, shell-history, turns
 - <a id="transcripts"></a>[**transcripts**](adapters/deps/transcripts/) \
   Recordings transcribed on this machine into lines by time, a track per speaker when each had their own mic. \
   Needs faster-whisper and av (PyAV); MIT, BSD-3-Clause. A Whisper model folder you already have, in faster-whisper's form. *new* `needs-install` `offline`
-  `transcribed` `transcript` · near: wis, writefreely, subtitles
+  `transcribed` · near: pdf, photos, sheets
 - <a id="turns"></a>[**turns**](adapters/stdlib/turns/) \
   An interview transcript's speaker turns (Interviewer:, Narrator:) as lines cited by speaker and time, the narrator's words apart. \
-  *new* `no-install` `offline` `transcript` `narrator` · near: narrator-review, subtitles, line-origin
+  *new* `no-install` `offline` `transcript` `speaker` · near: transcripts, office, interview-prep
 - <a id="videos"></a>[**videos**](adapters/stdlib/videos/) \
   When and where each video clip was recorded, and how long it runs, as dated lines. \
   *new* `no-install` `offline` · near: photos, pdf, ocr
@@ -434,7 +434,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 - <a id="apple-notes"></a>**apple-notes** (idea) \
   Apple Notes, read from a copy of its database: each note as plain text with its folder and dates. \
-  *new* `no-install` `offline` `copy` `database` · near: joplin, evernote, apple-mail
+  *new* `no-install` `offline` `copy` `apple` · near: joplin, evernote, apple-mail
 - <a id="archivebox"></a>**archivebox** (idea) \
   ArchiveBox snapshots: each saved page's text, with its URL and the date it was captured. \
   *new* `no-install` `offline` `snapshot` `saved` · near: warc, wayback, snapshot
@@ -491,7 +491,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `assignments` `course` · near: canvas, syllabus, front-page
 - <a id="music-library"></a>**music-library** (idea) \
   Your music files' tags (MP3, FLAC, M4A): artist, album, year and track, as lines. \
-  *new* `no-install` `offline` `year` `track` · near: listening, ai-code-tracking, hurdat2
+  *new* `no-install` `offline` `track` `year` · near: listening, ai-code-tracking, hurdat2
 - <a id="package-docs"></a>**package-docs** (idea) \
   The READMEs and docs in packages you've installed (site-packages, node_modules, Cargo's cache), so you can ask your dependencies offline. \
   *new* `no-install` `offline` `install` `package` · near: install-scripts, unpinned, ci-cache
@@ -543,7 +543,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `messages` `chats` · near: chats, signal, sms
 - <a id="tiktok-studio"></a>**tiktok-studio** (idea) \
   TikTok Studio's exported stats: each video's views, likes and followers gained as dated lines, kept past the app's 60-day window. \
-  *new* `no-install` `offline` `views` `stats` · near: youtube-studio, reddit-pro, linkedin-analytics
+  *new* `no-install` `offline` `views` `gained` · near: youtube-studio, reddit-pro, linkedin-analytics
 - <a id="umami-clicks"></a>**umami-clicks** (idea) \
   Link clicks and UTM sources exported from Umami or Plausible, as dated lines: which post sent the visits. \
   *new* `no-install` `offline` `posts` `visits` · near: deep-links, bluesky, linkedin-analytics
@@ -551,7 +551,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Audio files transcribed by a Willow Inference Server you run on your own network, kept as dated text. \
   Needs a Willow Inference Server you run; Apache-2.0, called over HTTP, not linked. Goes online: your own Willow Inference Server, to transcribe the audio
   you point it at. From: dep of [toverainc/willow-inference-server](https://github.com/toverainc/willow-inference-server), Apache-2.0. *new* `needs-install`
-  `online` `transcribed` `audio` · near: transcripts, wake-gate, writefreely
+  `online` `audio` `transcribed` · near: writefreely, wake-gate, calendar
 - <a id="writefreely"></a>**writefreely** (idea) \
   WriteFreely posts, from its export or a copy of its SQLite database, as dated text. \
   *new* `no-install` `offline` `copy` `sqlite` · near: sqlite, bookmarks, cursor-chats
@@ -596,13 +596,13 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` · near: family-tree, syllabus, sort
 - <a id="on-this-day"></a>[**on-this-day**](adapters/stdlib/on-this-day/) \
   What you wrote on this date in earlier years. \
-  *box* `no-install` `offline` · near: coming-up, retire, sentences
+  *box* `no-install` `offline` · near: consent-register, coming-up, retire
 - <a id="people"></a>[**people**](adapters/stdlib/people/) \
   Everyone your files name, and every place each is mentioned; who has died, once you sealed it. \
-  *new* `no-install` `offline` `mention` · near: first-mention, play-hearts, play-crazy-eights
+  *new* `no-install` `offline` `mention` · near: place-names, first-mention, play-hearts
 - <a id="place-names"></a>[**place-names**](adapters/stdlib/place-names/) \
   Every place your files name, and every line each is mentioned, known by what the files do with a name, not a gazetteer. \
-  Uses people. *new* `no-install` `offline` `mention` · near: people, first-mention, places
+  Uses people. *new* `no-install` `offline` `mention` `people` · near: people, first-mention, places
 - <a id="random-passage"></a>[**random-passage**](adapters/stdlib/random-passage/) \
   One passage from your folder at random, seeded so it can be replayed. \
   *bot* `no-install` `offline` · near: story-ideas, on-this-day, retire
@@ -641,7 +641,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 - <a id="bite-serve"></a>[**bite-serve**](adapters/stdlib/bite-serve/) \
   Keeps one box's record checked in one background process, so the kernel's bite answers without reading it all again. \
-  Uses indexed-bite, index-cache, batch-ask. *new* `no-install` `offline` `background` `process` · near: pile-serve, batch-ask, bench
+  Uses indexed-bite, index-cache, batch-ask. *new* `no-install` `offline` `index` `background` · near: pile-serve, indexed-bite, batch-ask
 - <a id="indexed-bite"></a>[**indexed-bite**](adapters/stdlib/indexed-bite/) \
   The kernel's bite answered from scan's kept index: the same passages, exit code and record row, with no model and no network. \
   Uses batch-ask, index-cache. *new* `no-install` `offline` `index` `scan` · near: batch-ask, index-cache, latent
@@ -650,10 +650,10 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 
 - <a id="batch-ask"></a>[**batch-ask**](adapters/stdlib/batch-ask/) \
   Index a big folder once, then ask it a list of questions in seconds with the kernel's own answers, of everything or only what's changed. \
-  Uses todo. *box* `no-install` `offline` `scan` `batch` `index` · near: latent, index-cache, batch-glance
+  Uses todo. *box* `no-install` `offline` `scan` `batch` `index` · near: latent, index-cache, indexed-bite
 - <a id="index-cache"></a>[**index-cache**](adapters/stdlib/index-cache/) \
   Keeps scan's index between runs and rebuilds it only when a file in your folder actually changed. \
-  Uses batch-ask. *new* `no-install` `offline` `scan` `index` · near: batch-ask, latent, parallel-read
+  Uses batch-ask. *new* `no-install` `offline` `scan` `index` · near: batch-ask, indexed-bite, latent
 - <a id="month-first"></a>[**month-first**](adapters/stdlib/month-first/) \
   For a folder you know writes dates month first: each one's ISO form written beside it, so it can be placed. \
   *new* `no-install` `offline` `form` `month` · near: abbreviations, chats, subscriptions
@@ -662,7 +662,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Uses pile-store. *bot* `no-install` `offline` `store` `pile` · near: pile-store, pile-serve, pile-rank
 - <a id="pile-serve"></a>[**pile-serve**](adapters/stdlib/pile-serve/) \
   Keeps your folder's search ready in one background process on this machine, so a hook's lookup answers in milliseconds instead of seconds. \
-  Uses pile-rank, pile-rungs. *bot* `no-install` `offline` `second` `store` `pile` · near: pile-rank, pile-rungs, pile-store
+  Uses pile-rank, pile-rungs. *bot* `no-install` `offline` `background` `process` `pile` · near: bite-serve, pile-rank, pile-rungs
 - <a id="pile-store"></a>[**pile-store**](adapters/stdlib/pile-store/) \
   Your folder's passages kept in one file between questions, used only while the folder is unchanged, so add-ons don't re-read it each time. \
   Uses index-cache. *bot* `no-install` `offline` `store` `pile` · near: pile-serve, pile-build, pile-sweep
@@ -674,7 +674,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Needs tree-sitter and its language pack; MIT. *new* `needs-install` `offline` `function` `hit` · near: codebase-memory, sigmap, claude-code
 - <a id="crosswalk"></a>**crosswalk** (idea) \
   The outside IDs a passage points to (Wikidata, DOI, ORCID, GeoNames) kept beside it, so your notes join the world's. \
-  *new* `no-install` `offline` `join` `beside` · near: world-ids, translate, joins
+  *new* `no-install` `offline` `join` `ids` · near: world-ids, translate, joins
 - <a id="meaning"></a>**meaning** (idea) \
   Search by meaning: "who owes me money" finds "invoice outstanding". \
   Needs sentence-transformers; Apache-2.0. Goes online: the model, downloaded once from Hugging Face. *new* `needs-install` `online` `owes` `money` · near:
@@ -693,7 +693,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *box* `no-install` `offline` `ranked` `matched` · near: claim-check, latent, thesis
 - <a id="batch-glance"></a>[**batch-glance**](adapters/stdlib/batch-glance/) \
   What a scan found, a line a question: where its best passage is, how it opens, and which of the question's words it lacks. \
-  Uses batch-ask. *new* `no-install` `offline` `batch` `scan` · near: batch-ask, latent, synonyms
+  Uses batch-ask. *new* `no-install` `offline` `scan` `batch` · near: batch-ask, latent, synonyms
 - <a id="code-shape"></a>[**code-shape**](adapters/deps/code-shape/) \
   Search code by its shape, not its words: every call of a kind, whatever it's named. \
   Needs the ast-grep program, from ast-grep-cli on PyPI or your own ast-grep; MIT. *new* `needs-install` `offline` `search` · near: risky-code, dialect, stems
@@ -708,22 +708,22 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Uses batch-ask. *bot* `no-install` `offline` `found` `pile` · near: batch-ask, bench, parallel-read
 - <a id="first-mention"></a>[**first-mention**](adapters/stdlib/first-mention/) \
   When your files first mention something, and the line that does. \
-  *new* `no-install` `offline` `mention` · near: dialect-dates, people, timeline
+  *new* `no-install` `offline` `mention` · near: place-names, dialect-dates, people
 - <a id="land"></a>[**land**](adapters/stdlib/land/) \
   The files sort placed, copied (never moved) into a folder per category, each copy logged with its hash. \
   Uses sort. *new* `no-install` `offline` `category` `sorted` · near: sort, sort-ask, pii-audit
 - <a id="latent"></a>[**latent**](adapters/deps/latent/) \
   Finds code by meaning, not just matching words, using scan's index: a question reaches code that says the same thing another way. \
-  Needs numpy; BSD-3-Clause. Uses batch-ask. *new* `needs-install` `offline` `index` `scan` · near: batch-ask, index-cache, all-passages
+  Needs numpy; BSD-3-Clause. Uses batch-ask. *new* `needs-install` `offline` `index` `scan` · near: batch-ask, indexed-bite, index-cache
 - <a id="misquote"></a>[**misquote**](adapters/stdlib/misquote/) \
   A quote that is almost in your files: the closest passage, and the words it adds, drops or changes, so a misquote shows as one. \
   *new* `no-install` `offline` `quote` `dropped` · near: quotes, quote-check, stale-answers
 - <a id="pieces"></a>[**pieces**](adapters/stdlib/pieces/) \
   Your folder's passages a folder at a time, the same as the kernel reads them, so a big folder is never held in memory all at once. \
-  *new* `no-install` `offline` · near: pile-store, random-passage, batch-ask
+  *new* `no-install` `offline` · near: indexed-bite, pile-store, random-passage
 - <a id="pile-gold"></a>[**pile-gold**](adapters/stdlib/pile-gold/) \
   Your approved answers used as a test: each question asked again, scored by how often search puts its passage in the top five. \
-  Uses batch-ask, pile-rank. *box* `no-install` `offline` `search` `pile` · near: asked-again, pile-store, retire
+  Uses batch-ask, pile-rank. *box* `no-install` `offline` `search` `pile` · near: asked-again, pile-store, pile-serve
 
 #### Tools you run yourself, p to w
 
@@ -754,7 +754,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `coming` `owes` · near: run-answer, debts, coming-up
 - <a id="rules"></a>[**rules**](adapters/stdlib/rules/) \
   A game's or a house's rules, approved one section at a time, so asking what a rule says gives back that exact section, word for word. \
-  *bot* `no-install` `offline` `waiting` · near: session-seal, seals-waiting, approved-only
+  *bot* `no-install` `offline` `waiting` · near: session-seal, seals-waiting, interview-prep
 - <a id="run-answer"></a>[**run-answer**](adapters/stdlib/run-answer/) \
   One question sent to the step whose job it is, and answered by the lines that step's kept run holds; your own notes by the kernel. \
   Uses route. *new* `no-install` `offline` `step` `owes` · near: route, stack-row, one-step
@@ -763,7 +763,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `phrases` `sorted` `categories` · near: land, sort-ask, pile-rungs
 - <a id="typos"></a>[**typos**](adapters/stdlib/typos/) \
   Forgives misspellings in questions. \
-  *new* `no-install` `offline` · near: accents, abbreviations, asked-again
+  *new* `no-install` `offline` · near: accents, abbreviations, stems
 - <a id="why-not"></a>[**why-not**](adapters/stdlib/why-not/) \
   When the answer is 'not enough to say', which words found nothing, and what kind of file would have answered. \
   *new* `no-install` `offline` `found` · near: latent, nicknames, daily-word
@@ -775,13 +775,13 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `index` `scan` · near: batch-ask, by-index, index-cache
 - <a id="by-index"></a>**by-index** (idea) \
   claim-check, all and first-mention asked of scan's index, so a folder too big to hold in memory is still checked passage by passage. \
-  Uses batch-ask. *new* `no-install` `offline` `index` `mention` · near: batch-ask, claim-check, index-cache
+  Uses batch-ask. *new* `no-install` `offline` `index` `scan` · near: batch-ask, claim-check, index-cache
 - <a id="code-first"></a>**code-first** (idea) \
   Questions code can answer exactly (counts, dates, ids) answered by code before any model, with a wrong answer counted as a defect. \
   *bot* `no-install` `offline` · near: model-exam, sigmap, install-scripts
 - <a id="hit-kinds"></a>**hit-kinds** (idea) \
   Every place some text appears, sorted by what it sits inside: on its own, a number, a date, a hash, a path, a name, each with its count. \
-  *new* `no-install` `offline` `sorted` `hash` · near: repo-kinds, sort, symbols
+  *new* `no-install` `offline` `sorted` `hash` · near: place-names, repo-kinds, sort
 - <a id="kiwix"></a>**kiwix** (idea) \
   An offline Wikipedia (or Stack Exchange, or Gutenberg) as a source after your own files, cited by article. \
   Needs libzim, and a ZIM file you download; GPL-3.0. *new* `needs-install` `offline` `gutenberg` `wikipedia` · near: pageviews, codeowners, code-comments
@@ -790,7 +790,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `lesson` `grade` · near: lessons, lesson-time, standards
 - <a id="next-question"></a>**next-question** (idea) \
   The question to ask you next: the one fact about what you're after that would cut what's left the most, with the count each answer leaves. \
-  *new* `no-install` `offline` `fact` `count` · near: pile-build, forecast-ask, pile-sweep
+  *new* `no-install` `offline` `fact` `count` · near: pile-build, forecast-ask, capture
 - <a id="promises"></a>**promises** (idea) \
   What a candidate or a council said, by date and source, from the documents you saved. \
   *new* `no-install` `offline` `saved` `council` · near: who-said, timeline, thesis
@@ -802,7 +802,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   *new* `no-install` `offline` `lesson` `standard` · near: my-lessons, lesson-time, grant-report
 - <a id="symbols"></a>**symbols** (idea) \
   Exact definitions and references for Python code: where a name is defined, and every place it's used. \
-  Needs scip-python; MIT. *new* `needs-install` `offline` `reference` · near: hook-impact, hit-kinds, people
+  Needs scip-python; MIT. *new* `needs-install` `offline` · near: place-names, hook-impact, hit-kinds
 - <a id="upgrade-notes"></a>**upgrade-notes** (idea) \
   Before an upgrade: the changelog lines between the version you lock and the one you'd move to, from the package's own files. \
   Goes online: the registry (PyPI, npm or crates.io), to fetch the newer version's changelog. *new* `no-install` `online` `package` `version` · near:
@@ -820,9 +820,12 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="accents"></a>[**accents**](adapters/stdlib/accents/) \
   A word typed without its accent read as your files write it, and the words-list lines that make it last. \
   *new* `no-install` `offline` · near: abbreviations, stems, synonyms
+- <a id="hosted-by"></a>[**hosted-by**](adapters/stdlib/hosted-by/) \
+  Which club or group put on an event on record, in a member's own word: each group's events listed, two members' different word both kept. \
+  *new* `no-install` `offline` `club` `group` · near: stack-row, hook-elsewhere, attendance
 - <a id="memoir"></a>[**memoir**](adapters/stdlib/memoir/) \
   A question a week about your life, answered in your own words and kept, so your story is in your files. \
-  *new* `no-install` `offline` `story` · near: story-ideas, play-quiz, run-answer
+  *new* `no-install` `offline` `story` · near: consent-register, play-quiz, synonyms
 - <a id="nicknames"></a>[**nicknames**](adapters/stdlib/nicknames/) \
   The names you call people, mapped to who they are, so 'Mum' finds Margaret. \
   *new* `no-install` `offline` · near: starter-words, abbreviations, notes
@@ -837,13 +840,13 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Reaches this machine only. *new* `no-install` `this-machine` · near: abbreviations, accents, decisions
 - <a id="word-layers"></a>[**word-layers**](adapters/stdlib/word-layers/) \
   One words list made from several: a master of what is true in every box and a layer for each matter, remade when any of them changes. \
-  *new* `no-install` `offline` `true` `several` · near: words-later, stack, stack-share
+  *new* `no-install` `offline` `stack` `true` · near: words-later, stack, stack-share
 - <a id="words-ar"></a>[**words-ar**](adapters/stdlib/words-ar/) \
   Arabic common words ("في", "من", "على"). \
   *new* `no-install` `offline` `common` `arabic` · near: words-it, words-pl, words-pt
 - <a id="words-cy"></a>[**words-cy**](adapters/stdlib/words-cy/) \
   Welsh common words ("a", "y", "yn"). \
-  *new* `no-install` `offline` `common` `welsh` · near: words-it, words-es, words-pl
+  *new* `no-install` `offline` `common` `welsh` · near: words-es, words-it, words-pl
 
 #### What words it knows, w to w
 
@@ -888,10 +891,10 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `pairs` `language` · near: why-not, stems, latent
 - <a id="vocab"></a>**vocab** (idea) \
   The words you're learning, from your notes and the texts you read, with where you met each one. \
-  *new* `no-install` `offline` · near: apple-notes, oracle-text, equations
+  *new* `no-install` `offline` · near: equations, oracle-text, apple-notes
 - <a id="words-hi"></a>**words-hi** (idea) \
   Hindi common words ('और', 'है'). \
-  *new* `no-install` `offline` `common` · near: words-ja, words-zh, words-it
+  *new* `no-install` `offline` `common` · near: words-ja, words-it, words-zh
 - <a id="words-ja"></a>**words-ja** (idea) \
   Japanese, which has no spaces: a small segmenter of its own and a common-words list. \
   *new* `no-install` `offline` `common` `segmenter` · near: words-zh, words-hi, words-it
@@ -910,24 +913,24 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="dialect-dates"></a>[**dialect-dates**](adapters/deps/dialect-dates/) \
   The words your folder uses far more than the world does, each dated by its first and last appearance, with the passage that first says it. \
   Needs wordfreq; Apache-2.0, its data CC BY-SA 4.0. Uses dialect, first-mention. *new* `needs-install` `offline` `dialect` `far` · near: dialect, code-shape,
-  wasm
+  transcripts
 
 ### Tools you run yourself
 
 - <a id="fuzzy-people"></a>[**fuzzy-people**](adapters/stdlib/fuzzy-people/) \
   Names in your files that may be one person (Hazel, Aunt Hazel, Hazel Acorn), births weighed with their doubt; you seal which are. \
-  Uses consent-register, fuzzy-dates, people, place-names. *new* `no-install` `offline` `person` · near: consent-register, retire, readings
+  Uses consent-register, fuzzy-dates, people, place-names. *new* `no-install` `offline` `people` `person` · near: consent-register, interview-prep, retire
 - <a id="interview-prep"></a>[**interview-prep**](adapters/stdlib/interview-prep/) \
   Questions for an interview from a curator's folder (its photos, places, people, disagreements), sealed by the curator before they're asked. \
   Uses contradictions, fuzzy-people, people, place-names. *new* `no-install` `offline` `narrator` `interview` · near: consent-register, narrator-review,
-  retire
+  fuzzy-people
 
 #### Tools you run yourself: ideas, not built yet
 
 - <a id="misheard"></a>**misheard** (idea) \
   A spoken question's misheard words corrected against your own folder's words before it is asked, each change shown. \
   From: shape of [toverainc/willow-autocorrect](https://github.com/toverainc/willow-autocorrect), Apache-2.0. *new* `no-install` `offline` `spoken` · near:
-  pile-build, forecast-ask, batch-ask
+  pile-build, batch-ask, forecast-ask
 
 ## Keeping track
 
@@ -957,7 +960,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits. *new* `no-install` `offline` `due` `receipts` · near: home-upkeep, pets, subscriptions
 - <a id="coming-up"></a>[**coming-up**](adapters/stdlib/coming-up/) \
   Dates written in your files in the next N days: appointments, renewals, deadlines. \
-  Uses renewals. *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, gaps
+  Uses renewals. *box* `no-install` `offline` `coming` `days` · near: calendar-out, on-this-day, consent-register
 - <a id="debts"></a>[**debts**](adapters/stdlib/debts/) \
   Who owes whom, from the IOUs in your notes and messages, each cited. \
   Uses amounts. *new* `no-install` `offline` `debts` `money` · near: amounts, todo, route
@@ -972,7 +975,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits, log-kit. *new* `no-install` `offline` `log` · near: log-kit, gaps, sent-log
 - <a id="gaps"></a>[**gaps**](adapters/stdlib/gaps/) \
   Where a log you keep stops: the days a daily note, reading or diary skipped, said as gaps, not left out. \
-  *new* `no-install` `offline` `gaps` `daily` `journal` · near: folder-card, on-this-day, daily-word
+  *new* `no-install` `offline` `gaps` `daily` `journal` · near: consent-register, folder-card, on-this-day
 - <a id="garden"></a>[**garden**](adapters/stdlib/garden/) \
   What you planted, where and when, and how it did, season by season. \
   Uses habits. *new* `no-install` `offline` · near: home-upkeep, pets, mileage
@@ -993,16 +996,16 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits. *new* `no-install` `offline` `group` · near: symptoms, mood, home-upkeep
 - <a id="job-hunt"></a>[**job-hunt**](adapters/stdlib/job-hunt/) \
   Applications sent, replies and interviews, by date: who you're still waiting on. \
-  Uses habits. *new* `no-install` `offline` · near: mood, warranties, foia
+  Uses habits. *new* `no-install` `offline` · near: mood, warranties, pets
 - <a id="lending"></a>[**lending**](adapters/stdlib/lending/) \
   Things you lent, to whom and when, and which are still out. \
   *new* `no-install` `offline` · near: on-this-day, licenses, nightstand
 - <a id="lesson-time"></a>[**lesson-time**](adapters/stdlib/lesson-time/) \
   Lesson plans whose timed parts don't add up to the time the plan says it takes, each part's minutes shown beside the total. \
-  *new* `no-install` `offline` `lesson` `plan` `teaching` · near: my-lessons, make-it-so, lessons
+  *new* `no-install` `offline` `lesson` `plan` `teaching` · near: my-lessons, lessons, test-impact
 - <a id="livestock"></a>[**livestock**](adapters/stdlib/livestock/) \
   Each animal's births, treatments and sales, from your farm records. \
-  Uses habits. *new* `no-install` `offline` · near: gather, calendar-out, hook-impact
+  Uses habits. *new* `no-install` `offline` · near: place-names, gather, calendar-out
 - <a id="mileage"></a>[**mileage**](adapters/stdlib/mileage/) \
   Miles driven for work, from your trips and notes, totalled for a tax year. \
   Uses habits. *new* `no-install` `offline` `tax` `work` · near: garden, home-upkeep, subscriptions
@@ -1017,7 +1020,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses car. *new* `no-install` `offline` `due` · near: home-upkeep, car, garden
 - <a id="reading-log"></a>[**reading-log**](adapters/stdlib/reading-log/) \
   A child's reading log: books, pages and minutes, week by week. \
-  Uses habits. *new* `no-install` `offline` `week` `minutes` · near: foia, baby-log, attendance
+  Uses habits. *new* `no-install` `offline` `week` `minutes` · near: foia, attendance, baby-log
 - <a id="renewals"></a>[**renewals**](adapters/stdlib/renewals/) \
   Passports, licences, insurance and memberships: when each expires, from your documents. \
   *new* `no-install` `offline` · near: warranties, symptoms, attendance
@@ -1090,13 +1093,13 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 - <a id="boxes-here"></a>[**boxes-here**](adapters/stdlib/boxes-here/) \
   The boxes already in a folder and what waits on each, so one that is there is opened, not made twice; and a list of the ones you choose. \
-  Uses projects. *new* `no-install` `offline` `waiting` `open` · near: many-boxes, thesis, index-cache
+  Uses projects. *new* `no-install` `offline` `open` `waiting` · near: many-boxes, thesis, index-cache
 - <a id="flashcards"></a>[**flashcards**](adapters/stdlib/flashcards/) \
   Approved question-and-answer pairs become cards, scheduled by spaced repetition. \
   *box* `no-install` `offline` · near: jeles, hook-compact, ask-later
 - <a id="forecast-ask"></a>[**forecast-ask**](adapters/stdlib/forecast-ask/) \
   Write down what a question will come to before you ask it, and grade it after; the record counts how often it was right. \
-  *bot* `no-install` `offline` `scored` `down` · near: forecasts, pile-gold, assistant-scores
+  *bot* `no-install` `offline` `score` `down` · near: forecasts, pile-gold, assistant-scores
 - <a id="forecasts"></a>[**forecasts**](adapters/stdlib/forecasts/) \
   Write a prediction before the outcome, settle it later with your seal, see your Brier score. \
   *bot* `no-install` `offline` `forecast` `brier` · near: forecast-ask, market-calls, weather-bet
@@ -1117,13 +1120,13 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses habits. *new* `no-install` `offline` `child` · near: baby-log, syllabus, reading-log
 - <a id="nightstand"></a>[**nightstand**](adapters/stdlib/nightstand/) \
   Set heavy things down at night and pick up just one small next step in the morning: at most one thing in hand, and nothing ever deleted. \
-  *new* `no-install` `offline` `rules` `night` · near: first-run, play-hearts, carry-sheet
+  *new* `no-install` `offline` `night` `step` · near: first-run, play-ten-thousand, play-hearts
 - <a id="projects"></a>[**projects**](adapters/stdlib/projects/) \
   Every project under one folder: its records, its stacks, and each stack's runs, so you can see what there is to go back to. \
   Uses stack. *new* `no-install` `offline` `stack` `project` · near: handover, stack-share, table
 - <a id="readings"></a>[**readings**](adapters/stdlib/readings/) \
   Two hints beside an answer: a number in your files that moved a lot lately, and a date in a log that passed with nothing written since. \
-  *box* `no-install` `offline` `numbers` · near: sentences, privacy, coming-up
+  *box* `no-install` `offline` `numbers` · near: sentences, privacy, bite-serve
 - <a id="session-cost"></a>[**session-cost**](adapters/stdlib/session-cost/) \
   Tokens each agent session spent, by day and by repo, summed from its own session files and priced from a table you keep. \
   *new* `no-install` `offline` `agent` `session` · near: agent-transcript, corpus-lens, csv-rows
@@ -1135,7 +1138,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 - <a id="forecast-crowd"></a>**forecast-crowd** (idea) \
   You against the crowd: a prediction market's question copied into your ledger, your probability beside theirs, both scored. \
-  Goes online: the market's public API, to read the question and its resolution. *new* `no-install` `online` `forecast` `scored` · near: forecasts, tides,
+  Goes online: the market's public API, to read the question and its resolution. *new* `no-install` `online` `forecast` `score` · near: forecasts, tides,
   market-calls
 - <a id="mirror-sweep"></a>**mirror-sweep** (idea) \
   When a file is deleted, the copies of it that readers made are found and removed, so your folder stops answering from what is gone. \
@@ -1184,7 +1187,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *bot* `no-install` `offline` `quote` `everyday` · near: quote-review, secrets-audit, quotes
 - <a id="seals-waiting"></a>[**seals-waiting**](adapters/stdlib/seals-waiting/) \
   What waits on your seal, by subject, read from the record with no row added: what kernel.py out says, for a program that asks often. \
-  *new* `no-install` `offline` · near: session-seal, assistant-scores, forecast-ask
+  *new* `no-install` `offline` · near: session-seal, indexed-bite, assistant-scores
 - <a id="stale-answers"></a>[**stale-answers**](adapters/stdlib/stale-answers/) \
   Approved answers whose cited passage has changed or gone. Citations are content hashes, so it's exact. \
   *box* `no-install` `offline` · near: retire, test-impact, asked-again
@@ -1214,11 +1217,11 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 - <a id="narrator-review"></a>[**narrator-review**](adapters/stdlib/narrator-review/) \
   A narrator's corrections to their own transcript, each proposed against the line it fixes and sealed by them; the original stays. \
-  *new* `no-install` `offline` `narrator` `transcript` · near: turns, hook-feedback, consent-register
+  *new* `no-install` `offline` `narrator` `transcript` · near: consent-register, interview-prep, memoir
 - <a id="sentence-check"></a>[**sentence-check**](adapters/stdlib/sentence-check/) \
   A sentence said about your boxes, checked by code: each cite served, each box cited, no word or number the boxes lack, your words exact. \
   From: code of [willow-memory/willows-grove](https://github.com/willow-memory/willows-grove), Apache-2.0. *new* `no-install` `offline` `sentence` `lack` ·
-  near: model-sentence, sentences, code-comments
+  near: model-sentence, sentences, ripgrep
 
 #### Checking a model before you trust it: ideas, not built yet
 
@@ -1252,7 +1255,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `sources` · near: oakenscroll, pile-gold, almanac
 - <a id="merkle"></a>[**merkle**](adapters/stdlib/merkle/) \
   A Merkle tree over the record, so one row can be proven with a handful of hashes, not the whole file. \
-  *new* `no-install` `offline` `hash` · near: hook-replay, ci, stack-row
+  *new* `no-install` `offline` `hash` · near: bite-serve, hook-replay, ci
 - <a id="nestor"></a>[**nestor**](adapters/stdlib/nestor/) \
   Answers Nestor records a person has checked, read from a copy of its SQLite store, each citing who checked it and when. \
   *new* `no-install` `offline` `sqlite` `copy` · near: bookmarks, codebase-memory, zotero
@@ -1286,7 +1289,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Needs the git program; GPL, called not linked. *new* `needs-install` `offline` `commit` `forge` · near: repo-mirrors, stale-answers, still-kept
 - <a id="in-case"></a>**in-case** (idea) \
   A letter for the people you trust, if something happens to you: where things are and who to call, from your files, sealed by you. \
-  *new* `no-install` `offline` `trust` `people` · near: hook-guard, witness, model-exam
+  *new* `no-install` `offline` `people` `trust` · near: fuzzy-people, hook-guard, people
 - <a id="paper-key"></a>**paper-key** (idea) \
   Your key printed as words on paper, to keep somewhere safe, and typed back in to restore it. \
   *new* `no-install` `offline` `prints` `key` · near: notation, print, first-run
@@ -1298,16 +1301,16 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 
 - <a id="claim-check"></a>[**claim-check**](adapters/stdlib/claim-check/) \
   A claim checked against your sources: the passages that hold all of its parts, the ones that hold only some, and the parts no file names. \
-  *new* `no-install` `offline` `top` `claim` · near: thesis, all-passages, typosquat
+  *new* `no-install` `offline` `claim` `top` · near: thesis, all-passages, typosquat
 - <a id="consent-register"></a>[**consent-register**](adapters/stdlib/consent-register/) \
   A narrator's grants, until when or after their death, and the say of each person their story names, sealed; an export refuses the rest. \
-  Uses people. *new* `no-install` `offline` `narrator` `register` · near: narrator-review, hosts, hook-ask-first
+  Uses people. *new* `no-install` `offline` `narrator` `story` · near: narrator-review, interview-prep, memoir
 - <a id="decisions"></a>[**decisions**](adapters/stdlib/decisions/) \
   A recorded no with its reason and the condition that would reopen it, so a rejection is kept, not forgotten. \
   *new* `no-install` `offline` · near: pile-sweep, forecast-ask, synonyms
 - <a id="diverge"></a>[**diverge**](adapters/stdlib/diverge/) \
   Where two copies part, your record and its backup zip or two copies of a folder, down to the first row, file and line that differ. \
-  *bot* `no-install` `offline` `backup` `zip` `everyday` · near: backup, three-two-one, restore-drill
+  *bot* `no-install` `offline` `copy` `backup` `everyday` · near: backup, three-two-one, restore-drill
 - <a id="format-rot"></a>[**format-rot**](adapters/stdlib/format-rot/) \
   Files in formats that may stop opening (old office files, proprietary ones, ones no reader handles), flagged while you can convert them. \
   *new* `no-install` `offline` `office` `rot` · near: office, fixity, sheets
@@ -1319,10 +1322,10 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses backup. *new* `no-install` `offline` `backup` `zip` · near: backup, diverge, ci
 - <a id="retire"></a>[**retire**](adapters/stdlib/retire/) \
   Proposes setting aside approved answers that no longer hold, each one gone only when you seal it. \
-  *bot* `no-install` `offline` `aside` · near: assistant-scores, stale-answers, approved-only
+  *bot* `no-install` `offline` `aside` · near: stale-answers, assistant-scores, approved-only
 - <a id="session-seal"></a>[**session-seal**](adapters/stdlib/session-seal/) \
   One seal at the end of a session, over everything asked and approved in it: yes, these were my actions. \
-  *bot* `no-install` `offline` `end` · near: rules, seals-waiting, abbreviations
+  *bot* `no-install` `offline` `bite` `end` · near: rules, seals-waiting, bite-serve
 - <a id="stack-row"></a>[**stack-row**](adapters/stdlib/stack-row/) \
   A stack's kept run put on your record as one row: which steps ran, how each ended, and the hash of what each printed, never the words. \
   Uses stack. *new* `no-install` `offline` `stack` `step` · near: stack, run-answer, stack-share
@@ -1343,17 +1346,17 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` · near: garden, policy-watch, milestones
 - <a id="box-heir"></a>**box-heir** (idea) \
   A box handed to the person you name (an executor, a carer): read only, your seals kept, theirs their own. \
-  *new* `no-install` `offline` `person` · near: kept-clash, approved-only, hook-guard
+  *new* `no-install` `offline` `person` · near: consent-register, kept-clash, approved-only
 - <a id="chain-check"></a>**chain-check** (idea) \
   A hash-chained JSONL log that isn't willow's own record, checked link by link: where its chain holds, and the first row where it breaks. \
   *new* `no-install` `offline` `chain` `hash` · near: merkle, record-sync, diverge
 - <a id="encrypt"></a>**encrypt** (idea) \
   Keeps the record folder encrypted at rest. \
   Needs cryptography; Apache-2.0 or BSD. From: shape of [willow-memory/willow-data-vault](https://github.com/willow-memory/willow-data-vault), Apache-2.0.
-  *new* `needs-install` `offline` `rest` · near: route, make-it-so, ci-memo
+  *new* `needs-install` `offline` `rest` · near: route, ci-memo, make-it-so
 - <a id="family-box"></a>**family-box** (idea) \
   One box for a household: each person's own seal, and every answer showing whose it is. \
-  *new* `no-install` `offline` `person` `family` · near: second-opinion, dialect, family-tree
+  *new* `no-install` `offline` `person` `family` · near: second-opinion, dialect, box-heir
 - <a id="grant"></a>**grant** (idea) \
   Someone else allowed to ask part of your folder: a grant to their key for a path and a time, passed on only narrower, never your seal key. \
   Uses share. From: shape of [willowprotocol.org/specs/meadowcap](https://willowprotocol.org/specs/meadowcap/), none; shape of
@@ -1407,7 +1410,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `open` `choose` · near: prov, hook-compact, fixity
 - <a id="witness"></a>**witness** (idea) \
   A second person's seal beside yours, for answers that need two people to agree. \
-  *new* `no-install` `offline` `second` `people` · near: second-opinion, kept-clash, hook-guard
+  *new* `no-install` `offline` `people` `person` · near: fuzzy-people, second-opinion, kept-clash
 - <a id="year-claims"></a>**year-claims** (idea) \
   The years your sources give for one event (platted 1868, organised 1865), lined up, so where they differ each side is shown, cited. \
   *new* `no-install` `offline` `claim` `sources` · near: thesis, claim-check, sheet-drift
@@ -1430,7 +1433,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Uses advisories. *new* `no-install` `offline` `dependency` · near: typosquat, unpinned, jrnl
 - <a id="package-contents"></a>[**package-contents**](adapters/stdlib/package-contents/) \
   What's inside a wheel, sdist, npm tarball or .crate before you install it: every file, and any code it runs on install. \
-  *new* `no-install` `offline` `install` `package` · near: install-scripts, secure-sum, ci-cache
+  *new* `no-install` `offline` `install` `package` · near: install-scripts, secure-sum, launcher
 - <a id="pii-audit"></a>[**pii-audit**](adapters/stdlib/pii-audit/) \
   Personal data sitting in your files (ID numbers, health details, card numbers), listed by file and line. \
   *new* `no-install` `offline` `numbers` `audit` · near: secrets-audit, contact-audit, privacy
@@ -1472,7 +1475,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `history` `taken` · near: photos, transcript-redact, bookmarks
 - <a id="transcript-redact"></a>[**transcript-redact**](adapters/stdlib/transcript-redact/) \
   An agent transcript with keys, home paths and emails taken out before you share it, each removal listed by line. \
-  Uses privacy. *new* `no-install` `offline` `agent` `paths` · near: scrub, agent-transcript, gather
+  Uses privacy. *new* `no-install` `offline` `transcript` `agent` · near: scrub, agent-transcript, gather
 
 ### Tools you run yourself
 
@@ -1490,10 +1493,10 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` `known` `chain` · near: ro-crate, merkle, transcript-redact
 - <a id="kids"></a>**kids** (idea) \
   A box for a child: answers only from the folder you choose for them, and nothing they can approve. \
-  *new* `no-install` `offline` `choose` · near: student-records, boxes-here, export-answers
+  *new* `no-install` `offline` `choose` · near: student-records, export-answers, boxes-here
 - <a id="student-records"></a>**student-records** (idea) \
   A box of student records that answers only the teacher who owns it, and logs every look. \
-  *new* `no-install` `offline` `student` `log` · near: kids, ci-why, gradebook
+  *new* `no-install` `offline` `log` `student` · near: kids, gradebook, ci-why
 
 ## Assistants
 
@@ -1577,7 +1580,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="assistant-scores"></a>[**assistant-scores**](adapters/stdlib/assistant-scores/) \
   How often each assistant's suggestions were sealed or set aside, from the record. \
-  Uses openai-compatible. *new* `no-install` `offline` `scored` `aside` · near: retire, seals-waiting, forecast-ask
+  Uses openai-compatible. *new* `no-install` `offline` `score` `aside` · near: retire, play-ten-thousand, seals-waiting
 - <a id="connect"></a>[**connect**](adapters/stdlib/connect/) \
   What a model on this machine says connects two passages of yours, in a few sentences, each number and name it gives checked against them. \
   Uses model-sentence. Reaches this machine only. *new* `no-install` `this-machine` `sentence` `numbers` · near: model-sentence, contradictions, duplicates
@@ -1586,11 +1589,11 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses weights-card. *new* `no-install` `offline` `hash` `weights` · near: weights-card, local-model, weights-pin
 - <a id="model-drift"></a>[**model-drift**](adapters/stdlib/model-drift/) \
   Your frozen questions asked again of a model now and then, flagging when its answers change while its name and card stay the same. \
-  Uses openai-compatible. Goes online: the endpoint you configure, to ask your questions again. *new* `no-install` `online` · near: same-way, model-card,
+  Uses openai-compatible. Goes online: the endpoint you configure, to ask your questions again. *new* `no-install` `online` · near: model-card, same-way,
   model-exam
 - <a id="model-exam"></a>[**model-exam**](adapters/stdlib/model-exam/) \
   Any model scored against the answers you sealed, your own questions as its exam, before you trust its suggestions. \
-  Uses openai-compatible. Goes online: the endpoint you configure, to ask your sealed questions. *new* `no-install` `online` `scored` · near: same-way,
+  Uses openai-compatible. Goes online: the endpoint you configure, to ask your sealed questions. *new* `no-install` `online` `score` · near: same-way,
   model-drift, night-batch
 - <a id="model-fit"></a>[**model-fit**](adapters/stdlib/model-fit/) \
   Whether this machine's GPU, NPU or Apple silicon can run a local model, and about how fast, before you download one. \
@@ -1682,14 +1685,14 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="approved-only"></a>[**approved-only**](adapters/stdlib/approved-only/) \
   The one file an AI model may read: only the passages you approved, under ids it can't guess, and nothing else. \
-  *bot* `no-install` `offline` · near: retire, stack, decisions
+  *bot* `no-install` `offline` · near: retire, stack, consent-register
 - <a id="hook-ask-first"></a>[**hook-ask-first**](adapters/stdlib/hook-ask-first/) \
   A PreToolUse hook that refuses reading by hand a file one of your boxes holds, until that box has been asked this session. \
   Uses hook-shell, stack. *new* `no-install` `offline` `pretooluse` `refuses` `hooks` · near: hook-read-first, hook-leaks, hook-cite
 - <a id="hook-compact"></a>[**hook-compact**](adapters/stdlib/hook-compact/) \
   A PreCompact hook that prints what the record holds open (seals waiting, questions unanswered), so it survives the assistant's summary. \
   Uses digest. Hands on the waiting suggestions' text and reasons, to the assistant's model before it summarises. *box* `no-install` `to-a-model` `waiting`
-  `open` `hooks` · near: digest, sort-ask, seals-waiting
+  `assistant` `hooks` · near: digest, sort-ask, seals-waiting
 - <a id="hook-elsewhere"></a>[**hook-elsewhere**](adapters/stdlib/hook-elsewhere/) \
   The prompt hook for Gemini CLI, Codex and opencode, wherever they take hooks, held to Claude Code's answer byte for byte. \
   Uses claude-code. Hands on the passages served for each prompt, to the model of the assistant it hooks (Gemini CLI, Codex, opencode). *box* `no-install`
@@ -1708,7 +1711,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `crash` `fails` `hooks` · near: hook-fail-closed, fuzz, hook-replay
 - <a id="hook-guard"></a>[**hook-guard**](adapters/stdlib/hook-guard/) \
   A PreToolUse hook that blocks, by fixed rule, never judgment, a call that would read your key, seal with it, or write your record. \
-  *box* `no-install` `offline` `pretooluse` `key` `hooks` · near: hook-impact, hook-leaks, hook-ask-first
+  *box* `no-install` `offline` `pretooluse` `key` `hooks` · near: hook-impact, hook-ask-first, hook-leaks
 
 #### What guards it, h to h
 
@@ -1759,7 +1762,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `edit` `held` `hooks` · near: translate, plain-language, hook-read-first
 - <a id="serve-piles"></a>**serve-piles** (idea) \
   serve's piles grouped on all four W's (who, when, what, where), not where alone, so a model meets a question from every box that touched it. \
-  *new* `no-install` `offline` `alone` `served` · near: pile-serve, pile-rungs, words-pl
+  *new* `no-install` `offline` `served` `alone` · near: pile-serve, pile-rungs, bite-serve
 
 ### What it makes for elsewhere
 
@@ -1771,7 +1774,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="persona-card"></a>[**persona-card**](adapters/stdlib/persona-card/) \
   A persona written as a card and compiled into the same system-prompt bytes every time, with the prompt's hash on the record. \
-  *box* `no-install` `offline` · near: folder-card, tip-pin, approved-only
+  *box* `no-install` `offline` · near: folder-card, tip-pin, consent-register
 
 #### Tools you run yourself: ideas, not built yet
 
@@ -1781,7 +1784,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   screenshot-stats, repo-index, pr-context
 - <a id="mcp-by-hash"></a>**mcp-by-hash** (idea) \
   Your passages served as MCP resources named by their SHA-256, so an assistant cites the bytes it read; a changed one gets a new name. \
-  *bot* `no-install` `offline` `sha` `assistant` · near: copy-in, model-card, snapshot
+  *bot* `no-install` `offline` `sha` `assistant` · near: copy-in, model-card, bite-serve
 - <a id="mex"></a>**mex** (idea) \
   mex's project memory for coding agents: its scaffold read as cited passages, and what an agent writes back held for your seal. \
   *new* `no-install` `offline` `memory` `agent` · near: instruction-files, hook-handoff, pieces
@@ -1804,13 +1807,13 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="first-run"></a>[**first-run**](adapters/stdlib/first-run/) \
   First run in one step: asks where your files are, sets up willow's record and your key, copies in a starter words list, prints a launcher. \
-  *new* `no-install` `offline` `launcher` `starter` `everyday` · near: starter-words, launcher, nicknames
+  *new* `no-install` `offline` `launcher` `starter` `everyday` · near: starter-words, nicknames, launcher
 - <a id="pipe"></a>[**pipe**](adapters/stdlib/pipe/) \
   Questions in on standard input, answers out one per line: JSON lines, or file:line: text for grep and fzf. \
   *box* `no-install` `offline` `json` · near: vim, shell, emacs
 - <a id="sentences"></a>[**sentences**](adapters/stdlib/sentences/) \
   Answers as sentences instead of JSON, each with its file and line. \
-  *new* `no-install` `offline` `sentence` · near: readings, privacy, retire
+  *new* `no-install` `offline` · near: readings, consent-register, privacy
 - <a id="shell"></a>[**shell**](adapters/stdlib/shell/) \
   A willow command and tab completion for bash, zsh, fish and PowerShell, on Linux, macOS and Windows. \
   *new* `no-install` `offline` `shell` `bash` · near: pipe, shell-history, hook-shell
@@ -1831,7 +1834,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses hosts. *new* `no-install` `offline` `jump` `command` · near: vim, vscode, pipe
 - <a id="jetbrains"></a>[**jetbrains**](adapters/stdlib/jetbrains/) \
   An external tool for IntelliJ, PyCharm and the rest, with answers as links to file and line. \
-  Uses hosts. *new* `no-install` `offline` `link` · near: vscode, privacy, aider
+  Uses hosts. *new* `no-install` `offline` `link` · near: vscode, privacy, deep-links
 - <a id="vim"></a>[**vim**](adapters/stdlib/vim/) \
   Answers in Vim and Neovim's quickfix list, each a jump to its file and line. \
   Uses hosts. *new* `no-install` `offline` `jump` · near: emacs, pipe, vscode
@@ -1852,7 +1855,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Reaches this machine only. *new* `no-install` `this-machine` `web` `everyday` · near: launcher, annotations, digest
 - <a id="launcher"></a>[**launcher**](adapters/stdlib/launcher/) \
   Ask from Alfred, Raycast, KRunner or PowerToys Run, answers with file and line. \
-  *new* `no-install` `offline` · near: aider, browse, same-way
+  *new* `no-install` `offline` · near: profile, aider, browse
 - <a id="static-search"></a>[**static-search**](adapters/deps/static-search/) \
   An exported page of approved answers with its own search built in, no server of its own, served from any static host. \
   Needs Pagefind, its Python package pagefind and its program pagefind-bin; MIT. *box* `needs-install` `offline` `search` · near: mcp, record-sql, wasm
@@ -1864,10 +1867,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Needs Datasette; Apache-2.0. Reaches this machine only. *new* `needs-install` `this-machine` `sql` · near: record-sql, report, export-answers
 - <a id="desktop"></a>**desktop** (idea) \
   A small window to ask and approve, with nothing to install: Python's own tkinter. \
-  *new* `no-install` `offline` `window` · near: copilot, cursor, opencode
+  *new* `no-install` `offline` `window` · near: copilot, static-search, cursor
 - <a id="kiosk"></a>**kiosk** (idea) \
   A shared machine in a library or classroom: one box, ask only, nobody's key on it. \
-  Reaches this machine only. *new* `no-install` `this-machine` `share` `key` · near: share, secure-sum, family-box
+  Reaches this machine only. *new* `no-install` `this-machine` `share` `key` · near: share, secure-sum, videos
 
 ### From your phone, by voice or by email
 
@@ -1875,24 +1878,25 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Ask out loud after a wake word you chose: audio before it is never transcribed, kept or sent. \
   Needs onnxruntime, numpy and faster-whisper; MIT, BSD-3-Clause, MIT. A wake word model you give it, trained the openWakeWord way; openWakeWord's own are CC
   BY-NC-SA 4.0. From: code of [willow-memory/willow-mcp](https://github.com/willow-memory/willow-mcp), Apache-2.0; code of
-  [dscripka/openWakeWord](https://github.com/dscripka/openWakeWord), Apache-2.0. *new* `needs-install` `offline` `loud` · near: dictate, pdf, ocr
+  [dscripka/openWakeWord](https://github.com/dscripka/openWakeWord), Apache-2.0. *new* `needs-install` `offline` `loud` `transcribed` · near: dictate, pdf,
+  ocr
 
 #### From your phone, by voice or by email: ideas, not built yet
 
 - <a id="dictate"></a>**dictate** (idea) \
   Ask out loud: your question spoken and turned to text on this machine. \
-  Needs faster-whisper; MIT. Goes online: the model, downloaded once. *new* `needs-install` `online` `loud` `spoken` · near: wake-gate, oakenscroll, misheard
+  Needs faster-whisper; MIT. Goes online: the model, downloaded once. *new* `needs-install` `online` `turns` `loud` · near: wake-gate, oakenscroll, misheard
 - <a id="email-ask"></a>**email-ask** (idea) \
   Ask by emailing yourself; the answer comes back as a reply with its sources. \
   Goes online: your own mail server, over IMAP and SMTP, to read questions and reply. *new* `no-install` `online` `sources` `replies` · near: tower-math,
-  jeles, willow-box
+  jeles, bot-venv
 - <a id="home-assistant"></a>**home-assistant** (idea) \
   Ask through Home Assistant's voice assistant, answered from your files. \
   Goes online: your Home Assistant, on your own network, to answer its voice assistant. *new* `no-install` `online` `voice` `home` · near: home-sensors,
   mcp-sampling, browse
 - <a id="qr"></a>**qr** (idea) \
   An answer as a QR code on screen, to carry it to your phone without the network. \
-  *new* `no-install` `offline` `carry` `screen` · near: scrub, a11y-check, carry-sheet
+  *new* `no-install` `offline` `carry` `network` · near: scrub, a11y-check, indexed-bite
 - <a id="speak"></a>**speak** (idea) \
   Reads answers aloud. \
   Needs pyttsx3; MPL-2.0. *new* `needs-install` `offline` · near: willow-box, aider, debts
@@ -1932,7 +1936,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Ask from a Willow voice box on your counter: its application server sends your words here and reads the answer back. \
   Goes online: your Willow Application Server, on your own network, to answer what the box heard. From: shape of
   [HeyWillow/willow-application-server](https://github.com/HeyWillow/willow-application-server), Apache-2.0. *new* `no-install` `online` `voice` · near:
-  aider, speak, shell
+  aider, shell, speak
 
 ### What it makes for elsewhere
 
@@ -1950,13 +1954,13 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses coming-up. *new* `no-install` `offline` `coming` `calendar` · near: coming-up, digest, calendar
 - <a id="capture"></a>[**capture**](adapters/stdlib/capture/) \
   A note written into your folder in one line, with its type and tags, so the next question can find it. \
-  *new* `no-install` `offline` `tags` · near: coming-up, notes, sentences
+  *new* `no-install` `offline` `tags` · near: memoir, coming-up, consent-register
 - <a id="cloudevents"></a>[**cloudevents**](adapters/stdlib/cloudevents/) \
   Record rows in the CloudEvents envelope, for any tool that already reads them. \
   *new* `no-install` `offline` `envelope` `tool` · near: prov, ro-crate, in-toto
 - <a id="llms-txt"></a>[**llms-txt**](adapters/stdlib/llms-txt/) \
   An llms.txt for your folder, written to the spec's version 2 from what's in it, and any llms.txt you saved checked against that spec. \
-  *new* `no-install` `offline` `llm` · near: typosquat, markdown, approved-only
+  *new* `no-install` `offline` `llm` · near: markdown, typosquat, approved-only
 - <a id="make-it-so"></a>[**make-it-so**](adapters/stdlib/make-it-so/) \
   Write down what you want done and the passages it rests on; it checks they still hold, and never does it for you. \
   *new* `no-install` `offline` `down` · near: decisions, forecast-ask, ref-check
@@ -1974,7 +1978,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="share"></a>[**share**](adapters/stdlib/share/) \
   Sealed answers sent to someone, checkable by them and by whoever they pass them on to, without giving anyone the folder. \
   Uses privacy. From: shape of [willow-memory/willow-gate](https://github.com/willow-memory/willow-gate), Apache-2.0. *new* `no-install` `offline` `sent`
-  `share` · near: secure-sum, kept-clash, kart
+  `people` · near: secure-sum, kept-clash, fuzzy-people
 
 #### What it makes for elsewhere: ideas, not built yet
 
@@ -2044,14 +2048,14 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   `night` `down` · near: coming-up, abbreviations, table
 - <a id="daily-word"></a>[**daily-word**](adapters/stdlib/daily-word/) \
   A five-letter word game drawn from your own files' words: a new word each day, the same for anyone asking the same folder. \
-  *new* `no-install` `offline` `game` · near: play-quiz, game-canon, random-passage
+  *new* `no-install` `offline` `game` · near: play-quiz, game-canon, memoir
 - <a id="dice-tower"></a>[**dice-tower**](adapters/stdlib/dice-tower/) \
   A die dropped in a tower: only a hash on the record until it's out, so no roll is foreseen, steered or shopped for. \
   Uses play-dice, play-dice5e. *new* `no-install` `offline` `roll` `dice` · near: play-fight, play-dice, play-fight5e
 - <a id="exhaustion"></a>[**exhaustion**](adapters/stdlib/exhaustion/) \
   What a level of exhaustion does to a roll, a speed and a hit point maximum, by SRD 5.1 or 5.2, kept apart. \
   From: shape of [rudi193-cmd/die-namic-games](https://github.com/rudi193-cmd/die-namic-games), Apache-2.0. *new* `no-install` `offline` `roll` · near:
-  digest, play-fight5e, repo-kinds
+  digest, play-fight5e, carry-sheet
 - <a id="game-canon"></a>[**game-canon**](adapters/stdlib/game-canon/) \
   What a game's table holds true, a heads-up when a new word meets it, and the GM's choice kept: replace it, keep both, take a yes back. \
   Uses game-master, table, contradictions. From: shape of [rudi193-cmd/die-namic-games](https://github.com/rudi193-cmd/die-namic-games), Apache-2.0. *new*
@@ -2068,7 +2072,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses play-tarot. *new* `no-install` `offline` `branch` `replayed` · near: hook-replay, restack, ink-story
 - <a id="play-backgammon"></a>[**play-backgammon**](adapters/stdlib/play-backgammon/) \
   Backgammon on the record, every throw dice's own row: the rules held whole, gammons and backgammons scored. \
-  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-liars-dice, play-checkers, play-dice
+  Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-liars-dice, play-checkers, play-ten-thousand
 - <a id="play-bureau"></a>[**play-bureau**](adapters/stdlib/play-bureau/) \
   bureau, the Bureaucracy homage at UTETY, on the record: the deadlock proved, every visit a row, and Gerald's napkin the only way out. \
   *new* `no-install` `offline` · near: play-hearts, play-backgammon, play-crazy-eights
@@ -2089,10 +2093,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="play-dice5e"></a>[**play-dice5e**](adapters/stdlib/play-dice5e/) \
   Full tabletop dice notation (4d6kh3, advantage), rolled on the record and checkable like dice. \
-  Uses play-dice. *bot* `no-install` `offline` `dice` `roll` · near: play-dice, play-backgammon, play-liars-dice
+  Uses play-dice. *bot* `no-install` `offline` `dice` `roll` · near: play-dice, play-backgammon, play-ten-thousand
 - <a id="play-dominoes"></a>[**play-dominoes**](adapters/stdlib/play-dominoes/) \
   All Fives dominoes on the record, shuffled by the record's tip: the first double a spinner, every multiple of five scored, to 250. \
-  *new* `no-install` `offline` `tip` `draw` · near: play-crazy-eights, play-hearts, play-backgammon
+  *new* `no-install` `offline` `tip` `score` · near: play-crazy-eights, play-hearts, play-ten-thousand
 - <a id="play-fight"></a>[**play-fight**](adapters/deps/play-fight/) \
   A fight blow by blow on dice dropped in the tower, every blow a row, played again from the record to check it. \
   Needs dndwright, which brings pydantic and PyYAML; MIT. Uses dice-tower. From: dep of [sligara7/dndwright](https://github.com/sligara7/dndwright), MIT;
@@ -2109,19 +2113,19 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `rules` `tip` · near: play-crazy-eights, play-dominoes, play-liars-dice
 - <a id="play-horoscope"></a>[**play-horoscope**](adapters/stdlib/play-horoscope/) \
   A daily horoscope keyed on your name and the date: same name, same day, same reading, always. \
-  *bot* `no-install` `offline` `daily` `key` · near: daily-word, play-checkers, play-bureau
+  *bot* `no-install` `offline` `daily` `key` · near: daily-word, play-checkers, play-ten-thousand
 - <a id="play-liars-dice"></a>[**play-liars-dice**](adapters/stdlib/play-liars-dice/) \
   Liar's Dice on the record, every cup dice's own throw: the bids, the wild ones and every call counted as the dice give. \
-  Uses play-dice. *new* `no-install` `offline` `throw` `dice` · near: play-backgammon, play-hearts, play-yacht
+  Uses play-dice. *new* `no-install` `offline` `throw` `dice` · near: play-backgammon, play-hearts, play-ten-thousand
 - <a id="play-life"></a>[**play-life**](adapters/stdlib/play-life/) \
   Conway's Game of Life as rows: a fully deterministic world on the record. \
-  *bot* `no-install` `offline` `game` `seeded` · near: play-catgrid, play-hearts, play-checkers
+  *bot* `no-install` `offline` `game` `seeded` · near: play-catgrid, play-hearts, game-master
 - <a id="play-odds"></a>[**play-odds**](adapters/stdlib/play-odds/) \
   Exact odds, as fractions, for a game's dice and tables: what each outcome's chance really is. \
   *bot* `no-install` `offline` `dice` `roll` · near: play-dice, game-master, play-liars-dice
 - <a id="play-quiz"></a>[**play-quiz**](adapters/stdlib/play-quiz/) \
   A quiz from your own files: a passage with a word missing, and you fill it in. \
-  *new* `no-install` `offline` `scored` · near: play-life, play-backgammon, play-checkers
+  *new* `no-install` `offline` `life` `score` · near: memoir, play-life, play-backgammon
 - <a id="play-tarot"></a>[**play-tarot**](adapters/stdlib/play-tarot/) \
   A seeded tarot draw on the record, replayable by anyone with the seed. \
   *new* `no-install` `offline` `seeded` `draw` · near: play-hearts, play-crazy-eights, play-checkers
@@ -2130,7 +2134,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-backgammon, play-liars-dice, play-dominoes
 - <a id="story-ideas"></a>[**story-ideas**](adapters/stdlib/story-ideas/) \
   Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open. \
-  Uses game-master, oracle-text, random-passage. *box* `no-install` `offline` `game` `seeded` · near: game-master, game-canon, random-passage
+  Uses game-master, oracle-text, random-passage. *box* `no-install` `offline` `game` `story` · near: game-master, game-canon, random-passage
 - <a id="table"></a>[**table**](adapters/stdlib/table/) \
   One way to sit at any game on the record: whose seat it is, the moves it may make, one move; so a GM, a bot or a person plays them all. \
   *new* `no-install` `offline` `game` `table` · near: game-master, play-dominoes, play-checkers
@@ -2146,16 +2150,16 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   forecast-beacon
 - <a id="blind-deal"></a>**blind-deal** (idea) \
   Cards or dice only one seat can read: each seat's share sealed to it, its hash on the record, opened when the hand ends and checked. \
-  Uses play-dice. *new* `no-install` `offline` `dice` `open` · near: play-hearts, dice-tower, persona-card
+  Uses play-dice. *new* `no-install` `offline` `open` `hash` · near: play-hearts, dice-tower, persona-card
 - <a id="chess-puzzle"></a>**chess-puzzle** (idea) \
   A Lichess puzzle a day, drawn by a seed: predict whether you'll solve it, then solve it. \
   Goes online: lichess.org, to read the puzzle. *new* `no-install` `online` `drawn` `chess` · near: forecast-ask, daily-word, art-of-the-day
 - <a id="connect-four"></a>**connect-four** (idea) \
   Connect Four as rows on the record, held to the solved result: the first player wins. \
-  *new* `no-install` `offline` `result` `held` · near: connect, schema-check, cloudevents
+  *new* `no-install` `offline` `held` `connect` · near: connect, schema-check, cloudevents
 - <a id="forecast-beacon"></a>**forecast-beacon** (idea) \
   Twelve yes-or-no questions about random data, forecast now and answered by a beacon round later, with your Brier score. \
-  Goes online: api.drand.sh, to read a beacon round's randomness. *bot* `no-install` `online` `forecast` `scored` · near: forecasts, horoscope-grades, tides
+  Goes online: api.drand.sh, to read a beacon round's randomness. *bot* `no-install` `online` `forecast` `score` · near: forecasts, horoscope-grades, tides
 - <a id="front-page"></a>**front-page** (idea) \
   Which new posts will make the Hacker News front page? Wager, and let its search settle it. \
   Goes online: hn.algolia.com, to read the front page. *new* `no-install` `online` `settle` `front` · near: spurious, readme, quake-bets
@@ -2164,16 +2168,16 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Goes online: gutenberg.org, each book fetched once. *new* `no-install` `online` `book` `domain` · near: todays-place, art-of-the-day, scripture
 - <a id="horoscope-grades"></a>**horoscope-grades** (idea) \
   Every horoscope logged as a forecast and settled against the day, so the stars get a Brier score. \
-  *new* `no-install` `offline` `forecast` `scored` · near: forecasts, weather-bet, forecast-beacon
+  *new* `no-install` `offline` `forecast` `score` · near: forecasts, weather-bet, forecast-beacon
 - <a id="ink-story"></a>**ink-story** (idea) \
   A branching ink story where every choice made for you comes from a seed on the record. \
   Needs inkjs; MIT. *new* `needs-install` `offline` `seeded` `choice` · near: oracle-text, story-ideas, game-canon
 - <a id="joins"></a>**joins** (idea) \
   Two passages from two different folders, drawn by chance, for you to say what joins them. \
-  *bot* `no-install` `offline` `join` `drawn` · near: join-check, contradictions, connect
+  *bot* `no-install` `offline` `different` `join` · near: join-check, contradictions, connect
 - <a id="lore"></a>**lore** (idea) \
   For a world you're writing: each fact about it sealed one at a time, so a story can be checked against its canon. \
-  *bot* `no-install` `offline` `fact` `story` · near: next-question, mutants, story-ideas
+  *bot* `no-install` `offline` `fact` `story` · near: mutants, next-question, story-ideas
 - <a id="ninety-percent"></a>**ninety-percent** (idea) \
   The calibration drill: give a range you're 90% sure of for a real number, and see how many hold. \
   Goes online: Our World in Data, its numbers downloaded once. *new* `no-install` `online` `ranges` `drill` · near: oakenscroll, restore-drill, unpinned
@@ -2188,10 +2192,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `move` `tower` · near: play-fight, play-reversi, tic-tac-toe
 - <a id="play-lunatic"></a>**play-lunatic** (idea) \
   The moon's real phase sets how far typos are forgiven: everything at full moon, nothing at new. \
-  Needs Skyfield; MIT. *new* `needs-install` `offline` `moon` `typos` · near: play-hearts, typos, play-dice5e
+  Needs Skyfield; MIT. *new* `needs-install` `offline` `moon` `typos` · near: play-hearts, play-dice5e, typos
 - <a id="play-mastermind"></a>**play-mastermind** (idea) \
   Mastermind with the secret's hash at the open: each guess and score on the record. \
-  *new* `no-install` `offline` `scored` `open` · near: play-quiz, play-yacht, blind-deal
+  *new* `no-install` `offline` `open` `score` · near: play-quiz, blind-deal, assistant-scores
 - <a id="play-nim"></a>**play-nim** (idea) \
   Nim as rows: the heaps and each take, a position lost exactly when the heaps' XOR is 0. \
   *new* `no-install` `offline` `position` · near: tic-tac-toe, play-catgrid, play-odds
@@ -2213,13 +2217,13 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `pull` `request` · near: red-on-main, ci-bets, against
 - <a id="spurious"></a>**spurious** (idea) \
   Everything joined on time and place (CI reds, earthquakes, rain, front pages) to hunt correlations that mean nothing. \
-  *new* `no-install` `offline` `front` `join` · near: front-page, ci-why, readme
+  *new* `no-install` `offline` `front` `red` · near: front-page, ci-why, readme
 - <a id="tic-tac-toe"></a>**tic-tac-toe** (idea) \
   Tic-tac-toe as rows: every move, and the solver's value of each position; perfect play draws. \
   *new* `no-install` `offline` `move` `draw` · near: play-reversi, play-nim, play-checkers
 - <a id="tides"></a>**tides** (idea) \
   Tide predictions as a control: if your Brier score on tides isn't near zero, the forecasting plumbing is broken. \
-  Goes online: NOAA's tides API, to read predictions and what happened. *new* `no-install` `online` `forecast` `scored` · near: forecasts, forecast-beacon,
+  Goes online: NOAA's tides API, to read predictions and what happened. *new* `no-install` `online` `forecast` `score` · near: forecasts, forecast-beacon,
   horoscope-grades
 - <a id="todays-place"></a>**todays-place** (idea) \
   One place a day drawn from Natural Earth's public-domain list, for the day's questions and bets. \
@@ -2229,7 +2233,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses dice-tower, play-odds, flashcards, forecasts. *new* `no-install` `offline` `tower` `die` · near: dice-tower, email-ask, play-fight
 - <a id="weather-bet"></a>**weather-bet** (idea) \
   Wager on rain tomorrow before you look, against Open-Meteo's own forecast, and see whose Brier score wins. \
-  Goes online: api.open-meteo.com, to read the forecast and the outcome. *new* `no-install` `online` `forecast` `scored` · near: forecasts, horoscope-grades,
+  Goes online: api.open-meteo.com, to read the forecast and the outcome. *new* `no-install` `online` `forecast` `score` · near: forecasts, horoscope-grades,
   ci-bets
 
 ## For maintainers
@@ -2238,7 +2242,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 - <a id="agents-md-check"></a>[**agents-md-check**](adapters/stdlib/agents-md-check/) \
   Commands and paths named in AGENTS.md, CLAUDE.md, GEMINI.md or copilot-instructions.md that no longer exist in the repo. \
-  *new* `no-install` `offline` `agent` `gemini` · near: instruction-files, skim, hook-impact
+  *new* `no-install` `offline` `gemini` `claude` · near: instruction-files, skim, hook-impact
 - <a id="unpinned"></a>[**unpinned**](adapters/stdlib/unpinned/) \
   Version ranges in package.json, pyproject.toml or Cargo.toml that no lockfile holds. \
   Uses advisories. *new* `no-install` `offline` `package` `cargo` · near: lockfiles, typosquat, outdated
@@ -2266,19 +2270,19 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Goes online: upload.pypi.org, to publish a release a maintainer tags. *new* `no-install` `online` `vectors` `port` · near: port-npm, port-nuget, port-maven
 - <a id="repo-index"></a>**repo-index** (idea) \
   This repository as its own deterministic box: its cards, docs and code as dated passages, the same each build, so willow can answer of it. \
-  *new* `no-install` `offline` `repositories` `docs` · near: repo-pile, issue-answer, latent
+  *new* `no-install` `offline` `index` `repositories` · near: indexed-bite, repo-pile, issue-answer
 
 ### Tools you run yourself
 
 - <a id="bench"></a>[**bench**](adapters/stdlib/bench/) \
   How fast the kernel answers on boxes of set sizes, per release, so a slowdown is seen. \
-  *new* `no-install` `offline` `release` · near: profile, pile-store, pile-build
+  *new* `no-install` `offline` `bite` `release` · near: profile, bite-serve, pile-store
 - <a id="bot-venv"></a>[**bot-venv**](adapters/stdlib/bot-venv/) \
   Where your venvs are, in willow-bot or out, their locks and the services running them; and which one has what CI needs, and how to run it. \
   *bot* `no-install` `offline` `test` · near: ci, fast-tests, ci-why
 - <a id="ci-cache"></a>[**ci-cache**](adapters/stdlib/ci-cache/) \
   CI caches pip, npm, .NET and Maven downloads keyed on their lockfiles, so a run skips the installs. \
-  *new* `no-install` `offline` `install` `npm` · near: ci-memo, ci, index-cache
+  *new* `no-install` `offline` `install` `npm` · near: ci-memo, ci, package-contents
 - <a id="ci-why"></a>[**ci-why**](adapters/stdlib/ci-why/) \
   Why CI went red: the failing block pulled out of the job's log, plain, put where people look. \
   *bot* `no-install` `offline` `fails` `pull` · near: ci, red-on-main, build-logs
@@ -2290,13 +2294,13 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `test` · near: ways-live, slow-tests, ci
 - <a id="profile"></a>[**profile**](adapters/stdlib/profile/) \
   Where a question's time goes, function by function, from cProfile, per release. \
-  *new* `no-install` `offline` `release` · near: bench, test-shards, calendar
+  *new* `no-install` `offline` `release` · near: launcher, bench, pile-store
 - <a id="slow-tests"></a>[**slow-tests**](adapters/stdlib/slow-tests/) \
   Each test's time kept per run, with the slowest named and any that got slower flagged. \
   *new* `no-install` `offline` `test` · near: test-shards, mutants, profile
 - <a id="test-shards"></a>[**test-shards**](adapters/stdlib/test-shards/) \
   The CI test jobs split by each test's past time, so every job finishes about together. \
-  *new* `no-install` `offline` `test` · near: slow-tests, ci, profile
+  *new* `no-install` `offline` `test` · near: slow-tests, ci, parallel-read
 
 #### Tools you run yourself: ideas, not built yet, c to g
 
@@ -2308,16 +2312,16 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `pull` `request` · near: ci-baseline, red-on-main, roll-for-merge
 - <a id="code-stats"></a>**code-stats** (idea) \
   Lines, code and complexity per language, per release, as rows the list can answer from. \
-  Needs the scc program; MIT. *new* `needs-install` `offline` `release` `stats` · near: profile, bench, plain-language
+  Needs the scc program; MIT. *new* `needs-install` `offline` `release` `language` · near: profile, bench, plain-language
 - <a id="contribute"></a>**contribute** (idea) \
   For anyone on GitHub, what they can do next in the projects they work on: open pull requests, reviews asked of them, issues assigned. \
   Goes online: GitHub, through gh, with your own login. *bot* `no-install` `online` `pull` `request` · near: upstream-desk, github-archive, quote-review
 - <a id="contributions"></a>**contributions** (idea) \
   A ledger of who contributes to the repo: first-timers and outside contributors called out, bots known by type, never by name. \
-  Goes online: GitHub, through gh, with your own login. *bot* `no-install` `online` `bot` `calls` · near: bot-venv, removed, welcome
+  Goes online: GitHub, through gh, with your own login. *bot* `no-install` `online` `contributor` `known` · near: bot-venv, removed, welcome
 - <a id="docs-i18n"></a>**docs-i18n** (idea) \
   The README in other languages, each checked for drift against the English one. \
-  *new* `no-install` `offline` `readme` `drift` · near: readme, llms-txt, against
+  *new* `no-install` `offline` `readme` `drift` · near: readme, against, llms-txt
 - <a id="forgejo"></a>**forgejo** (idea) \
   What willow's repo needs from Forgejo, Gitea or Codeberg: its host.json and an Actions file, so the repo can move there. \
   Goes online: the Forgejo instance's API, to read the author of a pull request a security report points to. *new* `no-install` `online` `forgejo` `host` ·
@@ -2327,7 +2331,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `command` `fuzz` · near: hook-fuzz, property-tests, hook-replay
 - <a id="gitlab"></a>**gitlab** (idea) \
   What willow's repo needs from GitLab, as github does for GitHub: its host.json and CI file, so the repo can move there. \
-  Goes online: GitLab, through glab, to read the author of a merge request a security report points to. *new* `no-install` `online` `host` `github` · near:
+  Goes online: GitLab, through glab, to read the author of a merge request a security report points to. *new* `no-install` `online` `github` `host` · near:
   forgejo, github, sourcehut
 
 #### Tools you run yourself: ideas, not built yet, n to w
@@ -2390,7 +2394,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `pull` `request` · near: against, ci-bets, ci-baseline
 - <a id="repo-digest"></a>[**repo-digest**](adapters/stdlib/repo-digest/) \
   One page of what this repo needs from you: files nothing declares, a ring in what add-ons use, ideas waiting, and the order they build in. \
-  Uses repo-kinds. *new* `no-install` `offline` `digest` `declares` · near: repo-kinds, readme, many-boxes
+  Uses repo-kinds. *new* `no-install` `offline` `digest` `build` · near: repo-kinds, readme, many-boxes
 - <a id="repo-kinds"></a>[**repo-kinds**](adapters/stdlib/repo-kinds/) \
   Every file of this repo sorted by what it is (code, a card, a test, made by a script, made-up, an idea) and the ones nothing declares. \
   *new* `no-install` `offline` `kinds` `declares` · near: repo-digest, gather, hit-kinds
