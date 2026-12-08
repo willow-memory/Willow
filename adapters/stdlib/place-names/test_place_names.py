@@ -563,3 +563,18 @@ def test_a_tree_drafts_its_own_list_and_a_list_hears_what_it_lacks(tmp_path):
         "Saint John's\n"
     )
     assert run("--box", str(b), "--draft", "--json").returncode == 2
+
+
+def test_the_list_says_which_end_of_a_chain_is_the_big_one(tmp_path):
+    (tmp_path / "r.txt").write_text("Nebraska\n  Lincoln\n")
+    b = box(tmp_path, {"a.txt": "Died in Nebraska, Lancaster County, Lincoln.\n"})
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "--draft")
+    assert got.stdout == (
+        "Nebraska  # on your list\n  Lancaster County\n    Lincoln  # on your list\n"
+    )  # nothing else says which end is which: the list does
+
+
+def test_a_comma_list_of_stops_is_no_chain(tmp_path):
+    b = box(tmp_path, {"a.txt": "Born in Manila, La Union, and Vigan.\n"})
+    got = run("--box", str(b), "--draft")
+    assert got.stdout == "\n# seen as places, in no chain: where is each?\nManila\n"

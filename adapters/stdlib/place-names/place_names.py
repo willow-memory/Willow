@@ -158,10 +158,12 @@ def named(line: str) -> list[str]:
         for got in shape.finditer(line):
             out.append(key(next(filter(None, got.groups()))))
             if shape in (SETTLED, EVENT):  # and the chain the line writes after
-                at = got.end()
+                at, more_ = got.end(), []
                 while more := CHAINED.match(line, at):
-                    out.append(key(more["x"]))
+                    more_.append(key(more["x"]))
                     at = more.end()
+                if not re.match(r"\s*,?\s*(?i:and|or|&)\b", line[at:]):
+                    out += more_  # "Manila, La Union, and Vigan" is a list
     return out
 
 
@@ -745,6 +747,8 @@ def chains_written(pile: list[dict], known: set[str]) -> list[list[str]]:
                     got = [tail["t"]]
                     for y in parts[i + 1 :]:
                         if y and not whole(y):
+                            if re.match(r"(?i)(?:and|or|&)\b", y):
+                                got = []  # "Manila, La Union, and Vigan": a list
                             break
                         got += [y] if y else []  # "[Milford], , Nebraska"
                     if tail.start() == 0 and i > 0:  # back to "in USA"
@@ -804,14 +808,14 @@ def drafted(pile: list[dict], known: set[str], ls: Lists | None) -> list[str]:
             node = node.setdefault(k, {})
     have = set(ls.up) if ls else set()
 
-    def lines(node: dict, depth: int) -> list[str]:
+    def lines(node: dict, depth: int, new_above: bool = False) -> list[str]:
         out = []
         for k in sorted(
             node, key=lambda k: max(spelled[k], key=spelled[k].get).lower()
         ):
-            below = lines(node[k], depth + 1)
-            if k in have and not below:
-                continue
+            below = lines(node[k], depth + 1, k not in have)
+            if k in have and not below and not new_above:
+                continue  # known, and under nothing new
             ways = sorted(spelled[k], key=lambda x: (-spelled[k][x], x))
             note = "  # on your list" if k in have else ""
             out.append("  " * depth + " = ".join(ways) + note)
