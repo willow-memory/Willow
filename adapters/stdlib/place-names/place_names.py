@@ -1,7 +1,7 @@
 """place_names.py: every place your files name, and every line each is
 mentioned, known by what the files do with a name, not a gazetteer.
 
-    python adapters/stdlib/place-names/place_names.py --box DIR [WHERE] [--at FILE] [--regions FILE [--to FOLDER]] [--json]
+    python adapters/stdlib/place-names/place_names.py --box DIR [WHERE] [--at FILE] [--regions FILE [--to FOLDER]] [--draft] [--json]
 
 The places your folder speaks of, most mentioned first, and, named, any one
 of them with every line it's mentioned on:
@@ -66,14 +66,20 @@ A box that reads the folder answers "rallies in the Inland Empire".
 It only reads, but for `--to`. Exit codes, the kernel's: 0 places found, or
 written; 42 none, or WHERE is no place the files name, or no place on the
 list to write; 2 refused, or an --at file with no point.
+
+With `--draft`, a regions list drafted from the chains the files write
+("Milford, Seward, Nebraska, USA"), biggest first, and the places seen in
+no chain; with --regions too, only what the list lacks. It only prints.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -84,9 +90,11 @@ import people  # noqa: E402
 
 USAGE = (
     "usage: place_names.py --box DIR [WHERE] [--at FILE] "
-    "[--regions FILE [--to FOLDER]] [--json]"
+    "[--regions FILE [--to FOLDER]] [--draft] [--json]"
 )
 
+#: what a tree writes where it doesn't know the place: no place's name
+NOWHERE = frozenset(("unknown", "unk", "unkn", "not known", "none", "n/a", "na"))
 #: a place's name: people's shape, and a short word's stop before a word of
 #: the name ("St. Louis", "Mt. Hood"), never last ("moved to Wed. REBOOK")
 FULL = r"[A-ZÀ-Ö][a-zà-öø-ÿ'’]+"
@@ -118,7 +126,24 @@ SETTLED = re.compile(
     r"\b(?:(?i:held|hosted|based|located|born|raised|moved)|lived|lives)"
     rf"\s+(?i:in|at|near|to)\s+(?:the\s+)?(?P<d>{NAME})"
 )
-SHAPES = (FIELD, REGION, SETTLED)
+#: a date as a family tree writes one between an event and its place: "12
+#: MAR 1871", "ABT 1865", "bet. 1840 and 1842"
+DATEISH = (
+    r"(?:\s+(?:(?i:abt|bef|aft|est|cal|bet|and|about|circa|ca|c|jan|feb|mar|apr"
+    r"|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june"
+    r"|july|august|september|october|november|december)\.?|\d{1,4}(?:st|nd|rd|th)?,?))+"
+)
+#: a life's event and where it was, a date between or not: "born 12 MAR 1871
+#: in Milford", "buried in Saint John's Cemetery"
+EVENT = re.compile(
+    r"\b(?i:born|died|buried|married|christened|baptized|baptised|confirmed"
+    rf"|emigrated|immigrated|naturalized)(?:{DATEISH})?\s+(?i:in|at|near)\s+"
+    rf"(?:the\s+)?(?P<f>{NAME})"
+)
+SHAPES = (FIELD, REGION, SETTLED, EVENT)
+#: a place's region after its comma, as a tree writes a place whole:
+#: "Milford, Seward, Nebraska"
+CHAINED = re.compile(rf"\s*,\s*(?P<x>{NAME})(?=\s*(?:[,;.]|$))")
 
 
 def key(name: str) -> str:
@@ -128,11 +153,16 @@ def key(name: str) -> str:
 def named(line: str) -> list[str]:
     """The names the line writes in a place's own shape, lowercased, an
     abbreviation's stop kept ("st. louis"), a name of several words whole."""
-    return [
-        key(next(filter(None, got.groups())))
-        for shape in SHAPES
-        for got in shape.finditer(line)
-    ]
+    out = []
+    for shape in SHAPES:
+        for got in shape.finditer(line):
+            out.append(key(next(filter(None, got.groups()))))
+            if shape in (SETTLED, EVENT):  # and the chain the line writes after
+                at = got.end()
+                while more := CHAINED.match(line, at):
+                    out.append(key(more["x"]))
+                    at = more.end()
+    return out
 
 
 def paired(line: str) -> list[tuple[str, str]]:
@@ -158,6 +188,7 @@ def places(pile: list[dict]) -> set[str]:
         w
         for w in seen
         if w not in people.NEVER
+        and w not in NOWHERE
         and w not in SHORT
         and w not in kernel.FUNCTION
         and people.written_as_name(pile, w)
@@ -321,14 +352,15 @@ def regions(
         indent = len(line) - len(line.lstrip())
         while stack and stack[-1][0] >= indent:
             stack.pop()
-        place = key(names[0])
+        place = fold(key(names[0]))
         inside = [k for _, k in reversed(stack)]
         if inside in up.get(place, []):
             raise ValueError(f"line {n}: {names[0]} is on the list already")
         for x in names:
-            if alias.get(key(x), place) != place:
+            if alias.get(fold(key(x)), place) != place:
                 raise ValueError(f"line {n}: {x} is another place's name")
-            alias[key(x)] = place
+            for f in forms(fold(key(x))):  # "Saint Louis" is "St. Louis"
+                alias.setdefault(f, place)
         up.setdefault(place, []).append(inside)
         shown.setdefault(place, names[0])
         stack.append((indent, place))
@@ -343,7 +375,7 @@ def capitals(text: str) -> dict[str, re.Pattern]:
         for x in raw.split("#", 1)[0].split("="):
             x = x.strip()
             if x.isupper() and len(x.replace(".", "")) <= 4:
-                out[key(x)] = re.compile(rf"(?<![\w.]){re.escape(x)}(?![\w])")
+                out[fold(key(x))] = re.compile(rf"(?<![\w.]){re.escape(x)}(?![\w])")
     return out
 
 
@@ -352,41 +384,192 @@ SAYS_REGION = re.compile(
     r"^\s*[\w ]*?(?:county|state|province|region|country)[\w ]*:\s*(\S.*?)\s*$",
     re.IGNORECASE,
 )
+#: a field that says which place a record is of: `city: Gambier`
+SAYS_OWN = re.compile(
+    r"^\s*[\w ]*?(?:city|town|village|location|venue|place|hometown)[\w ]*:"
+    r"\s*(\S.*?)\s*$",
+    re.IGNORECASE,
+)
+#: a word a place's name is written short in, and its other forms: one name
+#: ("St Louis", "St. Louis", "Saint Louis"); never a name of one word alone
+FORMS = (
+    ("saint", "st", "st."),
+    ("fort", "ft", "ft."),
+    ("mount", "mt", "mt."),
+    ("county", "co", "co."),
+    ("township", "twp", "twp."),
+    ("point", "pt", "pt."),
+)
+#: what a part of a tree's place may end in that says what kind of region,
+#: not which: "Seward" and "Seward Co." are one county
+KINDS = frozenset(("county", "co", "co.", "twp", "twp.", "township", "parish"))
+#: a place the file isn't sure of: "prob. Milford", "[Milford]", "Milford?"
+HEDGE_BEFORE = re.compile(
+    r"(?:\b(?i:prob(?:ably)?|poss(?:ibly)?|perh(?:aps)?|maybe|nr|near|abt|about"
+    r"|circa|ca)\.?\s+|\[\s*)$"
+)
+HEDGE_AFTER = re.compile(r"^\s*[?\]]")
+#: where a line's clause ends: a semicolon, a bracket, a sentence's stop
+#: (not a short word's: "St. Louis", "Co.")
+CLAUSE = re.compile(
+    r"[;()\n]|(?<=[a-z]{3})(?<!prob)(?<!poss)(?<!perh)(?<!abt)\.\s+(?=[A-Z])"
+)
+ZIP = re.compile(r"\s*\b\d{5}(?:-\d{4})?$")
 
 
-def records_say(pile, alias, caps) -> dict[str, list[tuple[int, int, set[str]]]]:
+def fold(text: str) -> str:
+    """Accents aside: "Tábor" is "Tabor", "Côte" is "Cote"."""
+    return "".join(
+        ch
+        for ch in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(ch)
+    )
+
+
+def forms(name: str) -> set[str]:
+    """A name's forms, a short word written each way it is: "st. louis",
+    "st louis", "saint louis"; a name of one word is only itself."""
+    words = name.split()
+    if len(words) < 2:
+        return {name}
+    each = [next((f for f in FORMS if w in f), (w,)) for w in words]
+    return {" ".join(x) for x in itertools.product(*each)}
+
+
+def core(text: str) -> str:
+    """A part of a tree's place as the list knows it: no brackets, no doubt,
+    no word that only says what kind ("Seward Co." is "seward")."""
+    k = fold(key(text.strip(" []?!.")))
+    words = k.split()
+    return " ".join(words[:-1]) if len(words) > 1 and words[-1] in KINDS else k
+
+
+def depth(w: str, up) -> int:
+    return min((len(c) for c in up.get(w, [[]])), default=0)
+
+
+def records_say(pile, alias, caps) -> dict[str, list[tuple[int, int, set, set]]]:
     """Each passage's own word on where it is: the places on the list its
-    region fields name, as (first line, last line, places)."""
-    out: dict[str, list[tuple[int, int, set[str]]]] = {}
+    region fields name, and those its own-place fields (`city:`) and its
+    title do, as (first line, last line, regions, own)."""
+    out: dict[str, list[tuple[int, int, set, set]]] = {}
+
+    def of(m) -> str:
+        w = fold(key(m.group(1))) if m else ""
+        return (
+            alias[w]
+            if w in alias and (w not in caps or caps[w].search(m.group(1)))
+            else ""
+        )
+
     for c in pile:
         lines = c["text"].splitlines()
-        said = set()
-        for ln in lines:
-            m = SAYS_REGION.match(ln)
-            w = key(m.group(1)) if m else ""
-            if w in alias and (w not in caps or caps[w].search(m.group(1))):
-                said.add(alias[w])
+        said = {x for x in (of(SAYS_REGION.match(ln)) for ln in lines) if x}
+        own = {x for x in (of(SAYS_OWN.match(ln)) for ln in lines) if x}
+        for ln in lines:  # and what its title names: "Gambier mini-rally - 2003"
+            if ln.strip().lower().startswith("title:"):
+                own |= {w for a, w in alias.items() if a not in caps
+                        and people.as_word(a).search(ln.split(":", 1)[1])}  # fmt: skip
         out.setdefault(c["path"], []).append(
-            (c["line"], c["line"] + len(lines) - 1, said)
+            (c["line"], c["line"] + len(lines) - 1, said, own)
         )
     return out
 
 
-def placed(w: str, m: dict, up, says) -> tuple[list[str] | None, set[str], bool]:
-    """Where a mention of a place on the list is: the one of its chains its
-    passage's region fields fit, and the places they name that fit none.
-    None where none fits, or no field tells two apart; a field naming a
-    place inside it (Ohio, for the United States) fits. And whether the
-    record said anything of where it is."""
+class Lists:
+    """What reading a mention against the list needs: where each place is,
+    its names and their forms, the short ones in capitals, each part's core."""
+
+    def __init__(self, up, alias, caps):
+        self.up, self.alias, self.caps = up, alias, caps
+        self.cores: dict[str, set[str]] = {}
+        for a, w in alias.items():
+            self.cores.setdefault(core(a), set()).add(w)
+        self.shown = {w: w for w in up}
+        self.names: dict[str, list[re.Pattern]] = {}
+        for a, w in alias.items():
+            self.names.setdefault(w, []).append(people.as_word(a))
+
+    def shown_of(self, w: str) -> str:
+        return self.shown.get(w, w)
+
+    def part(self, text: str, w: str) -> set[str]:
+        """The places a part of a chain names that could hold w: on the
+        list, a region shallower than w (a list of towns is no chain)."""
+        t = ZIP.sub("", text.strip(" .!"))
+        k = fold(key(t.strip(" []?")))
+        if k in self.caps and not self.caps[k].search(t):
+            return set()
+        got = self.cores.get(core(t), set())
+        return {r for r in got if depth(r, self.up) < depth(w, self.up)}
+
+
+def heard(w: str, text: str, ls: Lists) -> tuple[list[list[set[str]]], bool]:
+    """What a line says beside each mention of w: for each clause naming
+    it, the places its other comma parts name; and whether the line hedges
+    it ("prob. Milford?")."""
+    clauses, unsure = [], False
+    for clause in CLAUSE.split(fold(text)):
+        parts = clause.split(",")
+        mine = [
+            i
+            for i, x in enumerate(parts)
+            if any(n.search(x) for n in ls.names.get(w, []))
+        ]
+        if not mine:
+            continue
+        for i in mine:
+            for n in ls.names.get(w, []):
+                for got in n.finditer(parts[i]):
+                    unsure |= bool(HEDGE_BEFORE.search(parts[i][: got.start()]))
+                    unsure |= bool(HEDGE_AFTER.match(parts[i][got.end() :]))
+        clauses.append(
+            [p for i, x in enumerate(parts) if i not in mine if (p := ls.part(x, w))]
+        )
+    return clauses, unsure
+
+
+def verdict(w: str, parts: list[set[str]], up) -> tuple[list[str] | None, set[str]]:
+    """The one of w's chains every part fits, or None and the places of the
+    parts that fit none; a part naming w, or a place inside it, fits."""
     chains = up.get(w, [])
-    said = next(
-        (s for a, b, s in says.get(m["path"], []) if a <= m["line"] <= b), set()
+    parts = [
+        P
+        for P in parts
+        if not any(r == w or any(w in c for c in up.get(r, [])) for r in P)
+    ]
+    fits = [c for c in chains if all(P & set(c) for P in parts)]
+    if len(fits) == 1 and (parts or len(chains) == 1):
+        return fits[0], set()
+    if fits:
+        return None, set()
+    return None, set().union(*(P for P in parts if not any(P & set(c) for c in chains)))
+
+
+def placed(
+    w: str, m: dict, ls: Lists, says
+) -> tuple[list[str] | None, set[str], bool, bool]:
+    """Where a mention of a place on the list is: the one of its chains its
+    record's word fits, its own record's region fields (where it is the
+    record's own place) and the chain the line writes beside it; None where
+    nothing tells two apart, and, where its word fits none, the places it
+    names. And whether the record said anything of where it is, and whether
+    the line isn't sure."""
+    up = ls.up
+    _, _, fields, own = next(
+        (x for x in says.get(m["path"], []) if x[0] <= m["line"] <= x[1]),
+        (0, 0, set(), set()),
     )
-    said = {r for r in said if r != w and not any(w in c for c in up.get(r, []))}
-    fits = [c for c in chains if said <= set(c)]
-    if len(fits) == 1 and (said or len(chains) == 1):
-        return fits[0], set(), bool(said)
-    return None, set() if fits else said, bool(said)
+    fielded = [{r} for r in fields] if w in own else []
+    clauses, unsure = heard(w, m["text"], ls)
+    looks = [verdict(w, fielded + parts, up) for parts in clauses or [[]]]
+    spoke = bool(fielded) or any(clauses)
+    chosen = {tuple(c) for c, _ in looks if c is not None}
+    if len(chosen) == 1 and all(c is not None for c, _ in looks):
+        return list(chosen.pop()), set(), spoke, unsure
+    if not chosen and all(o for _, o in looks):
+        return None, set().union(*(o for _, o in looks)), spoke, unsure
+    return None, set(), spoke, unsure
 
 
 def inside_none(w: str, text: str, longer: list[str]) -> bool:
@@ -398,13 +581,27 @@ def inside_none(w: str, text: str, longer: list[str]) -> bool:
     return re.search(rf"(?<!\w){re.escape(w)}(?!\w)", t) is not None
 
 
-def within(found: dict[str, list[dict]], up, says) -> dict[str, list[dict]]:
+def together(looks: list[tuple]) -> tuple[list[str] | None, set[str], bool, bool]:
+    """Several mentions' word as one (a passage's, or a line's): the chain
+    they all settle, the places they all name elsewhere, or neither."""
+    chosen = {tuple(c) for c, *_ in looks if c is not None}
+    spoke = any(x[2] for x in looks)
+    unsure = any(x[3] for x in looks)
+    speaking = [x for x in looks if x[2]] or looks
+    if len(chosen) == 1 and all(c is not None for c, *_ in speaking):
+        return list(chosen.pop()), set(), spoke, unsure
+    if not chosen and speaking and all(x[1] for x in speaking):
+        return None, set().union(*(x[1] for x in speaking)), spoke, unsure
+    return None, set(), spoke, unsure
+
+
+def within(found: dict[str, list[dict]], ls: Lists, says) -> dict[str, list[dict]]:
     """Each region's lines: its own, and every place's under it, once each;
     a mention whose region its record doesn't settle stays its place's."""
     out: dict[str, dict] = {}
     for w, ms in found.items():
         for m in ms:
-            c = placed(w, m, up, says)[0] or []
+            c = placed(w, m, ls, says)[0] or []
             for r in [w, *c]:
                 out.setdefault(r, {}).setdefault((m["path"], m["line"]), m)
     return {
@@ -441,13 +638,16 @@ def passages(pile: list[dict]) -> dict[str, list[tuple[int, int, str]]]:
     return out
 
 
-def written(folder: Path, own: dict[str, list[dict]], up, shown, pile, says) -> int:
+def written(
+    folder: Path, own: dict[str, list[dict]], ls: Lists, shown, pile, says
+) -> int:
     """A file for each place on the list the files mention, a passage for
     each passage that does: where it is, the title of the record (or its
     line of most words), and the line that says so when that is another; a
     name said in several files, once. Where it is, as the record's own
     region fields settle it; where they don't, each region the list has it
     in, and where they name another, both, the list's and the record's."""
+    up = ls.up
     spans = passages(pile)
     n = 0
     for w, ms in sorted(own.items()):
@@ -460,9 +660,16 @@ def written(folder: Path, own: dict[str, list[dict]], up, shown, pile, says) -> 
             span = next((s for s in spans.get(m["path"], [])
                          if s[0] <= m["line"] <= s[1]), (m["line"], m["line"], ""))  # fmt: skip
             by_passage.setdefault((m["path"], span), []).append(m)
+        for (path, span), got in list(by_passage.items()):
+            if span[2]:
+                continue  # a record, titled: one thing
+            del by_passage[(path, span)]  # untitled, a tree's or a list's:
+            prose = [m for m in got if not LINK.fullmatch(m["text"])] or got
+            for m in prose:  # each line its own, a bare path or link aside
+                by_passage[(path, (m["line"], m["line"], ""))] = [m]
         blocks: dict[str, tuple[int, str]] = {}
         for (path, span), got in by_passage.items():
-            c, other, spoke = placed(w, got[0], up, says)
+            c, other, spoke, unsure = together([placed(w, x, ls, says) for x in got])
             where = chain(w, up, shown, c)
             if other:  # "Gambier, in Ohio by the list, Ontario by the record"
                 theirs = sorted(other, key=lambda r: (-max(map(len, up[r])), r))
@@ -480,7 +687,8 @@ def written(folder: Path, own: dict[str, list[dict]], up, shown, pile, says) -> 
             blocks[name.casefold()] = (
                 settled,
                 (
-                    f"{shown[w]}{', in ' + where if where else ''}: {name}{said}"
+                    f"{shown[w]}{' (not sure)' if unsure else ''}"
+                    f"{', in ' + where if where else ''}: {name}{said}"
                     f"  ({path}:{m['line']})"
                 ),
             )
@@ -491,6 +699,131 @@ def written(folder: Path, own: dict[str, list[dict]], up, shown, pile, says) -> 
         )
         n += 1
     return n
+
+
+#: a part of a chain as a tree writes one: a name, or a short one in capitals
+PART = re.compile(rf"^(?:{NAME}(?:-{NAME})*|[A-Z][A-Z.]{{1,4}})$")
+#: a line that is only a path or a link: "2003/06/temecula"
+LINK = re.compile(r"\S*/\S*")
+#: a place a part ends in: "born 12 MAR 1871 in Milford", "died in USA"
+TAIL = re.compile(rf"(?P<t>{NAME}|\b[A-Z][A-Z.]{{1,4}})$")
+#: what comes before a place a chain starts with: "in USA, Nebraska, …"
+LEADS = re.compile(r"\b(?i:in|at|near|of|from)\s+$")
+
+
+def canon(text: str) -> str:
+    """A part's name with its short words written long: "Seward Co." and
+    "Seward County" are one; "Seward Twp." is its township, not the county."""
+    words = fold(key(text.strip(" []?!."))).split()
+    return " ".join(next((f[0] for f in FORMS if w in f), w) for w in words)
+
+
+def chains_written(pile: list[dict], known: set[str]) -> list[list[str]]:
+    """Each chain the files write a place in, as written, in the order
+    written: from a place already known, each part after its comma that is
+    a name, a short one in capitals or a county ("Seward Co."), doubt and
+    zip codes aside, to the first that isn't; and, before it, the parts
+    back to one a place is said to be in ("died in USA, Nebraska, Lincoln").
+    One of a single place is no chain."""
+    known = {fold(k) for k in known}
+    out = []
+    for c in pile:
+        if Path(c["path"]).suffix.lower() in people.CODE:
+            continue
+        for line in c["text"].splitlines():
+            for clause in CLAUSE.split(line):
+                raw = clause.split(",")
+                parts = [ZIP.sub("", x.strip(" []?!.")).strip() for x in raw]
+
+                def whole(y: str) -> bool:
+                    return bool(PART.match(y) or PART.match(y.rstrip(".")))
+
+                for i, x in enumerate(parts):
+                    tail = TAIL.search(x)
+                    if not (tail and fold(key(tail["t"])) in known):
+                        continue
+                    got = [tail["t"]]
+                    for y in parts[i + 1 :]:
+                        if y and not whole(y):
+                            break
+                        got += [y] if y else []  # "[Milford], , Nebraska"
+                    if tail.start() == 0 and i > 0:  # back to "in USA"
+                        back, k = [], i - 1
+                        while k > 0 and whole(parts[k]):
+                            back.insert(0, parts[k])
+                            k -= 1
+                        first = TAIL.search(parts[k])
+                        if first and LEADS.search(parts[k][: first.start()]):
+                            got = [first["t"], *back, *got]
+                    if len(got) > 1:
+                        out.append(got)
+                    break
+    return out
+
+
+def drafted(pile: list[dict], known: set[str], ls: Lists | None) -> list[str]:
+    """A regions list drafted from the chains the files write, biggest
+    first, each spelling of one place after its ' = '; with a list, only
+    what it lacks, under the places it has. A chain is taken smallest first,
+    as a tree writes one, unless the others put its places the other way
+    round. And the places seen in no chain, so none is left out unsaid."""
+    named = {**(ls.alias if ls else {})}
+
+    def who(x: str) -> str:  # a place on the list by any of its names
+        got = named.get(fold(key(x.strip(" []?!."))))
+        by_core = ls.cores.get(core(x), set()) if ls else set()
+        return got or (next(iter(by_core)) if len(by_core) == 1 else canon(x))
+
+    chains = chains_written(pile, known)
+    rank: dict[str, list[float]] = {}  # 0 the small end, 1 the big
+    for got in chains:
+        for n, x in enumerate(got):
+            rank.setdefault(who(x), []).append(n / (len(got) - 1))
+    tree: dict = {}
+    spelled: dict[str, dict[str, int]] = {}
+    for got in chains:
+        lean = 0.0  # where the other chains put its places, this one aside
+        for n, x in enumerate(got):
+            here = n / (len(got) - 1)
+            others = list(rank[who(x)])
+            others.remove(here)
+            if others:
+                lean += (sum(others) / len(others) - 0.5) * (here - 0.5)
+        if ls and ls.up:  # the list knows which holds which
+            first, last = who(got[0]), who(got[-1])
+            lean = -1 if any(first in c for c in ls.up.get(last, [])) else lean
+        got = list(reversed(got)) if lean >= 0 else got  # biggest first now
+        top = who(got[0])
+        if ls and len(ls.up.get(top, [])) == 1:  # under the list's own regions
+            got = [ls.shown_of(r) for r in reversed(ls.up[top][0])] + got
+        node = tree
+        for x in got:
+            k = who(x)
+            spelled.setdefault(k, {})
+            spelled[k][x] = spelled[k].get(x, 0) + 1
+            node = node.setdefault(k, {})
+    have = set(ls.up) if ls else set()
+
+    def lines(node: dict, depth: int) -> list[str]:
+        out = []
+        for k in sorted(
+            node, key=lambda k: max(spelled[k], key=spelled[k].get).lower()
+        ):
+            below = lines(node[k], depth + 1)
+            if k in have and not below:
+                continue
+            ways = sorted(spelled[k], key=lambda x: (-spelled[k][x], x))
+            note = "  # on your list" if k in have else ""
+            out.append("  " * depth + " = ".join(ways) + note)
+            out += below
+        return out
+
+    out = lines(tree, 0)
+    alone = sorted({who(w) for w in known} - set(spelled) - have)
+    if alone:
+        out += ["", "# seen as places, in no chain: where is each?"]
+        out += [people.shown(w) for w in alone]
+    return out
 
 
 def read_by(cfg: dict, folder: Path) -> bool:
@@ -511,7 +844,8 @@ def nowhere(said: str) -> dict:
 
 def main(argv: list[str]) -> int:
     as_json = "--json" in argv
-    opts, args, it = {}, [], iter(a for a in argv if a != "--json")
+    draft = "--draft" in argv
+    opts, args, it = {}, [], iter(a for a in argv if a not in ("--json", "--draft"))
     for a in it:
         if a in ("--box", "--at", "--regions", "--to"):
             if a in opts:
@@ -523,6 +857,7 @@ def main(argv: list[str]) -> int:
         not opts.get("--box")
         or "" in (opts.get("--at"), opts.get("--regions"), opts.get("--to"))
         or ("--to" in opts and "--regions" not in opts)
+        or (draft and (as_json or args or "--to" in opts))
         or len(args) > 1
         or any(a.startswith("-") for a in args)
     ):
@@ -558,6 +893,9 @@ def main(argv: list[str]) -> int:
               "what the box reads", file=sys.stderr)  # fmt: skip
         return kernel.REFUSED
     pile = kernel.pile_of_box(cfg)
+    written_as = pile
+    if up:  # accents aside, on the list's side and the files'
+        pile = [{**c, "text": fold(c["text"])} for c in pile]
     names = places(pile) | {
         w for w in alias if w in caps or people.written_as_name(pile, w)
     }
@@ -566,26 +904,43 @@ def main(argv: list[str]) -> int:
         print(json.dumps(nowhere(said), ensure_ascii=False) if as_json else said)
         return kernel.ESCALATE
     found = people.mentions(pile, names)
+    if up:  # each line as the file writes it
+        lines = {(p, n): ln.strip() for p, rows in people.file_lines(written_as).items()
+                 for n, ln in rows}  # fmt: skip
+        for ms in found.values():
+            for m in ms:
+                m["text"] = lines.get((m["path"], m["line"]), m["text"])
     for w, shape in caps.items():
         if w in found:
             found[w] = [m for m in found[w] if shape.search(m["text"])]
     for w in [w for w in found if w in alias]:  # "West Virginia" isn't Virginia
         longer = [x for x in alias if x != w and re.search(rf"\b{re.escape(w)}\b", x)]
-        found[w] = [m for m in found[w] if inside_none(w, m["text"], longer)]
+        found[w] = [m for m in found[w] if inside_none(w, fold(m["text"]), longer)]
     for w in [w for w in found if alias.get(w, w) != w]:  # "CA" is California
         found.setdefault(alias[w], []).extend(found.pop(w))
     found = {w: ms for w, ms in found.items() if ms or w not in alias}
     says = records_say(pile, alias, caps) if up else {}
+    ls = Lists(up, alias, caps)
+    ls.shown.update(shown)
+    if draft:
+        out = drafted(written_as, {w for w in found if found[w]}, ls if up else None)
+        print(
+            "\n".join(out)
+            if out
+            else "Nothing to add: every place seen is on the list."
+        )
+        return kernel.ALIVE if out else kernel.ESCALATE
     if "--to" in opts:
-        n = written(folder, found, up, shown, pile, says)
+        n = written(folder, found, ls, shown, written_as, says)
         print(f"wrote {n} place{'s' if n != 1 else ''} on the list to {opts['--to']}")
         return kernel.ALIVE if n else kernel.ESCALATE
     if up:
-        found = {**found, **within(found, up, says)}
+        found = {**found, **within(found, ls, says)}
     at = located(names, recs)
     file = Path(opts.get("--at", "")).name
     if args:
-        where = " ".join(args[0].lower().split())
+        where = fold(key(args[0]))
+        where = alias.get(where, where)  # "Philly", if the list says so
         if where not in found:
             said = f'No place your files name answers to "{args[0]}".'
             print(json.dumps(nowhere(said), ensure_ascii=False) if as_json else said)
@@ -607,9 +962,13 @@ def main(argv: list[str]) -> int:
         return kernel.ALIVE
     inside = {w: chain(w, up, shown) for w in found if w in up}
     for w in inside:  # the record's word against the list's, counted
-        n = sum(1 for m in found[w] if placed(w, m, up, says)[1])
+        heard_ = [placed(w, m, ls, says) for m in found[w]]
+        n = sum(1 for x in heard_ if x[1])
         if n:
             inside[w] += f"; {n} line{'s' if n != 1 else ''} the record puts elsewhere"
+        n = sum(1 for x in heard_ if x[3])
+        if n:
+            inside[w] += f"; {n} line{'s' if n != 1 else ''} not sure"
     for line in roster(found, at, inside, shown):
         print(line)
     return kernel.ALIVE

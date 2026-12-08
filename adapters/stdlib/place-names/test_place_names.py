@@ -31,6 +31,7 @@ def box(tmp_path: Path, files: dict) -> Path:
     pile = tmp_path / "pile"
     pile.mkdir(parents=True)
     for name, text in files.items():
+        (pile / name).parent.mkdir(parents=True, exist_ok=True)
         (pile / name).write_text(text)
     b = tmp_path / "box"
     got = subprocess.run(
@@ -446,14 +447,20 @@ def test_one_place_written_is_one_place(tmp_path):
     assert got.stdout == f"wrote 1 place on the list to {out}\n"
 
 
-def test_a_region_field_names_a_place_the_list_knows_only_as_written():
+def test_a_region_field_and_a_title_say_where_a_record_is():
     says = pn.records_say(
-        [{"path": "a", "line": 1, "text": "state: Ohio\ncountry: us\ncity: Utah\n"},
-         {"path": "a", "line": 9, "text": "Province of origin: CA\n"}],
-        {"ohio": "ohio", "us": "united states", "utah": "utah", "ca": "california"},
+        [{"path": "a", "line": 1,
+          "text": "state: Ohio\ncountry: us\ncity: Utah\n"},
+         {"path": "a", "line": 9, "text": "Province of origin: CA\n"},
+         {"path": "b", "line": 1, "text": "title: Gambier mini-rally\ncountry: CA\n"}],
+        {"ohio": "ohio", "us": "united states", "utah": "utah", "ca": "california",
+         "gambier": "gambier"},
         pn.capitals("US\nCA\n"),
     )  # fmt: skip
-    assert says == {"a": [(1, 3, {"ohio"}), (9, 9, {"california"})]}
+    assert says == {
+        "a": [(1, 3, {"ohio"}, {"utah"}), (9, 9, {"california"}, set())],
+        "b": [(1, 2, {"california"}, {"gambier"})],
+    }
 
 
 def test_regions_and_to_are_refused_when_they_cant_be_kept(tmp_path):
@@ -474,3 +481,85 @@ def test_regions_and_to_are_refused_when_they_cant_be_kept(tmp_path):
         assert got.returncode == 2 and "apart from what the box reads" in got.stderr
     assert run("--box", str(b), "--to", str(tmp_path)).returncode == 2
     assert run("--box", str(b), "--regions", str(tmp_path / "none.txt")).returncode == 2
+
+
+#: weird data from weird places: a rally's record, a tree, a grandmother's
+#: story, a contacts list, notes; every place in it lands somewhere said
+TANGLE = {
+    "contacts.csv.txt": "name,city,state,zip\nPat Novak,Seward,NE,68434\nLee Ortiz,Ciudad de México,CDMX,\n",
+    "grandma.txt": "Grandma Marie always said the family came over from Tabor in Bohemia and\nsettled out past Milford. Frank's people were from Milford, Iowa, not our\nMilford. Papa Josef is buried at Saint John's in Seward.\n",
+    "notes.txt": "Mail to 123 Main St, Seward, NE 68434.\n#moab #seward\nsee moab.example.com and photos/Moab 2003/IMG_0001.jpg\nTrip: Côte d'Ivoire, then Abidjan.\n",
+    "rallies.txt": "title: Scoot Moab - 2004\ncity: Moab\nstate_province: UT\nRiders came from Philly, NYC and SoCal; a few drove up from Vegas.\nWe met in St Louis the year before, then Saint Louis again, then St. Louis.\nFort Collins crew, Ft. Collins again, and the Mt. Hood ride.\nParty in Washington, D.C. after, or DC, whatever.\nMOAB WAS HOT. moab is also a word some people lowercase.\n",
+    "tree/family.ged.txt": "Anna Kral (@I1@): born 12 MAR 1871 in Milford, Seward, Nebraska, USA; died 1940 in Seward, Seward, Nebraska, USA.\nJosef Kral (@I2@): born ABT 1865 in Tábor, Bohemia, Austria-Hungary; died 1931 in SEWARD, NEBRASKA.\nMarie Kral (@I3@): born 1895 in Milford, Seward Co., NE; died 1970 in USA, Nebraska, Lancaster, Lincoln.\nFrank Hrbek (@I4@): born 1890 in Milford, Iowa; died prob. Milford?, Iowa.\nRosa Kral (@I5@): born 1899 in [Milford], , Nebraska; buried in Saint John's Cemetery, Seward Twp., Seward Co., Nebraska.\nKarel Kral (@I6@): born 1850 in Unknown; died at sea.\n",
+}
+TANGLE_LIST = "United States = USA = US\n  Pennsylvania\n    Philadelphia\n  New York\n    New York City\n  California\n    Southern California\n  Nevada\n    Las Vegas\n  Missouri\n    St. Louis\n  Colorado\n    Fort Collins\n  Oregon\n    Mount Hood\n  District of Columbia = DC = Washington D.C.\n  Utah = UT\n    Moab\n  Nebraska = NE\n    Seward County\n      Seward\n      Milford\n    Lancaster County\n      Lincoln\n  Iowa\n    Milford\nAustria-Hungary\n  Bohemia\n    Tabor\nMexico\n  Mexico City\nCôte d'Ivoire\n  Abidjan\n"
+
+
+def tangle(tmp_path):
+    (tmp_path / "r.txt").write_text(TANGLE_LIST)
+    b = box(tmp_path, TANGLE)
+    return b, ["--regions", str(tmp_path / "r.txt")]
+
+
+def test_each_spelling_of_a_place_is_the_place(tmp_path):
+    b, lst = tangle(tmp_path)
+    got = run("--box", str(b), *lst).stdout.splitlines()
+    rows = {r.split("  in ")[0].split(maxsplit=1)[1].strip(): r for r in got[:-1]}
+    assert "St Louis" not in rows and "Saint Louis" not in rows
+    assert rows["St. Louis"].startswith("    1  St. Louis")  # one line, three ways
+    assert rows["Tabor"].startswith("    2  Tabor")  # "Tábor" and "Tabor"
+    assert rows["Mount Hood"].startswith("    1  Mount Hood")  # "Mt. Hood"
+    assert "Unknown" not in rows  # "born 1850 in Unknown"
+    assert rows["Milford"].endswith("in Seward County or Iowa; 2 lines not sure")
+    assert "elsewhere" not in "".join(got)  # a passage's state is its own place's
+
+
+def test_a_chain_beside_a_name_settles_which_and_a_doubt_is_kept(tmp_path):
+    b, lst = tangle(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    run("--box", str(b), *lst, "--to", str(out))
+    got = [ln.split(": ", 1)[0] + "  " + ln.rsplit("(", 1)[1]
+           for ln in (out / "Milford.txt").read_text().split("\n\n")]  # fmt: skip
+    assert got == [
+        "Milford, in Seward County or Iowa  grandma.txt:2)",
+        "Milford, in Seward County or Iowa  grandma.txt:3)",
+        "Milford, in Seward County, Nebraska, United States  tree/family.ged.txt:1)",
+        "Milford, in Seward County, Nebraska, United States  tree/family.ged.txt:3)",
+        "Milford (not sure), in Iowa, United States  tree/family.ged.txt:4)",
+        "Milford (not sure), in Seward County, Nebraska, United States"
+        "  tree/family.ged.txt:5)\n",
+    ]  # "Milford, Iowa"; "Seward Co., NE"; "prob. Milford?"; "[Milford], , Nebraska"
+    assert (
+        (out / "Lincoln.txt")
+        .read_text()
+        .startswith("Lincoln, in Lancaster County, Nebraska, United States: Marie Kral")
+    )  # "USA, Nebraska, Lancaster, Lincoln", written biggest first
+
+
+def test_a_tree_drafts_its_own_list_and_a_list_hears_what_it_lacks(tmp_path):
+    b, lst = tangle(tmp_path)
+    got = run("--box", str(b), "--draft")
+    assert got.returncode == 0
+    assert got.stdout.split("\n\n")[0].splitlines()[:7] == [
+        "Austria-Hungary",
+        "  Bohemia",
+        "    Tábor",
+        "Iowa",
+        "  Milford",
+        "NE",
+        "  Seward",
+    ]
+    assert "USA\n  Nebraska\n    Lancaster\n      Lincoln\n" in got.stdout
+    got = run("--box", str(b), *lst, "--draft")
+    assert got.stdout == (
+        "United States = USA  # on your list\n"
+        "  Nebraska = NE  # on your list\n"
+        "    Seward Co  # on your list\n"
+        "      Seward Twp\n"
+        "        Saint John's Cemetery\n"
+        "\n"
+        "# seen as places, in no chain: where is each?\n"
+        "Saint John's\n"
+    )
+    assert run("--box", str(b), "--draft", "--json").returncode == 2

@@ -101,6 +101,46 @@ is that one's: "West Virginia" is no mention of Virginia. A name given
 twice in the same region is refused, with its line, and so is one of a
 place's names given to another.
 
+**Weird data from weird places**, a rally's scraped record, a family tree,
+a grandmother's story, a contacts list, a folder of notes, each place in it
+lands somewhere said, never dropped unsaid and never guessed:
+
+| As written | Read as |
+|---|---|
+| "St Louis", "Saint Louis", "St. Louis"; "Ft.", "Mt.", "Co.", "Twp.", "Pt." | one place: a short word is its long one, in a name of two words or more |
+| "Tábor" and "Tabor" | one place, accents aside; each line shown as written |
+| "Milford, Iowa"; "Milford, Seward, Nebraska, USA"; "USA, Nebraska, Lancaster, Lincoln"; a row's "Seward,NE,68434" | the chain beside a name settles which Milford, for that line, whichever end it starts; a part only counts if the list has it as a region that could hold the place, so a list of towns ("Moab, Ogden, Provo") is no chain |
+| "Seward, Seward, Nebraska" | the town, in the county: "Seward Co." and "Seward" are one county where a chain names one |
+| `city: Gambier` and `country: Canada` | the record's region fields settle its own place (its `city:`, its title), not every name in its passage |
+| "prob. Milford?", "[Milford]", "near Bend", "likely near Sacramento" | the place, said `(not sure)`, and counted on the roster: "2 lines not sure" |
+| "born 12 MAR 1871 in Milford", "buried in Saint John's Cemetery" | a place by the event's shape, a date between or not, and the chain after it |
+| "born in Unknown", "at sea" | no place |
+| "Philly", "SoCal", "Ciudad de México" | nothing, until your list says so: `Philadelphia = Philly` |
+
+A record with a title is read as one thing; text with none (a tree, a
+list, notes) line by line, a bare path or link only where nothing else
+names the place.
+
+**A list drafted from your files, with `--draft`:** the chains they write,
+biggest first, each spelling of one place after ` = `, and every place
+seen in no chain, so none goes unsaid. A tree's places are written as
+chains, smallest first, so a family's tree drafts most of its own list; a
+chain written the other way round is turned by where the others put its
+places. With `--regions`, only what the list lacks, under what it has:
+
+```
+United States = USA  # on your list
+  Nebraska = NE  # on your list
+    Seward Co  # on your list
+      Seward Twp
+        Saint John's Cemetery
+
+# seen as places, in no chain: where is each?
+Saint John's
+```
+
+It only prints: check it, then keep it as your list.
+
 **And a file each, with `--to FOLDER`,** so a question asked of the box
 finds the region: one file a place on the list that the files name, one
 line a passage that mentions it, saying where it is and what the passage
