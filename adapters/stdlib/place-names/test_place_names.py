@@ -628,3 +628,14 @@ def test_a_place_in_its_own_language_and_script_is_on_the_list(tmp_path):
     got = run("--box", str(b), *lst, "--lang", "xx")
     assert got.returncode == 2 and "no words add-on for 'xx'" in got.stderr
     assert run("--box", str(b), "--lang", "").returncode == 2
+
+
+def test_a_record_of_fields_with_no_title_is_one_thing(tmp_path):
+    (tmp_path / "r.txt").write_text("Utah\n  Moab\n")
+    out = tmp_path / "out"
+    out.mkdir()
+    pile = {"a.txt": "name: Ann Lee\ncity: Moab\nburied: Moab\n"}
+    got = run("--box", str(box(tmp_path, pile)),
+              "--regions", str(tmp_path / "r.txt"), "--to", str(out))  # fmt: skip
+    assert got.returncode == 0, got.stderr
+    assert (out / "Moab.txt").read_text() == "Moab, in Utah: city: Moab  (a.txt:2)\n"
