@@ -158,6 +158,13 @@ that passes is a person, and the roster says what it counted, never who
 matters: a town that does a person's thing can stand in it, and reading the
 roster is how you'd notice.
 
+**Wide, for consent.** `persons(pile, wide=True)` keeps every word the
+rules above pass over as likely no one: after left or visited, after a or
+an, a quoted nickname with no surname after it, a weekday's short form, a
+title or a court's role alone. [consent-register](../consent-register/)
+reads that way, since a word wrongly taken for someone only holds a file
+for a grant, while a person missed lets it out without their say.
+
 **A mention is a line.** Every line that writes the name, in any case,
 counts once and is cited; the drill-down lists them oldest first, dated by
 the line, the nearest date above it in its file, or the file's name, undated

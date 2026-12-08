@@ -5,3 +5,4 @@
 `place-names --things` takes no word that is capitalized only by opening its sentence as a place's thing ("Born in Michigan", "While in New York").
 `people` on all 80 WPA life histories: "he came West" makes no one of West, and a form's "Address 2071 S. W. Park" or "Avenue. Portland." is a house's number, not an event's year.
 `people` on Chronicling America's pages: a title a paper quotes after a name (Capitol "Mohawk", the singing society "Sloboda") is no nickname without a surname after it, and a weekday's short form ("met Wed") is no one. And `place-names` takes no building's kind alone as a place ("held in the Church hall").
+`consent-register` reads the people a file names wide (`people.persons(pile, wide=True)`): the roster's rules that pass over a likely no one ("we visited Grandma", "a friend Maria came", Ray "Hoss", "Justice said") no longer let a file out without that person's say.

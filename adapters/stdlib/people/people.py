@@ -101,21 +101,31 @@ DOES = re.compile(rf"\b(?P<who1>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s+(?:{VERBS})\b"
 DONE_TO = re.compile(
     rf"(?<![\w-])(?!left\b|visit|(?:came|comes)\s+(?:North|South|East|West)\b)(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b"
 )
+#: every verb before a name, left and visited too: what consent holds a file
+#: for, where a town held is a grant asked and a person missed is a file let
+#: out without their say ("We visited Grandma")
+DONE_TO_WIDE = re.compile(rf"\b(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b")
 SPEAKER = re.compile(
     r"^\s*(?:\[[^\]]+\]|\(?\d{1,4}[/:.-]\d[\d/.:,\s-]*(?:[ap]\.?m\.?)?)[\s,–-]*"
     r"(?P<who3>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)(?: [A-ZÀ-Ö][a-zà-öø-ÿ'’]+)?\s*:"
 )
-NEVER = frozenset(
-    "january february march april may june july august september october "
-    "november december monday tuesday wednesday thursday friday saturday "
-    "sunday "
-    # the values code writes capitalized, which a line of code may leave or
-    # call ("left None"): no one, though they outnumber every name there is
-    "none true false "
-    # a title or a court's role, written capitalized before or for a name
-    # ("Mr. Smith", "Prisoner's Defence", "the Coroner"): no one by itself
+#: a title or a court's role, written capitalized before or for a name
+#: ("Mr. Smith", "Prisoner's Defence", "the Coroner"): no one by itself, but
+#: Justice is a name too, so consent's wide reading keeps them
+ROLES = frozenset(
     "mr mrs ms miss dr sir rev defence justice magistrate coroner jury prisoner"
     " counsel court sergeant constable inspector officer detective".split()
+)
+NEVER = (
+    frozenset(
+        "january february march april may june july august september october "
+        "november december monday tuesday wednesday thursday friday saturday "
+        "sunday "
+        # the values code writes capitalized, which a line of code may leave or
+        # call ("left None"): no one, though they outnumber every name there is
+        "none true false".split()
+    )
+    | ROLES
 )
 
 
@@ -147,6 +157,10 @@ QUOTED = re.compile(
     rf"\b(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s*(?P<open>\(\s*)?[\"“](?P<nick>{NAME})[\"”]"
     rf"(?(open)|(?=\s+[A-ZÀ-Ö][a-zà-öø-ÿ'’]+))"
 )
+#: and, for consent, a bare quote with no surname too: Ray "Hoss" came by
+QUOTED_WIDE = re.compile(
+    rf"\b(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s*\(?\s*[\"“](?P<nick>{NAME})[\"”]"
+)
 #: files of code, whose lines call functions, not people: "calls Willow"
 CODE = frozenset(
     ".py .pyi .js .jsx .mjs .ts .tsx .astro .vue .svelte .java .kt .scala .go .rs "
@@ -163,17 +177,18 @@ A_KIND = re.compile(r"\b(?i:an?)\s+(?:(?!named\b|called\b|of\b|the\b)[a-z]+\s+){
 WEEKDAYS = frozenset("mon tue tues wed thu thur thurs fri sat sun".split())
 
 
-def acts(shape: re.Pattern, line: str) -> str | None:
+def acts(shape: re.Pattern, line: str, wide: bool = False) -> str | None:
     """The first word the line has doing a person's thing in this shape,
-    lowercased, or None. Called after a thing's article names it."""
+    lowercased, or None. Called after a thing's article names it. WIDE
+    takes one after a or an too ("a friend Maria came")."""
     for got in shape.finditer(line):
         if (
-            shape is DONE_TO
+            shape in (DONE_TO, DONE_TO_WIDE)
             and got.group().lower().startswith("called")
             and NAMING.search(line[: got.start()])
         ):
             continue
-        if shape is DOES and A_KIND.search(line[: got.start()]):
+        if shape is DOES and not wide and A_KIND.search(line[: got.start()]):
             continue  # "an old Indian came in": one of a kind, no name
         return next(filter(None, got.groups())).lower()
     return None
@@ -190,12 +205,13 @@ def credited(line: str) -> list[str]:
     ]
 
 
-def nicknamed(line: str) -> list[str]:
+def nicknamed(line: str, wide: bool = False) -> list[str]:
     """The names the line writes with a quoted nickname beside them, and
-    each nickname, lowercased, a nickname of several words kept whole."""
+    each nickname, lowercased, a nickname of several words kept whole; WIDE,
+    a bare one with no surname after it too."""
     return [
         " ".join(got[part].lower().split())
-        for got in QUOTED.finditer(line)
+        for got in (QUOTED_WIDE if wide else QUOTED).finditer(line)
         for part in ("name", "nick")
     ]
 
@@ -236,7 +252,7 @@ def titles(pile: list[dict], names: set[str]) -> set[str]:
     }
 
 
-def persons(pile: list[dict]) -> set[str]:
+def persons(pile: list[dict], wide: bool = False) -> set[str]:
     """The words the files treat as people: capitalized at least as often as
     lowercase, at least once doing a person's thing in a file that isn't
     code (called only where it isn't naming a thing), and no month or
@@ -245,7 +261,13 @@ def persons(pile: list[dict]) -> set[str]:
     where the files also write it before a year or an anniversary, as a
     club's or an event's ("Secret Society - 2003"). A name written with a
     quoted nickname beside it (Rowan "Bird" Hart) is a person, and so is the
-    nickname, held the same way."""
+    nickname, held the same way.
+
+    WIDE is for consent, where a word wrongly taken for someone holds a file
+    for a grant, and a person missed lets it out without their say: it
+    keeps every word a narrower reading would pass over as likely no one
+    (after left or visited, after a or an, a bare quote with no surname, a
+    weekday's short form, a title or a court's role alone)."""
     cased: dict[str, list[int]] = {}
     acted: set[str] = set()
     credit: set[str] = set()
@@ -257,12 +279,12 @@ def persons(pile: list[dict]) -> set[str]:
                 cased.setdefault(w, [0, 0])[0] += 1
             if code:
                 continue
-            for shape in (DOES, DONE_TO, SPEAKER):
-                w = acts(shape, line)
+            for shape in (DOES, DONE_TO_WIDE if wide else DONE_TO, SPEAKER):
+                w = acts(shape, line, wide)
                 if w is not None:
                     acted.add(w)
             credit.update(credited(line))
-            credit.update(nicknamed(line))
+            credit.update(nicknamed(line, wide))
         for w in re.findall(r"\b[a-zà-öø-ÿ][a-zà-öø-ÿ'’]+\b", c["text"]):
             if w in cased:
                 cased[w][1] += 1
@@ -271,8 +293,8 @@ def persons(pile: list[dict]) -> set[str]:
     single = {
         w
         for w in acted
-        if w not in NEVER
-        and w not in WEEKDAYS  # "the Board met Wed"
+        if w not in (NEVER - ROLES if wide else NEVER)
+        and (wide or w not in WEEKDAYS)  # "the Board met Wed"
         and w not in kernel.FUNCTION
         and w in cased
         and cased[w][0] >= cased[w][1]

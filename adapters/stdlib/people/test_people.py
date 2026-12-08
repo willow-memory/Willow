@@ -482,6 +482,21 @@ def test_a_place_left_a_kind_of_someone_or_so_called_is_no_one():
     assert pp.persons(pile_of(a="There comes Johnnie with a case\n")) == {"johnnie"}
 
 
+def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
+    """Consent reads wide: a word wrongly taken for someone holds a file for
+    a grant, but a person missed lets it out without their say."""
+    for text, who in (("We visited Grandma.\n", {"grandma"}),
+                      ("a friend Maria came by.\n", {"maria"}),
+                      ('Ray "Hoss" came by.\n', {"ray", "hoss"}),
+                      ("Justice said no.\n", {"justice"}),
+                      ("We met Tues at noon.\n", {"tues"})):  # fmt: skip
+        pile = pile_of(a=text)
+        assert pp.persons(pile) == set(), text
+        assert pp.persons(pile, wide=True) == who, text
+    # a month and a value code writes are still no one, wide or not
+    assert pp.persons(pile_of(a="March came in. left None\n"), wide=True) == set()
+
+
 def test_a_house_number_or_how_long_is_no_events_year():
     for text in ("Address 2071 SW Park Avenue\n", "Address 5471 Ellis Ave., Chicago\n",
                  "Address 2069 SW Park.\n", "Address 2071 SW Park Avenue. Portland.\n",

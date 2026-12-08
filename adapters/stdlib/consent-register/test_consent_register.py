@@ -435,6 +435,14 @@ def test_lets_out_finds_the_names_in_the_files_it_is_given(tmp_path):
              "text": "Dario said the engine was gone. We called Dario twice.\n"}]  # fmt: skip
     got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=pile)
     assert got == {"narrators/ada/new.md": "it names Dario, who hasn't had their say"}
+    # read wide: one visited, or one of a kind, is held for their say too
+    for text, who in (("We visited Grandma at Easter.\n", "Grandma"),
+                      ("a friend Maria came by.\n", "Maria")):  # fmt: skip
+        pile = [{"path": "narrators/ada/new.md", "line": 1, "text": text}]
+        got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=pile)
+        assert got == {
+            "narrators/ada/new.md": f"it names {who}, who hasn't had their say"
+        }
     got, _ = cr.lets_out(box, ["narrators/ada/new.md"], ts="2026-12-03", pile=[])
     assert got == {"narrators/ada/new.md": None}
     assert cr.tells({"ada"}, "Ada Okafor") and cr.tells({"ada okafor"}, "ADA  okafor")
