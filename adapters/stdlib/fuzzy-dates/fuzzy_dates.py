@@ -31,13 +31,17 @@ The grammar is words, small and said in full, and nothing else is guessed:
   '79: `XX79`, `XX79-21`, the century left unspecified because it is unsaid.
 
 - a month and its year with no day, March 1972 or the ISO 1972-03: `1972-03`,
-  the day being the doubt. A day's month, 3 March 1972 or the 3rd of March
-  1972, is a date with its day, and never reads as one.
-A year is four digits, 1000 to 2999, so a price or a page number never
-reads as one. Early, mid and late stay in the phrase, not the EDTF: the
-decade is what the format can carry. Exact days are the kernel's job
-(`newest`), not this one's; the kernel reads no month without its day,
-which is why this does.
+  the day being the doubt;
+- a whole day the kernel doesn't read: in words, at any year (3 March 1972,
+  the 3rd of March 1972, April 25, 1759, 12 MAR 1871: `1759-04-25`), or in
+  numbers in a year outside its 1900-2099 (1759-04-25, 25/04/1759);
+- a year with its era, back to the first: AD 950 `0950`, 450 BC `-0449`
+  (EDTF counts as astronomers do, 1 BC being 0000), about, before or after
+  one too (`-0449~`, `../-1199`).
+A year is four digits, 1000 to 2999, or said with its era, so a price or a
+page number never reads as one. Early, mid and late stay in the phrase, not
+the EDTF: the decade is what the format can carry. A day the kernel reads
+(`newest`: 2003-05-01, 21/10/2026) is left to it.
 
 It only reads. Exit codes, the kernel's: 0 fuzzy dates found; 42 none; 2
 refused.
@@ -59,17 +63,28 @@ MONTHS = {m: i + 1 for i, m in enumerate(
 for _m, _i in list(MONTHS.items()):
     MONTHS[_m[:3]] = _i
 SEASONS = {"spring": 21, "summer": 22, "autumn": 23, "fall": 23, "winter": 24}
-YEAR = r"(?P<year>[12]\d{3})(?!\d)"
+#: an era, in capitals only: "12 ad slots" is no year
+AD = r"(?-i:A\.?D\.?|C\.?E\.?)"
+BC = r"(?-i:B\.?C\.?(?:E\.?)?)"
+#: a year, four digits, 1000 to 2999, and never one before Christ ("about
+#: 1000 BC" is the era's to read)
+YEAR = rf"(?P<year>[12]\d{{3}})(?!\d)(?!\s*{BC}(?![\w.]))"
 MONTH = r"(?P<month>" + "|".join(sorted(MONTHS, key=len, reverse=True)) + r")\b"
 APOS = r"['’](?P<yy>\d\d)(?!\d|s\b)"  # '71, with the century unsaid; '60s is a decade
 SEASON = r"(?P<season>spring|summer|autumn|fall|winter)"
+DAY = r"(?P<day>[1-9]|[12]\d|3[01])"
+#: a four-digit year the kernel's 1900-2099 leaves out
+ODD = r"(?P<year>(?!19|20)[12]\d{3})(?!\d)"
+#: how many days each month can have; February its 29, since a calendar of
+#: the time may leap where today's wouldn't (Julian 1700)
+LENGTH = {2: 29, 4: 30, 6: 30, 9: 30, 11: 30}
 SHAPES = [
     ("about", re.compile(
         rf"\b(?:about|around|circa|c\.|roughly|approximately)\s+(?:{MONTH}\s+)?{YEAR}",
         re.IGNORECASE)),
     ("maybe", re.compile(rf"\b(?:maybe|possibly|perhaps)\s+{YEAR}", re.IGNORECASE)),
     ("decade", re.compile(
-        r"\b(?:(?:early|mid|late)[\s-]+)?(?:the\s+)?(?P<year>[12]\d{2}0)s\b",
+        rf"\b(?:(?:early|mid|late)[\s-]+)?(?:the\s+)?(?P<year>[12]\d{{2}}0)s\b(?!\s*{BC})",
         re.IGNORECASE)),
     ("season", re.compile(
         rf"\b(?P<season>spring|summer|autumn|fall|winter)(?:\s+of)?\s+{YEAR}",
@@ -95,12 +110,57 @@ SHAPES = [
         rf"\b{MONTH}(?:\s+of)?,?\s+{YEAR}", re.IGNORECASE)),
     # the ISO year and month, 2003-05: never part of a whole day, 2003-05-01
     ("iso-month", re.compile(rf"(?<![\d./-])\b{YEAR}-(?P<mm>0[1-9]|1[0-2])(?![\d-])")),
+    # a whole day the kernel doesn't read: in words, at any year ("25th April
+    # 1759", "the 3rd of March 1972", "12 MAR 1871", "April 25, 1759"), or in
+    # numbers in a year outside its 1900-2099 ("1759-04-25", "25/04/1759")
+    ("day", re.compile(
+        rf"(?<![\d./-])(?:the\s+)?{DAY}(?:st|nd|rd|th)?\s+(?:of\s+)?{MONTH}\.?,?\s+{YEAR}",
+        re.IGNORECASE)),
+    ("month-day", re.compile(
+        rf"\b{MONTH}\.?\s+{DAY}(?:st|nd|rd|th)?,?\s+{YEAR}", re.IGNORECASE)),
+    ("iso-day", re.compile(
+        rf"(?<![\d./-])\b{ODD}-(?P<mm>0[1-9]|1[0-2])-(?P<dd>0[1-9]|[12]\d|3[01])(?![\d-])")),
+    ("dmy", re.compile(
+        rf"(?<![\d./-])\b(?P<a>\d{{1,2}})(?P<sep>[/.])(?P<b>\d{{1,2}})(?P=sep){ODD}(?![\d./-])")),
+    # a year with its era, AD or BC (CE, BCE), any year back to the first:
+    # "AD 950", "1066 AD", "450 BC", and about or circa one ("c. 450 BC")
+    ("era", re.compile(
+        rf"\b(?:(?P<about>about|around|circa|c\.|roughly|approximately)\s+"
+        rf"|(?P<rel>before|after)\s+)?"
+        rf"(?:(?-i:A\.?D\.?)\s*(?P<ad>\d{{1,4}})(?!\d|[-/.]\d)"  # AD leads; CE never does
+        rf"|(?<![\d.,/-])(?P<n>\d{{1,4}})\s*(?P<era>{AD}|{BC})(?!\s+[a-z]))"  # "18 CE hours"
+        rf"(?![\w.])", re.IGNORECASE)),
 ]  # fmt: skip
 
 
+def day_of(year: str, month: int, day: int) -> str:
+    """YYYY-MM-DD, or "" where the month has no such day."""
+    return f"{year}-{month:02}-{day:02}" if day <= LENGTH.get(month, 31) else ""
+
+
 def edtf(kind: str, m: re.Match) -> str:
-    """The match's EDTF: the doubt kept, and nothing added."""
+    """The match's EDTF: the doubt kept, and nothing added; "" for a day
+    no month has (31 April, 31/04/1759)."""
     got = m.groupdict()
+    if kind in ("day", "month-day"):
+        return day_of(got["year"], MONTHS[got["month"].lower()], int(got["day"]))
+    if kind == "iso-day":
+        return day_of(got["year"], int(got["mm"]), int(got["dd"]))
+    if kind == "dmy":  # read only where it can't be misread, as the kernel reads
+        a, b = int(got["a"]), int(got["b"])
+        if a == b or a > 12 >= b:
+            return day_of(got["year"], b, a)
+        return day_of(got["year"], a, b) if b > 12 >= a else ""
+    if kind == "era":
+        n = int(got["ad"] or got["n"])
+        bc = bool(got["era"]) and got["era"].upper().startswith("B")
+        if n == 0:
+            return ""  # no year 0 is said: 1 BC is followed by AD 1
+        # EDTF counts as astronomers do: 1 BC is 0000, 450 BC is -0449
+        year = f"-{n - 1:04}" if bc and n > 1 else ("0000" if bc else f"{n:04}")
+        if got["rel"]:
+            return f"../{year}" if got["rel"].lower() == "before" else f"{year}/.."
+        return year + ("~" if got["about"] else "")
     year = got.get("year") or ""
     if kind == "about":
         month = got.get("month")
@@ -138,7 +198,8 @@ def found(pile: list[dict]) -> list[tuple[str, str, str, int]]:
             hits = []
             for kind, shape in SHAPES:
                 for m in shape.finditer(line):
-                    hits.append((m.start(), m.end(), edtf(kind, m), m.group()))
+                    if read := edtf(kind, m):
+                        hits.append((m.start(), m.end(), read, m.group()))
             kept, used = [], set()
             for start, end, read, phrase in sorted(hits):
                 if not used & set(range(start, end)):

@@ -592,7 +592,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Passages that say the same thing in two files, and which one is newer. \
   *new* `no-install` `offline` · near: contradictions, connect, ref-check
 - <a id="fuzzy-dates"></a>[**fuzzy-dates**](adapters/stdlib/fuzzy-dates/) \
-  Dates that admit doubt ('about 1880', 'sometime in March') read and kept with their doubt, in EDTF. \
+  Dates the kernel doesn't read, in EDTF: doubt kept ('about 1880', 'sometime in March'), worded days, old years ('450 BC'). \
   *new* `no-install` `offline` · near: family-tree, syllabus, sort
 - <a id="on-this-day"></a>[**on-this-day**](adapters/stdlib/on-this-day/) \
   What you wrote on this date in earlier years. \
