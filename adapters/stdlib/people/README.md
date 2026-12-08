@@ -113,7 +113,9 @@ in an event's word: rally, run, ride, fest, weekend, parade, reunion,
 picnic, wedding, funeral, day and the like ("Duluth Blister Run", "Harter
 Family Reunion"). A single word is one only written before a year twice
 or more, and never a month, a season or an event's word alone ("Aug
-2004", "Spring 1987", "Rally 2004").
+2004", "Spring 1987", "Rally 2004"). A number before a street is a
+house's, not a year ("Address 2071 SW Park Avenue"), and "14 years" says
+how long, not which ("worked on the Spade Ranch 14 years").
 
 **And what each holds, with `--events --things`:** read as a place's
 things are (place-names), and what it was for or during:
@@ -144,10 +146,14 @@ while "Dad called Nell" and "then called Ferris" still do. And a line of a
 code file (.py, .ts, .astro, .sql, .sh and the like) is never a person's
 doing: "calls Willow server" is a function called, and "Keep replies short"
 a prompt's instruction. A code file's lines still mention a name the rest of
-the folder makes a person. A web page is not code. Every word
+the folder makes a person. A web page is not code. A name after left or
+visited isn't a person's doing ("Train 54 left Portland", "we visited
+Quebec"), though one before them is ("Ferris left early"); nor one after a
+or an and a word or two that describe it ("an old Indian came in": one of a
+kind), nor a verb a hyphen joins ("so-called American hotel"). Every word
 that passes is a person, and the roster says what it counted, never who
-matters: a town someone "left" can stand in it (Odile's roster seats a
-Creek), and reading the roster is how you'd notice.
+matters: a town that does a person's thing can stand in it, and reading the
+roster is how you'd notice.
 
 **A mention is a line.** Every line that writes the name, in any case,
 counts once and is cited; the drill-down lists them oldest first, dated by

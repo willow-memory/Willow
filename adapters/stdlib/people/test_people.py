@@ -465,6 +465,31 @@ def test_no_thing_is_a_body_a_role_a_sum_or_an_abstraction():
     assert pp.thing("silver watch towards") == "silver watch"
 
 
+def test_a_place_left_a_kind_of_someone_or_so_called_is_no_one():
+    """As the WPA's life histories write them."""
+    for text in ("Train 54 left Portland.\nWe visited Quebec.\n",
+                 "an old Indian came in and ate the beans.\n",
+                 'the so-called American hotel\n'):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    assert pp.persons(pile_of(a="Ferris left early.\n")) == {"ferris"}
+    assert pp.persons(pile_of(a="a man named Carew called.\n")) == {"carew"}
+
+
+def test_a_house_number_or_how_long_is_no_events_year():
+    for text in ("Address 2071 SW Park Avenue\n", "Address 5471 Ellis Ave., Chicago\n",
+                 "worked on the Spade Ranch 14 years\n"):  # fmt: skip
+        assert pp.events(pile_of(a=text * 2), set()) == set(), text
+    assert pp.events(pile_of(a="Amerivespa 2004 in St. Louis\n" * 2), set()) == {
+        "amerivespa"
+    }
+
+
+def test_no_thing_runs_on_into_an_adverb_or_a_cut_word():
+    assert pp.thing("house completely furnished") == "house"
+    assert pp.thing("store- keeper") is None, "the line's end cut it"
+    assert pp.thing("scooter rally") == "scooter rally"
+
+
 def test_a_saints_s_is_a_place_not_the_saints(tmp_path):
     files = {"a.txt": "James said hi.\nWe walked in St. James's Park.\n"
                       "James's watch was taken.\n"}  # fmt: skip

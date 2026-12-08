@@ -95,7 +95,11 @@ VERBS = ("said|says|asked|asks|replied|replies|wrote|writes|texted|texts|came"
          "|thanked|thanks|paid|pays|helped|helps|left|arrived|loves|loved")  # fmt: skip
 #: a word doing a person's thing, before or after the verb
 DOES = re.compile(rf"\b(?P<who1>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s+(?:{VERBS})\b")
-DONE_TO = re.compile(rf"\b(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b")
+#: but not left or visited, which name a place more often than anyone ("left
+#: Portland", "visited Quebec"), nor a verb a hyphen joins ("so-called")
+DONE_TO = re.compile(
+    rf"(?<![\w-])(?!left\b|visit)(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b"
+)
 SPEAKER = re.compile(
     r"^\s*(?:\[[^\]]+\]|\(?\d{1,4}[/:.-]\d[\d/.:,\s-]*(?:[ap]\.?m\.?)?)[\s,–-]*"
     r"(?P<who3>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)(?: [A-ZÀ-Ö][a-zà-öø-ÿ'’]+)?\s*:"
@@ -146,6 +150,10 @@ CODE = frozenset(
 )
 
 
+#: a word after a or an, and what describes it, is a kind of someone
+A_KIND = re.compile(r"\b(?i:an?)\s+(?:(?!named\b|called\b|of\b|the\b)[a-z]+\s+){0,2}$")
+
+
 def acts(shape: re.Pattern, line: str) -> str | None:
     """The first word the line has doing a person's thing in this shape,
     lowercased, or None. Called after a thing's article names it."""
@@ -156,6 +164,8 @@ def acts(shape: re.Pattern, line: str) -> str | None:
             and NAMING.search(line[: got.start()])
         ):
             continue
+        if shape is DOES and A_KIND.search(line[: got.start()]):
+            continue  # "an old Indian came in": one of a kind, no name
         return next(filter(None, got.groups())).lower()
     return None
 
@@ -519,8 +529,11 @@ def thing(text: str, names: frozenset[str] | set[str] = frozenset()) -> str | No
             or re.fullmatch(r"\d+(?:[sdl]|st|nd|rd|th)?\.?", low)  # "person 17s"
             or not re.search(r"[^\W\d_]", bare)  # "page 40", "sugars 7.9"
             or (len(low) >= 5 and low.endswith("ed"))  # "stone needed"
+            or (len(low) >= 7 and low.endswith("ly"))  # "house completely", not "rally"
         ):
             break
+        if bare.endswith("-"):
+            break  # "store-", a word the line's end cut in two
         if low in STOPS or not re.fullmatch(r"[\w][\w'’.-]*", bare):
             break  # "the", "UNTIL=2026"
         words.append(bare)
@@ -811,6 +824,14 @@ WHAT_IT_IS = frozenset(
 )
 
 
+#: after a number, a street: the number is a house's ("Address 2071 SW Park
+#: Avenue"), not a year's
+HOUSE = re.compile(
+    r"\s+(?:[NSEW]\.?\s?){0,2}(?:[A-Z][\w.]*\s+){1,2}?(?i:ave|avenue|street|st|road"
+    r"|rd|blvd|boulevard|lane|ln|drive|dr|place|pl|way|court|ct)\b(?!\.?\s+[A-Z][a-z])"
+)
+
+
 def events(pile: list[dict], people_: set[str]) -> set[str]:
     """The names the files write as events: a name before a year or an
     anniversary ("Amerivespa 2004", "Pharaohs 30th Anniversary"), or one of
@@ -841,6 +862,8 @@ def events(pile: list[dict], people_: set[str]) -> set[str]:
                 if ordinal and hit["a"]:  # "Pharaohs 30th Anniversary": the event
                     k = f"{k} {year.lower()} anniversary"  # not the Pharaohs, a club
                 said_year = bool(year) and bool(hit["a"] or not ordinal)
+                said_year = said_year and not re.search(r"\byears?$", year)  # how long
+                said_year = said_year and not HOUSE.match(line, hit.end())
                 said_year = said_year and words[-1].lower() not in NEVER
                 ends_event = len(words) > 1 and words[-1].lower() in EVENT_WORDS
                 if k in people_ or not (said_year or ends_event):
