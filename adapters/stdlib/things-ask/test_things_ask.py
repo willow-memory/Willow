@@ -110,10 +110,10 @@ def test_only_the_lines_around_it_are_sent():
 
 def test_an_answer_lines_agree_on_waits_for_your_seal_and_people_reads_it(tmp_path):
     b = box(tmp_path)
-    srv, url, asked = model({"Pat's Helen?": "Helen is Pat's wife.",
-                             "Mom's Weiler?": "Weiler is a piano.",
-                             'In "Walked': "Biscuit is her grandson.",
-                             'In "Made': "Biscuit is a recipe."})  # fmt: skip
+    srv, url, asked = model({"Pat's Helen,": "Helen is Pat's wife.",
+                             "Mom's Weiler,": "Weiler is a piano.",
+                             'line "Walked': "Biscuit is her grandson.",
+                             'line "Made': "Biscuit is a recipe."})  # fmt: skip
     try:
         got = run(str(SCRIPT), "--box", str(b), "--model", "m", "--url", url, *NOW)
         assert got.returncode == 42, got.stderr
@@ -129,8 +129,9 @@ def test_an_answer_lines_agree_on_waits_for_your_seal_and_people_reads_it(tmp_pa
             " Biscuit is her grandson.; diary.txt:7: Biscuit is a recipe.",
         ]
         assert len(asked) == 4, "a question a line"
-        weiler = next(a for a in asked if "Mom's Weiler?" in a)
-        assert weiler.startswith("Grandma said to come Sunday.\nHammers came")
+        weiler = next(a for a in asked if "Mom's Weiler," in a)
+        assert weiler.startswith("THIS IS YOUR QUESTION. What is Mom's Weiler")
+        assert ":\nGrandma said to come Sunday.\nHammers came" in weiler
         assert "Mom said" not in weiler, "only the lines around it"
         props = {}
         for p in (b / "proposals").glob("*.json"):
@@ -164,7 +165,7 @@ def test_an_answer_lines_agree_on_waits_for_your_seal_and_people_reads_it(tmp_pa
 
 def test_unsure_is_said_and_proposed_to_no_one(tmp_path):
     b = box(tmp_path)
-    srv, url, _ = model({"Biscuit?": "Biscuit is.", "Weiler?": "Weiler is Helen."})
+    srv, url, _ = model({"Biscuit,": "Biscuit is.", "Weiler,": "Weiler is Helen."})
     try:
         got = run(str(SCRIPT), "--box", str(b), "--model", "m", "--url", url,
                   "--limit", "2", *NOW, "--json")  # fmt: skip

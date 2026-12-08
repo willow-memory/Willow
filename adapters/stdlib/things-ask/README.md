@@ -34,12 +34,14 @@ marks each `(?)`, to weigh. Those words are what this asks about, each once,
 on up to three of its lines.
 
 **How each line is asked.** The kernel bites on the line's own words, so the
-question is on your record and the passage that holds the line is served;
-the model is sent that line with the one before and after it, and one
-question: "In this line, what is Mom's Weiler? Answer in a few words,
-starting `Weiler is`." Asked to pick person or thing, every small model
-tried picked the same one for every word; asked what the word is, a 1.5B
-model said "a woman", "a man", "a car".
+question is on your record and the passage that holds the line is served.
+The model is sent one message, in the shape rat's fix asks in: the job in
+capitals and the question plain ("THIS IS YOUR QUESTION. What is Pat's
+Helen, in the line ...?"), the line with the one before and after it,
+labelled with where they are, and what the answer looks like ("Answer in a
+few words, starting `Helen is`, and nothing else."). Asked to pick person or
+thing, every small model tried picked the same one for every word; asked
+what the word is, a 1.5B model said "a woman", "a man", "a car".
 
 **How the answer is read**, by code: what follows "WORD is" with a word for
 a person in it ("a woman", "Jo's friend", "her grandson", but not "a
