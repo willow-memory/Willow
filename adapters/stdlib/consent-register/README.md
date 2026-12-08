@@ -3,7 +3,7 @@ section: Trust and proof
 line: A narrator's grants, until when or after their death, and the say of each person their story names, sealed; an export refuses the rest.
 source: new
 added: 2026-12-02
-version: 0.3.1
+version: 0.3.2
 uses: people
 writes: record
 network: none
@@ -159,7 +159,10 @@ them. Name files by number, not by person.
 **The people a story names.** A story is about more people than the one
 who tells it, and they die, or say no, as its teller does. Each person a
 file names (as [people](../people/) finds them: a name the files treat as
-someone's, doing a person's thing) holds that file back until they have
+someone's, doing a person's thing, read wide: "we visited Grandma", "a
+friend Maria came", Ray "Hoss", a lone "Justice", all of which the
+roster passes over as likely no one, since a town held waits on a grant
+while a person missed would go out without their say) holds that file back until they have
 had their say, whatever the teller's grant lets out:
 
 - **their own grant**, `grant --narrator Rosa --as subject`, over the file
