@@ -115,6 +115,11 @@ lands somewhere said, never dropped unsaid and never guessed:
 | `city: Gambier` and `country: Canada` | the record's region fields settle its own place (its `city:`, its title), not every name in its passage |
 | "prob. Milford?", "[Milford]", "near Bend", "likely near Sacramento" | the place, said `(not sure)`, and counted on the roster: "2 lines not sure" |
 | "born 12 MAR 1871 in Milford", "buried in Saint John's Cemetery" | a place by the event's shape, a date between or not, and the chain after it |
+| "2 PLAC Gambier, Knox, Ohio, USA", as a family tree file (GEDCOM) writes one | a place by its shape, list or none, and the chain after it |
+| "We should paris down the route"; "Lexington Ave"; a row's "Deb K,Columbus,OH,PX200" | no place: a lowercase word where the line capitalizes others, and not after in, at, to, from, near or via; a name before Ave, St, Rd and the like (not "St. Patrick's"); a table's row is no chain |
+| "riding down from columbus lol"; "Back in moab" | the place: a line that capitalizes nothing, or a word where a place goes |
+| "Peru, Ind.", "Mansfield, O." | the place a short name with its stop stands for on your list (`Indiana = Ind.`); one of three letters or more is that name without its stop too |
+| "Co1umbus", "Cincinatti", "Clevland" | asked after, with `--draft`: "the same place?", never taken for it |
 | "born in Unknown", "at sea" | no place |
 | "Philly", "SoCal", "Ciudad de México" | nothing, until your list says so: `Philadelphia = Philly` |
 
@@ -152,6 +157,18 @@ United States = USA  # on your list
 # seen as places, in no chain: where is each?
 Saint John's
 ```
+
+With a list, it ends by asking after each word of six letters or more
+spelled within a letter or two of a place on it, as a scan or a hurried
+hand writes one (not "Toronto's", nor "Canadian"):
+
+```
+# written nearly as a place on your list: the same place?
+Co1umbus  # Columbus? (scan.txt:1)
+Clevland  # Cleveland? (index.json:1537)
+```
+
+One that is, you give as a name of the place: `Cleveland = Clevland`.
 
 It only prints: check it, then keep it as your list.
 

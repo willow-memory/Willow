@@ -74,6 +74,7 @@ no chain; with --regions too, only what the list lacks. It only prints.
 
 from __future__ import annotations
 
+import difflib
 import itertools
 import json
 import math
@@ -141,7 +142,10 @@ EVENT = re.compile(
     rf"|emigrated|immigrated|naturalized)(?:{DATEISH})?\s+(?i:in|at|near)\s+"
     rf"(?:the\s+)?(?P<f>{NAME})"
 )
-SHAPES = (FIELD, REGION, SETTLED, EVENT)
+#: where a family tree file says a life's event was: "2 PLAC Gambier, Knox,
+#: Ohio, USA", as GEDCOM writes it
+GEDCOM = re.compile(rf"^\s*\d+\s+PLAC\s+(?P<g>{NAME})")
+SHAPES = (FIELD, REGION, SETTLED, EVENT, GEDCOM)
 #: a place's region after its comma, as a tree writes a place whole:
 #: "Milford, Seward, Nebraska"
 CHAINED = re.compile(rf"\s*,\s*(?P<x>{NAME})(?=\s*(?:[,;.]|$))")
@@ -158,7 +162,7 @@ def named(line: str) -> list[str]:
     for shape in SHAPES:
         for got in shape.finditer(line):
             out.append(key(next(filter(None, got.groups()))))
-            if shape in (SETTLED, EVENT):  # and the chain the line writes after
+            if shape in (SETTLED, EVENT, GEDCOM):  # and the chain the line writes after
                 at, more_ = got.end(), []
                 while more := CHAINED.match(line, at):
                     more_.append(key(more["x"]))
@@ -362,8 +366,12 @@ def regions(
         for x in names:
             if alias.get(fold(key(x)), place) != place:
                 raise ValueError(f"line {n}: {x} is another place's name")
-            for f in forms(fold(key(x))):  # "Saint Louis" is "St. Louis"
-                alias.setdefault(f, place)
+            short = x.rstrip(".")  # "Ind." is written "Ind" too
+            bare = (
+                [short] if x != short and len(short) >= 3 and "." not in short else []
+            )
+            for f in [g for y in (x, *bare) for g in forms(fold(key(y)))]:
+                alias.setdefault(f, place)  # "Saint Louis" is "St. Louis"
         up.setdefault(place, []).append(inside)
         shown.setdefault(place, names[0])
         stack.append((indent, place))
@@ -681,12 +689,45 @@ def passages(pile: list[dict]) -> dict[str, list[tuple[int, int, str]]]:
     return out
 
 
+#: what follows a name a street is named for: "Lexington Ave", "Main St."
+#: but not a saint's: "Baltimore St. Patrick's Day"
+STREET = (
+    r"\s+(?i:ave|avenue|st(?!\.?\s+[A-Z])|street|rd|road|blvd|boulevard|ln|lane"
+    r"|pike|pkwy)\b"
+)
+
+
+def a_street(w: str, text: str) -> bool:
+    """Whether the line writes the name only as a street's: "Lexington Ave
+    is in NYC"."""
+    text = fold(text)
+    at = list(re.finditer(rf"(?i)(?<![\w.]){re.escape(w)}(?![\w])", text))
+    return bool(at) and all(re.match(STREET, text[m.end() :]) for m in at)
+
+
+def a_place_here(w: str, text: str) -> bool:
+    """Whether the line can mean the place: it writes the name as a name,
+    or lowercase where it writes nothing capitalized ("riding down from
+    columbus lol") or after what a place follows ("Back in moab"); never
+    only as a street's."""
+    low = fold(text).lower()
+    return not a_street(w, text) and (
+        capital(w, text)
+        or not any(ch.isupper() for ch in text)
+        or bool(
+            re.search(rf"\b(?:in|at|to|from|near|via)\s+{re.escape(w)}(?![\w])", low)
+        )
+    )
+
+
 def capital(w: str, text: str) -> bool:
-    """Whether the line writes the place as a name, not as a slug's words."""
+    """Whether the line writes the place as a name, not as a slug's words:
+    a word of it capitalized, or in a script with no capitals."""
+    words = set(re.findall(r"\w+", w))  # "u.s.a." is u, s and a
     return any(
-        x[:1].isupper()
+        x[:1].isupper() or x.lower() == x.upper()
         for x in re.findall(r"\w+", text)
-        if fold(x.lower()) in w.split()
+        if fold(x.lower()) in words
     )
 
 
@@ -769,7 +810,7 @@ LINK = re.compile(r"\S*/\S*")
 #: a place a part ends in: "born 12 MAR 1871 in Milford", "died in USA"
 TAIL = re.compile(rf"(?P<t>{NAME}|\b[A-Z][A-Z.]{{1,4}})$")
 #: what comes before a place a chain starts with: "in USA, Nebraska, …"
-LEADS = re.compile(r"\b(?i:in|at|near|of|from)\s+$")
+LEADS = re.compile(r"\b(?i:in|at|near|of|from)\s+$|^\s*\d+\s+PLAC\s+$")
 
 
 def canon(text: str) -> str:
@@ -793,6 +834,8 @@ def chains_written(pile: list[dict], known: set[str]) -> list[list[str]]:
             continue
         for line in c["text"].splitlines():
             for clause in CLAUSE.split(line):
+                if len(re.findall(r",[^\s\d]", clause)) >= 2:
+                    continue  # "Deb K,Columbus,OH,PX200": a table's row
                 raw = clause.split(",")
                 parts = [ZIP.sub("", x.strip(" []?!.")).strip() for x in raw]
 
@@ -886,6 +929,37 @@ def drafted(pile: list[dict], known: set[str], ls: Lists | None) -> list[str]:
     if alone:
         out += ["", "# seen as places, in no chain: where is each?"]
         out += [people.shown(w) for w in alone]
+    near = spelled_near(pile, ls) if ls else []
+    if near:
+        out += ["", "# written nearly as a place on your list: the same place?"]
+        out += near
+    return out
+
+
+def spelled_near(pile: list[dict], ls: Lists) -> list[str]:
+    """Each word of six letters or more written as a name and spelled within
+    a letter or two of a place on the list, as a scan or a hurried hand
+    writes one: "Co1umbus", "Cincinatti". Not the place's own possessive
+    ("Toronto's") or its people's word ("Canadian", "Argentine"). The place
+    it is near after its '#', and where it is."""
+    ones = sorted(w for w in ls.alias if " " not in w and len(w) >= 5)
+    out, seen = [], set()
+    for c in pile:
+        if Path(c["path"]).suffix.lower() in people.CODE:
+            continue
+        for n, line in enumerate(c["text"].splitlines(), c["line"]):
+            for x in re.findall(r"\b[A-Z][\w'’]{5,}", line):
+                k = fold(re.sub(r"['’]s$", "", x).lower())
+                if k in seen or k in ls.alias or not re.search(r"[a-z]", x):
+                    continue
+                seen.add(k)
+                got = difflib.get_close_matches(k, ones, n=1, cutoff=0.8)
+                if got and not (
+                    k.endswith(("an", "ine", "ese", "ish"))
+                    and k[: len(got[0]) - 2] == got[0][:-2]
+                ):  # "Canadian" is Canada's people, not a spelling of it
+                    place = ls.shown.get(ls.alias[got[0]], got[0])
+                    out.append(f"{x}  # {place}? ({c['path']}:{n})")
     return out
 
 
@@ -977,6 +1051,8 @@ def main(argv: list[str]) -> int:
         for ms in found.values():
             for m in ms:
                 m["text"] = lines.get((m["path"], m["line"]), m["text"])
+    for w in found:  # "paris down the route", "Lexington Ave"
+        found[w] = [m for m in found[w] if a_place_here(w, m["text"])]
     for w, shape in caps.items():
         if w in found:
             found[w] = [m for m in found[w] if shape.search(m["text"])]

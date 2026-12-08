@@ -639,3 +639,54 @@ def test_a_record_of_fields_with_no_title_is_one_thing(tmp_path):
               "--regions", str(tmp_path / "r.txt"), "--to", str(out))  # fmt: skip
     assert got.returncode == 0, got.stderr
     assert (out / "Moab.txt").read_text() == "Moab, in Utah: city: Moab  (a.txt:2)\n"
+
+
+#: a shoebox: a family tree file, a members' table, a scan and some chat
+SHOEBOX = {
+    "tree.ged": "0 @I1@ INDI\n1 BIRT\n2 DATE ABT 1851\n"
+    "2 PLAC Gambier, Knox, Ohio, USA\n",
+    "members.csv": "name,city,state,scooter\nDeb K,Columbus,OH,PX200\n",
+    "scan.txt": "We left Co1umbus at dawn and reached Cincinatti by noon.\n",
+    "chat.txt": "riding down from columbus lol\n"
+    "We should paris down the route.\nLexington Ave is in NYC.\n"
+    "Grandpa was born in Peru, Ind. in 1902.\n",
+}
+SHOEBOX_LIST = (
+    "United States = USA\n  Ohio = OH\n    Columbus\n    Cincinnati\n"
+    "    Lexington\n  Indiana = Ind.\n    Peru\nFrance\n  Paris\n"
+)
+
+
+def test_a_family_tree_file_says_where_with_no_list(tmp_path):
+    b = box(tmp_path, SHOEBOX)
+    got = run("--box", str(b))
+    assert "Gambier" in got.stdout and "Knox" in got.stdout
+    draft = run("--box", str(b), "--draft").stdout
+    assert "USA\n  Ohio\n    Knox\n      Gambier\n" in draft
+    assert "PX200" not in draft  # a table's row is no chain
+
+
+def test_a_word_a_name_is_written_as_is_the_place_and_no_other(tmp_path):
+    (tmp_path / "r.txt").write_text(SHOEBOX_LIST)
+    b = box(tmp_path, SHOEBOX)
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt")).stdout
+    assert "Paris" not in got  # "paris down the route"
+    assert "Lexington" not in got  # a street's name
+    assert "Ind " not in got and "Peru" in got  # "Ind." is Indiana
+    col = run("--box", str(b), "--regions", str(tmp_path / "r.txt"), "Columbus")
+    assert "chat.txt:1" in col.stdout  # lowercase, where nothing is capitalized
+    assert "members.csv:2" in col.stdout
+    assert pn.a_place_here("moab", "Back in moab.")
+    assert not pn.a_place_here("baltimore", "Baltimore Ave")
+    assert pn.a_place_here("baltimore", "Baltimore St. Patrick's Day")
+
+
+def test_a_draft_asks_after_a_name_spelled_nearly_as_one_on_the_list(tmp_path):
+    (tmp_path / "r.txt").write_text(SHOEBOX_LIST + "Canada\n")
+    pile = {**SHOEBOX, "more.txt": "Canadian riders. Columbus's best.\n"}
+    draft = run("--box", str(box(tmp_path, pile)), "--regions",
+                str(tmp_path / "r.txt"), "--draft").stdout  # fmt: skip
+    near = draft.split("the same place?\n", 1)[1]
+    assert near == (
+        "Co1umbus  # Columbus? (scan.txt:1)\nCincinatti  # Cincinnati? (scan.txt:1)\n"
+    )
