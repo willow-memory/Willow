@@ -284,6 +284,28 @@ def test_short_names_in_capitals_are_matched_only_in_capitals():
     assert not shape["us"].search("U.S.") and shape["u.s."].search("in the U.S.")
 
 
+def test_a_short_name_is_four_letters_at_most_in_capitals():
+    shape = pn.capitals("Nevada = NEVA\nVermont = VERMT\n")
+    assert sorted(shape) == ["neva"]  # VERMT is a word, in any case
+
+
+def test_a_place_on_the_list_is_shown_as_the_list_writes_it(tmp_path):
+    (tmp_path / "r.txt").write_text("Mid-Atlantic\n  Beaver Run\n")
+    b = box(tmp_path, {"a.txt": "title: ESRA\ncity: Beaver Run\n"})
+    got = run("--box", str(b), "--regions", str(tmp_path / "r.txt"))
+    assert got.stdout.splitlines()[:2] == [
+        "    1  Beaver Run    in 1 file; in Mid-Atlantic",
+        "    1  Mid-Atlantic  in 1 file",
+    ]
+    got = run("--box", str(b), "mid-atlantic", "--regions", str(tmp_path / "r.txt"))
+    assert got.stdout.splitlines()[-1] == '1 mention of "Mid-Atlantic" in 1 file'
+    got = run("--box", str(b), "--json", "--regions", str(tmp_path / "r.txt"))
+    assert [g["name"] for g in json.loads(got.stdout)["groups"]] == [
+        "Beaver Run",
+        "Mid-Atlantic",
+    ]
+
+
 def test_each_place_on_the_list_gets_a_file_a_passage_a_record(tmp_path):
     (tmp_path / "regions.txt").write_text(REGIONS)
     out = tmp_path / "places"

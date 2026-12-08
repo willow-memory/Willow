@@ -253,15 +253,19 @@ def roster(
     found: dict[str, list[dict]],
     at: dict[str, str] | None = None,
     inside: dict[str, str] | None = None,
+    named: dict[str, str] | None = None,
 ) -> list[str]:
+    """A row a place, most mentioned first; a place on a regions list by
+    the name the list writes ("Mid-Atlantic"), and where it is."""
+    named = named or {}
     rows = sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-    width = max(len(people.shown(w)) for w, _ in rows)
+    width = max(len(named.get(w) or people.shown(w)) for w, _ in rows)
     out = []
     for w, ms in rows:
         files = len({m["path"] for m in ms})
         dated = sorted(m["when"] for m in ms if m["when"])
         span = f", {people.day(dated[0])} to {people.day(dated[-1])}" if dated else ""
-        line = f"{len(ms):>5}  {people.shown(w):<{width}}  in {files} file{'s' if files != 1 else ''}{span}"
+        line = f"{len(ms):>5}  {named.get(w) or people.shown(w):<{width}}  in {files} file{'s' if files != 1 else ''}{span}"
         line = f"{line}; {at[w]}" if at and w in at else line
         out.append(f"{line}; in {inside[w]}" if inside and inside.get(w) else line)
     out.append(
@@ -271,7 +275,10 @@ def roster(
 
 
 def report(
-    found: dict[str, list[dict]], at: dict[str, str] | None = None, file: str = ""
+    found: dict[str, list[dict]],
+    at: dict[str, str] | None = None,
+    file: str = "",
+    named: dict[str, str] | None = None,
 ) -> dict:
     """The list and every place's lines as one report: a group a place,
     most mentioned first, a row a mention, oldest first, undated last; with
@@ -279,6 +286,7 @@ def report(
     doc = people.report(found)
     for g in doc["groups"]:
         w = key(g["name"])
+        g["name"] = (named or {}).get(w) or g["name"]
         if at and w in at:
             g["rows"].insert(0, {"where": file, "what": at[w]})
     n = len(doc["groups"])
@@ -509,14 +517,19 @@ def main(argv: list[str]) -> int:
         if not as_json:
             if where in at:
                 print(f"{file}: {at[where]}")
-            for line in people.drill(where, found[where]):
+            lines = people.drill(where, found[where])
+            if where in shown:  # the list's own name, not a guess at its case
+                lines[-1] = lines[-1].replace(
+                    f'"{people.shown(where)}"', f'"{shown[where]}"'
+                )
+            for line in lines:
                 print(line)
             return kernel.ALIVE
     if as_json:
-        print(json.dumps(report(found, at, file), ensure_ascii=False))
+        print(json.dumps(report(found, at, file, shown), ensure_ascii=False))
         return kernel.ALIVE
     inside = {w: chain(w, up, shown) for w in found if w in up}
-    for line in roster(found, at, inside):
+    for line in roster(found, at, inside, shown):
         print(line)
     return kernel.ALIVE
 
