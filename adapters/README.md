@@ -184,6 +184,9 @@ what's near it:
 
     python adapters/stdlib/similar/similar.py near "your idea in a sentence"
 
+Something near is extended or connected to, not added again; a new one
+beside it only on the maintainer's word (CONTRIBUTING.md says how).
+
 To build one, make its folder, write its card with the header (the same
 promises, or changed in the open with the reason in the pull request), and
 take its entry out of [planned.json](planned.json) in the same change, then

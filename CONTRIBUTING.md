@@ -190,12 +190,15 @@ Before you add it, see what's already near it:
 
     python adapters/stdlib/similar/similar.py near "your idea in a sentence"
 
-If something built is close, connecting to it may be the better idea. On the
-pull request, CI's run summary lists what's near each idea you add, and
-willow-bot posts the same list in its status comment, read from the run's
-`similar` artifact. That list is a suggestion; only
-the maintainer decides. CI does refuse an idea with the same line as one
-already listed.
+If something is close, extend it or connect to it: a near entry is not
+built again. A new card beside a near one goes in only on the maintainer's
+word, never on its author's: only a person can say two ideas are not one.
+On the pull request, CI's run summary lists what's near each idea you add,
+and willow-bot posts the same list in its status comment, read from the
+run's `similar` artifact. An added card or idea with something near holds
+the `similar` check (exit 42) until the maintainer labels the pull request
+`near-ok` and runs it again. CI refuses outright an idea with the same line
+as one already listed.
 
 ### When a stack falls short, build last
 
