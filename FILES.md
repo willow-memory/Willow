@@ -401,7 +401,7 @@ willow/
 │   │   │   ├── test_build_logs.py
 │   │   │   └── README.md     its card
 │   │   ├── call-graph/
-│   │   │   ├── call_graph.py Your Python code as a call graph, read with no install: each function, its signature, what it calls and what calls it, by file and line
+│   │   │   ├── call_graph.py Your Python code as a call graph: each function, its signature, what it calls and what calls it
 │   │   │   ├── test_call_graph.py
 │   │   │   └── README.md     its card
 │   │   ├── code-comments/
@@ -1392,7 +1392,7 @@ willow/
 
 ```
 │   │   ├── suspects/
-│   │   │   ├── suspects.py   Where a bug most likely is: the functions your failing tests ran and your passing tests mostly didn't, ranked, before anyone reads the code
+│   │   │   ├── suspects.py   Where a bug most likely is: the functions failing tests ran and passing tests mostly didn't, ranked
 │   │   │   ├── suspects_trace.py the pytest plugin suspects.py runs the tests with
 │   │   │   ├── test_suspects.py
 │   │   │   └── README.md     its card
@@ -1468,7 +1468,7 @@ willow/
 │   │   │   ├── test_hook_ask_first.py
 │   │   │   └── README.md     its card
 │   │   ├── hook-checks/
-│   │   │   ├── hook_checks.py A PostToolUse hook that runs the repo's fast checks on the file just edited and hands back only what failed, the same for the same file
+│   │   │   ├── hook_checks.py A PostToolUse hook: the repo's fast checks on the file just edited, and only what failed
 │   │   │   ├── test_hook_checks.py
 │   │   │   └── README.md     its card
 │   │   ├── hook-compact/
@@ -2082,7 +2082,7 @@ willow/
 │   │   │   └── README.md
 │   │   ├── layered/
 │   │   │   ├── conftest.py
-│   │   │   ├── layered.py    Suggestions from a model bigger than this machine's memory, run inside the add-on one layer at a time from disk through AirLLM: no server, nothing listening
+│   │   │   ├── layered.py    Suggestions from a model bigger than memory, one layer at a time from disk through AirLLM
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── test_layered.py
