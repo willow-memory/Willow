@@ -22,13 +22,15 @@ know.
     python adapters/stdlib/hosted-by/hosted_by.py series --box DIR [--kind WORD] [--waiting] [--json]
 
 **`link` keeps one member's word as a file of theirs**, in `--to`, their
-own folder (it must be there), named for the event, the group and them.
+own folder (it must be there), named for its date, them and a fingerprint
+of what it says, never its words (a club named "Secret Society" would be
+taken for a key's file on the way in).
 The folder is kept apart from what the box reads, never in its pile or a
 source (a box's files are never written to), and comes in as any of the
 member's files do, mirrored by a runtime's bring:
 
     link --box nasa --to sweetpea --event "Camp Scoot 2007" --group Pharaohs --by SweetPea --kind rally
-    wrote sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt:
+    wrote sweetpea/2007-08 SweetPea 0a0033f540.txt:
       Camp Scoot 2007 was a Pharaohs rally, said by SweetPea on 2026-12-08.
 
 Its first line says it in a sentence, so a question ("which club ran Camp
@@ -62,12 +64,12 @@ line, an `event:` or `rally:` line and a `said_by:` line:
 
     hosted-by: populated, 2 links, 2 groups, 1 event said two ways
     ## Atomic SC
-      riggs/2007-08 Camp Scoot -- Atomic SC (Riggs).txt:1         2007-08  Camp Scoot, said by Riggs on 2026-12-08
+      riggs/2007-08 Riggs 0a0997d9f6.txt:1        2007-08  Camp Scoot, said by Riggs on 2026-12-08
     ## Pharaohs
-      sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt:1  2007-08  Camp Scoot, said by SweetPea on 2026-12-08
+      sweetpea/2007-08 SweetPea 0a0033f540.txt:1  2007-08  Camp Scoot, said by SweetPea on 2026-12-08
     ## said two ways
-      riggs/2007-08 Camp Scoot -- Atomic SC (Riggs).txt:1         2007-08  Camp Scoot: Atomic SC, said by Riggs
-      sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt:1  2007-08  Camp Scoot: Pharaohs, said by SweetPea
+      riggs/2007-08 Riggs 0a0997d9f6.txt:1        2007-08  Camp Scoot: Atomic SC, said by Riggs
+      sweetpea/2007-08 SweetPea 0a0033f540.txt:1  2007-08  Camp Scoot: Pharaohs, said by SweetPea
 
 An event two members gave to different groups is under each, and again
 under "said two ways": both kept, neither chosen, as kept-clash keeps two

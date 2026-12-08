@@ -17,7 +17,7 @@ files:
 
     link --box nasa --to sweetpea --event "Camp Scoot 2007" --group Pharaohs \\
          --by SweetPea --kind rally
-    wrote sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt:
+    wrote sweetpea/2007-08 SweetPea 0a0033f540.txt:
       Camp Scoot 2007 was a Pharaohs rally, said by SweetPea on 2026-12-08.
 
 The file's first line says it in a sentence, so a question finds it; the
@@ -42,7 +42,7 @@ with a `group:` or `club:` line, an `event:` or `rally:` line and a
 
     hosted-by: populated, 4 links, 2 groups, 1 event said two ways
     ## Atomic SC
-      sweetpea/2004-08 Camp Scoot -- Atomic SC (SweetPea).txt:1  2004-08  Camp Scoot, said by SweetPea on 2026-12-08
+      sweetpea/2004-08 SweetPea 415cc594da.txt:1  2004-08  Camp Scoot, said by SweetPea on 2026-12-08
     ## said two ways
       ...
 
@@ -72,6 +72,7 @@ series); 2 refused.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -254,6 +255,16 @@ def series_of(title: str, kind: str = "") -> str:
     return " ".join(w for w in ws if not (NTH.match(w) or ROMAN.match(w) or w in drop))
 
 
+def file_name(when: str, name: str, group: str, who: str) -> str:
+    """A link's file name: its date, who said it, and a fingerprint of what
+    it says, never its words, so a name like "Secret Society" isn't taken
+    for a key's file on the way in (gather leaves those out)."""
+    h = hashlib.sha256(
+        f"{name}\n{group}\n{when}\n{who}".casefold().encode()
+    ).hexdigest()
+    return UNSAFE.sub("-", f"{when} {who} {h[:10]}.txt")
+
+
 def write_link(folder: Path, picked: list[dict], group: str, kind: str,
                day: str, by: str = "", source: str = "") -> str:  # fmt: skip
     """One link's file, for the event the records are: where it went and
@@ -267,7 +278,7 @@ def write_link(folder: Path, picked: list[dict], group: str, kind: str,
     tail = [f"said_by: {by}", f"said_on: {day}"] if by else [f"from: {source}"]
     body = [sentence, f"group: {group}", f"event: {name}", f"when: {when}",
             *[f"on record: {e['where']}" for e in picked], *tail]  # fmt: skip
-    file = folder / UNSAFE.sub("-", f"{when} {name} -- {group} ({by or source}).txt")
+    file = folder / file_name(when, name, group, by or source)
     if file.exists():
         return ""
     file.write_text("\n".join(body) + "\n", encoding="utf-8")

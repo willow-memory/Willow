@@ -79,7 +79,7 @@ def listed(b: Path, *more: str) -> dict:
 def test_a_members_word_is_a_file_of_theirs_that_says_it_in_a_sentence(box):
     got = link(box, "SweetPea", "Camp Scoot 2007", "Pharaohs", "--kind", "rally")
     assert got.returncode == 0, got.stderr
-    file = box.parent / "members/sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt"
+    file = box.parent / "members/sweetpea/2007-08 SweetPea 0a0033f540.txt"
     assert file.read_text().splitlines() == [
         "Camp Scoot 2007 was a Pharaohs rally, said by SweetPea on 2026-12-08.",
         "group: Pharaohs",
@@ -93,7 +93,7 @@ def test_a_members_word_is_a_file_of_theirs_that_says_it_in_a_sentence(box):
         "  Camp Scoot 2007 was a Pharaohs rally, said by SweetPea on 2026-12-08."
     )
     ask = run(str(KERNEL), "bite", "--box", str(box), "which club ran Camp Scoot 2007")
-    assert "members/sweetpea/2007-08 Camp Scoot" in ask.stdout
+    assert "members/sweetpea/2007-08 SweetPea 0a0033f540.txt" in ask.stdout
 
 
 def test_each_groups_events_are_listed_in_order(box):
@@ -116,7 +116,7 @@ def test_the_list_reads_as_every_report_does(box):
     assert got.stdout.splitlines() == [
         "hosted-by: populated, 1 link, 1 group, 0 events said two ways",
         "## Pharaohs",
-        "  members/sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt:1  "
+        "  members/sweetpea/2007-08 SweetPea 0a0033f540.txt:1  "
         "2007-08  Camp Scoot, said by SweetPea on 2026-12-08",
     ]
 
@@ -162,10 +162,7 @@ def test_the_title_that_is_the_words_exactly_is_the_one(box):
     assert got.returncode == 0, got.stderr
     assert (
         "on record: rallies/pharaohs-15-year.json.txt:1"
-        in (
-            box.parent
-            / "members/sweetpea/2008 Pharaohs 15 Year -- Pharaohs (SweetPea).txt"
-        ).read_text()
+        in (box.parent / "members/sweetpea/2008 SweetPea cb1cf6ac6b.txt").read_text()
     )
 
 
@@ -275,10 +272,10 @@ def test_a_whole_series_or_its_years_is_linked_in_one_go(box):
     rest = link(box, "SweetPea", "Camp Scoot", "Pharaohs", "--series")
     assert rest.stdout.splitlines()[-3:] == [
         "  2003-09  left: SweetPea said Camp Scoot 2003-09 was Atomic SC's, at "
-        "members/sweetpea/2003-09 Camp Scoot -- Atomic SC (SweetPea).txt:1; "
+        "members/sweetpea/2003-09 SweetPea f92b7c1131.txt:1; "
         "delete that file first to say otherwise",
         "  2004-08  left: SweetPea said Camp Scoot 2004-08 was Atomic SC's, at "
-        "members/sweetpea/2004-08 Camp Scoot -- Atomic SC (SweetPea).txt:1; "
+        "members/sweetpea/2004-08 SweetPea 415cc594da.txt:1; "
         "delete that file first to say otherwise",
         "2 of 4 in the series written",
     ]
@@ -332,8 +329,8 @@ def test_a_rally_whose_name_holds_a_club_is_seeded_by_its_name(box):
     )
     files = sorted(p.name for p in seeds.iterdir())
     assert files == [
-        "2005-06 Boston Stranglers - Tits & Ashby -- Boston Stranglers (its name).txt",
-        "2008-06 Pharaohs 15 Year Rally -- Pharaohs (its name).txt",
+        "2005-06 its name 2c47fb7530.txt",
+        "2008-06 its name 32d9f993cd.txt",
     ]
     assert (seeds / files[0]).read_text().splitlines()[0] == (
         "Boston Stranglers - Tits & Ashby 2005 was a Boston Stranglers rally, by its name."
@@ -430,4 +427,4 @@ def test_a_members_word_not_yet_read_by_the_box_is_never_written_over(box):
     assert run(str(SCRIPT), *first, "--group", "Pharaohs").returncode == 0
     got = run(str(SCRIPT), *first, "--group", "Atomic SC")
     assert got.returncode == 2
-    assert "at sweetpea/2007-08 Camp Scoot -- Pharaohs (SweetPea).txt:1" in got.stderr
+    assert "at sweetpea/2007-08 SweetPea 0a0033f540.txt:1" in got.stderr
