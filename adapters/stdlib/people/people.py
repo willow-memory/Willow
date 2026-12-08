@@ -1,6 +1,6 @@
 """people.py: everyone your files name, and every place each is mentioned.
 
-    python adapters/stdlib/people/people.py --box DIR [WHO] [--json]
+    python adapters/stdlib/people/people.py --box DIR [WHO] [--things] [--json]
 
 The roster of the people your folder speaks of, most mentioned first, and,
 named, any one of them with every place they're mentioned:
@@ -58,6 +58,15 @@ lists undated mentions last. WHO is matched as a word, case aside.
 mentioned first, and a row a mention, its place and then its date and line.
 A program that wants everyone's places asks once, and the folder is read
 once. With WHO, only that person's group.
+
+With `--things`, what the files write as each person's: "Grandma's
+quilt", "Dad's 1964 Vespa GS"; "Deb rode her PX200", where the sentence
+names no one else; "the trophy that belonged to Al" (or was made, given,
+left or owned by or to them). A thing is up to four words, ending where a
+stop, a mark, a number or another person does; a relative is a person, not
+a thing ("Deb's husband"), and "Dad's got the keys" or "Sam's put it in"
+are Dad and Sam doing, not having. With WHO, that person's things, most
+written first, each with where.
 
 It only reads. Exit codes, the kernel's: 0 people found; 42 none, or WHO is
 no one the files name; 2 refused.
@@ -384,13 +393,195 @@ def report(found: dict[str, list[dict]], gone: dict | None = None) -> dict:
     return {"addon": "people", "state": "populated", "said": said, "groups": groups}
 
 
+#: a word a thing's name never starts or goes on with: "Deb's got it",
+#: "Deb's in Gambier", "Grandma's quilt is in the attic"
+STOPS = frozenset(
+    "a an the and or but nor is was were are be been being has had have will"
+    " would can could should may might must do did does to in at on for with"
+    " from by of off into onto that which who whom whose when where why how as"
+    " if it its not no never always still now then so just very too also got"
+    " gets gone going went come came coming sat sits sitting hangs hung lives"
+    " lived broke stayed stays here there up down out back over again away"
+    " gonna wanna like s my your our this these those than do does did done"
+    " doing making having getting taking put puts".split()
+)
+#: who a person's word names is a person, not a thing: "Deb's husband"
+KIN = frozenset(
+    "mother mom mum mama mam ma father dad papa pa husband wife son daughter"
+    " brother sister aunt auntie uncle cousin niece nephew grandma grandpa"
+    " granny gran nana grandmother grandfather grandson granddaughter friend"
+    " friends boyfriend girlfriend partner fiance fiancee kid kids child"
+    " children baby family parents folks wife's in-laws mother-in-law"
+    " father-in-law stepmother stepfather stepson stepdaughter".split()
+)
+#: a thing's name as written: up to four words, a stop or a mark ends it
+THING = r"(?P<t>[\w][\w'’.-]*(?:\s+[\w][\w'’.-]*){0,3})"
+#: what makes a thing a person's, after them: "Deb's PX200", "Dad’s Vespa"
+OWNS = r"['’]s\s+" + THING
+#: said of a thing, before the person: "the trophy that belonged to Al"
+HELD = (
+    r"\b(?:the|a|an|this|that|his|her|their)\s+" + THING + r"\s+(?:that\s+|which\s+)?"
+    r"(?:was\s+|were\s+|is\s+)?(?:belonged|belongs|belonging|made|built|painted"
+    r"|knitted|sewn|carved|given|left|willed|handed\s+down|owned|ridden)\s+(?:to|by)\s+"
+)
+
+
+#: a thing's name ends before one of these: "garage since 2021", "apartment
+#: She made", "diabetes every six months"
+ENDS = frozenset(
+    "he she i we they you me him them us her his their since until till every"
+    " each inside outside before after during about around through per re"
+    " instead own".split()
+)
+#: what follows a verb, never a thing: "Sam's put it in the calendar"
+VERBED = frozenset("it them him me us you the a an up off".split())
+#: a word that, alone, is no thing: "on her mind", "in his own world"
+ALONE = frozenset(
+    "own mind world life time way turn best part side name word words week"
+    " day year month age eyes head hand hands face heart voice self fault"
+    " place favourite favorite usual idea call".split()
+)
+
+
+def thing(text: str, names: frozenset[str] | set[str] = frozenset()) -> str | None:
+    """The thing a phrase names, up to four words, its stops off the end;
+    None where it names none, or a person ("husband", "Helen"): "1964 Vespa
+    GS", "old blue jacket", "own computer" (but not "own" alone)."""
+    words: list[str] = []
+    split = text.split()
+    for x in split[:4]:
+        if x[:1] in "([{":
+            break  # "graduation (slow, personal)"
+        bare = x.strip(".,;:!?()[]\"'’")
+        low = bare.lower()
+        if words and (
+            low in ENDS
+            or low in names
+            or not re.search(r"[^\W\d_]", bare)  # "page 40", "sugars 7.9"
+            or (len(low) >= 5 and low.endswith("ed"))  # "stone needed"
+        ):
+            break
+        if low in STOPS or not re.fullmatch(r"[\w][\w'’.-]*", bare):
+            break  # "the", "UNTIL=2026"
+        words.append(bare)
+        if bare != x.rstrip(".,;:!?)]\"'’") or x[-1:] in ".,;:!?)]":
+            break  # "PX200," ends it
+    while words and words[-1].lower() in ENDS:
+        words.pop()
+    kin = {w.lower().removesuffix("'s").removesuffix("’s") for w in words}
+    if not words or kin & KIN:  # "Deb's husband", "her mother's"
+        return None
+    one = words[0].lower()
+    after = split[1].lower() if len(split) > 1 and len(words) == 1 else ""
+    if after in VERBED or after[:1].isdigit():
+        return None  # "Sam's put it in", "Sam's expires 2029": a verb's
+    if len(words) == 1 and (
+        one in ALONE
+        or one in names
+        or one.endswith("ing")  # "Deb's riding": Deb is
+        or (len(one) >= 5 and one.endswith("ed"))  # "her engaged"
+        or not re.search(r"[^\W\d_]", one.rstrip("stndrh"))  # "her 19", "27th"
+    ):
+        return None
+    return " ".join(words)
+
+
+def theirs(who: str, ms: list[dict], names: set[str]) -> list[dict]:
+    """Each thing the files write as the person's, a row a line: "Grandma's
+    quilt"; "Deb rode her PX200", where the sentence names no one else;
+    "the trophy that belonged to Al". In file order, a thing once a line."""
+    me = as_word(who).pattern
+    mine = me[: me.rindex("(?!")]  # "Grandma" before its "'s"
+    others = [as_word(w) for w in names if w != who]
+    out = []
+    for m in ms:
+        if Path(m["path"]).suffix.lower() in CODE:
+            continue  # a path in code: "Notes/Bernie's Vault/"
+        got: list[str] = []
+        text = m["text"]
+        for hit in re.finditer(rf"(?i){mine}{OWNS}", text):
+            got.append(hit["t"])
+        for hit in re.finditer(rf"(?i){HELD}{me}", text):
+            got.append(hit["t"])
+        for sentence in re.split(r"(?<=[.!?;])\s+", text):
+            at = re.search(rf"(?i){me}", sentence)
+            if not at or any(o.search(sentence) for o in others):
+                continue
+            after = sentence[at.end() :]  # each her: "her PX200 and her jacket"
+            for hit in re.finditer(r"(?i)\b(?:her|his|their)\s+", after):
+                got.append(after[hit.end() :])
+        seen = set()
+        for raw in got:
+            t = thing(raw, names)
+            if t and t.lower() not in seen:
+                seen.add(t.lower())
+                out.append({**m, "thing": t})
+    return out
+
+
+def things(who: str, rows: list[dict]) -> list[str]:
+    """A person's things, most written first, each with where it is."""
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        by.setdefault(r["thing"].lower(), []).append(r)
+    width = max(len(rs[0]["thing"]) for rs in by.values())
+    out = []
+    for k, rs in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        cites = ", ".join(f"{r['path']}:{r['line']}" for r in rs[:3])
+        more = f" and {len(rs) - 3} more" if len(rs) > 3 else ""
+        out.append(f"{len(rs):>5}  {rs[0]['thing']:<{width}}  {cites}{more}")
+    n = len(by)
+    out.append(f"{n} thing{'s' if n != 1 else ''} your files write as {shown(who)}'s")
+    return out
+
+
+def show_things(found: dict, names: set[str], args: list[str], as_json: bool) -> int:
+    """--things: one person's things, or everyone's who has any."""
+    if args:
+        who = " ".join(args[0].lower().split())
+        if who not in found:
+            said = f'No one your files name answers to "{args[0]}".'
+            print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
+            return kernel.ESCALATE
+        found = {who: found[who]}
+    held = {w: rs for w in found if (rs := theirs(w, found[w], names))}
+    if not held:
+        said = "No thing your files write as " + (
+            f"{shown(next(iter(found)))}'s." if args else "anyone's."
+        )
+        print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
+        return kernel.ESCALATE
+    order = sorted(held, key=lambda w: (-len({r["thing"].lower() for r in held[w]}), w))
+    if as_json:
+        groups = [{"name": shown(w),
+                   "rows": [{"where": f"{r['path']}:{r['line']}",
+                             "what": f"{r['thing']}  {r['text'][:100]}"} for r in held[w]]}
+                  for w in order]  # fmt: skip
+        said = f"{len(groups)} people with things your files write as theirs"
+        print(json.dumps({"addon": "people", "state": "populated", "said": said,
+                          "groups": groups}, ensure_ascii=False))  # fmt: skip
+        return kernel.ALIVE
+    if args:
+        for line in things(order[0], held[order[0]]):
+            print(line)
+        return kernel.ALIVE
+    width = max(len(shown(w)) for w in order)
+    for w in order:
+        kinds: dict[str, str] = {}
+        for r in held[w]:
+            kinds.setdefault(r["thing"].lower(), r["thing"])
+        print(f"  {shown(w):<{width}}  {', '.join(kinds.values())}")
+    print(f"{len(order)} people with things your files write as theirs")
+    return kernel.ALIVE
+
+
 def nobody(said: str) -> dict:
     return {"addon": "people", "state": "empty", "said": said, "groups": []}
 
 
 def main(argv: list[str]) -> int:
-    as_json = "--json" in argv
-    opts, args, it = {}, [], iter(a for a in argv if a != "--json")
+    as_json, owned = "--json" in argv, "--things" in argv
+    opts, args, it = {}, [], iter(a for a in argv if a not in ("--json", "--things"))
     for a in it:
         if a == "--box":
             opts[a] = next(it, "")
@@ -410,6 +601,8 @@ def main(argv: list[str]) -> int:
         print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
         return kernel.ESCALATE
     found, gone = mentions(pile, names), deaths(box)
+    if owned:
+        return show_things(found, names, args, as_json)
     if args:
         who = " ".join(args[0].lower().split())
         if who not in found:

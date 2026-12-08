@@ -399,3 +399,64 @@ def test_a_name_and_its_quoted_nickname_are_each_a_person():
     # the nickname doing a person's thing stands, whatever follows it
     pile = pile_of(a='Camp "Scoot" again.\nScoot rang.\n', b="Camp 2019\nScoot 2019\n")
     assert pp.persons(pile) == {"scoot"}
+
+
+#: a shoebox: what each person's files write as theirs, and what they don't
+SHOEBOX = (
+    "Grandma said the quilt was her mother's.\n"
+    "Grandma's quilt is in the attic now, next to Dad’s 1964 Vespa GS.\n"
+    "Dad rode his Lambretta to Gambier in 1971.\n"
+    "Deb said she'd bring her PX200 and her old blue jacket.\n"
+    "Deb's husband called about the rally. Deb's going anyway.\n"
+    "The trophy that belonged to Al sits on the mantel.\n"
+    "Al said the patch was the best one. Al's riding jacket (the green one).\n"
+    "Deb and Al swapped his tools for her tent.\n"
+    "Dad called Al. Dad's got the keys. Dad's put it in the shed.\n"
+)
+
+
+def test_a_persons_things_are_what_the_files_write_as_theirs(tmp_path):
+    b = box(tmp_path, {"shoebox.txt": SHOEBOX})
+    got = run(str(HERE / "people.py"), "--box", str(b), "--things")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout == (
+        "  Al       trophy, riding jacket\n"
+        "  Dad      1964 Vespa GS, Lambretta\n"
+        "  Deb      PX200, old blue jacket\n"
+        "  Grandma  quilt\n"
+        "4 people with things your files write as theirs\n"
+    )
+    deb = run(str(HERE / "people.py"), "--box", str(b), "deb", "--things")
+    assert deb.stdout == (
+        "    1  old blue jacket  shoebox.txt:4\n"
+        "    1  PX200            shoebox.txt:4\n"
+        "2 things your files write as Deb's\n"
+    )
+    assert (
+        run(str(HERE / "people.py"), "--box", str(b), "nobody", "--things").returncode
+        == 42
+    )
+    js = run(
+        str(HERE / "people.py"), "--box", str(b), "al", "--things", "--json"
+    ).stdout
+    assert '"name": "Al"' in js and "shoebox.txt:6" in js
+
+
+def test_no_thing_is_a_person_a_verb_or_a_word_alone():
+    names = {"helen"}
+    for said in ("husband called", "mother's.", "going anyway", "got the keys",
+                 "put it in", "expires 2029", "favourite.", "19 now", "Helen",
+                 "the best", "engaged"):  # fmt: skip
+        assert pp.thing(said, names) is None, said
+    assert pp.thing("own computer since 2021 He") == "own computer"
+    assert pp.thing("graduation (slow, personal)") == "graduation"
+    assert pp.thing("bag, page 40") == "bag"
+    assert pp.thing("wedding ring, and") == "wedding ring"
+
+
+def test_no_thing_on_a_line_of_code_or_with_two_people_in_it(tmp_path):
+    files = {"a.py": 'root = "Notes/Bernie\'s Vault/"\n',
+             "b.txt": "Bernie said hi.\nKati said hi.\nBernie and Kati swapped her tent.\n"}  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(box(tmp_path, files)), "--things")
+    assert got.returncode == 42
+    assert got.stdout == "No thing your files write as anyone's.\n"

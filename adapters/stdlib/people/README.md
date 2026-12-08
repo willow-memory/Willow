@@ -67,6 +67,41 @@ the files also write it before a year or an anniversary. They stand as two
 people; that Bird is Rowan is the nicknames add-on's words list, or a
 keeper's listing (consent-register's `known`).
 
+**What's theirs, with `--things`:** the things the files write as each
+person's, an heirloom, a scooter, a recipe, a jacket. The shapes are the
+ones a family's or a club's files use:
+
+| As written | Read as |
+|---|---|
+| "Grandma's quilt", "Dad’s 1964 Vespa GS" | the quilt, the Vespa: theirs |
+| "Deb said she'd bring her PX200 and her old blue jacket" | both Deb's: a her, his or their after the name, where the sentence names no one else |
+| "The trophy that belonged to Al", "a jacket made by Deb" | theirs: belonged, made, built, painted, knitted, sewn, carved, given, left, willed, handed down, owned or ridden, to or by them |
+| "Deb's husband", "her mother's" | no thing: a relative is a person |
+| "Dad's got the keys", "Sam's put it in", "Sam's expires 2029" | no thing: Dad and Sam doing, not having |
+| "Deb and Al swapped his tools for her tent" | no thing: whose is not said |
+| `"Notes/Bernie's Vault/"` in a .py file | no thing: code's path |
+
+```
+$ python adapters/stdlib/people/people.py --box DIR --things
+  Al       trophy, riding jacket
+  Dad      1964 Vespa GS, Lambretta
+  Deb      PX200, old blue jacket
+  Grandma  quilt
+4 people with things your files write as theirs
+
+$ python adapters/stdlib/people/people.py --box DIR deb --things
+    1  old blue jacket  shoebox.txt:4
+    1  PX200            shoebox.txt:4
+2 things your files write as Deb's
+```
+
+A thing is up to four words, ending where a stop, a mark, a number or
+another person does ("her garage since 2021" is the garage). A word alone
+that only points back ("Sam's favourite.", "on her mind") is none. A name
+after the 's is kept ("Mom's Weiler", a piano; "Pat's Helen", a person):
+the list says what it counted, and you weigh it. `--json` gives a group a
+person and a row a line, its thing first.
+
 **What isn't a person's doing.** Called just after a thing's word (a, an,
 the, is, was, also, so, within two words of it) names the thing: "a scooter
 rally called Scotch Turkey Fest" and "the town is called Moab" call no one,
