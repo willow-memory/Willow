@@ -109,6 +109,25 @@ def test_in_a_name_with_a_place_after_the_comma_is_a_place():
     assert pn.places(pile_of(a="Hosted by Ogden, Utah.\n")) == set()
 
 
+def test_a_directorys_entries_give_the_streets_they_live_on_and_near():
+    """As the Flushing directory of 1885 is scanned: a number before the
+    street, misread or not, and a street near or at a corner."""
+    text = ("Kenna Patrick, h Hamilton cor Sylvester\n"
+            "Kenna John, laborer, h 4 Hamilton nr Sylvester\n"
+            "Cuffee Calvin, waiter, h 151 New Locust\n"
+            "Duffy Bridget, widow Michael, h Go New Locust\n"
+            "Graham James Yarnum, h Hillside ave nr Jamai-\n"
+            "Graham Ann, h Hillside ave nr Jamai-\n"
+            "Lanton Thomas, laborer, h Hillside ave Kjp\n")  # fmt: skip
+    assert pn.places(pile_of(a=text)) == {
+        "hamilton", "sylvester", "new locust", "hillside",
+    }  # fmt: skip
+    # one entry's street is a scan's misreading as often as a street; a
+    # line that is no entry gives none
+    assert pn.places(pile_of(a="Kenna Patrick, h Hamilton cor Sylvester\n")) == set()
+    assert pn.places(pile_of(a="the h 4 Hamilton\nthe h 4 Hamilton\n")) == set()
+
+
 def test_a_place_written_lowercase_more_often_or_in_code_is_none():
     assert (
         pn.places(pile_of(a="city: Grange\n", b="the grange\ngrange hall\n")) == set()

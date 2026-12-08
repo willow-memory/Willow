@@ -168,6 +168,15 @@ possessive is the name ("says Gerry's Men's Shed" is Gerry). A street after
 its name is no one ("Everyone on Harbor Street helped"), though Lane is a
 name as often.
 
+**A directory's entry.** A line that opens a city directory's way, a
+surname, the given name (an initial or a middle name beside it) and a
+comma, and gives a home after h, bds, res or rms ("Fairbrother Charles,
+butcher, 60 Main, h 12 Prince"), is that person, by the whole name as it
+stands. A scan's smudge before the name is passed over, a word of prose
+never is ("We met Ada Okafor, and her h 12 friends" is no entry), and a
+letter's greeting or a Mrs or Jr after the name isn't part of it. A
+business's page, with no home on its lines, gives no one this way.
+
 **The keeper's listings.** A sealed listing from
 [consent-register](../consent-register/)'s `known` puts each mention of a
 name under the person it says, by their listed name; where two listings

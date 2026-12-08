@@ -262,6 +262,38 @@ HEADER = re.compile(
 )
 
 
+#: a directory's entry: a surname, then the given name (an initial before or
+#: after it, a middle name after), a comma (or a parenthesis where the scan
+#: lost it), and where they live after h, bds, res or rms: a number, a street
+#: or "do" (ditto). "Fairbrother Charles, butcher, 60 Main, h 12 Prince",
+#: "Graham C Augustus, (clerk N Y), h Hillside ave". A line's first few
+#: characters may be a scan's margin, never a word of prose
+LISTED = re.compile(
+    r"^(?:(?:(?=\S*[^A-Za-z\s])\S{1,4}|[a-z])\s+){0,3}?"
+    r"(?P<name>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+(?:-[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)?"
+    r"(?:\s+[A-Z]\.?)?\s+[A-ZÀ-Ö][a-zà-öø-ÿ'’]+(?:\s+[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)?"
+    r"(?:\s+[A-Z]\.?)*)\s*(?:,|(?=\())"
+    r"(?=.*\b(?:h|bds|res|rms)\.?\s+(?:\w{0,3}\d|do\b|[A-Z]))"
+)
+
+
+#: what a letter opens with before a name, never part of it
+GREETED = frozenset({"dear", "hi", "hello", "attn", "to"})
+#: what a directory writes after a name, never part of it ("Gourley Ann Mrs")
+STYLED = frozenset({"mrs", "miss", "mr", "jr", "sr", "dr", "rev"})
+
+
+def listed(line: str) -> list[str]:
+    """The person a directory's entry is, as the directory writes them,
+    lowercased: "fairbrother charles"."""
+    got = LISTED.match(line)
+    if not got:
+        return []
+    name = got["name"].lower().split()
+    name = name[1:] if name[0] in GREETED else name
+    return [" ".join(name[:-1] if name[-1] in STYLED else name)]
+
+
 #: the last word of a business's name, which mail is sent from as often as
 #: from a person ("Australia Post", "Kellner Electric Supply")
 TRADE = frozenset(
@@ -351,6 +383,7 @@ def persons(pile: list[dict], wide: bool = False) -> set[str]:
     cased: dict[str, list[int]] = {}
     acted: set[str] = set()
     credit: set[str] = set()
+    entries: set[str] = set()  # a directory's or a mail header's, whole
     for c in pile:
         code = Path(c["path"]).suffix.lower() in CODE
         for line in c["text"].splitlines():
@@ -370,11 +403,13 @@ def persons(pile: list[dict], wide: bool = False) -> set[str]:
                     acted.add(w)
             credit.update(credited(line))
             credit.update(nicknamed(line, wide))
-            credit.update(sender(line))
+            entries.update(sender(line))
+            entries.update(listed(line))
         for w in re.findall(r"\b[a-zà-öø-ÿ][a-zà-öø-ÿ'’]+\b", c["text"]):
             if w in cased:
                 cased[w][1] += 1
-    only_credited = credit - acted
+    entries = {w for w in entries if not set(w.split()) & (NEVER | kernel.FUNCTION)}
+    only_credited = credit - acted - entries
     acted |= credit
     single = {
         w
@@ -386,7 +421,7 @@ def persons(pile: list[dict], wide: bool = False) -> set[str]:
         and cased[w][0] >= cased[w][1]
     }
     named = single | {w for w in acted if " " in w and written_as_name(pile, w)}
-    return named - titles(pile, named & only_credited)
+    return (named - titles(pile, named & only_credited)) | entries
 
 
 def file_lines(pile: list[dict]) -> dict[str, list[tuple[int, str]]]:

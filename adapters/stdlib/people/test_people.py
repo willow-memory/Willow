@@ -516,6 +516,26 @@ def test_a_papers_rank_body_and_home_town_are_no_one():
     assert got == {"teo marinescu"}
 
 
+def test_a_directorys_entry_is_a_person_by_their_whole_name():
+    """As the Flushing directory of 1885 is scanned: surname first, a margin's
+    smudge before it, an initial or a middle name, a home after h or bds."""
+    text = ("^^ Fairbrother Charles, butcher, GO Main, h lk2 Prince\n"
+            "d 2 Graham C Augustus, (clerk N Y), h Hillside ave\n"
+            "2 - Graham James Yarnum, h Hillside ave nr Jamaica ave\n"
+            "iH-f Field Peter E (letter carrier, X. Y.)( h Lawrence\n"
+            "Gourley Ann Mrs, bds 9 Union\n"
+            "Grand Army Republic Hall, 71 Broadway\n"
+            "GRANT JOHN J, proprietor, h 4 Main\n")  # fmt: skip
+    for wide in (False, True):
+        assert pp.persons(pile_of(a=text), wide=wide) == {
+            "fairbrother charles", "graham c augustus", "graham james yarnum",
+            "field peter e", "gourley ann",
+        }  # fmt: skip
+    # a sentence is no entry, nor is a letter's greeting a name's part
+    assert pp.listed("We met Ada Okafor, and her h 12 friends") == []
+    assert pp.listed("Dear John Smith, see h 4") == ["john smith"]
+
+
 def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
     """Consent reads wide: a word wrongly taken for someone holds a file for
     a grant, but a person missed lets it out without their say."""
@@ -542,6 +562,8 @@ def test_a_house_number_or_how_long_is_no_events_year():
     assert pp.events(pile_of(a="Amerivespa 2004 in St. Louis\n" * 2), set()) == {
         "amerivespa"
     }
+    # one word and a year, written once, is as often a record or a model
+    assert pp.events(pile_of(a="Amerivespa 2004 in St. Louis\n"), set()) == set()
 
 
 def test_no_thing_runs_on_into_an_adverb_or_a_cut_word():

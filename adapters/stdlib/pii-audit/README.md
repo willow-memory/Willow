@@ -32,8 +32,9 @@ report add-on shares: a line saying what it found, then a group per kind,
 each row where it sits and then what it is. `--json` gives the same report
 as one JSON object.
 
-**Every number is checked, not guessed.** A card number must pass the Luhn
-check (13 to 19 digits, spaces or dashes between groups); a US Social
+**Every number is checked, not guessed.** A card number must start as a
+card network's do and pass the Luhn check (13 to 19 digits, spaces or
+dashes between groups), so a library's barcode (3 1833 01706 6389) is none; a US Social
 Security number and a UK National Insurance number their strict written
 shapes, which carry no checksum, so their rows say so. An NHS number, an
 Australian Medicare number and a tax file number must pass their own

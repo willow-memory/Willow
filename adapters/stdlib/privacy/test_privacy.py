@@ -266,7 +266,7 @@ def test_four_years_ports_or_sizes_in_a_row_are_not_a_card():
 
 
 def test_a_number_that_passes_the_check_but_starts_as_no_card_is_left():
-    for start in ("1", "7", "80", "9", "2100", "2721"):
+    for start in ("1", "7", "80", "9", "2100", "2721", "31", "33", "3527", "359"):
         number = a_card(start)
         assert pv.luhn(number)
         for written in (number, grouped(number)):

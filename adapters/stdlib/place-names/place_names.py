@@ -25,7 +25,9 @@ places: at least once the files write it in a place's shape,
   near or to ("hosted in Paliza", "moved to Tucson", "I live in Hoxton");
 - after the city, town, village, parish, county, borough or hamlet of ("the
   parish of St. Mary Matfelon"), or after a name and its comma, of
-  ("Caldecott's, of Cheapside,");
+  ("Caldecott's, of Cheapside,"); or on a city directory's entry, the
+  street it lives on, near or at the corner of, where another entry gives
+  it too ("h 151 New Locust", "h Hamilton cor Sylvester");
 
 and, as the people add-on asks of a person's name, it is written capitalized
 at least as often as lowercase, and isn't a month's or a weekday's name, a
@@ -171,6 +173,15 @@ EVENT = re.compile(
 #: Ohio, USA", as GEDCOM writes it
 GEDCOM = re.compile(rf"^\s*\d+\s+PLAC\s+(?P<g>{NAME})")
 SHAPES = (FIELD, REGION, SETTLED, EVENT, GEDCOM, OF)
+#: where a directory's entry lives, and the street it is near or at the
+#: corner of: "h 12 Prince", "h Hillside ave nr Jamaica ave", "bds State cor
+#: Main", "h 151 New Locust"; a house number a scan misread is still one ("h Go
+#: Madison" is 60), and a word the line's end breaks ("Jamai-") is none.
+#: Read only on a line the people add-on reads as an entry
+HOME = re.compile(
+    rf"\b(?:(?:h|bds|res|rms)\.?\s+(?:(?:\S*\d\S*|(?!St\b)\S{{1,2}})\s+(?={FULL}))?"
+    rf"|(?:nr|cor)\s+)(?P<j>{FULL}(?:\s+{FULL})?)(?:\s+(?:ave|av|st|pl|rd|ct)\b)?(?![-\w])"
+)
 #: a place's region after its comma, as a tree writes a place whole:
 #: "Milford, Seward, Nebraska"
 CHAINED = re.compile(rf"\s*,\s*(?P<x>{NAME})(?=\s*(?:[,;.]|$))")
@@ -208,16 +219,22 @@ def paired(line: str) -> list[tuple[str, str]]:
 def places(pile: list[dict]) -> set[str]:
     """The names the files treat as places: written once in a place's shape,
     in a file that isn't code, capitalized at least as often as lowercase,
-    and no month or weekday, in full or short, and no small word."""
+    and no month or weekday, in full or short, and no small word. A
+    directory's entry gives the streets it lives on and near, where another
+    entry gives it too: a street a scan misread is given once."""
     seen: set[str] = set()
     pairs: list[tuple[str, str]] = []
+    homes: list[str] = []
     for c in pile:
         if Path(c["path"]).suffix.lower() in people.CODE:
             continue
         for line in c["text"].splitlines():
             seen.update(named(line))
             pairs += paired(line)
+            if people.listed(line):
+                homes += [key(got["j"]) for got in HOME.finditer(line)]
     seen |= {a for a, b in pairs if b in seen}
+    seen |= {w for w in homes if homes.count(w) > 1}
     return {
         w
         for w in seen

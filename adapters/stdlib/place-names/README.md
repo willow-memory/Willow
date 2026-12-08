@@ -235,7 +235,11 @@ At least once the files write it in a place's shape:
   obituary writes where someone is from;
 - after in, at, near or outside, with a place after the comma: "Hosted by
   Ogden, Utah" where Utah is a place by another of these shapes, so "Up in
-  Smoke, Down in Flames" is no place.
+  Smoke, Down in Flames" is no place;
+- on a city directory's entry, as [people](../people/) reads one, the
+  street it lives on, near or at the corner of ("h 151 New Locust", "h
+  Hamilton cor Sylvester"), where another entry gives that street too: a
+  street a scan misread ("Lincoln Kip") is given once.
 
 And as the people add-on asks of a name, it is written capitalized at least
 as often as lowercase, and isn't a month's or a weekday's name, in full or
