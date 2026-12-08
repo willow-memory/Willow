@@ -16,25 +16,32 @@ is a not-yet, and carries the condition that would make it worth asking
 again. One of the two is required; a no with neither is refused.
 
 `reopen` writes a `reopen` row for a not-yet whose condition has come true,
-with why. The no stays on the record beside it.
+with why. The no stays on the record beside it. Whether the condition has
+come true is yours to say, and the reopen prints it beside your reason so
+the two can be read together. The one thing checked is a date: a condition
+that names one (2027-03-01) and a reopen before it is written all the same,
+marked `early` with that date, and warned of.
 
 `ask` reads the rows back for a new question: the answer that stands and the
 ones it replaced, every no with its reason, and each not-yet's condition for
 you to check. A row is about the question when it holds half of the shorter
 text's content words (the kernel's `HOLD`, counted against the shorter one).
-Nothing here evaluates a condition; it shows you the words.
+Nothing here evaluates a condition beyond the date it names; it shows you
+the words.
 
 Every row stands unattested, and this says so: code records and looks up, and
 only you approve, with `kernel.py seal`.
 
 Exit codes, the kernel's: 0 written, or `ask` found something; 42 `ask`
-found nothing on the record about the question; 2 refused: a record that
+found nothing on the record about the question, or a reopen was written
+before the date its condition names; 2 refused: a record that
 doesn't verify, a no with neither or both kinds, a missing reason, a row that
 can't be replaced or reopened, a bad command line.
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -44,6 +51,8 @@ import kernel  # noqa: E402
 WHO = "decisions"
 CHOSE, NO, REOPEN = "chose", "no", "reopen"
 NEVER, NOT_YET = "never", "not yet"
+#: a date a condition names: the one part of it code can hold a reopen to
+DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 VALUE_OPTS = (
     "--box", "--now", "--question", "--answer", "--option", "--reason",
     "--reopen-when", "--replaces", "--row", "--because",
@@ -218,10 +227,20 @@ def reopen(box: Path, d: dict, o: dict, ts: str) -> int:
         return refuse(
             f"row {n} was reopened already, by row {d['reopened_by'][n]['n']}"
         )
-    row = kernel.append(box, ts, REOPEN, who=WHO, of=n, because=o["--because"])
+    when = d["no"][n].get("reopen_when", "")
+    # the latest date the condition names, and whether this comes before it
+    due = max(DATE.findall(when), default="")
+    early = {"early": due} if due and ts[:10] < due else {}
+    row = kernel.append(box, ts, REOPEN, who=WHO, of=n, because=o["--because"],
+                        **early)  # fmt: skip
     print(f"reopen row {row['n']}: no row {n} stays on the record, reopened")
+    print(f"  it said: reopen when {when}")
+    print(f"  you said: {o['--because']}")
+    if early:
+        print(f"  early: its condition names {due}, and this is {ts[:10]}; it is "
+              "written, and marked early")  # fmt: skip
     print("it stands unattested; only your seal approves anything")
-    return kernel.ALIVE
+    return kernel.ESCALATE if early else kernel.ALIVE
 
 
 def ask(d: dict, question: str) -> int:
@@ -252,7 +271,8 @@ def ask(d: dict, question: str) -> int:
         if r["door"] == NOT_YET:
             if state == "reopened":
                 back = d["reopened_by"][n]
-                print(f"  reopened, row {back['n']}: {back['because']}")
+                print(f"  reopened, row {back['n']}: {back['because']}"
+                      + (f"  (early: before {back['early']})" if back.get("early") else ""))  # fmt: skip
             else:
                 print(f"  reopen when: {r['reopen_when']}  (yours to check)")
     return kernel.ALIVE

@@ -215,6 +215,36 @@ def test_reopening_a_not_yet_keeps_the_no_and_says_why(tmp_path):
     assert again.returncode == 2 and "reopened already" in again.stderr
 
 
+def test_a_reopen_shows_its_condition_and_warns_before_the_date_it_names(tmp_path):
+    """Finding 22 of osier's toy-store trial: a reopen came after one small
+    Saturday where the condition said two. The condition stays the person's
+    call; the reopen sets it beside their reason, and one before a date the
+    condition names is written all the same, marked early, with exit 42."""
+    box = make(tmp_path)
+    no(box, "Should the shop open Sundays?", "open Sundays", "too few came",
+       "--reopen-when", "two small Saturdays in a row")  # fmt: skip
+    got = run("reopen", "--box", str(box), "--row", "1", "--because",
+              "one small Saturday", *NOW)  # fmt: skip
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "it said: reopen when two small Saturdays in a row" in got.stdout
+    assert "you said: one small Saturday" in got.stdout
+    assert "early" not in rows(box)[-1]  # nothing in it a date: the person's call
+    no(box, "Should the shop take returns by mail?", "mail returns", "no postage",
+       "--reopen-when", "the post office opens on 2026-10-01, or after 2026-12-01")  # fmt: skip
+    n = str(rows(box)[-1]["n"])
+    got = run("reopen", "--box", str(box), "--row", n, "--because", "it opened", *NOW)
+    assert got.returncode == 42, got.stdout + got.stderr
+    assert "early: its condition names 2026-12-01, and this is 2026-11-01" in got.stdout
+    assert rows(box)[-1]["kind"] == "reopen" and rows(box)[-1]["early"] == "2026-12-01"
+    assert "it opened  (early: before 2026-12-01)" in ask(box, "returns by mail").stdout
+    # on the day it names, it is no longer early
+    no(box, "Should the shop sell kites?", "kites", "no room",
+       "--reopen-when", "after 2026-11-01")  # fmt: skip
+    n = str(rows(box)[-1]["n"])
+    got = run("reopen", "--box", str(box), "--row", n, "--because", "room now", *NOW)
+    assert got.returncode == 0 and "early" not in rows(box)[-1]
+
+
 def test_a_never_cannot_be_reopened_and_a_non_no_cannot_either(tmp_path):
     box = make(tmp_path)
     no(box, "Should we sell the data?", "sell it", "promised", "--never")

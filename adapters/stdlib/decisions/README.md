@@ -39,13 +39,18 @@ which it is.
 
 **`reopen`** (`--row ROW --because WHY`) writes a `reopen` row for a not-yet
 whose condition has come true. The no stays beside it, and `ask` shows both.
+Whether it has come true is yours to say: the reopen prints the condition
+beside your reason, so the two are read together. A condition that names a
+date (`2027-03-01`) is the one thing checked: a reopen before the latest date
+it names is written all the same, marked `early` with that date, and warned
+of, and `ask` says so beside it.
 A never names no condition, so it can't be reopened; if you change your mind,
 write the decision with `chose`.
 
 **`ask`** reads the rows back for a new question: the decision that stands and
 the ones it replaced, every no with its reason, and each not-yet's condition,
 for you to check. It shows the words; it never decides whether a condition has
-come true. A row is about the question when the two hold at least half of the
+come true, beyond the date one names. A row is about the question when the two hold at least half of the
 shorter one's content words, the kernel's own share, counted against the shorter
 text so a long line doesn't hide a short one it contains. It writes nothing, and
 says which words matched. A row it can't read is named on stderr and left out.
@@ -55,7 +60,8 @@ nothing was written down. The words are only compared, not understood: a
 question put in other words may miss a row, and "we use X" and "we don't use X"
 share words alike. Read what it shows.
 
-Exit codes, the kernel's: `chose`, `no`, `reopen` 0; `ask` 0, or 42 when nothing
+Exit codes, the kernel's: `chose`, `no`, `reopen` 0, or 42 for a reopen written
+before the date its condition names; `ask` 0, or 42 when nothing
 on the record is about the question; 2 refused (a record that doesn't verify, a
 reason left out, a no that is neither or both kinds, a row that can't be
 replaced or reopened, a bad command line).
