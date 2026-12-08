@@ -398,6 +398,91 @@ def test_a_refresh_removes_only_inside_the_copies_it_made(tmp_path):
     assert (pile / "bare").is_dir()
 
 
+def notes(tmp_path: Path) -> tuple[Path, Path]:
+    """A folder of notes, one superseded by a later one, and the pile."""
+    folder = put(
+        tmp_path / "notes",
+        {
+            "20261203-a.txt": "Superseded by 20261204-b (the current plan). Walk again.\n",
+            "20261204-b.txt": "The current plan: try the closing shape.\n",
+            "20261205-c.txt": "Measured. The old plan was superseded by the night's work.\n",
+        },
+    )
+    return folder, tmp_path / "pile"
+
+
+def test_a_file_superseded_by_a_later_one_stays_out_and_its_successor_goes_in(
+    tmp_path,
+):
+    folder, pile = notes(tmp_path)
+    got = gather("--from", folder, "--to", pile)
+    assert got.returncode == 0
+    assert sorted(held(pile)) == ["notes/20261204-b.txt", "notes/20261205-c.txt"]
+    assert got.stdout == (
+        "gather: populated, 2 files copied from 1 place, 1 left out\n"
+        "  notes                       2 files\n"
+        "## left out\n"
+        "  superseded by a later file  1 file\n"
+    )
+    every = gather("--from", folder, "--to", tmp_path / "all", "--keep-superseded")
+    assert every.returncode == 0 and len(held(tmp_path / "all")) == 3
+
+
+def test_a_successor_is_found_by_its_whole_name_in_any_place_gathered(tmp_path):
+    folder, pile = notes(tmp_path)
+    put(folder, {"20261203-a.txt": "> **Superseded by: plan.md.** Old.\n"})
+    plans = put(tmp_path / "plans", {"plan.md": "# plan\n"})
+    got = gather("--from", folder, "--from", plans, "--to", pile, "--json")
+    assert got.returncode == 0
+    assert "notes/20261203-a.txt" not in held(pile)
+    rows = {
+        r["where"]: r["what"]
+        for g in json.loads(got.stdout)["groups"]
+        for r in g["rows"]
+    }
+    assert rows["superseded by a later file"] == "1 file"
+
+
+def test_a_successor_this_run_does_not_copy_keeps_the_file(tmp_path):
+    folder, pile = notes(tmp_path)
+    put(folder, {"20261203-a.txt": "Superseded by 20261299-gone, elsewhere.\n"})
+    put(folder, {"x.txt": "line\n" * 12 + "Superseded by 20261204-b\n"})
+    got = gather("--from", folder, "--to", pile, "--skip", "20261204-b.txt")
+    assert got.returncode == 0
+    assert "notes/20261203-a.txt" in held(pile)
+    put(folder, {"20261203-a.txt": "Superseded by 20261204-b.\n"})
+    assert "notes/20261203-a.txt" in held(pile)
+    assert "notes/x.txt" in held(pile)  # said below its first lines: not its own
+
+
+def test_a_file_named_by_hand_goes_in_whatever_it_says(tmp_path):
+    folder, pile = notes(tmp_path)
+    got = gather("--from", folder / "20261203-a.txt", "--from", folder, "--to", pile)
+    assert got.returncode == 0
+    assert "20261203-a.txt" in held(pile) and "notes/20261203-a.txt" not in held(pile)
+
+
+def test_a_refresh_removes_a_copy_superseded_since(tmp_path):
+    folder, pile = notes(tmp_path)
+    put(folder, {"20261203-a.txt": "Walk again.\n"})
+    assert gather("--from", folder, "--to", pile).returncode == 0
+    assert "notes/20261203-a.txt" in held(pile)
+    put(folder, {"20261203-a.txt": "Superseded by 20261204-b.txt\nWalk again.\n"})
+    got = gather("--from", folder, "--to", pile)
+    assert got.returncode == 0
+    assert "notes/20261203-a.txt" not in held(pile)
+    assert got.stdout.splitlines()[0] == (
+        "gather: populated, 2 files copied from 1 place, 1 left out, 1 removed as gone"
+    )
+
+
+def test_point_leaves_a_superseded_file_off_its_list(tmp_path):
+    folder, pile = notes(tmp_path)
+    assert gather("--from", folder, "--to", pile, "--point").returncode == 0
+    listed = (pile / "notes.list").read_text().splitlines()
+    assert [Path(p).name for p in listed] == ["20261204-b.txt", "20261205-c.txt"]
+
+
 def test_a_copy_that_already_holds_the_same_bytes_is_not_written_again(tmp_path):
     panes, app, pile = project(tmp_path)
     argv = ["--from", panes, "--from", app, "--to", pile]
