@@ -460,3 +460,35 @@ def test_no_thing_on_a_line_of_code_or_with_two_people_in_it(tmp_path):
     got = run(str(HERE / "people.py"), "--box", str(box(tmp_path, files)), "--things")
     assert got.returncode == 42
     assert got.stdout == "No thing your files write as anyone's.\n"
+
+
+WEIGHED = (
+    "Mom said the tuner rang.\nPat said hi.\n"
+    "Hammers came for Mom's Weiler. Beautiful.\n31 Oct - Mags & Pat's Helen\n"
+)
+
+
+def test_a_name_after_s_is_weighed_until_you_seal_what_it_is(tmp_path):
+    b = box(tmp_path, {"diary.txt": WEIGHED})
+    people = [str(HERE / "people.py"), "--box", str(b), "--things"]
+    got = run(*people)
+    assert got.stdout == (
+        "  Mom  Weiler (?)\n"
+        "  Pat  Helen (?)\n"
+        "2 people with things your files write as theirs\n"
+        "(?): a name after 's: you weigh it; things-ask can suggest which, for your seal\n"
+    )
+    pat = run(*people[:3], "pat", "--things").stdout
+    assert pat.startswith(
+        "    1  Helen  diary.txt:4  (a name after 's: you weigh it)\n"
+    )
+    js = run(*people, "--json").stdout
+    assert "Helen  (a name after 's: you weigh it)  31 Oct" in js
+    helen = proposed(b, "things/helen.txt", "Word: Helen\nIs: person\n")
+    assert run(*people).stdout == got.stdout, "waiting on the seal, nothing counts"
+    assert run(str(KERNEL), "seal", "--box", str(b), helen).returncode == 0
+    weiler = proposed(b, "things/weiler.txt", "Word: Weiler\nIs: thing\n")
+    assert run(str(KERNEL), "seal", "--box", str(b), weiler).returncode == 0
+    assert run(*people).stdout == (
+        "  Mom  Weiler\n1 people with things your files write as theirs\n"
+    )

@@ -1,0 +1,1 @@
+`things-ask`: a model on this machine says what a name after 's is ("Weiler is a piano", "Helen is a woman"), asked free form a line at a time, and code reads it as a person or a thing for your seal; lines that disagree, or say nothing, are said, not suggested.

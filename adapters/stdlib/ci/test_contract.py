@@ -937,6 +937,9 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "test-impact": ("impact.py", ["plan", "README.md"]),
     "test-shards": ("shards.py", ["--shards", "2", "--tests", "{pile}/garden.md"]),
     "thesis": ("thesis.py", ["--box", "{box}", "{pile}/garden.md"]),
+    # nothing listens on port 9: a word to weigh finds no model, and says so
+    "things-ask": ("things_ask.py", ["--box", "{box}", "--model", "m",
+                   "--url", "http://127.0.0.1:9/v1"]),
     "three-two-one": ("three_two_one.py", ["--box", "{box}"]),
     "timeline": ("timeline.py", ["--box", "{box}", "--to", "{tmp}/timeline.txt", "tomatoes"]),
     "tip-pin": ("tip_pin.py", ["pin", "--box", "{box}", "--to", "{tmp}/pin.json"]),
@@ -1757,6 +1760,7 @@ ASK_ONE: dict[str, tuple[str, list[str]]] = {
                                                    "--model", "m", "how much sun do tomatoes want"]),
     "sort-ask": ("sort_ask.py", ["--box", "{box}", "--categories", "{tmp}/categories.txt",
                                  "--model", "m", "--url", "{url}"]),
+    "things-ask": ("things_ask.py", ["--box", "{box}", "--model", "m", "--url", "{url}"]),
     "translate": ("translate.py", ["--box", "{box}", "--into", "Spanish", "--url", "{url}",
                                    "--model", "m", "how much sun do tomatoes want"]),
 }  # fmt: skip
@@ -1805,6 +1809,10 @@ def test_every_suggestion_keeps_the_suggestions_contract(name, tmp_path):
     pile = tmp_path / "pile"
     pile.mkdir()
     (pile / "beds.txt").write_text("Tomatoes want six hours of sun.\n")
+    if name == "things-ask":  # a name after 's, to weigh: "garden [1]" is a thing
+        (pile / "diary.txt").write_text(
+            "Mom said hi.\nHammers came for Mom's Weiler.\n"
+        )
     (tmp_path / "categories.txt").write_text("garden: courgettes\n")
     (tmp_path / "questions.txt").write_text("how much sun do tomatoes want\n")
     box = tmp_path / "box"

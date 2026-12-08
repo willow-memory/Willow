@@ -283,16 +283,14 @@ def mentions(pile: list[dict], names: set[str]) -> dict[str, list[dict]]:
 DEATH = ("Person", "Died", "Said by")
 
 
-def deaths(box: Path) -> dict[str, dict]:
-    """Who the box's keeper has sealed as having died: {name as the roster
-    keys it: {"day", "said by", "path"}}. Read through the kernel: a
-    proposal that passed its door, is sealed, still stands, and says
-    exactly a death; nothing else counts, and a record that doesn't verify
-    gives none. It only reads."""
+def sealed_props(box: Path) -> list[dict]:
+    """Each proposal the box's keeper has sealed, read through the kernel: it
+    passed its door, is sealed, and still stands; a record that doesn't
+    verify gives none. It only reads."""
     rows, breaks = kernel.read(box / "record.jsonl")
     if breaks:
-        return {}
-    good, out = kernel.sealed(box, rows), {}
+        return []
+    good, out = kernel.sealed(box, rows), []
     for r in rows:
         subj = r.get("subject", "")
         if (
@@ -309,6 +307,16 @@ def deaths(box: Path) -> dict[str, dict]:
             continue
         if kernel.standing(box, rows, subj, good[subj])[2] is not None:
             continue
+        out.append(prop)
+    return out
+
+
+def deaths(box: Path) -> dict[str, dict]:
+    """Who the box's keeper has sealed as having died: {name as the roster
+    keys it: {"day", "said by", "path"}}: a sealed proposal that says
+    exactly a death; nothing else counts."""
+    out = {}
+    for prop in sealed_props(box):
         got = {}
         for line in str(prop.get("data", "")).splitlines():
             k, sep, v = line.partition(": ")
@@ -415,6 +423,28 @@ KIN = frozenset(
     " children baby family parents folks wife's in-laws mother-in-law"
     " father-in-law stepmother stepfather stepson stepdaughter".split()
 )
+#: what a one-word, capitalized thing after 's is, as you sealed it ("Word:
+#: Helen", "Is: person"), things-ask's suggestion or your own
+SETTLED = ("Word", "Is")
+#: said of a thing your files can't settle: "Mom's Weiler" (a piano), "Pat's
+#: Helen" (a person) are written alike
+WEIGH = "a name after 's: you weigh it"
+
+
+def settled(box: Path) -> dict[str, str]:
+    """{word, lowercased: "person" or "thing"}, as you sealed it."""
+    out: dict[str, str] = {}
+    for prop in sealed_props(box):
+        got = {}
+        for line in str(prop.get("data", "")).splitlines():
+            k, sep, v = line.partition(": ")
+            if sep and k in SETTLED and k not in got:
+                got[k] = v.strip()
+        if set(got) == set(SETTLED) and got["Is"] in ("person", "thing"):
+            out[got["Word"].lower()] = got["Is"]
+    return out
+
+
 #: a thing's name as written: up to four words, a stop or a mark ends it
 THING = r"(?P<t>[\w][\w'’.-]*(?:\s+[\w][\w'’.-]*){0,3})"
 #: what makes a thing a person's, after them: "Deb's PX200", "Dad’s Vespa"
@@ -487,10 +517,16 @@ def thing(text: str, names: frozenset[str] | set[str] = frozenset()) -> str | No
     return " ".join(words)
 
 
-def theirs(who: str, ms: list[dict], names: set[str]) -> list[dict]:
+def theirs(
+    who: str, ms: list[dict], names: set[str], said: dict[str, str] | None = None
+) -> list[dict]:
     """Each thing the files write as the person's, a row a line: "Grandma's
     quilt"; "Deb rode her PX200", where the sentence names no one else;
-    "the trophy that belonged to Al". In file order, a thing once a line."""
+    "the trophy that belonged to Al". In file order, a thing once a line.
+    One capitalized word after the 's ("Mom's Weiler", "Pat's Helen") is
+    marked `weigh`, unless you sealed what it is (`said`): a person, and it
+    is no thing; a thing, and it is one."""
+    said = said or {}
     me = as_word(who).pattern
     inner = r"\s+".join(map(re.escape, who.split()))
     mine = rf"(?<![\w'’-]){inner}"  # "Grandma" before its "'s"
@@ -501,8 +537,10 @@ def theirs(who: str, ms: list[dict], names: set[str]) -> list[dict]:
             continue  # a path in code: "Notes/Bernie's Vault/"
         got: list[str] = []
         text = m["text"]
+        owned = set()  # what follows the 's
         for hit in re.finditer(rf"(?i){mine}{OWNS}", text):
             got.append(hit["t"])
+            owned.add(len(got) - 1)
         for hit in re.finditer(rf"(?i){HELD}{me}", text):
             got.append(hit["t"])
         for sentence in re.split(r"(?<=[.!?;])\s+", text):
@@ -513,11 +551,18 @@ def theirs(who: str, ms: list[dict], names: set[str]) -> list[dict]:
             for hit in re.finditer(r"(?i)\b(?:her|his|their)\s+", after):
                 got.append(after[hit.end() :])
         seen = set()
-        for raw in got:
+        for i, raw in enumerate(got):
             t = thing(raw, names)
-            if t and t.lower() not in seen:
-                seen.add(t.lower())
-                out.append({**m, "thing": t})
+            if not t or t.lower() in seen:
+                continue
+            row = {**m, "thing": t}
+            if i in owned and " " not in t and t[:1].isupper():
+                if said.get(t.lower()) == "person":
+                    continue  # "Pat's Helen", sealed a person
+                if said.get(t.lower()) != "thing":
+                    row["weigh"] = WEIGH
+            seen.add(t.lower())
+            out.append(row)
     return out
 
 
@@ -531,13 +576,16 @@ def things(who: str, rows: list[dict]) -> list[str]:
     for k, rs in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         cites = ", ".join(f"{r['path']}:{r['line']}" for r in rs[:3])
         more = f" and {len(rs) - 3} more" if len(rs) > 3 else ""
-        out.append(f"{len(rs):>5}  {rs[0]['thing']:<{width}}  {cites}{more}")
+        weigh = f"  ({WEIGH})" if any("weigh" in r for r in rs) else ""
+        out.append(f"{len(rs):>5}  {rs[0]['thing']:<{width}}  {cites}{more}{weigh}")
     n = len(by)
     out.append(f"{n} thing{'s' if n != 1 else ''} your files write as {shown(who)}'s")
     return out
 
 
-def show_things(found: dict, names: set[str], args: list[str], as_json: bool) -> int:
+def show_things(
+    found: dict, names: set[str], args: list[str], as_json: bool, said: dict
+) -> int:
     """--things: one person's things, or everyone's who has any."""
     if args:
         who = " ".join(args[0].lower().split())
@@ -546,7 +594,7 @@ def show_things(found: dict, names: set[str], args: list[str], as_json: bool) ->
             print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
             return kernel.ESCALATE
         found = {who: found[who]}
-    held = {w: rs for w in found if (rs := theirs(w, found[w], names))}
+    held = {w: rs for w in found if (rs := theirs(w, found[w], names, said))}
     if not held:
         said = "No thing your files write as " + (
             f"{shown(next(iter(found)))}'s." if args else "anyone's."
@@ -557,7 +605,8 @@ def show_things(found: dict, names: set[str], args: list[str], as_json: bool) ->
     if as_json:
         groups = [{"name": shown(w),
                    "rows": [{"where": f"{r['path']}:{r['line']}",
-                             "what": f"{r['thing']}  {r['text'][:100]}"} for r in held[w]]}
+                             "what": f"{r['thing']}  " + (f"({r['weigh']})  " if "weigh" in r else "")
+                                     + r["text"][:100]} for r in held[w]]}
                   for w in order]  # fmt: skip
         said = f"{len(groups)} people with things your files write as theirs"
         print(json.dumps({"addon": "people", "state": "populated", "said": said,
@@ -571,9 +620,13 @@ def show_things(found: dict, names: set[str], args: list[str], as_json: bool) ->
     for w in order:
         kinds: dict[str, str] = {}
         for r in held[w]:
-            kinds.setdefault(r["thing"].lower(), r["thing"])
+            kinds.setdefault(
+                r["thing"].lower(), r["thing"] + (" (?)" if "weigh" in r else "")
+            )
         print(f"  {shown(w):<{width}}  {', '.join(kinds.values())}")
     print(f"{len(order)} people with things your files write as theirs")
+    if any("weigh" in r for rs in held.values() for r in rs):
+        print(f"(?): {WEIGH}; things-ask can suggest which, for your seal")
     return kernel.ALIVE
 
 
@@ -604,7 +657,7 @@ def main(argv: list[str]) -> int:
         return kernel.ESCALATE
     found, gone = mentions(pile, names), deaths(box)
     if owned:
-        return show_things(found, names, args, as_json)
+        return show_things(found, names, args, as_json, settled(box))
     if args:
         who = " ".join(args[0].lower().split())
         if who not in found:
