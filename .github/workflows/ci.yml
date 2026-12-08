@@ -234,9 +234,12 @@ jobs:
     # what reads main's records (mutants-reach, deps, red-on-main, times.py)
     # finds the queue's run by adapters/stdlib/ci/main_run.py. A push the
     # queue didn't test, or one gh can't say of, runs every gate, as before.
+    # It waits first for the queue's run of the commit to end, which goes on
+    # after the merge (find, below).
     # github.py check holds each job that runs a gate to it.
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     permissions:
       actions: read
     outputs:
@@ -246,6 +249,20 @@ jobs:
     steps:
       - id: find
         run: |
+          # The queue merges when its required checks pass, and its run goes
+          # on (mutants, the other Pythons) for up to another hour. A push
+          # that looks while that run is unfinished finds no green run and
+          # runs every gate again beside the next queue entry: on #450,
+          # 98 minutes of runners the queue was waiting for. So it waits,
+          # costing no runner but this one, for the queue's run of this
+          # commit to end, then stands on it if it is green and runs every
+          # gate if it isn't. No queue run of the commit, or gh can't say:
+          # no wait.
+          for _ in $(seq 1 100); do
+            open=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event=merge_group --commit="${GITHUB_SHA}" -L 5 --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)
+            [ "${open:-0}" -gt 0 ] || break
+            sleep 120
+          done
           id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event merge_group --commit "$GITHUB_SHA" --status success -L 1 --json databaseId -q '.[].databaseId' 2>/dev/null || true)
           if [ -n "$id" ]; then
             echo "tested=true" >> "$GITHUB_OUTPUT"
