@@ -148,7 +148,7 @@ doing: "calls Willow server" is a function called, and "Keep replies short"
 a prompt's instruction. A code file's lines still mention a name the rest of
 the folder makes a person. A web page is not code. A name after left or
 visited isn't a person's doing ("Train 54 left Portland", "we visited
-Quebec"), though one before them is ("Ferris left early"); nor one after a
+Quebec"), nor a compass point after came ("he came West"), though one before them is ("Ferris left early"); nor one after a
 or an and a word or two that describe it ("an old Indian came in": one of a
 kind), nor a verb a hyphen joins ("so-called American hotel"). Every word
 that passes is a person, and the roster says what it counted, never who

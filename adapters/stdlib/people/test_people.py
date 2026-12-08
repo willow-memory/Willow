@@ -473,10 +473,13 @@ def test_a_place_left_a_kind_of_someone_or_so_called_is_no_one():
         assert pp.persons(pile_of(a=text)) == set(), text
     assert pp.persons(pile_of(a="Ferris left early.\n")) == {"ferris"}
     assert pp.persons(pile_of(a="a man named Carew called.\n")) == {"carew"}
+    assert pp.persons(pile_of(a="before he came West and forgot\n")) == set()
+    assert pp.persons(pile_of(a="There comes Johnnie with a case\n")) == {"johnnie"}
 
 
 def test_a_house_number_or_how_long_is_no_events_year():
     for text in ("Address 2071 SW Park Avenue\n", "Address 5471 Ellis Ave., Chicago\n",
+                 "Address 2069 SW Park.\n", "Address 2071 SW Park Avenue. Portland.\n",
                  "worked on the Spade Ranch 14 years\n"):  # fmt: skip
         assert pp.events(pile_of(a=text * 2), set()) == set(), text
     assert pp.events(pile_of(a="Amerivespa 2004 in St. Louis\n" * 2), set()) == {

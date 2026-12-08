@@ -96,9 +96,10 @@ VERBS = ("said|says|asked|asks|replied|replies|wrote|writes|texted|texts|came"
 #: a word doing a person's thing, before or after the verb
 DOES = re.compile(rf"\b(?P<who1>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\s+(?:{VERBS})\b")
 #: but not left or visited, which name a place more often than anyone ("left
-#: Portland", "visited Quebec"), nor a verb a hyphen joins ("so-called")
+#: Portland", "visited Quebec"), nor a way come ("came West"), nor a verb a
+#: hyphen joins ("so-called")
 DONE_TO = re.compile(
-    rf"(?<![\w-])(?!left\b|visit)(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b"
+    rf"(?<![\w-])(?!left\b|visit|(?:came|comes)\s+(?:North|South|East|West)\b)(?:{VERBS})\s+(?P<who2>[A-ZÀ-Ö][a-zà-öø-ÿ'’]+)\b"
 )
 SPEAKER = re.compile(
     r"^\s*(?:\[[^\]]+\]|\(?\d{1,4}[/:.-]\d[\d/.:,\s-]*(?:[ap]\.?m\.?)?)[\s,–-]*"
@@ -831,8 +832,9 @@ WHAT_IT_IS = frozenset(
 #: after a number, a street: the number is a house's ("Address 2071 SW Park
 #: Avenue"), not a year's
 HOUSE = re.compile(
-    r"\s+(?:[NSEW]\.?\s?){0,2}(?:[A-Z][\w.]*\s+){1,2}?(?i:ave|avenue|street|st|road"
-    r"|rd|blvd|boulevard|lane|ln|drive|dr|place|pl|way|court|ct)\b(?!\.?\s+[A-Z][a-z])"
+    r"\s+(?:(?:[NSEW]\.?\s?){1,2}(?=[A-Z])"  # "2071 SW Park", "2071 S. W. Park"
+    r"|(?:[A-Z][\w.]*\s+){1,2}?(?i:ave|avenue|street|road|rd|blvd|boulevard|lane"
+    r"|ln|drive|place|pl|way|court|ct|(?:st|dr)\b(?!\.?\s+(?-i:[A-Z][a-z])))\b)"
 )
 
 
