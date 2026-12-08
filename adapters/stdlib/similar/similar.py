@@ -3,7 +3,7 @@
     python adapters/stdlib/similar/similar.py near "your idea in a sentence"
     python adapters/stdlib/similar/similar.py want "what you want done"
     python adapters/stdlib/similar/similar.py check
-    python adapters/stdlib/similar/similar.py new --base REF
+    python adapters/stdlib/similar/similar.py new --base REF [--near-ok]
     python adapters/stdlib/similar/similar.py tags [NAME...]
 
 The list is every add-on in this repo, built and planned: each one's line,
@@ -45,10 +45,15 @@ every time, so it can't go stale when a card changes. Five tags at most:
 `new` writes Markdown for a pull request: each entry added, or whose line
 changed, since REF (a git commit or branch), and what on the list is close
 to it. willow-bot posts it on the pull request. Nothing close is said, not
-left out.
+left out. An entry added beside one that is near waits on the person (exit
+42): something near is extended or connected to, not built again, and only
+a person can say two ideas are not one. `--near-ok` is the person's word,
+given in CI by the pull request's `near-ok` label. A changed line of an
+entry already on the list is never held.
 
 It only reads, and writes to standard output. Exit codes, the kernel's: 0
-done; 2 refused (a duplicate, or a list that doesn't hold together).
+done; 42 an added entry waits on the person; 2 refused (a duplicate, or a
+list that doesn't hold together).
 """
 
 from __future__ import annotations
@@ -76,7 +81,7 @@ _spec.loader.exec_module(readme)
 USAGE = """usage: similar.py near "your idea in a sentence"
        similar.py want "what you want done, in your own words"
        similar.py check
-       similar.py new --base REF
+       similar.py new --base REF [--near-ok]
        similar.py tags [NAME...]"""
 
 
@@ -426,14 +431,30 @@ def at(ref: str) -> dict[str, str]:
     return out
 
 
-def report(every: list[dict], before: dict[str, str]) -> str:
+def held(every: list[dict], before: dict[str, str]) -> list[tuple[dict, list]]:
+    """(entry, what is near it) for each entry added since `before` that has
+    something near it: a new card beside a near one waits on the person,
+    since only a person can say two ideas are not one. A changed line of an
+    entry already on the list is never held: that is the entry extended."""
+    out = []
+    for a in every:
+        if a["name"] in before:
+            continue
+        found = near(every, a["line"], leave_out=a["name"])
+        if found:
+            out.append((a, found))
+    return out
+
+
+def report(every: list[dict], before: dict[str, str], person_said: bool = False) -> str:
     changed = [a for a in every if before.get(a["name"]) != a["line"]]
     if not changed:
         return "### Similar\n\nThis pull request adds no add-on and no idea.\n"
     out = ["### Similar", "",
            "What's already on the list near each add-on or idea this pull "
            "request adds, by the kernel's own search over this repo's cards "
-           "and ideas. A suggestion: only a person decides."]  # fmt: skip
+           "and ideas. Something near is extended or connected to, not built "
+           "again; a new one beside it only on the person's word."]  # fmt: skip
     for a in changed:
         kind = "built" if a["built"] else "idea"
         out += ["", f"**{a['name']}** ({kind}): {a['line']}", ""]
@@ -441,6 +462,14 @@ def report(every: list[dict], before: dict[str, str]) -> str:
         out += [line_of(b, shared) for b, shared in found] or [
             "- Nothing on the list is close."
         ]
+    for a, found in held(every, before):
+        names = ", ".join(b["name"] for b, _ in found)
+        if person_said:
+            out += ["", f"**{a['name']}** is new beside {names}: the person's word stands (near-ok)."]  # fmt: skip
+        else:
+            out += ["", f"**Waits on the person:** {a['name']} is new beside {names}. "
+                    "Extend one of them instead, or the person labels this pull "
+                    "request `near-ok` and runs this check again."]  # fmt: skip
     return "\n".join(out) + "\n"
 
 
@@ -483,9 +512,10 @@ def main(argv: list[str]) -> int:
                 f"{n}: {', '.join(got[n]['tags'])} · near: {', '.join(got[n]['near'])}"
             )
         return kernel.ALIVE
-    if len(argv) == 3 and argv[:2] == ["new", "--base"]:
-        print(report(every, at(argv[2])), end="")
-        return kernel.ALIVE
+    if len(argv) in (3, 4) and argv[:2] == ["new", "--base"] and argv[3:] in ([], ["--near-ok"]):  # fmt: skip
+        before, said = at(argv[2]), argv[3:] == ["--near-ok"]
+        print(report(every, before, said), end="")
+        return kernel.ESCALATE if held(every, before) and not said else kernel.ALIVE
     print(USAGE, file=sys.stderr)
     return kernel.REFUSED
 
