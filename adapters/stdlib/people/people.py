@@ -1,6 +1,6 @@
 """people.py: everyone your files name, and every place each is mentioned.
 
-    python adapters/stdlib/people/people.py --box DIR [WHO] [--things] [--json]
+    python adapters/stdlib/people/people.py --box DIR [WHO] [--things] [--events] [--json]
 
 The roster of the people your folder speaks of, most mentioned first, and,
 named, any one of them with every place they're mentioned:
@@ -67,6 +67,12 @@ stop, a mark, a number or another person does; a relative is a person, not
 a thing ("Deb's husband"), and "Dad's got the keys" or "Sam's put it in"
 are Dad and Sam doing, not having. With WHO, that person's things, most
 written first, each with where.
+
+With `--events`, the events the files name instead of people: a name
+before a year or an anniversary ("Amerivespa 2004"), or one ending in an
+event's word ("Duluth Blister Run", "Harter Family Reunion"); with
+`--things`, what each holds ("the Amerivespa 2004 patch", "the quilt made
+for the Harter Family Reunion").
 
 It only reads. Exit codes, the kernel's: 0 people found; 42 none, or WHO is
 no one the files name; 2 refused.
@@ -584,20 +590,36 @@ def things(who: str, rows: list[dict]) -> list[str]:
 
 
 def show_things(
-    found: dict, names: set[str], args: list[str], as_json: bool, said: dict
+    found: dict,
+    names: set[str],
+    args: list[str],
+    as_json: bool,
+    said: dict,
+    known: set[str] | None = None,
 ) -> int:
-    """--things: one person's things, or everyone's who has any."""
+    """--things: one person's things, or everyone's who has any; with
+    `known` (--events), each event's, nothing known its thing."""
+    noun, nobody_s = (
+        ("events", "any event's") if known is not None else ("people", "anyone's")
+    )
     if args:
         who = " ".join(args[0].lower().split())
         if who not in found:
-            said = f'No one your files name answers to "{args[0]}".'
+            said = f'No {"event" if known is not None else "one"} your files name answers to "{args[0]}".'
             print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
             return kernel.ESCALATE
         found = {who: found[who]}
-    held = {w: rs for w in found if (rs := theirs(w, found[w], names, said))}
+    held = {
+        w: rs
+        for w in found
+        if (rs := ([r for r in named_things(found[w], [event_pattern(w)], known - {w},
+                                             name=EVENT_NAME, at=AT_EVENT)
+                    if r["thing"].split()[-1].lower() not in EVENT_WORDS | WHAT_IT_IS]
+                   if known is not None else theirs(w, found[w], names, said)))
+    }  # fmt: skip
     if not held:
         said = "No thing your files write as " + (
-            f"{shown(next(iter(found)))}'s." if args else "anyone's."
+            f"{shown(next(iter(found)))}'s." if args else nobody_s + "."
         )
         print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
         return kernel.ESCALATE
@@ -608,7 +630,7 @@ def show_things(
                              "what": f"{r['thing']}  " + (f"({r['weigh']})  " if "weigh" in r else "")
                                      + r["text"][:100]} for r in held[w]]}
                   for w in order]  # fmt: skip
-        said = f"{len(groups)} people with things your files write as theirs"
+        said = f"{len(groups)} {noun} with things your files write as theirs"
         print(json.dumps({"addon": "people", "state": "populated", "said": said,
                           "groups": groups}, ensure_ascii=False))  # fmt: skip
         return kernel.ALIVE
@@ -624,9 +646,225 @@ def show_things(
                 r["thing"].lower(), r["thing"] + (" (?)" if "weigh" in r else "")
             )
         print(f"  {shown(w):<{width}}  {', '.join(kinds.values())}")
-    print(f"{len(order)} people with things your files write as theirs")
+    print(f"{len(order)} {noun} with things your files write as theirs")
     if any("weigh" in r for rs in held.values() for r in rs):
         print(f"(?): {WEIGH}; things-ask can suggest which, for your seal")
+    return kernel.ALIVE
+
+
+#: what comes before a thing a name holds or gives: "the Gambier patch"
+OWNER = r"(?i:the|a|an|our|this|that|my|his|her|their)"
+#: what puts a thing in a place or at an event, after it: "the Liberty Bell in Philadelphia"
+IN = r"(?i:in|at|from|near|outside)"
+#: what says where a thing was, and ends its name: "a scooter rally held in
+#: Moab", "takes place in", "appears to be"
+WAS = frozenset(
+    "held hosted located based staged run organized organised scheduled set"
+    " takes took take taking happening happened appears appeared is was were"
+    " that which who".split()
+)
+#: a word that only points at the place, or back: "the Oak Glen area",
+#: "the same as last year in Gambier"
+AREA = frozenset(
+    "area region vicinity outskirts same other rest one ones best first last"
+    " next whole".split()
+)
+#: a word that, capitalized, is someone, not a landmark or a prize: "Everyone in Paris"
+SOMEONE = frozenset(
+    "everyone everybody someone somebody anyone anybody nobody people"
+    " friends members riders we they i you he she it".split()
+)
+
+
+def named_things(
+    ms: list[dict],
+    pats: list[re.Pattern],
+    known,
+    name: str = NAME,
+    fold=lambda s: s,
+    kinds: frozenset[str] = frozenset(),
+    at: str = IN,
+) -> list[dict]:
+    """Each thing the files write as a place's or an event's, a row a line:
+    its own name before or after it ("the Eiffel Tower in Paris", "Big Ben
+    in London", "Seattle's Space Needle"), or a thing it gives its name to
+    ("the Gambier patch", "the Amerivespa 2004 patch"), or one from or at
+    it ("the trophy from Gambier"). `pats` are the name's ways of being
+    written, `name` what a name is, `fold` the text's reading (accents
+    aside, for a place); nothing `known` (a place, a person) and no one is
+    a thing."""
+    out = []
+    for m in ms:
+        text, got = fold(m["text"]), []
+        for pat in pats:
+            for hit in pat.finditer(text):
+                before, after = text[: hit.start()], text[hit.end() :]
+                if own := re.match(r"['’]s?\s+", after):  # Seattle's Space Needle
+                    rest = after[own.end() :]
+                    got_name = re.match(name, rest)
+                    got.append(got_name.group() if got_name else thing(rest) or "")
+                if (
+                    re.search(rf"\b{OWNER}\s+$", before)
+                    and not own
+                    and after[:1].isspace()
+                ):
+                    got.append(thing(after.lstrip()) or "")  # the Gambier patch
+                lead_in = re.search(r"(?i)\b(?:at|during)\s+(?:the\s+)?$", before)
+                if lead_in and at != IN and re.match(r"\s*,\s*", after):
+                    rest = re.sub(rf"^\s*,\s*(?:{OWNER}\s+)?", "", after)
+                    got.append(thing(rest) or "")  # "At the Reunion, the pie"
+                if put := re.search(rf"(?:(?<=\s)|^){at}\s+(?:the\s+)?$", before):
+                    lead = before[: put.start()]
+                    named = re.search(rf"(?P<n>{name})\s*$", lead)
+                    if named and put.group().split()[0].lower() in ("in", "at"):
+                        n = re.split(r"(?i)(?:^|\s)(?:the|a|an)\s", named["n"])[-1]
+                        got.append(n)  # Big Ben in London; "Saw the Statue …"
+                    elif lead_thing := re.search(
+                        rf"\b{OWNER}\s+(?P<t>(?:[\w'’.-]+\s+){{0,3}}?[\w'’.-]+)\s*$",
+                        lead,
+                    ):
+                        got.append(thing(lead_thing["t"]) or "")  # the trophy from
+        seen = set()
+        for t in got:
+            words = t.strip(" .,;:!?").split()
+            cut = next(  # "Held in …" too, but not "Blister Run"
+                (i for i, x in enumerate(words)
+                 if x.lower() in WAS and (x.islower() or not i)),
+                len(words),
+            )  # fmt: skip
+            t = " ".join(words[:cut])  # "scooter rally held" is the rally
+            k = fold(" ".join(t.lower().split()))
+            if k and (
+                k in AREA
+                or (k.split()[0].isdigit() and not t.split()[-1][:1].isupper())
+                or (" " not in k and k.endswith(("ing", "ed")))
+            ):
+                continue  # "area", "1390 photos" (but "1964 Vespa"), "Scooting"
+            if (
+                not t
+                or k in seen
+                or k in known
+                or k in SOMEONE
+                or k in kinds
+                or k.split()[0] in STOPS
+                or re.fullmatch(r"[ivxlc]+", k)  # "Scooter Rage XX": its name
+            ):
+                continue
+            seen.add(k)
+            out.append({**m, "thing": t})
+    return out
+
+
+#: what puts a thing at an event: as at a place, and what it was for ("the
+#: quilt made for the Harter Family Reunion") or during
+AT_EVENT = r"(?i:in|at|from|near|outside|for|during)"
+#: an event's name may hold a d' or an l': "Concours d'Elegance"
+EVENT_NAME = rf"{NAME}(?:\s+[dl]['’]{NAME})*"
+#: a name's last word that says it is an event: "Duluth Blister Run",
+#: "Seward Family Reunion", "Saint Patrick's Day Parade"
+EVENT_WORDS = frozenset(
+    "rally rallye run ride raid fest festival weekend parade reunion picnic"
+    " party show jam meet meetup gathering classic camp fair convention expo"
+    " tour race races cup derby wedding funeral reception banquet dance ball"
+    " homecoming jamboree carnival day night".split()
+)
+#: what goes before a year and is no event: "In 2004", "Spring 1987", "Aug
+#: 2026"
+SEASONS = frozenset(
+    "spring summer fall autumn winter jan feb mar apr jun jul aug sep sept oct"
+    " nov dec mon tue tues wed thu thur thurs fri sat sun".split()
+)
+#: what an event is, not what it holds: "the Big Wet One scooter rally"
+WHAT_IT_IS = frozenset(
+    "event events gathering group club photos gallery page theme history season".split()
+)
+
+
+def events(pile: list[dict], people_: set[str]) -> set[str]:
+    """The names the files write as events: a name before a year or an
+    anniversary ("Amerivespa 2004", "Pharaohs 30th Anniversary"), or one of
+    two words or more ending in an event's word ("Duluth Blister Run").
+    Never a person, a month, a season, or a word that only starts a
+    sentence ("In 2004", "Back in 2004")."""
+    out: set[str] = set()
+    alone: dict[str, int] = {}  # a single word before a year, how often
+    for c in pile:
+        if Path(c["path"]).suffix.lower() in CODE:
+            continue
+        for line in c["text"].splitlines():
+            shape = rf"(?P<n>{EVENT_NAME})(?P<y>{YEARS})?(?P<a>\s+Anniversary\b)?"
+            for hit in re.finditer(shape, line):
+                words = hit["n"].split()
+                while words and (words[0].lower() in STOPS
+                                 or words[0].lower() in SEASONS
+                                 or words[0].lower() in NEVER
+                                 or words[0].lower() in SOMEONE):  # fmt: skip
+                    words = words[1:]
+                if words:  # "Vespa's" is Vespa
+                    words[-1] = re.sub(r"['’]s?$", "", words[-1])
+                if not words or words[-1].lower() in SMALL:
+                    continue
+                k = " ".join(words).lower()
+                year = (hit["y"] or "").strip(" -–—:")
+                ordinal = bool(re.fullmatch(r"\d+(?:st|nd|rd|th)", year))
+                if ordinal and hit["a"]:  # "Pharaohs 30th Anniversary": the event
+                    k = f"{k} {year.lower()} anniversary"  # not the Pharaohs, a club
+                said_year = bool(year) and bool(hit["a"] or not ordinal)
+                said_year = said_year and words[-1].lower() not in NEVER
+                ends_event = len(words) > 1 and words[-1].lower() in EVENT_WORDS
+                if k in people_ or not (said_year or ends_event):
+                    continue
+                if " " in k:
+                    out.add(k)
+                elif k not in EVENT_WORDS:  # "Rally 2004" names none
+                    alone[k] = alone.get(k, 0) + 1
+    return out | {k for k, n in alone.items() if n >= 2}  # "Amerivespa 2004", twice
+
+
+def event_pattern(w: str) -> re.Pattern:
+    """An event's name, its year or anniversary after it or not, as one."""
+    return re.compile(as_word(w).pattern + rf"(?:{YEARS})?", re.IGNORECASE)
+
+
+def show_events(
+    pile, people_: set[str], args: list[str], as_json: bool, owned: bool
+) -> int:
+    """--events: the events the files name, as the roster is, or, with WHO,
+    every line naming one; with --things, what each holds."""
+    names = events(pile, people_)
+    if not names:
+        said = "No name in your folder is written the way an event is."
+        print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
+        return kernel.ESCALATE
+    found = {w: ms for w, ms in mentions(pile, names).items() if ms}
+    if not found:
+        said = "No name in your folder is written the way an event is."
+        print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
+        return kernel.ESCALATE
+    names = set(found)
+    if owned:
+        return show_things(found, names, args, as_json, {}, known=names | people_)
+    said_ = "events, by what the files do with a name"
+    if args:
+        who = " ".join(args[0].lower().split())
+        if who not in found:
+            said = f'No event your files name answers to "{args[0]}".'
+            print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)
+            return kernel.ESCALATE
+        found = {who: found[who]}
+        if not as_json:
+            for line in drill(who, found[who]):
+                print(line)
+            return kernel.ALIVE
+    if as_json:
+        r = report(found)
+        r["said"] = r["said"].replace("people, by what the files do with a name", said_)
+        print(json.dumps(r, ensure_ascii=False))
+        return kernel.ALIVE
+    lines = roster(found)
+    lines[-1] = lines[-1].replace("people, by what the files do with a name", said_)
+    for line in lines:
+        print(line)
     return kernel.ALIVE
 
 
@@ -635,8 +873,9 @@ def nobody(said: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    as_json, owned = "--json" in argv, "--things" in argv
-    opts, args, it = {}, [], iter(a for a in argv if a not in ("--json", "--things"))
+    as_json, owned, held = "--json" in argv, "--things" in argv, "--events" in argv
+    flags = ("--json", "--things", "--events")
+    opts, args, it = {}, [], iter(a for a in argv if a not in flags)
     for a in it:
         if a == "--box":
             opts[a] = next(it, "")
@@ -651,6 +890,8 @@ def main(argv: list[str]) -> int:
         return kernel.REFUSED
     pile = kernel.pile_of_box(kernel.config(box))
     names = persons(pile)
+    if held:  # events need no person
+        return show_events(pile, names, args, as_json, owned)
     if not names:
         said = "No word of your folder does what the files do with a name."
         print(json.dumps(nobody(said), ensure_ascii=False) if as_json else said)

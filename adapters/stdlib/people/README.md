@@ -105,6 +105,38 @@ what the word is (`Word: Helen`, `Is: person`, as
 things and a thing loses its mark. `--json` gives a group a
 person and a row a line, its thing first.
 
+**Events, with `--events`:** the gatherings the files name, as the
+roster is, and with WHO every line naming one. An event is a name before
+a year or an anniversary ("Amerivespa 2004", "Pharaohs 30th Anniversary",
+the club's anniversary, not the club), or one of two words or more ending
+in an event's word: rally, run, ride, fest, weekend, parade, reunion,
+picnic, wedding, funeral, day and the like ("Duluth Blister Run", "Harter
+Family Reunion"). A single word is one only written before a year twice
+or more, and never a month, a season or an event's word alone ("Aug
+2004", "Spring 1987", "Rally 2004").
+
+**And what each holds, with `--events --things`:** read as a place's
+things are (place-names), and what it was for or during:
+
+| As written | Read as |
+|---|---|
+| "the Amerivespa 2004 patch", "Amerivespa's raffle" | Amerivespa's |
+| "the Concours d'Elegance at Amerivespa 2004" | Amerivespa's: a name at it |
+| "the quilt was made for the Harter Family Reunion" | the reunion's: what it was for |
+| "At the Harter Family Reunion, the pie contest went to Aunt May" | the reunion's: what was at it |
+| "the Big Wet One Rally scooter rally", "Scooter Rage XX" | no thing: what it is, and its number |
+
+```
+$ python adapters/stdlib/people/people.py --box DIR --events --things
+  Amerivespa             Concours d'Elegance, patch, raffle
+  Harter Family Reunion  quilt, pie contest
+2 events with things your files write as theirs
+```
+
+No person is an event's thing ("Deb at Amerivespa"), and a club written
+before a year is shown as one ("Pharaohs" on NASA): the roster says what
+it counted, and you weigh it.
+
 **What isn't a person's doing.** Called just after a thing's word (a, an,
 the, is, was, also, so, within two words of it) names the thing: "a scooter
 rally called Scotch Turkey Fest" and "the town is called Moab" call no one,

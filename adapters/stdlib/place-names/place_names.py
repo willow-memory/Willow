@@ -963,87 +963,12 @@ def spelled_near(pile: list[dict], ls: Lists) -> list[str]:
     return out
 
 
-#: what comes before a thing a place holds or gives: "the Gambier patch"
-OWNER = r"(?i:the|a|an|our|this|that|my|his|her|their)"
-#: what puts a thing in a place, after it: "the Liberty Bell in Philadelphia"
-IN = r"(?i:in|at|from|near|outside)"
-#: what says where a thing was, and ends its name: "a scooter rally held in
-#: Moab", "takes place in", "appears to be"
-WAS = frozenset(
-    "held hosted located based staged run organized organised scheduled set"
-    " takes took take taking happening happened appears appeared is was were"
-    " that which who".split()
-)
-#: a word that only points at the place, or back: "the Oak Glen area",
-#: "the same as last year in Gambier"
-AREA = frozenset(
-    "area region vicinity outskirts same other rest one ones best first last"
-    " next whole".split()
-)
-#: a word that, capitalized, is someone, not a landmark: "Everyone in Paris"
-SOMEONE = frozenset(
-    "everyone everybody someone somebody anyone anybody nobody people"
-    " friends members riders we they i you he she it".split()
-)
-
-
 def things_at(w: str, ms: list[dict], pats: list[re.Pattern], known) -> list[dict]:
-    """Each thing the files write as a place's, a row a line: its own name
-    before or after it ("the Eiffel Tower in Paris", "Big Ben in London",
-    "Seattle's Space Needle"), or a thing it gives its name to ("the
-    Gambier patch", "a Philly cheesesteak"), or one from it ("the trophy
-    from Gambier"). No place, person or someone is a thing."""
-    out = []
-    for m in ms:
-        text, got = fold(m["text"]), []
-        for pat in pats:
-            for hit in pat.finditer(text):
-                before, after = text[: hit.start()], text[hit.end() :]
-                if own := re.match(r"['’]s?\s+", after):  # Seattle's Space Needle
-                    rest = after[own.end() :]
-                    name = re.match(NAME, rest)
-                    got.append(name.group() if name else people.thing(rest) or "")
-                if re.search(rf"\b{OWNER}\s+$", before) and not own:
-                    got.append(people.thing(after.lstrip()) or "")  # the Gambier patch
-                if put := re.search(rf"(?:(?<=\s)|^){IN}\s+(?:the\s+)?$", before):
-                    lead = before[: put.start()]
-                    name = re.search(rf"(?P<n>{NAME})\s*$", lead)
-                    if name and put.group().split()[0].lower() in ("in", "at"):
-                        n = re.split(r"(?i)(?:^|\s)(?:the|a|an)\s", name["n"])[-1]
-                        got.append(n)  # Big Ben in London; "Saw the Statue …"
-                    elif thing := re.search(
-                        rf"\b{OWNER}\s+(?P<t>(?:[\w'’.-]+\s+){{0,3}}?[\w'’.-]+)\s*$",
-                        lead,
-                    ):
-                        got.append(people.thing(thing["t"]) or "")  # the trophy from
-        seen = set()
-        for t in got:
-            words = t.strip(" .,;:!?").split()
-            cut = next(  # "Held in …" too, but not "Blister Run"
-                (i for i, x in enumerate(words)
-                 if x.lower() in WAS and (x.islower() or not i)),
-                len(words),
-            )  # fmt: skip
-            t = " ".join(words[:cut])  # "scooter rally held" is the rally
-            k = fold(key(t))
-            if k and (
-                k in AREA
-                or (k.split()[0].isdigit() and not t.split()[-1][:1].isupper())
-                or (" " not in k and k.endswith(("ing", "ed")))
-            ):
-                continue  # "area", "1390 photos" (but "1964 Vespa"), "Scooting"
-            if (
-                not t
-                or k in seen
-                or k in known
-                or k in SOMEONE
-                or k in KINDS
-                or k.split()[0] in people.STOPS
-            ):
-                continue
-            seen.add(k)
-            out.append({**m, "thing": t})
-    return out
+    """Each thing the files write as a place's, a row a line (people's
+    named_things, read with a place's names and forms): "the Eiffel Tower
+    in Paris", "Seattle's Space Needle", "the Gambier patch", "the trophy
+    from Gambier". No place, person or someone is a thing."""
+    return people.named_things(ms, pats, known, name=NAME, fold=fold, kinds=KINDS)
 
 
 def places_said(n: int) -> str:

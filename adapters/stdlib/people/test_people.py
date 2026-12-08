@@ -492,3 +492,49 @@ def test_a_name_after_s_is_weighed_until_you_seal_what_it_is(tmp_path):
     assert run(*people).stdout == (
         "  Mom  Weiler\n1 people with things your files write as theirs\n"
     )
+
+
+#: a club's rallies and a family's gatherings, and what each holds
+GATHERINGS = {
+    "rallies.txt": "Back in 2004 we all rode to Amerivespa 2004 in San Diego.\n"
+    "Deb won the Concours d'Elegance at Amerivespa 2004, best in show.\n"
+    "The Amerivespa 2004 patch is still on my jacket.\n"
+    "Everyone at the Duluth Blister Run got soaked.\n"
+    "Amerivespa's raffle was a Vespa GTS.\n"
+    "The Pharaohs 30th Anniversary had a cake. Rally 2004, Rally 2005.\n"
+    "Spring 1987 newsletter, Aug 2004 issue. The Big Wet One Rally scooter rally.\n",
+    "family.txt": "Grandma said the quilt was made for the Harter Family Reunion.\n"
+    "At the Harter Family Reunion, the pie contest went to Aunt May.\n"
+    "Deb said hi.\n",
+}
+
+
+def test_an_event_is_a_name_before_a_year_or_ending_in_an_events_word(tmp_path):
+    got = run(
+        str(HERE / "people.py"), "--box", str(box(tmp_path, GATHERINGS)), "--events"
+    )
+    assert got.returncode == 0, got.stderr
+    named = [
+        ln.split("  in ")[0].strip(" 0123456789") for ln in got.stdout.splitlines()[:-1]
+    ]
+    assert named == ["Amerivespa", "Harter Family Reunion", "Big Wet One Rally",
+                     "Duluth Blister Run", "Pharaohs 30th Anniversary"]  # fmt: skip
+    assert got.stdout.endswith("5 events, by what the files do with a name\n")
+
+
+def test_an_events_things_are_what_it_holds_not_what_it_is(tmp_path):
+    b = box(tmp_path, GATHERINGS)
+    got = run(str(HERE / "people.py"), "--box", str(b), "--events", "--things")
+    assert got.stdout == (
+        "  Amerivespa             Concours d'Elegance, patch, raffle\n"
+        "  Harter Family Reunion  quilt, pie contest\n"
+        "2 events with things your files write as theirs\n"
+    )
+    one = run(str(HERE / "people.py"), "--box", str(b), "--events", "amerivespa")
+    assert one.stdout.endswith('4 mentions of "Amerivespa" in 1 file\n')
+    none = run(str(HERE / "people.py"), "--box", str(b), "--events", "deb")
+    assert none.returncode == 42
+    empty = box(tmp_path / "e", {"a.txt": "Nothing happened.\n"})
+    assert (
+        run(str(HERE / "people.py"), "--box", str(empty), "--events").returncode == 42
+    )
