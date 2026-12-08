@@ -157,6 +157,44 @@ def test_nothing_near_is_said_and_nothing_added_is_said():
     assert "adds no add-on and no idea" in sim.report(every, same)
 
 
+def test_a_new_entry_beside_a_near_one_waits_on_the_person():
+    """Agents found the near card with `near` and made their own anyway: an
+    added entry with something near it is held until the person says so."""
+    every = sim.entries() + [idea("bank-lines", "Bank CSV statements as dated lines, each month.")]  # fmt: skip
+    before = {a["name"]: a["line"] for a in every if a["name"] != "bank-lines"}
+    got = sim.held(every, before)
+    assert [a["name"] for a, _ in got] == ["bank-lines"]
+    assert "bank" in [b["name"] for b, _ in got[0][1]]
+    text = sim.report(every, before)
+    assert "**Waits on the person:** bank-lines is new beside " in text
+    assert "`near-ok`" in text
+    said = sim.report(every, before, person_said=True)
+    assert "Waits on the person" not in said and "the person's word stands" in said
+
+
+def test_a_new_entry_with_nothing_near_and_a_changed_line_are_never_held():
+    every = sim.entries() + [idea("zither", "Zither quokka zymurgy.")]
+    before = {a["name"]: a["line"] for a in every if a["name"] != "zither"}
+    assert sim.held(every, before) == []
+    pdf = next(a for a in every if a["name"] == "pdf")
+    changed = {**before, "pdf": "Text out of PDFs, once."}
+    assert pdf["name"] in changed and sim.held(every, changed) == []
+    assert "Waits on the person" not in sim.report(every, changed)
+
+
+def test_new_on_the_command_line_exits_42_until_the_persons_word(monkeypatch, capsys):
+    every = sim.entries() + [idea("bank-lines", "Bank CSV statements as dated lines, each month.")]  # fmt: skip
+    before = {a["name"]: a["line"] for a in every if a["name"] != "bank-lines"}
+    monkeypatch.setattr(sim, "entries", lambda: every)
+    monkeypatch.setattr(sim, "at", lambda ref: before)
+    assert sim.main(["new", "--base", "origin/main"]) == sim.kernel.ESCALATE
+    assert "Waits on the person" in capsys.readouterr().out
+    assert sim.main(["new", "--base", "origin/main", "--near-ok"]) == sim.kernel.ALIVE
+    monkeypatch.setattr(sim, "at", lambda ref: {a["name"]: a["line"] for a in every})
+    assert sim.main(["new", "--base", "origin/main"]) == sim.kernel.ALIVE
+    assert sim.main(["new", "--base", "origin/main", "--other"]) == sim.kernel.REFUSED
+
+
 def test_the_list_at_a_commit_is_read_from_git():
     before = sim.at("HEAD")
     assert before["pdf"] == "Text out of PDFs."
