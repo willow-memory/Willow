@@ -3,7 +3,7 @@ section: Finding things
 line: Dates the kernel doesn't read, in EDTF: doubt kept ('about 1880', 'sometime in March'), worded days, old years ('450 BC').
 source: new
 added: 2026-10-27
-version: 0.2.1
+version: 0.2.2
 writes: nothing
 network: none
 role: page
