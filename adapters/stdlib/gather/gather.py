@@ -124,11 +124,11 @@ def files_of(folder: Path, skip: list[str]):
 def successor(path: Path) -> str | None:
     """The NAME a file's first lines say supersede it, or None."""
     try:
-        with path.open("rb") as f:
-            head = f.read(4096).decode("utf-8", "replace")
+        with path.open("rb") as f:  # no file over 1 MB gets here
+            head = [f.readline().decode("utf-8", "replace") for _ in range(HEAD)]
     except OSError:
         return None
-    for line in head.splitlines()[:HEAD]:
+    for line in head:
         m = SUPERSEDED.match(line)
         if m:
             return re.sub(r"\W+$", "", m.group(1)) or None
