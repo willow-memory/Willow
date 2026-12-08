@@ -165,3 +165,43 @@ question; nothing else changes:
 Its dry run, on qwen0.5b with nonsense: choosing said "Yes." to all 100,
 describing "It is a single character." to all 100, read unsure. Its verdict
 rows are named `study-2:…`.
+
+## Run 2 (freeze 2), 2026-12-08
+
+[results/run-2.jsonl](results/run-2.jsonl),
+[results/score-2.json](results/score-2.json), and
+[results/record-2.jsonl](results/record-2.jsonl), which holds run 1's
+verdict rows and then run 2's (`study-2:…`). Balanced accuracy, of the 99
+scored items:
+
+| Model | choose | describe | describe unsure | describe wrong | choose's commonest answer |
+|---|---|---|---|---|---|
+| qwen0.5b | 0.448 | 0.288 | 61% | 7% | 94% |
+| coder1.5b | 0.567 | 0.446 | 51% | 3% | 61% |
+| coder3b | 0.528 | 0.496 | 42% | 8% | 84% |
+| qwen3b-instruct | 0.500 | 0.448 | 55% | 4% | 100% |
+
+R1 passes again (three models give one answer to 84% or more). R2 and R3
+fail: describing still doesn't beat choosing on the frozen score. R4 passes:
+coder1.5b is wrong on 3%.
+
+**What failed, and what it shows.** Cutting the question worked: the
+counting answers are gone, and describing roughly tripled its score. But
+half the answers still read unsure, and that is what fails the rules, since
+the score counts unsure as wrong. The unsure answers are mostly not refusals.
+The models describe what the line says, not what kind of writing it is: "It
+is foggy until eleven.", "It is a rainy day.", "It is a counter sale of wire
+nuts", "It is a compliment to Kieran for fixing the printer." The reader's
+word lists, written for kinds of writing, have no word for these.
+
+Read after the run, not a rule: when the reader does read an answer, it is
+mostly right. Of the items each model's reader read, coder1.5b was right on
+46 of 49, qwen3b-instruct 41 of 45, coder3b 49 of 57, qwen0.5b 32 of 39.
+Choosing, the same models are wrong on 30% to 72% of all items. Describing,
+read by code, abstains often and is seldom wrong; choosing always answers
+and is often wrong. Whether that trade is worth it depends on what an
+unsure costs, which the frozen score decided in advance: as much as a wrong
+answer.
+
+No third freeze is made here. Widening the reader's words now would be
+fitting them to answers already read.

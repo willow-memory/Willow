@@ -2356,7 +2356,10 @@ willow/
 │   │   └── results/
 │   │       ├── run.jsonl     run 1: every reply, and how it was read
 │   │       ├── score.json    run 1's scores and rules
-│   │       └── record-1.jsonl  run 1's verdict rows
+│   │       ├── record-1.jsonl  run 1's verdict rows
+│   │       ├── run-2.jsonl   run 2: every reply, and how it was read
+│   │       ├── score-2.json  run 2's scores and rules
+│   │       └── record-2.jsonl  run 1's and run 2's verdict rows
 ```
 
 #### demo/, from craft-assembly/
