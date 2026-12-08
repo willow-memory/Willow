@@ -225,18 +225,27 @@ At least once the files write it in a place's shape:
   `state_province: Utah`, `venue: Paliza` (city, town, village, county,
   state, province, region, country, location, venue, place, hometown);
 - before a comma and a region's two capitals: "Jemez Mountains, NM";
-- after held, hosted, based, located, born, raised or moved, and in, at,
-  near or to: "hosted in Paliza", "moved to Tucson" (lives and lived too,
-  in lowercase, since "9 Lives at the End of Days" is a title);
+- after held, hosted, based, located, born, raised, moved, resides, lodged
+  or lodgings, and in, at, near or to: "hosted in Paliza", "moved to
+  Tucson" (live, lives, lived and living too, in lowercase, since "9 Lives
+  at the End of Days" is a title);
+- after the city, town, village, parish, county, borough or hamlet of: "the
+  parish of St. Mary Matfelon", "the City of London"; or after a name, its
+  comma and of: "Messrs. Caldecott's, of Cheapside," as a trial or an
+  obituary writes where someone is from;
 - after in, at, near or outside, with a place after the comma: "Hosted by
   Ogden, Utah" where Utah is a place by another of these shapes, so "Up in
   Smoke, Down in Flames" is no place.
 
 And as the people add-on asks of a name, it is written capitalized at least
 as often as lowercase, and isn't a month's or a weekday's name, in full or
-short ("Wed", "Sept"). A code file's lines are never a place's shape. A name
-of several words is kept whole ("San Luis Obispo", "Boffi Scooters"), a
-short word's stop inside it ("St. Louis", "Mt. Hood"), and asked whole.
+short ("Wed", "Sept"), a street's kind alone ("the Square") or a name led by
+a title ("living at Mr. Evans" is his house). A code file's lines are never a
+place's shape. A name of several words is kept whole ("San Luis Obispo",
+"Boffi Scooters"), a short word's stop inside it ("St. Louis", "Mt. Hood"),
+and asked whole; a hyphen inside it is a space, as older records write a
+street a word ("Drury-lane", "East-Smithfield" are Drury Lane and East
+Smithfield, said either way).
 
 **A mention is a line** that writes the name, in any case, dated as the
 people add-on dates one: by the line, the nearest date above it in its

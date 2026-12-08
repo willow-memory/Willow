@@ -80,6 +80,24 @@ def test_a_region_s_capitals_and_held_or_moved_name_a_place():
         assert pn.places(pile_of(a=text)) == set(), text
 
 
+def test_older_records_shapes_name_a_place_and_a_title_names_a_person():
+    for text, where in [
+        ("Of the parish of St. Mary Matfelon, was indicted.\n", {"st. mary matfelon"}),
+        ("Freemen of the City of London.\n", {"london"}),
+        ("Messrs. Caldecott's, of Cheapside, upon the roof.\n", {"cheapside"}),
+        ("I live in Drury-lane, by the market.\n", {"drury lane"}),
+        ("my lodgings in East-Smithfield to Butcher-row\n", {"east smithfield"}),
+        ("A Poulterer residing in Honey-Lane-Market.\n", {"honey lane market"}),
+        ("She lives at Mr. Evans, in William Street.\n", set()),
+        ("we lodged in the Square that night\n", set()),
+        ("He lived in Tucson-based lodgings.\n", set()),
+        ("John Smith, of course, came.\n", set()),
+    ]:
+        assert pn.places(pile_of(a=text)) == where, text
+    both = pile_of(a="I live in Drury-lane.\n", b="lodged in Drury Lane\n")
+    assert pn.places(both) == {"drury lane"}, "one place, either spelling"
+
+
 def test_in_a_name_with_a_place_after_the_comma_is_a_place():
     pile = pile_of(
         a="Hosted by Ogden, Utah, organized by Fat Bastard.\n", b="state: Utah\n"

@@ -454,6 +454,27 @@ def test_no_thing_is_a_person_a_verb_or_a_word_alone():
     assert pp.thing("wedding ring, and") == "wedding ring"
 
 
+def test_no_thing_is_a_body_a_role_a_sum_or_an_abstraction():
+    """As a trial's record writes them: "his left hand", "her master", "his
+    evidence", "40 s.", never a thing someone owns."""
+    for said in ("left hand", "arm and", "prisoner", "master", "men",
+                 "evidence", "possession", "5 s. 6 d.", "2 l."):  # fmt: skip
+        assert pp.thing(said) is None, said
+    assert pp.thing("Mr Smith", {"smith"}) is None, "a title is no thing"
+    assert pp.thing("watch, value 40 s.") == "watch"
+    assert pp.thing("silver watch towards") == "silver watch"
+
+
+def test_a_saints_s_is_a_place_not_the_saints(tmp_path):
+    files = {"a.txt": "James said hi.\nWe walked in St. James's Park.\n"
+                      "James's watch was taken.\n"}  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(box(tmp_path, files)), "--things")
+    assert (
+        got.stdout
+        == "  James  watch\n1 people with things your files write as theirs\n"
+    )
+
+
 def test_no_thing_on_a_line_of_code_or_with_two_people_in_it(tmp_path):
     files = {"a.py": 'root = "Notes/Bernie\'s Vault/"\n',
              "b.txt": "Bernie said hi.\nKati said hi.\nBernie and Kati swapped her tent.\n"}  # fmt: skip

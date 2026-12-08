@@ -20,13 +20,19 @@ places: at least once the files write it in a place's shape,
 - before a comma and a region's two capitals ("Jemez Mountains, NM");
 - after in, at, near or outside, with a comma and another name after it
   ("Hosted by Ogden, Utah", "rode out near Moab, Utah");
-- after held, hosted, based, located, born, raised, lived, lives or moved,
-  and in, at, near or to ("hosted in Paliza", "moved to Tucson");
+- after held, hosted, based, located, born, raised, moved, resides, lodged,
+  lodgings, lives or live (the last four only in lowercase), and in, at,
+  near or to ("hosted in Paliza", "moved to Tucson", "I live in Hoxton");
+- after the city, town, village, parish, county, borough or hamlet of ("the
+  parish of St. Mary Matfelon"), or after a name and its comma, of
+  ("Caldecott's, of Cheapside,");
 
 and, as the people add-on asks of a person's name, it is written
 capitalized at least as often as lowercase, and isn't a month's or a
-weekday's name. A name of several words is kept whole ("San Luis Obispo",
-"Hill Street Coffee House").
+weekday's name, a street's kind alone ("the Square") or led by a title
+("at Mr. Evans" is his house). A name of several words is kept whole ("San
+Luis Obispo", "Hill Street Coffee House"), a hyphen in it a space, as older
+records write a street ("Drury-lane" is Drury Lane).
 
 A mention is a line that writes the name, in any case, dated as the people
 add-on dates one: by the line, the nearest date above it in its file, or the
@@ -99,7 +105,17 @@ USAGE = (
 NOWHERE = frozenset(("unknown", "unk", "unkn", "not known", "none", "n/a", "na"))
 #: a place's name: people's shape, and a short word's stop before a word of
 #: the name ("St. Louis", "Mt. Hood"), never last ("moved to Wed. REBOOK")
-FULL = r"[A-ZÀ-Ö][a-zà-öø-ÿ'’]+"
+#: what kind of street, said alone, is no place's name: "the Square"
+WAYS = (
+    "lane|street|road|row|yard|court|cross|green|market|square|fields?|hill"
+    "|bridge|alley|place|walk|gate|wharf|rents|buildings|town"
+)
+#: a word of a name, and what a hyphen joins to it, as older records write
+#: one street a word ("Drury-lane", "East-Smithfield", "Honey-Lane-Market");
+#: never a word that says what it did ("Tucson-based")
+FULL = r"[A-ZÀ-Ö][a-zà-öø-ÿ'’]+(?:-(?![a-z]+(?:ed|ing)\b)[A-Za-zÀ-ÖØ-öø-ÿ'’]+)*"
+#: who a name led by these is: a person, and "at Mr. Evans" is his house
+TITLES = frozenset(("mr", "mrs", "ms", "miss", "dr", "messrs", "sir", "rev"))
 STOP = r"[A-ZÀ-Ö][a-z]{1,2}\.\s+"
 NAME = (
     rf"(?:{STOP})*{FULL}(?:\s+(?:(?:{'|'.join(people.SMALL)})\s+)?(?:{STOP})*{FULL})*"
@@ -125,8 +141,15 @@ IN_PAIR = re.compile(
 #: what only a place follows: "hosted in Paliza", "moved to Tucson"; lives
 #: and lived only in lowercase ("9 Lives at the End of Days" is a title)
 SETTLED = re.compile(
-    r"\b(?:(?i:held|hosted|based|located|born|raised|moved)|lived|lives)"
+    r"\b(?:(?i:held|hosted|based|located|born|raised|moved|resides|resided"
+    r"|residing|lodged|lodgings?)|lived|lives|live|living)"
     rf"\s+(?i:in|at|near|to)\s+(?:the\s+)?(?P<d>{NAME})"
+)
+#: a place by what it is: "the parish of St. Mary", "the City of London";
+#: and where someone named is of: "Messrs. Caldecott's, of Cheapside,"
+OF = re.compile(
+    r"\b(?i:the\s+(?:city|town|village|parish|county|borough|hamlet|township)\s+of)"
+    rf"\s+(?P<h>{NAME})|{NAME},\s+of\s+(?P<i>{NAME})(?=\s*[,;.])"
 )
 #: a date as a family tree writes one between an event and its place: "12
 #: MAR 1871", "ABT 1865", "bet. 1840 and 1842"
@@ -145,14 +168,16 @@ EVENT = re.compile(
 #: where a family tree file says a life's event was: "2 PLAC Gambier, Knox,
 #: Ohio, USA", as GEDCOM writes it
 GEDCOM = re.compile(rf"^\s*\d+\s+PLAC\s+(?P<g>{NAME})")
-SHAPES = (FIELD, REGION, SETTLED, EVENT, GEDCOM)
+SHAPES = (FIELD, REGION, SETTLED, EVENT, GEDCOM, OF)
 #: a place's region after its comma, as a tree writes a place whole:
 #: "Milford, Seward, Nebraska"
 CHAINED = re.compile(rf"\s*,\s*(?P<x>{NAME})(?=\s*(?:[,;.]|$))")
 
 
 def key(name: str) -> str:
-    return " ".join(name.lower().split())
+    """A name lowercased, a hyphen inside it a space: "Drury-lane" is
+    Drury Lane."""
+    return " ".join(HYPHEN.sub(" ", name.lower()).split())
 
 
 def named(line: str) -> list[str]:
@@ -195,6 +220,8 @@ def places(pile: list[dict]) -> set[str]:
         w
         for w in seen
         if w not in people.NEVER
+        and w.split()[0].rstrip(".") not in TITLES
+        and not re.fullmatch(rf"(?:{WAYS})", w)
         and w not in NOWHERE
         and w not in SHORT
         and w not in kernel.FUNCTION

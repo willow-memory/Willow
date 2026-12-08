@@ -106,7 +106,11 @@ NEVER = frozenset(
     "sunday "
     # the values code writes capitalized, which a line of code may leave or
     # call ("left None"): no one, though they outnumber every name there is
-    "none true false".split()
+    "none true false "
+    # a title or a court's role, written capitalized before or for a name
+    # ("Mr. Smith", "Prisoner's Defence", "the Coroner"): no one by itself
+    "mr mrs ms miss dr sir rev defence justice magistrate coroner jury prisoner"
+    " counsel court sergeant constable inspector officer detective".split()
 )
 
 
@@ -178,9 +182,10 @@ def nicknamed(line: str) -> list[str]:
 
 
 def as_word(name: str) -> re.Pattern:
-    """A name matched as a whole word or words, case aside, any spacing, its
-    's or not ("Just the Tiph's"), but no other word it starts ("Kati'd")."""
-    inner = r"\s+".join(map(re.escape, name.split()))
+    """A name matched as a whole word or words, case aside, any spacing or a
+    hyphen between ("Drury Lane", "Drury-lane"), its 's or not ("Just the
+    Tiph's"), but no other word it starts ("Kati'd")."""
+    inner = r"(?:\s+|-)".join(map(re.escape, name.split()))
     return re.compile(rf"(?<![\w'’-]){inner}(?![\w-])(?!['’](?![sS]\b))", re.IGNORECASE)
 
 
@@ -418,6 +423,7 @@ STOPS = frozenset(
     " gets gone going went come came coming sat sits sitting hangs hung lives"
     " lived broke stayed stays here there up down out back over again away"
     " gonna wanna like s my your our this these those than do does did done"
+    " what say says gave give once"
     " doing making having getting taking put puts".split()
 )
 #: who a person's word names is a person, not a thing: "Deb's husband"
@@ -427,7 +433,10 @@ KIN = frozenset(
     " granny gran nana grandmother grandfather grandson granddaughter friend"
     " friends boyfriend girlfriend partner fiance fiancee kid kids child"
     " children baby family parents folks wife's in-laws mother-in-law"
-    " father-in-law stepmother stepfather stepson stepdaughter".split()
+    " father-in-law stepmother stepfather stepson stepdaughter"
+    # and a household's or a court's people: "his master", "her landlord"
+    " master mistress servant landlord landlady employer employee lodger"
+    " apprentice counsel prosecutor men women people".split()
 )
 #: what a one-word, capitalized thing after 's is, as you sealed it ("Word:
 #: Helen", "Is: person"), things-ask's suggestion or your own
@@ -468,7 +477,7 @@ HELD = (
 ENDS = frozenset(
     "he she i we they you me him them us her his their since until till every"
     " each inside outside before after during about around through per re"
-    " instead own".split()
+    " instead own towards toward together".split()
 )
 #: what follows a verb, never a thing: "Sam's put it in the calendar"
 VERBED = frozenset("it them him me us you the a an up off".split())
@@ -476,7 +485,19 @@ VERBED = frozenset("it them him me us you the a an up off".split())
 ALONE = frozenset(
     "own mind world life time way turn best part side name word words week"
     " day year month age eyes head hand hands face heart voice self fault"
-    " place favourite favorite usual idea call".split()
+    " place favourite favorite usual idea call"
+    # what a person is or does, not what they have: "his possession", "her
+    # person", "my opinion"; and their left or right
+    " possession person presence evidence opinion innocence reputation"
+    " appearance arrest request manner views feelings confinement allegiance"
+    " credit sorrow trial verdict oath wages behalf account sake consent"
+    " knowledge leave liberty left right business property".split()
+)
+#: a body's part is no thing a person keeps: "his left arm", "her face"
+BODY = frozenset(
+    "arm arms leg legs hand hands foot feet head face eye eyes neck breast"
+    " belly stomach back forehead finger fingers shoulder shoulders chest knee"
+    " knees loins mouth nose ear ears hair throat body side lip lips teeth".split()
 )
 
 
@@ -494,6 +515,8 @@ def thing(text: str, names: frozenset[str] | set[str] = frozenset()) -> str | No
         if words and (
             low in ENDS
             or low in names
+            or low in NEVER  # "meeting Miss Dudley"
+            or re.fullmatch(r"\d+(?:[sdl]|st|nd|rd|th)?\.?", low)  # "person 17s"
             or not re.search(r"[^\W\d_]", bare)  # "page 40", "sugars 7.9"
             or (len(low) >= 5 and low.endswith("ed"))  # "stone needed"
         ):
@@ -501,12 +524,18 @@ def thing(text: str, names: frozenset[str] | set[str] = frozenset()) -> str | No
         if low in STOPS or not re.fullmatch(r"[\w][\w'’.-]*", bare):
             break  # "the", "UNTIL=2026"
         words.append(bare)
+        if low in BODY:
+            break  # "left hand pulling" is a hand
         if bare != x.rstrip(".,;:!?)]\"'’") or x[-1:] in ".,;:!?)]":
             break  # "PX200," ends it
     while words and words[-1].lower() in ENDS:
         words.pop()
     kin = {w.lower().removesuffix("'s").removesuffix("’s") for w in words}
     if not words or kin & KIN:  # "Deb's husband", "her mother's"
+        return None
+    if words[-1].lower() in BODY or len(words[-1]) < 2:  # "left arm", "c"
+        return None
+    if len(words) == 1 and words[0].lower() in NEVER:  # "Smith's Defence"
         return None
     one = words[0].lower()
     after = split[1].lower() if len(split) > 1 and len(words) == 1 else ""
@@ -545,6 +574,8 @@ def theirs(
         text = m["text"]
         owned = set()  # what follows the 's
         for hit in re.finditer(rf"(?i){mine}{OWNS}", text):
+            if re.search(r"(?i)\b(?:st|saint)\.?\s+$", text[: hit.start()]):
+                continue  # "St. James's Park": a saint's, a place's name
             got.append(hit["t"])
             owned.add(len(got) - 1)
         for hit in re.finditer(rf"(?i){HELD}{me}", text):
