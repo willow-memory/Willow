@@ -367,7 +367,9 @@ def test_check_reads_a_package_alone_and_log_lists_the_chain(three):
 def broken(c: "Person", pkg: Path, *why: str) -> None:
     got = c.receive(pkg)
     assert got.returncode == 42, got.stdout + got.stderr
-    assert got.stdout.splitlines()[0].split("  ", 1)[1] == "does not hold", got.stdout
+    assert got.stdout.splitlines()[0].split("  ", 1)[1] == "does not hold: broken", (
+        got.stdout
+    )
     for w in why:
         assert w in got.stdout, got.stdout
     # kept on the record as evidence (finding 37 of osier's toy-store trial),

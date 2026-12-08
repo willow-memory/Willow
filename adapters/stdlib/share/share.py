@@ -667,9 +667,10 @@ def do_receive(opts: dict, ts: str) -> int:
 
 #: each verdict a received row keeps, said as `check` says it: whether the
 #: package holds, never "good", which reads as a judgement of what it says.
-#: The row keeps the word it always kept, so an older record reads the same
+#: The row keeps the word it always kept, so an older record reads the same;
+#: "broken" is kept after its words, which demo/annex's frozen scene reads
 SAID = {"good": "holds", "not-for-you": "holds, but not for you",
-        "broken": "does not hold"}  # fmt: skip
+        "broken": "does not hold: broken"}  # fmt: skip
 
 
 def said(pkg: dict, rows: list[dict] | None) -> None:
