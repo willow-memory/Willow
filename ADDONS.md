@@ -19,13 +19,13 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **411 of 634 built** · 571 need no install · 63 need one
+`█████████████░░░░░░░` **411 of 633 built** · 570 need no install · 63 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
 | Reading more kinds of files | 102 | 41 | 133 | 10 |
 | Finding things | 43 | 20 | 53 | 10 |
-| Your own words | 25 | 8 | 30 | 3 |
+| Your own words | 25 | 7 | 29 | 3 |
 | Keeping track | 46 | 19 | 63 | 2 |
 | Trust and proof | 41 | 31 | 63 | 9 |
 | Privacy and safety | 15 | 5 | 18 | 2 |
@@ -732,7 +732,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Uses pile-store. *bot* `no-install` `offline` `phrases` `ranked` `pile` · near: pile-rungs, pile-serve, pile-store
 - <a id="pile-rungs"></a>[**pile-rungs**](adapters/stdlib/pile-rungs/) \
   Tries the strict word match first, then your folder's phrases, and says which one found the answer and why the others didn't. \
-  Uses pile-rank. *bot* `no-install` `offline` `phrases` `store` `pile` · near: pile-rank, pile-serve, pile-store
+  Uses pile-rank. *bot* `no-install` `offline` `matched` `phrases` `pile` · near: pile-rank, pile-serve, pile-store
 - <a id="pile-sweep"></a>[**pile-sweep**](adapters/stdlib/pile-sweep/) \
   Finds the passage length that suits your folder, by asking your answered questions at several lengths and naming the one finding the most. \
   Uses batch-ask, pile-gold, pile-rank. *bot* `no-install` `offline` `pile` · near: pile-store, pile-gold, pile-rank
@@ -822,7 +822,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` · near: abbreviations, stems, synonyms
 - <a id="hosted-by"></a>[**hosted-by**](adapters/stdlib/hosted-by/) \
   Which club or group put on an event on record, in a member's own word or its name: each group's events, and series still to say. \
-  *new* `no-install` `offline` `club` `group` · near: stack-row, hook-elsewhere, attendance
+  *new* `no-install` `offline` · near: memoir, consent-register, stack-row
 - <a id="memoir"></a>[**memoir**](adapters/stdlib/memoir/) \
   A question a week about your life, answered in your own words and kept, so your story is in your files. \
   *new* `no-install` `offline` `story` · near: consent-register, play-quiz, synonyms
@@ -840,7 +840,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   Reaches this machine only. *new* `no-install` `this-machine` · near: abbreviations, accents, decisions
 - <a id="word-layers"></a>[**word-layers**](adapters/stdlib/word-layers/) \
   One words list made from several: a master of what is true in every box and a layer for each matter, remade when any of them changes. \
-  *new* `no-install` `offline` `stack` `true` · near: words-later, stack, stack-share
+  *new* `no-install` `offline` `true` `several` · near: words-later, stack, stack-share
 - <a id="words-ar"></a>[**words-ar**](adapters/stdlib/words-ar/) \
   Arabic common words ("في", "من", "على"). \
   *new* `no-install` `offline` `common` `arabic` · near: words-it, words-pl, words-pt
@@ -1002,7 +1002,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
   *new* `no-install` `offline` · near: on-this-day, licenses, nightstand
 - <a id="lesson-time"></a>[**lesson-time**](adapters/stdlib/lesson-time/) \
   Lesson plans whose timed parts don't add up to the time the plan says it takes, each part's minutes shown beside the total. \
-  *new* `no-install` `offline` `lesson` `plan` `teaching` · near: my-lessons, lessons, test-impact
+  *new* `no-install` `offline` `lesson` `plan` `teaching` · near: my-lessons, test-impact, lessons
 - <a id="livestock"></a>[**livestock**](adapters/stdlib/livestock/) \
   Each animal's births, treatments and sales, from your farm records. \
   Uses habits. *new* `no-install` `offline` · near: place-names, gather, calendar-out
@@ -2055,7 +2055,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="exhaustion"></a>[**exhaustion**](adapters/stdlib/exhaustion/) \
   What a level of exhaustion does to a roll, a speed and a hit point maximum, by SRD 5.1 or 5.2, kept apart. \
   From: shape of [rudi193-cmd/die-namic-games](https://github.com/rudi193-cmd/die-namic-games), Apache-2.0. *new* `no-install` `offline` `roll` · near:
-  digest, play-fight5e, carry-sheet
+  digest, play-fight5e, repo-kinds
 - <a id="game-canon"></a>[**game-canon**](adapters/stdlib/game-canon/) \
   What a game's table holds true, a heads-up when a new word meets it, and the GM's choice kept: replace it, keep both, take a yes back. \
   Uses game-master, table, contradictions. From: shape of [rudi193-cmd/die-namic-games](https://github.com/rudi193-cmd/die-namic-games), Apache-2.0. *new*
@@ -2174,7 +2174,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Needs inkjs; MIT. *new* `needs-install` `offline` `seeded` `choice` · near: oracle-text, story-ideas, game-canon
 - <a id="joins"></a>**joins** (idea) \
   Two passages from two different folders, drawn by chance, for you to say what joins them. \
-  *bot* `no-install` `offline` `different` `join` · near: join-check, contradictions, connect
+  *bot* `no-install` `offline` `join` `drawn` · near: join-check, contradictions, connect
 - <a id="lore"></a>**lore** (idea) \
   For a world you're writing: each fact about it sealed one at a time, so a story can be checked against its canon. \
   *bot* `no-install` `offline` `fact` `story` · near: mutants, next-question, story-ideas
@@ -2331,7 +2331,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   *new* `no-install` `offline` `command` `fuzz` · near: hook-fuzz, property-tests, hook-replay
 - <a id="gitlab"></a>**gitlab** (idea) \
   What willow's repo needs from GitLab, as github does for GitHub: its host.json and CI file, so the repo can move there. \
-  Goes online: GitLab, through glab, to read the author of a merge request a security report points to. *new* `no-install` `online` `github` `host` · near:
+  Goes online: GitLab, through glab, to read the author of a merge request a security report points to. *new* `no-install` `online` `host` `github` · near:
   forgejo, github, sourcehut
 
 #### Tools you run yourself: ideas, not built yet, n to w

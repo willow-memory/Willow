@@ -1344,7 +1344,7 @@
    "near": [
     "digest",
     "play-fight5e",
-    "carry-sheet"
+    "repo-kinds"
    ],
    "topics": [
     "roll"
@@ -1767,8 +1767,8 @@
     "sourcehut"
    ],
    "topics": [
-    "github",
-    "host"
+    "host",
+    "github"
    ]
   },
   "gitlab-export": {
@@ -2191,17 +2191,6 @@
     "score"
    ]
   },
-  "hosted-by": {
-   "near": [
-    "stack-row",
-    "hook-elsewhere",
-    "attendance"
-   ],
-   "topics": [
-    "club",
-    "group"
-   ]
-  },
   "hosts": {
    "near": [
     "hook-elsewhere",
@@ -2440,8 +2429,8 @@
     "connect"
    ],
    "topics": [
-    "different",
-    "join"
+    "join",
+    "drawn"
    ]
   },
   "joplin": {
@@ -2638,8 +2627,8 @@
   "lesson-time": {
    "near": [
     "my-lessons",
-    "lessons",
-    "test-impact"
+    "test-impact",
+    "lessons"
    ],
    "topics": [
     "lesson",
@@ -3860,8 +3849,8 @@
     "pile-store"
    ],
    "topics": [
-    "phrases",
-    "store"
+    "matched",
+    "phrases"
    ]
   },
   "pile-serve": {
@@ -6412,8 +6401,8 @@
     "stack-share"
    ],
    "topics": [
-    "stack",
-    "true"
+    "true",
+    "several"
    ]
   },
   "words-ar": {
