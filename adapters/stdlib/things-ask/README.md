@@ -20,12 +20,11 @@ holds the answer for your seal. Nothing is settled here.
 python adapters/stdlib/things-ask/things_ask.py --box DIR --model NAME \
     [--url URL] [--reasoning EFFORT] [--limit N] [--now TS] [--json]
 
-things-ask: populated, 2 suggestions of 3 words asked about, by qwen2.5-coder:1.5b
+things-ask: populated, 3 suggestions of 3 words asked about, by qwen2.5-coder:1.5b
 ## suggested
-  diary.txt:4  Mom's Weiler: a thing, said diary.txt:4: Weiler is a piano.  (waits on your seal)
-  diary.txt:5  Pat's Helen: a person, said diary.txt:5: Helen is a woman.  (waits on your seal)
-## not suggested
-  diary.txt:6  Grandma's Biscuit: its lines disagree, said diary.txt:6: Biscuit is a dog.; diary.txt:7: Biscuit is a boy.
+  diary.txt:14  Grandma's Biscuit: a thing, said diary.txt:14: Biscuit is a sweet, chewy treat.; diary.txt:15: Biscuit is a sweet, soft bread.  (waits on your seal)
+  diary.txt:8   Mom's Weiler: a thing, said diary.txt:8: Weiler is a restaurant.  (waits on your seal)
+  diary.txt:9   Pat's Helen: a person, said diary.txt:9: Helen is a woman.  (waits on your seal)
 ```
 
 **What it asks about.** "Hammers came for Mom's Weiler" and "31 Oct - Mags
@@ -40,7 +39,7 @@ the model is sent that line with the one before and after it, and one
 question: "In this line, what is Mom's Weiler? Answer in a few words,
 starting `Weiler is`." Asked to pick person or thing, every small model
 tried picked the same one for every word; asked what the word is, a 1.5B
-model said "a piano", "a woman", "a man".
+model said "a woman", "a man", "a car".
 
 **How the answer is read**, by code: what follows "WORD is" with a word for
 a person in it ("a woman", "Jo's friend", "her grandson", but not "a
@@ -60,10 +59,13 @@ asked again; `--limit N` asks about the first N words.
 leaves the lists of things, a thing loses its `(?)`. Writing the same two
 lines yourself, through any add-on that proposes, settles it the same way.
 
-**Which model.** On six words from one diary, qwen2.5-coder 1.5B read all
-six right; qwen2.5 3B instruct called Helen a place name and Tom "a nickname
-for Tom"; qwen2.5 0.5B said nothing for four and was right on two. Run
-yours on a few words you know first.
+**Which model.** On six words from one diary, qwen2.5-coder 1.5B put all
+six on the right side, though not always for the right reason: the Weiler
+"a restaurant", the Biscuit walked round the park "a sweet, chewy treat".
+qwen2.5 3B instruct called Helen "a place name" and Tom "a nickname for
+Tom", both things; qwen2.5 0.5B said nothing for four and was right on two.
+What it said is in each suggestion, so a wrong reason shows before you
+seal. Run yours on a few words you know first.
 
 **Only a model here.** URL is Ollama's http://127.0.0.1:11434/v1 unless you
 give another, and one off this machine (anything but a loopback address or
