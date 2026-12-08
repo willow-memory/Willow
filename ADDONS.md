@@ -618,6 +618,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="sort-ask"></a>[**sort-ask**](adapters/stdlib/sort-ask/) \
   A model on this machine suggests a category for each file your phrases didn't place, citing a passage, for your seal. \
   Uses openai-compatible, sort. Reaches this machine only. *new* `no-install` `this-machine` `category` `sorted` · near: sort, land, local-model
+- <a id="things-ask"></a>[**things-ask**](adapters/stdlib/things-ask/) \
+  A model on this machine suggests if a name after 's ("Pat's Helen", "Mom's Weiler") is a person or a thing, citing the line, for your seal. \
+  Uses openai-compatible, people. Reaches this machine only. *new* `no-install` `this-machine` `citing` `suggests` · near: sort-ask, in-process, model-exam
 
 ### Checking a model before you trust it
 

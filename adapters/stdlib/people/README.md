@@ -98,8 +98,11 @@ $ python adapters/stdlib/people/people.py --box DIR deb --things
 A thing is up to four words, ending where a stop, a mark, a number or
 another person does ("her garage since 2021" is the garage). A word alone
 that only points back ("Sam's favourite.", "on her mind") is none. A name
-after the 's is kept ("Mom's Weiler", a piano; "Pat's Helen", a person):
-the list says what it counted, and you weigh it. `--json` gives a group a
+after the 's is kept ("Mom's Weiler", a piano; "Pat's Helen", a person),
+marked `(?)`: the list says what it counted, and you weigh it. Once you seal
+what the word is (`Word: Helen`, `Is: person`, as
+[things-ask](../things-ask/) suggests), a person leaves every list of
+things and a thing loses its mark. `--json` gives a group a
 person and a row a line, its thing first.
 
 **What isn't a person's doing.** Called just after a thing's word (a, an,

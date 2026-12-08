@@ -570,6 +570,10 @@ willow/
 │   │   │   ├── sort_ask.py   a model on this machine suggests a category for each file sort didn't place, for your seal
 │   │   │   ├── test_sort_ask.py
 │   │   │   └── README.md
+│   │   ├── things-ask/
+│   │   │   ├── things_ask.py A model on this machine suggests whether a name after 's ("Pat's Helen", "Mom's Weiler") is a person or a thing, citing the line, for your seal
+│   │   │   ├── test_things_ask.py
+│   │   │   └── README.md     its card
 ```
 
 ### adapters/stdlib/: Finding things: In your terminal
