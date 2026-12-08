@@ -83,7 +83,8 @@ def test_the_look_ahead_finds_what_her_files_hold(ran):
         "secrets-audit: populated, 5 places hold a secret"
     )
     hide = next(s for s in ran["doc"]["steps"] if s["piece"] == "privacy")
-    assert hide["said"] == "hid 4 email, 3 password"
+    # her will names her home: "of 27 Kellett Street, Lake Wendouree"
+    assert hide["said"] == "hid 1 address, 4 email, 3 password"
 
 
 def test_nothing_is_approved_until_the_person_seals(ran):

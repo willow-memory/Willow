@@ -1456,7 +1456,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 ### What guards it
 
 - <a id="privacy"></a>[**privacy**](adapters/stdlib/privacy/) \
-  Hides phone numbers, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid. \
+  Hides phone numbers, home addresses, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid. \
   *bot* `no-install` `offline` `numbers` · near: sentences, readings, pii-audit
 
 #### What guards it: ideas, not built yet
