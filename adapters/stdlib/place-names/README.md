@@ -117,8 +117,8 @@ lands somewhere said, never dropped unsaid and never guessed:
 | "born in Unknown", "at sea" | no place |
 | "Philly", "SoCal", "Ciudad de México" | nothing, until your list says so: `Philadelphia = Philly` |
 
-A record with a title is read as one thing; text with none (a tree, a
-list, notes) line by line, a bare path or link only where nothing else
+A record, with a title or of fields (`group:`, `when:`), is read as one
+thing; other text (a tree, a list, notes) line by line, a bare path or link only where nothing else
 names the place.
 
 **A list drafted from your files, with `--draft`:** the chains they write,

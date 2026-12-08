@@ -651,6 +651,11 @@ def written(
     in, and where they name another, both, the list's and the record's."""
     up = ls.up
     spans = passages(pile)
+    records_at = {
+        (c["path"], c["line"])
+        for c in pile
+        if sum(bool(FIELDED.match(ln)) for ln in c["text"].splitlines()) >= 2
+    }
     n = 0
     for w, ms in sorted(own.items()):
         if w not in up:
@@ -663,8 +668,8 @@ def written(
                          if s[0] <= m["line"] <= s[1]), (m["line"], m["line"], ""))  # fmt: skip
             by_passage.setdefault((m["path"], span), []).append(m)
         for (path, span), got in list(by_passage.items()):
-            if span[2]:
-                continue  # a record, titled: one thing
+            if span[2] or (path, span[0]) in records_at:
+                continue  # a record, titled or of fields: one thing
             del by_passage[(path, span)]  # untitled, a tree's or a list's:
             prose = [m for m in got if not LINK.fullmatch(m["text"])] or got
             for m in prose:  # each line its own, a bare path or link aside
@@ -705,6 +710,8 @@ def written(
 
 #: a part of a chain as a tree writes one: a name, or a short one in capitals
 PART = re.compile(rf"^(?:{NAME}(?:-{NAME})*|[A-Z][A-Z.]{{1,4}})$")
+#: a record's field: "group: Pride of Cleveland", "said_by: SweetPea"
+FIELDED = re.compile(r"^\s*[A-Za-z_][\w -]{0,30}:\s+\S")
 #: a line that is only a path or a link: "2003/06/temecula"
 LINK = re.compile(r"\S*/\S*")
 #: a place a part ends in: "born 12 MAR 1871 in Milford", "died in USA"
