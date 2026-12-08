@@ -571,7 +571,7 @@ willow/
 │   │   │   ├── test_sort_ask.py
 │   │   │   └── README.md
 │   │   ├── things-ask/
-│   │   │   ├── things_ask.py A model on this machine suggests whether a name after 's ("Pat's Helen", "Mom's Weiler") is a person or a thing, citing the line, for your seal
+│   │   │   ├── things_ask.py A model on this machine suggests whether a name after 's ("Pat's Helen") is a person or a thing, for your seal
 │   │   │   ├── test_things_ask.py
 │   │   │   └── README.md     its card
 ```
