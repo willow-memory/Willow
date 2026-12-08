@@ -437,6 +437,15 @@ def test_a_record_that_says_otherwise_is_not_hidden_by_one_that_says_nothing(
     )
 
 
+def test_one_place_written_is_one_place(tmp_path):
+    (tmp_path / "r.txt").write_text("Utah\n  Moab\n")
+    out = tmp_path / "out"
+    out.mkdir()
+    got = run("--box", str(box(tmp_path, {"a.txt": "title: Moab\ncity: Moab\n"})),
+              "--regions", str(tmp_path / "r.txt"), "--to", str(out))  # fmt: skip
+    assert got.stdout == f"wrote 1 place on the list to {out}\n"
+
+
 def test_a_region_field_names_a_place_the_list_knows_only_as_written():
     says = pn.records_say(
         [{"path": "a", "line": 1, "text": "state: Ohio\ncountry: us\ncity: Utah\n"},
