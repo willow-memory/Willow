@@ -17,8 +17,9 @@ what identifying numbers are in it, each by file and line, shown masked:
 It prints a report, as every report add-on does (adapters/stdlib/ci/README.md,
 the report contract), and `--json` gives the same report as one JSON object.
 
-**Every number is checked, not guessed.** A card number must pass the Luhn
-check (13 to 19 digits, spaces or dashes between groups); a US Social
+**Every number is checked, not guessed.** A card number must start as a
+card network's do and pass the Luhn check (13 to 19 digits, spaces or
+dashes between groups), so a library's barcode (3 1833 01706 6389) is none; a US Social
 Security number and a UK National Insurance number their strict written
 shapes, which carry no checksum, so their rows say shape, not check. An NHS
 number, an Australian Medicare number and a tax file number pass their own
@@ -65,6 +66,15 @@ NI = re.compile(
 )
 
 
+#: the first digits a card network's numbers start with, as privacy keeps
+#: them: Amex, Diners, JCB, Visa, Mastercard, Discover, UnionPay, Maestro,
+#: Mir. A library's barcode (3 1833 01706 6389) starts with none of them
+NETWORKS = re.compile(
+    r"(?:30[0-5]|3[46-9]|352[89]|35[3-8]\d|4|5|6|220[0-4]|222[1-9]|22[3-9]\d"
+    r"|2[3-6]\d\d|27[01]\d|2720)"
+)
+
+
 def luhn(digits: str) -> bool:
     total = 0
     for i, d in enumerate(reversed(digits)):
@@ -94,7 +104,7 @@ def kinds_of(run: str, line: str = "") -> list[str]:
     digits = re.sub(r"[ -]", "", run)
     said = line.lower()
     out = []
-    if 13 <= len(digits) <= 19 and digits[0] in "23456" and luhn(digits):
+    if 13 <= len(digits) <= 19 and NETWORKS.match(digits) and luhn(digits):
         out.append("a card number")
     if len(digits) == 10 and digits[0] != "0":
         total = sum(int(d) * w for d, w in zip(digits[:9], range(10, 1, -1)))

@@ -271,7 +271,7 @@ def test_four_years_ports_or_sizes_in_a_row_are_not_a_card():
 
 
 def test_a_number_that_passes_the_check_but_starts_as_no_card_is_left():
-    for start in ("1", "7", "80", "9", "2100", "2721"):
+    for start in ("1", "7", "80", "9", "2100", "2721", "31", "33", "3527", "359"):
         number = a_card(start)
         assert pv.luhn(number)
         for written in (number, grouped(number)):
@@ -428,3 +428,62 @@ def test_a_placeholder_is_a_value_that_is_one_not_one_that_holds_the_word():
     assert pv.scrub("password: hunter2example", {}) != "password: hunter2example"
     assert pv.scrub("password: example-password", {}) == "password: example-password"
     assert pv.scrub("password: yourpasswordhere", {}) == "password: yourpasswordhere"
+
+
+@pytest.mark.parametrize(
+    "text, kept, kind",
+    [
+        # a town's phone before area codes were dialled, as a narrator says it
+        ("Kit: phone 643-2271.", "Kit: phone ", "phone"),
+        ("or call 643 2271 after six", "or call ", "phone"),
+        ("our number was HEmlock 3-2271", "our number was ", "phone"),
+        ("Ring HE 3-2271 for the hall", "Ring ", "phone"),
+        (
+            "She said it: six four three, twenty-two seventy-one.",
+            "She said it: ",
+            "phone",
+        ),
+        ("oh one one three, four nine six, oh one two two", "", "phone"),
+        ("double two five, six seven eight nine", "", "phone"),
+        # where someone lived
+        ("We lived at 1418 North Columbia Avenue in Seward", "We lived at ", "address"),
+        ("we were at 412 north fifth street then", "we were at ", "address"),
+        ("9 W. 3rd Ave, upstairs", "", "address"),
+        ("fourteen eighteen North Columbia Avenue", "", "address"),
+        ("We lived at 1952 Main Street.", "We lived at ", "address"),
+        ("out to the farm on Route 2, Box 47.", "out to the farm on ", "address"),
+        ("mail went to Rural Route 2 then", "mail went to ", "address"),
+        ("R.R. 3, Box 12", "", "address"),
+        ("write to P.O. Box 113, Seward", "write to ", "address"),
+        ("HC 61 Box 5", "", "address"),
+    ],
+)
+def test_a_number_or_address_said_aloud_is_withheld(text, kept, kind):
+    found: dict = {}
+    out = pv.scrub(text, found)
+    assert out.startswith(kept + f"[withheld: {kind}]"), out
+    assert found == {kind: 1}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Count: one, two, three, four, five, six, seven.",  # counting
+        "seven, six, five, four, three, two, one, go",
+        "nineteen forty-four, nineteen forty-five, nineteen forty-six",  # years
+        "Oh, one more thing: two or three of us.",
+        "In 1952 Main Street was paved.",  # a year, not a house
+        "In 1944 Fifth Army Road crews came through",
+        "00:00:24  Just way off, the road went on",  # a transcript's time
+        "drove 300 miles down the road",
+        "we lived on Main Street",  # a street with no number is a street
+        "Take Route 66 west, then Highway 34",  # a road, not a farm's address
+        "Box 47 alone",
+        "The 1941-1945 war; zip 68434-1234",
+        "the 82nd Airborne Division",
+        "six four three",  # too few digits for a phone
+        "one\ntwo three four five six seven",  # a run stops at a line's end
+    ],
+)
+def test_prose_with_numbers_and_streets_in_it_is_left(text):
+    assert pv.scrub(text, found := {}) == text and not found

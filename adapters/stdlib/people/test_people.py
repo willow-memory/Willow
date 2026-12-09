@@ -377,6 +377,24 @@ def test_a_death_the_keeper_sealed_is_marked_and_cited_first(tmp_path):
     assert pp.deaths(b) == {}, "a record that doesn't verify gives no one dead"
 
 
+def test_a_name_two_share_is_split_as_the_keepers_sealed_listings_say(tmp_path):
+    """The toy store's two Marisols, and a row only for a name mentioned."""
+    b = box(tmp_path, {"register.md": "Marisol rang up the sale.\nMarisol paid.\n",
+                       "minutes.md": "Marisol said the bonds matured.\n"
+                                     "Bernie says Gerry's Men's Shed could make one.\n"})  # fmt: skip
+    marks = [proposed(b, f"consent/{n}/known.md",
+                      f"Person: Marisol {n}\nAlso: Marisol\nIn: {where}\nSaid by: the keeper\n")
+             for n, where in (("Vega", "the whole box"), ("Archuleta", "minutes.md"))]  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(b))
+    assert "3  Marisol " in got.stdout, "listings waiting on the seal split nothing"
+    assert "Gerry " in got.stdout and "Gerry's" not in got.stdout
+    for m in marks:
+        assert run(str(KERNEL), "seal", "--box", str(b), m).returncode == 0
+    got = run(str(HERE / "people.py"), "--box", str(b)).stdout
+    assert "2  Marisol Vega " in got and "1  Marisol Archuleta " in got, got
+    assert "  Marisol  " not in got
+
+
 def test_only_a_sealed_death_counts_not_another_answer(tmp_path):
     b = box(tmp_path, {"rallies.md": "Ada rode to Moab.\n"})
     grant = proposed(b, "consent/ada/2026-10-23-keep.md",
@@ -394,8 +412,257 @@ def test_a_name_and_its_quoted_nickname_are_each_a_person():
     assert got == {"odette", "big wheel"}
     # a quoted word not capitalized is speech; a name before a year a title
     assert pp.persons(pile_of(a='Kati "okay" then.\n')) == set()
+    # a title a paper quotes after a name, with no surname after it, is none
+    for text in ('Capitol "Mohawk"; 11:50\n', 'Singing Society "Sloboda" outline\n',
+                 'South Omaha "Sun" of May 12\n'):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    assert pp.persons(pile_of(a="We met Wed at noon.\n")) == set()
     pile = pile_of(a='Camp "Scoot" again.\n', b="Camp 2019\nScoot 10th\n")
     assert pp.persons(pile) == set()
     # the nickname doing a person's thing stands, whatever follows it
     pile = pile_of(a='Camp "Scoot" again.\nScoot rang.\n', b="Camp 2019\nScoot 2019\n")
     assert pp.persons(pile) == {"scoot"}
+
+
+#: a shoebox: what each person's files write as theirs, and what they don't
+SHOEBOX = (
+    "Grandma said the quilt was her mother's.\n"
+    "Grandma's quilt is in the attic now, next to Dad’s 1964 Vespa GS.\n"
+    "Dad rode his Lambretta to Gambier in 1971.\n"
+    "Deb said she'd bring her PX200 and her old blue jacket.\n"
+    "Deb's husband called about the rally. Deb's going anyway.\n"
+    "The trophy that belonged to Al sits on the mantel.\n"
+    "Al said the patch was the best one. Al's riding jacket (the green one).\n"
+    "Deb and Al swapped his tools for her tent.\n"
+    "Dad called Al. Dad's got the keys. Dad's put it in the shed.\n"
+)
+
+
+def test_a_persons_things_are_what_the_files_write_as_theirs(tmp_path):
+    b = box(tmp_path, {"shoebox.txt": SHOEBOX})
+    got = run(str(HERE / "people.py"), "--box", str(b), "--things")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout == (
+        "  Al       trophy, riding jacket\n"
+        "  Dad      1964 Vespa GS, Lambretta\n"
+        "  Deb      PX200, old blue jacket\n"
+        "  Grandma  quilt\n"
+        "4 people with things your files write as theirs\n"
+    )
+    deb = run(str(HERE / "people.py"), "--box", str(b), "deb", "--things")
+    assert deb.stdout == (
+        "    1  old blue jacket  shoebox.txt:4\n"
+        "    1  PX200            shoebox.txt:4\n"
+        "2 things your files write as Deb's\n"
+    )
+    assert (
+        run(str(HERE / "people.py"), "--box", str(b), "nobody", "--things").returncode
+        == 42
+    )
+    js = run(
+        str(HERE / "people.py"), "--box", str(b), "al", "--things", "--json"
+    ).stdout
+    assert '"name": "Al"' in js and "shoebox.txt:6" in js
+
+
+def test_no_thing_is_a_person_a_verb_or_a_word_alone():
+    names = {"helen"}
+    for said in ("husband called", "mother's.", "going anyway", "got the keys",
+                 "put it in", "expires 2029", "favourite.", "19 now", "Helen",
+                 "the best", "engaged"):  # fmt: skip
+        assert pp.thing(said, names) is None, said
+    assert pp.thing("own computer since 2021 He") == "own computer"
+    assert pp.thing("graduation (slow, personal)") == "graduation"
+    assert pp.thing("bag, page 40") == "bag"
+    assert pp.thing("wedding ring, and") == "wedding ring"
+
+
+def test_no_thing_is_a_body_a_role_a_sum_or_an_abstraction():
+    """As a trial's record writes them: "his left hand", "her master", "his
+    evidence", "40 s.", never a thing someone owns."""
+    for said in ("left hand", "arm and", "prisoner", "master", "men",
+                 "evidence", "possession", "5 s. 6 d.", "2 l."):  # fmt: skip
+        assert pp.thing(said) is None, said
+    assert pp.thing("Mr Smith", {"smith"}) is None, "a title is no thing"
+    assert pp.thing("watch, value 40 s.") == "watch"
+    assert pp.thing("silver watch towards") == "silver watch"
+
+
+def test_a_place_left_a_kind_of_someone_or_so_called_is_no_one():
+    """As the WPA's life histories write them."""
+    for text in ("Train 54 left Portland.\nWe visited Quebec.\n",
+                 "an old Indian came in and ate the beans.\n",
+                 'the so-called American hotel\n'):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    assert pp.persons(pile_of(a="Ferris left early.\n")) == {"ferris"}
+    assert pp.persons(pile_of(a="a man named Carew called.\n")) == {"carew"}
+    assert pp.persons(pile_of(a="before he came West and forgot\n")) == set()
+    assert pp.persons(pile_of(a="There comes Johnnie with a case\n")) == {"johnnie"}
+
+
+def test_a_papers_rank_body_and_home_town_are_no_one():
+    """As Chronicling America's pages write them."""
+    for text in ("says Col. Culp, and told Capt. Loch\n",
+                 "The Rambler's Club met at noon. The Army said so.\n",
+                 "Mrs. Heintz, of Covington visited here.\n",
+                 "Mr. Walker of Ocean Springs visited.\n"):  # fmt: skip
+        assert pp.persons(pile_of(a=text)) == set(), text
+    assert pp.persons(pile_of(a="the son of Tom visited.\n")) == {"tom"}
+    # a street after its name, and a mail's sender by their whole name
+    assert pp.persons(pile_of(a="Everyone on Harbor Street helped bail.\n")) == set()
+    assert pp.persons(pile_of(a="Penny Lane said no.\n")) == {"lane"}
+    got = pp.persons(pile_of(a="From: Teo Marinescu <teo@example.org>\n"
+                               "From: Kellner Electric Supply <orders@example.org>\n"))  # fmt: skip
+    assert got == {"teo marinescu"}
+
+
+def test_a_directorys_entry_is_a_person_by_their_whole_name():
+    """As the Flushing directory of 1885 is scanned: surname first, a margin's
+    smudge before it, an initial or a middle name, a home after h or bds."""
+    text = ("^^ Fairbrother Charles, butcher, GO Main, h lk2 Prince\n"
+            "d 2 Graham C Augustus, (clerk N Y), h Hillside ave\n"
+            "2 - Graham James Yarnum, h Hillside ave nr Jamaica ave\n"
+            "iH-f Field Peter E (letter carrier, X. Y.)( h Lawrence\n"
+            "Gourley Ann Mrs, bds 9 Union\n"
+            "Grand Army Republic Hall, 71 Broadway\n"
+            "GRANT JOHN J, proprietor, h 4 Main\n")  # fmt: skip
+    for wide in (False, True):
+        assert pp.persons(pile_of(a=text), wide=wide) == {
+            "fairbrother charles", "graham c augustus", "graham james yarnum",
+            "field peter e", "gourley ann",
+        }  # fmt: skip
+    # a sentence is no entry, nor is a letter's greeting a name's part
+    assert pp.listed("We met Ada Okafor, and her h 12 friends") == []
+    assert pp.listed("Dear John Smith, see h 4") == ["john smith"]
+
+
+def test_wide_keeps_everyone_a_narrower_roster_passes_over_for_consent():
+    """Consent reads wide: a word wrongly taken for someone holds a file for
+    a grant, but a person missed lets it out without their say."""
+    for text, who in (("We visited Grandma.\n", {"grandma"}),
+                      ("a friend Maria came by.\n", {"maria"}),
+                      ('Ray "Hoss" came by.\n', {"ray", "hoss"}),
+                      ("Justice said no.\n", {"justice"}),
+                      ("We met Tues at noon.\n", {"tues"}),
+                      ("Mrs. Heintz, of Covington visited.\n", {"covington"}),
+                      ("The Club met.\n", {"club"}),
+                      ("We met Tues. Femia kept one.\n", {"tues", "femia"})):  # fmt: skip
+        pile = pile_of(a=text)
+        assert pp.persons(pile) == set(), text
+        assert pp.persons(pile, wide=True) == who, text
+    # a month and a value code writes are still no one, wide or not
+    assert pp.persons(pile_of(a="March came in. left None\n"), wide=True) == set()
+
+
+def test_a_house_number_or_how_long_is_no_events_year():
+    for text in ("Address 2071 SW Park Avenue\n", "Address 5471 Ellis Ave., Chicago\n",
+                 "Address 2069 SW Park.\n", "Address 2071 SW Park Avenue. Portland.\n",
+                 "worked on the Spade Ranch 14 years\n"):  # fmt: skip
+        assert pp.events(pile_of(a=text * 2), set()) == set(), text
+    assert pp.events(pile_of(a="Amerivespa 2004 in St. Louis\n" * 2), set()) == {
+        "amerivespa"
+    }
+    # one word and a year, written once, is as often a record or a model
+    assert pp.events(pile_of(a="Amerivespa 2004 in St. Louis\n"), set()) == set()
+
+
+def test_no_thing_runs_on_into_an_adverb_or_a_cut_word():
+    assert pp.thing("house completely furnished") == "house"
+    assert pp.thing("store- keeper") is None, "the line's end cut it"
+    assert pp.thing("scooter rally") == "scooter rally"
+
+
+def test_a_saints_s_is_a_place_not_the_saints(tmp_path):
+    files = {"a.txt": "James said hi.\nWe walked in St. James's Park.\n"
+                      "James's watch was taken.\n"}  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(box(tmp_path, files)), "--things")
+    assert (
+        got.stdout
+        == "  James  watch\n1 people with things your files write as theirs\n"
+    )
+
+
+def test_no_thing_on_a_line_of_code_or_with_two_people_in_it(tmp_path):
+    files = {"a.py": 'root = "Notes/Bernie\'s Vault/"\n',
+             "b.txt": "Bernie said hi.\nKati said hi.\nBernie and Kati swapped her tent.\n"}  # fmt: skip
+    got = run(str(HERE / "people.py"), "--box", str(box(tmp_path, files)), "--things")
+    assert got.returncode == 42
+    assert got.stdout == "No thing your files write as anyone's.\n"
+
+
+WEIGHED = (
+    "Mom said the tuner rang.\nPat said hi.\n"
+    "Hammers came for Mom's Weiler. Beautiful.\n31 Oct - Mags & Pat's Helen\n"
+)
+
+
+def test_a_name_after_s_is_weighed_until_you_seal_what_it_is(tmp_path):
+    b = box(tmp_path, {"diary.txt": WEIGHED})
+    people = [str(HERE / "people.py"), "--box", str(b), "--things"]
+    got = run(*people)
+    assert got.stdout == (
+        "  Mom  Weiler (?)\n"
+        "  Pat  Helen (?)\n"
+        "2 people with things your files write as theirs\n"
+        "(?): a name after 's: you weigh it; things-ask can suggest which, for your seal\n"
+    )
+    pat = run(*people[:3], "pat", "--things").stdout
+    assert pat.startswith(
+        "    1  Helen  diary.txt:4  (a name after 's: you weigh it)\n"
+    )
+    js = run(*people, "--json").stdout
+    assert "Helen  (a name after 's: you weigh it)  31 Oct" in js
+    helen = proposed(b, "things/helen.txt", "Word: Helen\nIs: person\n")
+    assert run(*people).stdout == got.stdout, "waiting on the seal, nothing counts"
+    assert run(str(KERNEL), "seal", "--box", str(b), helen).returncode == 0
+    weiler = proposed(b, "things/weiler.txt", "Word: Weiler\nIs: thing\n")
+    assert run(str(KERNEL), "seal", "--box", str(b), weiler).returncode == 0
+    assert run(*people).stdout == (
+        "  Mom  Weiler\n1 people with things your files write as theirs\n"
+    )
+
+
+#: a club's rallies and a family's gatherings, and what each holds
+GATHERINGS = {
+    "rallies.txt": "Back in 2004 we all rode to Amerivespa 2004 in San Diego.\n"
+    "Deb won the Concours d'Elegance at Amerivespa 2004, best in show.\n"
+    "The Amerivespa 2004 patch is still on my jacket.\n"
+    "Everyone at the Duluth Blister Run got soaked.\n"
+    "Amerivespa's raffle was a Vespa GTS.\n"
+    "The Pharaohs 30th Anniversary had a cake. Rally 2004, Rally 2005.\n"
+    "Spring 1987 newsletter, Aug 2004 issue. The Big Wet One Rally scooter rally.\n",
+    "family.txt": "Grandma said the quilt was made for the Harter Family Reunion.\n"
+    "At the Harter Family Reunion, the pie contest went to Aunt May.\n"
+    "Deb said hi.\n",
+}
+
+
+def test_an_event_is_a_name_before_a_year_or_ending_in_an_events_word(tmp_path):
+    got = run(
+        str(HERE / "people.py"), "--box", str(box(tmp_path, GATHERINGS)), "--events"
+    )
+    assert got.returncode == 0, got.stderr
+    named = [
+        ln.split("  in ")[0].strip(" 0123456789") for ln in got.stdout.splitlines()[:-1]
+    ]
+    assert named == ["Amerivespa", "Harter Family Reunion", "Big Wet One Rally",
+                     "Duluth Blister Run", "Pharaohs 30th Anniversary"]  # fmt: skip
+    assert got.stdout.endswith("5 events, by what the files do with a name\n")
+
+
+def test_an_events_things_are_what_it_holds_not_what_it_is(tmp_path):
+    b = box(tmp_path, GATHERINGS)
+    got = run(str(HERE / "people.py"), "--box", str(b), "--events", "--things")
+    assert got.stdout == (
+        "  Amerivespa             Concours d'Elegance, patch, raffle\n"
+        "  Harter Family Reunion  quilt, pie contest\n"
+        "2 events with things your files write as theirs\n"
+    )
+    one = run(str(HERE / "people.py"), "--box", str(b), "--events", "amerivespa")
+    assert one.stdout.endswith('4 mentions of "Amerivespa" in 1 file\n')
+    none = run(str(HERE / "people.py"), "--box", str(b), "--events", "deb")
+    assert none.returncode == 42
+    empty = box(tmp_path / "e", {"a.txt": "Nothing happened.\n"})
+    assert (
+        run(str(HERE / "people.py"), "--box", str(empty), "--events").returncode == 42
+    )

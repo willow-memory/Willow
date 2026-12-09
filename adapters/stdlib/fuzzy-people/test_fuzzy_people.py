@@ -211,6 +211,9 @@ def test_the_pieces():
     assert fp.span("190X") == (1900, 1909)
     assert fp.span("../1900") == (None, 1900) and fp.span("1950/..") == (1950, None)
     assert fp.span("1880/1885") == (1880, 1885) and fp.span("XX79") is None
+    # a day, and a year before Christ as EDTF writes it: 450 BC is -0449
+    assert fp.span("1759-04-25") == (1759, 1759)
+    assert fp.span("-0449") == (-449, -449) and fp.span("../-1199") == (None, -1199)
     assert fp.meet((1895, 1905), (1905, 1905)) and not fp.meet(
         (1895, 1905), (1906, 1906)
     )

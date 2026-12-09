@@ -108,14 +108,14 @@ def span(read: str) -> tuple[int | None, int | None] | None:
     with no year to go by ('XX79', a month only)."""
     if "/" in read:
         lo, hi = read.split("/")
-        lo = None if lo in ("", "..") else int(lo[:4])
-        hi = None if hi in ("", "..") else int(hi[:4])
+        lo = None if lo in ("", "..") else int(re.match(r"-?\d{4}", lo).group())
+        hi = None if hi in ("", "..") else int(re.match(r"-?\d{4}", hi).group())
         return lo, hi
     if read.startswith("X"):
         return None
-    year = read[:4]
+    year = re.match(r"-?\d{3}[\dX]", read).group()  # "-0449" is 450 BC
     if year.endswith("X"):
-        return int(year[:3] + "0"), int(year[:3] + "9")
+        return int(year[:-1] + "0"), int(year[:-1] + "9")
     y = int(year)
     if read.endswith(("~", "?")):
         return y - MARGIN, y + MARGIN

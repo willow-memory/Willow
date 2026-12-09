@@ -1,0 +1,1 @@
+`ci`: the deps job runs in three shards cut by what each gate weighs, so forge's two gates (55 of its 76 minutes) are in two of them and the merge queue waits about half an hour for deps, not an hour and a quarter; a `deps` job still says whether all three held, under the name the ruleset requires, and a pull request holds gates by a folder of main's records
