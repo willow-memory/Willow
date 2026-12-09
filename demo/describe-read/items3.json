@@ -1,0 +1,776 @@
+[
+ {
+  "person": "hollis",
+  "habit": "me hi back sort of",
+  "days": 29,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-06-26 19:02] Me: Hi back (sort of)"
+ },
+ {
+  "person": "hollis",
+  "habit": "nell did grandpa get the card",
+  "days": 29,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-07-28 12:08] Nell: did grandpa get the card"
+ },
+ {
+  "person": "hollis",
+  "habit": "brookhollow dad errands",
+  "days": 28,
+  "label": "habit",
+  "source": null,
+  "why": "the van log's day row",
+  "example": "2021-03-07,90059,90144,85,Brookhollow (Dad); errands"
+ },
+ {
+  "person": "hollis",
+  "habit": "nell i m so tired",
+  "days": 28,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-06-14 14:16] Nell: I'm so tired"
+ },
+ {
+  "person": "hollis",
+  "habit": "nell love you",
+  "days": 28,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-07-09 18:26] Nell: love you"
+ },
+ {
+  "person": "hollis",
+  "habit": "nell how s grandpa",
+  "days": 27,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-04-24 10:09] Nell: how's grandpa"
+ },
+ {
+  "person": "hollis",
+  "habit": "dad bring the good coffee",
+  "days": 26,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-04-07 09:25] Dad: Bring the good coffee"
+ },
+ {
+  "person": "hollis",
+  "habit": "job larkfield errands",
+  "days": 26,
+  "label": "habit",
+  "source": null,
+  "why": "the van log's day row",
+  "example": "2021-07-01,92201,92228,27,1 job: Larkfield; errands"
+ },
+ {
+  "person": "hollis",
+  "habit": "me nobody s is",
+  "days": 26,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-04-05 12:31] Me: Nobody's is"
+ },
+ {
+  "person": "hollis",
+  "habit": "me nothing much dinner with grandpa",
+  "days": 26,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-06-03 20:15] Me: Nothing much. Dinner with Grandpa."
+ },
+ {
+  "person": "hollis",
+  "habit": "me saw the end hopeless",
+  "days": 26,
+  "label": "not",
+  "source": "demo/hollis/make_life.py:1677",
+  "why": "a chat message",
+  "example": "[2021-04-28 12:29] Me: Saw the end. Hopeless."
+ },
+ {
+  "person": "hollis",
+  "habit": "nell ok call me sunday",
+  "days": 26,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-03-09 09:21] Nell: ok call me sunday"
+ },
+ {
+  "person": "hollis",
+  "habit": "dad tomatoes are coming in",
+  "days": 25,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-05-11 09:18] Dad: Tomatoes are coming in"
+ },
+ {
+  "person": "hollis",
+  "habit": "me good grumpy asks about you",
+  "days": 25,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-04-24 10:23] Me: Good. Grumpy. Asks about you."
+ },
+ {
+  "person": "hollis",
+  "habit": "me sleep call sunday",
+  "days": 25,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-06-14 14:18] Me: Sleep. Call Sunday?"
+ },
+ {
+  "person": "hollis",
+  "habit": "me who won",
+  "days": 24,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-07-01 09:11] Me: Who won?"
+ },
+ {
+  "person": "hollis",
+  "habit": "nell how s the van",
+  "days": 24,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-07-21 10:25] Nell: how's the van"
+ },
+ {
+  "person": "hollis",
+  "habit": "me love you too",
+  "days": 23,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-07-09 18:33] Me: Love you too"
+ },
+ {
+  "person": "hollis",
+  "habit": "nell midterm went ok i think",
+  "days": 23,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[2021-03-22 10:16] Nell: midterm went ok i think"
+ },
+ {
+  "person": "hollis",
+  "habit": "chapter meeting second tuesday academy hall",
+  "days": 22,
+  "label": "not",
+  "source": null,
+  "why": "a newsletter in the mail",
+  "example": "Chapter meeting second Tuesday, 7pm, Academy hall."
+ },
+ {
+  "person": "odile",
+  "habit": "mouse nest under the keybed cleaned",
+  "days": 18,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:156",
+  "why": "her tuning log's note",
+  "example": "mouse nest under the keybed, cleaned"
+ },
+ {
+  "person": "odile",
+  "habit": "hammers grooved quoted a reshape",
+  "days": 16,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:155",
+  "why": "her tuning log's note",
+  "example": "hammers grooved, quoted a reshape"
+ },
+ {
+  "person": "odile",
+  "habit": "kati how are you holding up",
+  "days": 16,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "2025-09-07 16:35  Kati: how are you holding up"
+ },
+ {
+  "person": "odile",
+  "habit": "kati how s dad",
+  "days": 16,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "2025-08-24 16:34  Kati: how's Dad?"
+ },
+ {
+  "person": "odile",
+  "habit": "eased two sticking keys",
+  "days": 14,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:147",
+  "why": "her tuning log's note",
+  "example": "eased two sticking keys"
+ },
+ {
+  "person": "odile",
+  "habit": "me mar in the afternoon",
+  "days": 14,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "2023-02-18 12:37  me: Mar 2 in the afternoon?"
+ },
+ {
+  "person": "odile",
+  "habit": "replaced a broken bass string",
+  "days": 14,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:146",
+  "why": "her tuning log's note",
+  "example": "replaced a broken bass string (A1)"
+ },
+ {
+  "person": "odile",
+  "habit": "cat hair everywhere",
+  "days": 13,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:157",
+  "why": "her tuning log's note",
+  "example": "cat hair everywhere"
+ },
+ {
+  "person": "odile",
+  "habit": "humidity recommended a dampp chaser",
+  "days": 13,
+  "label": "habit",
+  "source": null,
+  "why": "her tuning log's note",
+  "example": "humidity 18%, recommended a Dampp-Chaser"
+ },
+ {
+  "person": "odile",
+  "habit": "pins tight",
+  "days": 13,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:144",
+  "why": "her tuning log's note",
+  "example": "pins tight"
+ },
+ {
+  "person": "odile",
+  "habit": "alder elem baldwin hamilton",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:118",
+  "why": "her tuning log's day row",
+  "example": "Alder Elem. Baldwin Hamilton: -8c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "alder elem yamaha",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:117",
+  "why": "her tuning log's day row",
+  "example": "Alder Elem. Yamaha P22: -16c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "calloway unified cusd po",
+  "days": 12,
+  "label": "habit",
+  "source": null,
+  "why": "her tuning log's day row",
+  "example": "2021-02-08  Calloway Unified, CUSD PO 2021-039 (9)"
+ },
+ {
+  "person": "odile",
+  "habit": "chs auditorium kawai rx grand",
+  "days": 12,
+  "label": "habit",
+  "source": null,
+  "why": "her tuning log's day row",
+  "example": "CHS auditorium Kawai RX-2 grand: -11c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "chs band room baldwin studio",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:114",
+  "why": "her tuning log's day row",
+  "example": "CHS band room Baldwin studio: -17c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "chs choir room yamaha",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:112",
+  "why": "her tuning log's day row",
+  "example": "CHS choir room Yamaha U1: -6c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "cms cafeteria wurlitzer spinet",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:116",
+  "why": "her tuning log's day row",
+  "example": "CMS cafeteria Wurlitzer spinet: -5c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "cms music room kimball console",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:115",
+  "why": "her tuning log's day row",
+  "example": "CMS music room Kimball console: -9c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "dchs choir yamaha",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:127",
+  "why": "her tuning log's day row",
+  "example": "DCHS choir Yamaha U3: -9c -> 0"
+ },
+ {
+  "person": "odile",
+  "habit": "dchs stage young chang grand",
+  "days": 12,
+  "label": "habit",
+  "source": "demo/odile/make_life.py:128",
+  "why": "her tuning log's day row",
+  "example": "DCHS stage Young Chang grand: -22c -> 0"
+ },
+ {
+  "person": "teodora",
+  "habit": "payment due days",
+  "days": 15,
+  "label": "not",
+  "source": null,
+  "why": "an invoice or its line item",
+  "example": "Payment due: 30/08/2025 (30 days)"
+ },
+ {
+  "person": "teodora",
+  "habit": "please quote inv as reference",
+  "days": 15,
+  "label": "not",
+  "source": null,
+  "why": "an invoice or its line item",
+  "example": "Please quote INV-0382 as reference."
+ },
+ {
+  "person": "teodora",
+  "habit": "supplier invoice processing plumb centre merchants",
+  "days": 15,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:293",
+  "why": "an invoice or its line item",
+  "example": "- Supplier invoice processing (Plumb Centre, merchants)"
+ },
+ {
+  "person": "teodora",
+  "habit": "total due",
+  "days": 15,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:335",
+  "why": "an invoice or its line item",
+  "example": "Total due: £532.00"
+ },
+ {
+  "person": "teodora",
+  "habit": "payroll journal staff",
+  "days": 14,
+  "label": "not",
+  "source": null,
+  "why": "an invoice or its line item",
+  "example": "- Payroll journal (4 staff)"
+ },
+ {
+  "person": "teodora",
+  "habit": "sam okafor on it s freezing",
+  "days": 14,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[18/01/2022, 15:57:09] Sam Okafor: on, it's freezing"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo heating on or off",
+  "days": 14,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1552",
+  "why": "a chat message",
+  "example": "[18/01/2022, 15:53:09] Teo: heating on or off"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo yes please",
+  "days": 14,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1549",
+  "why": "a chat message",
+  "example": "[21/06/2022, 11:40:30] Teo: yes please"
+ },
+ {
+  "person": "teodora",
+  "habit": "till z report reconciliation",
+  "days": 14,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:298",
+  "why": "an invoice or its line item",
+  "example": "- Till Z-report reconciliation"
+ },
+ {
+  "person": "teodora",
+  "habit": "sam okafor finally",
+  "days": 13,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[26/05/2022, 08:17:24] Sam Okafor: finally"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo ok x",
+  "days": 13,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1534",
+  "why": "a chat message",
+  "example": "[21/03/2022, 10:27:25] Teo: ok x"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo on my way",
+  "days": 13,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1551",
+  "why": "a chat message",
+  "example": "[23/11/2021, 14:59:22] Teo: on my way"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo ta",
+  "days": 13,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1540",
+  "why": "a chat message",
+  "example": "[07/12/2021, 07:26:33] Teo: ta"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo i ll be there",
+  "days": 12,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1538",
+  "why": "a chat message",
+  "example": "[26/01/2022, 19:22:58] Teo: I'll be there"
+ },
+ {
+  "person": "teodora",
+  "habit": "teo there is no cat",
+  "days": 10,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "[04/12/2021, 20:54:01] Teo: there is no cat"
+ },
+ {
+  "person": "teodora",
+  "habit": "how she does it",
+  "days": 8,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1479",
+  "why": "a document's heading",
+  "example": "## How she does it"
+ },
+ {
+  "person": "teodora",
+  "habit": "ingredients",
+  "days": 8,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1473",
+  "why": "a document's heading",
+  "example": "## Ingredients"
+ },
+ {
+  "person": "teodora",
+  "habit": "on the tape",
+  "days": 8,
+  "label": "not",
+  "source": "demo/teodora/make_life.py:1484",
+  "why": "a document's heading",
+  "example": "## On the tape"
+ },
+ {
+  "person": "teodora",
+  "habit": "tape from typed up",
+  "days": 8,
+  "label": "not",
+  "source": null,
+  "why": "a document's heading",
+  "example": "_Tape 1, from 02:10. Typed up 2026-05-10._"
+ },
+ {
+  "person": "teodora",
+  "habit": "inv bramble bean ltd april paid",
+  "days": 5,
+  "label": "not",
+  "source": null,
+  "why": "an invoice or its line item",
+  "example": "INV-0211,2022-04-30,Bramble & Bean Ltd,April 2022,623.50,2022-05-30,pa"
+ },
+ {
+  "person": "bernadette",
+  "habit": "please collect by",
+  "days": 8,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:1842",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Please collect by 02/06/2022."
+ },
+ {
+  "person": "bernadette",
+  "habit": "woolies chemist post office errand day",
+  "days": 8,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2327",
+  "why": "her daily notes: what she did",
+  "example": "- Woolies, chemist, post office. Errand day."
+ },
+ {
+  "person": "bernadette",
+  "habit": "heather",
+  "days": 7,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:826",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Heather"
+ },
+ {
+  "person": "bernadette",
+  "habit": "hi all",
+  "days": 7,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:1853",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Hi all,"
+ },
+ {
+  "person": "bernadette",
+  "habit": "thanks",
+  "days": 7,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:1448",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Thanks,"
+ },
+ {
+  "person": "bernadette",
+  "habit": "x bowls minutes",
+  "days": 7,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2346",
+  "why": "her daily notes' to-do box",
+  "example": "- [x] bowls minutes"
+ },
+ {
+  "person": "bernadette",
+  "habit": "x gerry s script",
+  "days": 7,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2349",
+  "why": "her daily notes' to-do box",
+  "example": "- [x] Gerry's script"
+ },
+ {
+  "person": "bernadette",
+  "habit": "dear bernadette",
+  "days": 6,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:1317",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Dear Bernadette,"
+ },
+ {
+  "person": "bernadette",
+  "habit": "pm bernie dad says hello",
+  "days": 6,
+  "label": "not",
+  "source": null,
+  "why": "a chat message",
+  "example": "23/10/2022, 12:13 pm - Bernie: Dad says hello"
+ },
+ {
+  "person": "bernadette",
+  "habit": "saturday october",
+  "days": 6,
+  "label": "not",
+  "source": null,
+  "why": "a document's heading",
+  "example": "# Saturday, 26 October 2024"
+ },
+ {
+  "person": "bernadette",
+  "habit": "x pay telstra",
+  "days": 6,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2344",
+  "why": "her daily notes' to-do box",
+  "example": "- [x] pay Telstra"
+ },
+ {
+  "person": "bernadette",
+  "habit": "chemist warehouse ballarat",
+  "days": 5,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:1264",
+  "why": "a bank statement row",
+  "example": "Chemist Warehouse Ballarat"
+ },
+ {
+  "person": "bernadette",
+  "habit": "gutters",
+  "days": 5,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2343",
+  "why": "her daily notes' to-do box",
+  "example": "- [ ] gutters"
+ },
+ {
+  "person": "bernadette",
+  "habit": "lakeside health fund",
+  "days": 5,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:870",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Lakeside Health Fund"
+ },
+ {
+  "person": "bernadette",
+  "habit": "library books back",
+  "days": 5,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2345",
+  "why": "her daily notes' to-do box",
+  "example": "- library books back"
+ },
+ {
+  "person": "bernadette",
+  "habit": "photo albums for siobhán",
+  "days": 5,
+  "label": "habit",
+  "source": "demo/bernadette/make_life.py:2350",
+  "why": "her daily notes' to-do box",
+  "example": "- [ ] photo albums for Siobhán"
+ },
+ {
+  "person": "bernadette",
+  "habit": "ancestry",
+  "days": 4,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:1873",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Ancestry"
+ },
+ {
+  "person": "bernadette",
+  "habit": "colleen",
+  "days": 4,
+  "label": "not",
+  "source": "demo/bernadette/make_life.py:85",
+  "why": "mail, or a name on mail or contacts",
+  "example": "Colleen"
+ },
+ {
+  "person": "bernadette",
+  "habit": "lakeside health fund p",
+  "days": 4,
+  "label": "not",
+  "source": null,
+  "why": "mail, or a name on mail or contacts",
+  "example": "Lakeside Health Fund</p>"
+ },
+ {
+  "person": "bernadette",
+  "habit": "patrick considine ireland civil registration births",
+  "days": 4,
+  "label": "not",
+  "source": null,
+  "why": "a record she copied out",
+  "example": "Patrick Considine (1894-1961) - Ireland, Civil Registration Births"
+ },
+ {
+  "person": "corwin",
+  "habit": "add circuit",
+  "days": 4,
+  "label": "not",
+  "source": "demo/corwin/make_life.py:2388",
+  "why": "an invoice or its line item",
+  "example": "add circuit"
+ },
+ {
+  "person": "corwin",
+  "habit": "changes since rev",
+  "days": 4,
+  "label": "not",
+  "source": "demo/corwin/make_life.py:598",
+  "why": "a document's heading",
+  "example": "Changes since rev 1:"
+ },
+ {
+  "person": "corwin",
+  "habit": "smoke detectors hardwired",
+  "days": 4,
+  "label": "not",
+  "source": "demo/corwin/make_life.py:2398",
+  "why": "an invoice or its line item",
+  "example": "smoke detectors hardwired"
+ },
+ {
+  "person": "corwin",
+  "habit": "the zero ledger rev",
+  "days": 4,
+  "label": "not",
+  "source": "demo/corwin/make_life.py:577",
+  "why": "a document's heading",
+  "example": "THE ZERO LEDGER    rev 1    2024-04-14"
+ },
+ {
+  "person": "corwin",
+  "habit": "wrote rev",
+  "days": 4,
+  "label": "habit",
+  "source": "demo/corwin/make_life.py:837",
+  "why": "his reading log",
+  "example": "2024-04-14  Wrote rev 1."
+ },
+ {
+  "person": "corwin",
+  "habit": "x dropped can t source it",
+  "days": 4,
+  "label": "excluded",
+  "source": "demo/corwin/make_life.py:313",
+  "why": "a line his source notes say was dropped",
+  "example": "L26 [x] dropped: can't source it."
+ }
+]
