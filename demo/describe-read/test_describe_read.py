@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -9,14 +10,33 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import study  # noqa: E402
 
+#: the commit each freeze was made in. The tools it records (the kernel, the
+#: habits add-on, the people's generators) move with main, so each is held to
+#: its hash as that commit has it, not as the checkout does. CI's tests job
+#: fetches these two commits where it checks out only one (ci.yml).
+FREEZES = {
+    "FROZEN.json": "030f9d52dbce2dd2182b0f97d074a0d4c8ce7b80",
+    "FROZEN-2.json": "703eb4adb0ca25d68000fbeaea6d3ddb30954493",
+}
+
+
+def at_freeze(commit: str, path: str) -> str:
+    """The SHA-256 of PATH as COMMIT holds it."""
+    got = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=HERE,
+                         capture_output=True, check=False)  # fmt: skip
+    assert got.returncode == 0, (
+        f"{commit[:8]} isn't in this checkout: fetch it "
+        f"(git fetch --depth=1 origin {commit})"
+    )
+    return hashlib.sha256(got.stdout).hexdigest()
+
 
 def test_every_frozen_file_is_as_it_was_frozen():
     frozen = json.loads((HERE / "FROZEN.json").read_text(encoding="utf-8"))
-    root = HERE.parents[1]
     for name, sha in frozen["files"].items():
         assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == sha, name
     for name, sha in frozen["tools_at_freeze"].items():
-        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == sha, name
+        assert at_freeze(FREEZES["FROZEN.json"], name) == sha, name
 
 
 def test_the_frozen_rules_are_the_ones_scored():
@@ -120,8 +140,7 @@ def test_freeze_2s_questions_name_no_days_and_hold_their_lines():
 
 def test_freeze_2_is_held_too():
     frozen = json.loads((HERE / "FROZEN-2.json").read_text(encoding="utf-8"))
-    root = HERE.parents[1]
     for name, sha in frozen["files"].items():
         assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == sha, name
     for name, sha in frozen["tools_at_freeze"].items():
-        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == sha, name
+        assert at_freeze(FREEZES["FROZEN-2.json"], name) == sha, name
