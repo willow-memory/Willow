@@ -90,6 +90,17 @@ def test_a_sentence_that_uses_only_the_boxes_stands(tmp_path):
     ]}]  # fmt: skip
 
 
+def test_a_number_written_out_is_the_same_number_either_way():
+    box = [{"id": "b1", "text": "She baked it for forty minutes."}]
+    assert sc.lacking("She baked it for 40 minutes [b1].", box) == []
+    digits = [{"id": "b1", "text": "She baked it for 42 minutes."}]
+    assert sc.lacking("She baked it for forty-two minutes [b1].", digits) == []
+    assert sc.lacking("She baked it for 41 minutes [b1].", box) == ["41"]
+    assert sc.lacking("She baked it for fifty minutes [b1].", box) == ["fifty"]
+    assert sc.lacking("She baked it for forty minutes [b1].", digits) == ["forty"]
+    assert sc.spelled("forty two, nineteen, sixty") == ["42", "19", "60"]
+
+
 def test_an_invented_number_is_struck_and_named(tmp_path):
     bad = GOOD.replace("126", "140")
     assert held(bad) == [True, True, False, None]
