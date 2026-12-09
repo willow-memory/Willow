@@ -630,7 +630,12 @@ jobs:
           name: ci-record-mutants-reach
           path: ${{ runner.temp }}/ci-record/*/record.jsonl
 
-  deps:
+  deps-shard:
+    # In three shards (ci.py's --shard, cut by what each gate weighs): forge's
+    # two gates took 55 of the job's 76 minutes in one job, the other sixty
+    # 21, so it ran longer than any other part and the merge waited on it. The
+    # three end together at about half an hour; `deps`, below, is the one job
+    # that says whether all three held, under the name the ruleset requires.
     # Each add-on in adapters/deps gets a fresh virtual environment with only
     # its own pinned requirements, made by ci.py, then another at its floor;
     # deps:floors checks each floor against PyPI, and deps:advisories every
@@ -641,12 +646,17 @@ jobs:
     # behind AppArmor, and bwrap needs one, so this runner lets them be made.
     # On a pull request, main's last deps record is fetched first: a gate
     # whose key (its folder, kernel.py, ci.py, the guard, its pins, the
-    # Python) has a satisfied verdict there is held, not reinstalled. A push
-    # to main fetches nothing and runs every gate, so a bad hold is caught on
-    # the next merge; a record that can't be fetched holds nothing.
+    # Python) has a satisfied verdict there is held, not reinstalled: its
+    # records are a folder, one a shard (or the one of before the shards). A
+    # push to main fetches nothing and runs every gate, so a bad hold is caught
+    # on the next merge; a record that can't be fetched holds nothing.
     needs: [queued, lint, against, changelog]
     if: ${{ !failure() && !cancelled() && needs.queued.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
       actions: read
@@ -666,13 +676,13 @@ jobs:
         # artifact found by name, which a pull request from a fork's own main
         # could have uploaded
         run: |
-          read -r id _ <<< "$(python adapters/stdlib/ci/main_run.py --repo "$GITHUB_REPOSITORY" --artifact ci-record-deps || true)"
-          if [ -n "${id:-}" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n ci-record-deps -D "$RUNNER_TEMP/held" 2>/dev/null; then
+          read -r id _ <<< "$(python adapters/stdlib/ci/main_run.py --repo "$GITHUB_REPOSITORY" --artifact 'ci-record-deps*' || true)"
+          if [ -n "${id:-}" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'ci-record-deps*' -D "$RUNNER_TEMP/held" 2>/dev/null; then
             echo "held by main's deps record, run $id"
-            echo "WILLOW_HELD_RECORD=$RUNNER_TEMP/held/record.jsonl" >> "$GITHUB_ENV"
+            echo "WILLOW_HELD_RECORD=$RUNNER_TEMP/held" >> "$GITHUB_ENV"
           fi
-          [ -f "$RUNNER_TEMP/held/record.jsonl" ] || echo "no deps record from main to hold by: every deps gate runs"
-      - run: python adapters/stdlib/ci/ci.py run deps --box ${{ runner.temp }}/ci-record | tee "$RUNNER_TEMP/ci.log"
+          [ -n "$(find "$RUNNER_TEMP/held" -name record.jsonl 2>/dev/null)" ] || echo "no deps record from main to hold by: every deps gate runs"
+      - run: python adapters/stdlib/ci/ci.py run deps --shard ${{ matrix.shard }}/3 --box ${{ runner.temp }}/ci-record | tee "$RUNNER_TEMP/ci.log"
       - if: failure()
         run: python adapters/stdlib/ci-why/ci_why.py "$RUNNER_TEMP/ci.log" --record "$RUNNER_TEMP/ci-record/record.jsonl" >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
@@ -680,8 +690,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ci-record-deps
+          name: ci-record-deps-${{ matrix.shard }}
           path: ${{ runner.temp }}/ci-record/record.jsonl
+
+
+  deps:
+    # The check the ruleset requires, by the name it has always had: whether
+    # every shard above held. A shard that is red or cancelled is red here; a
+    # run the queue already made (a push it stands on) skips, as the shards do.
+    # It runs no gate, so it takes a runner for seconds.
+    needs: [queued, deps-shard]
+    if: ${{ !cancelled() && needs.queued.outputs.tested != 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          SHARDS: ${{ needs.deps-shard.result }}
+        run: |
+          echo "deps shards: $SHARDS"
+          case "$SHARDS" in success|skipped) ;; *) exit 1 ;; esac
 
   tools:
     # The programs the way-in add-ons are for, each run on the lines its
