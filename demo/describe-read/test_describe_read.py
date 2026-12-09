@@ -13,10 +13,11 @@ import study  # noqa: E402
 #: the commit each freeze was made in. The tools it records (the kernel, the
 #: habits add-on, the people's generators) move with main, so each is held to
 #: its hash as that commit has it, not as the checkout does. CI's tests job
-#: fetches these two commits where it checks out only one (ci.yml).
+#: fetches these commits where it checks out only one (ci.yml).
 FREEZES = {
     "FROZEN.json": "030f9d52dbce2dd2182b0f97d074a0d4c8ce7b80",
     "FROZEN-2.json": "703eb4adb0ca25d68000fbeaea6d3ddb30954493",
+    "FROZEN-3.json": "10352ee3f58a51a0b240077d72e24cf044869ee1",
 }
 
 
@@ -144,3 +145,58 @@ def test_freeze_2_is_held_too():
         assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == sha, name
     for name, sha in frozen["tools_at_freeze"].items():
         assert at_freeze(FREEZES["FROZEN-2.json"], name) == sha, name
+
+
+def _study3():
+    """study3, imported; it points study's loads at freeze 3's files, so
+    each test that uses it puts study back after."""
+    import importlib
+
+    import study3
+
+    importlib.reload(study)  # study3 wraps the load it finds
+    return importlib.reload(study3)
+
+
+def _put_back():
+    import importlib
+
+    importlib.reload(study)
+    for name in ("study2", "study3"):  # so the next import sets study again
+        sys.modules.pop(name, None)
+
+
+def test_freeze_3_is_held_too():
+    frozen = json.loads((HERE / "FROZEN-3.json").read_text(encoding="utf-8"))
+    for name, sha in frozen["files"].items():
+        assert hashlib.sha256((HERE / name).read_bytes()).hexdigest() == sha, name
+    for name, sha in frozen["tools_at_freeze"].items():
+        assert at_freeze(FREEZES["FROZEN-3.json"], name) == sha, name
+
+
+def test_freeze_3s_items_are_new_and_each_has_a_question():
+    old = {(i["person"], i["habit"]) for i in study.load("items.json")}
+    try:
+        s3 = _study3()
+        items = s3.load("items.json")
+        qs = {(q["person"], q["habit"]) for q in s3.load("questions.json")}
+    finally:
+        _put_back()
+    keys = {(i["person"], i["habit"]) for i in items}
+    assert len(items) == 86 and qs == keys and not keys & old
+
+
+def test_freeze_3s_rules_are_the_ones_scored():
+    frozen = json.loads((HERE / "FROZEN-3.json").read_text(encoding="utf-8"))
+    try:
+        s3 = _study3()
+        s = _scores(0.5, 0.9)
+        for ways in s.values():
+            ways["describe"].update(n=10, unsure=2, wrong=1)
+        got = s3.rules(s)
+        assert s3.read_right({"n": 10, "unsure": 2, "wrong": 1}) == 0.875
+        assert s3.read_right({"n": 3, "unsure": 3, "wrong": 0}) == 0.0
+    finally:
+        _put_back()
+    assert sorted(frozen["pass_rules"]) == sorted(got)
+    assert got["R5-1.5b-read-answers-right"] and got["R6-read-answers-right"]

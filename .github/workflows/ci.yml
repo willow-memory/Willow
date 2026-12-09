@@ -336,8 +336,8 @@ jobs:
         # its test holds the kernel and habits to their hashes in those
         # commits (test_describe_read.py's FREEZES); one commit holds neither
         run: >-
-          git cat-file -e 703eb4adb0ca25d68000fbeaea6d3ddb30954493^{commit} 2>/dev/null ||
-          git fetch --depth=1 origin 030f9d52dbce2dd2182b0f97d074a0d4c8ce7b80
+          git cat-file -e 10352ee3f58a51a0b240077d72e24cf044869ee1^{commit} 2>/dev/null ||
+          git fetch --depth=1 origin 030f9d52dbce2dd2182b0f97d074a0d4c8ce7b80 10352ee3f58a51a0b240077d72e24cf044869ee1
           703eb4adb0ca25d68000fbeaea6d3ddb30954493
       - uses: actions/setup-python@v7
         with:
