@@ -205,3 +205,47 @@ answer.
 
 No third freeze is made here. Widening the reader's words now would be
 fitting them to answers already read.
+
+## Freeze 3
+
+[FROZEN-3.json](FROZEN-3.json) and [study3.py](study3.py), committed alone
+before any model was asked: freeze 2's questions, readers, score and rules,
+asked of 86 new items, each person's habits ranked 21 to 40 (corwin has 6),
+none of them asked of a model before ([items3.json](items3.json),
+[questions3.json](questions3.json); 27 habit, 58 not, 1 excluded, by
+freeze 1's label rule). Two rules are added, turning run 2's reading into a
+prediction: **R5**, coder1.5b's describe answers that code reads are right
+85% or more of the time (run 2: 0.939); **R6**, at least 3 of the 4 models'
+are right 80% or more (run 2: 0.821 to 0.939). The dry run (nonsense lines)
+read every describe unsure and failed every rule.
+
+## Run 3 (freeze 3), 2026-12-09
+
+[results/run-3.jsonl](results/run-3.jsonl),
+[results/score-3.json](results/score-3.json), and
+[results/record-3.jsonl](results/record-3.jsonl), runs 1 and 2's verdict
+rows and then run 3's (`study-3:…`). Of the 85 scored items:
+
+| Model | choose | describe | describe unsure | describe wrong | read answers right | choose's commonest answer |
+|---|---|---|---|---|---|---|
+| qwen0.5b | 0.516 | 0.291 | 60% | 7% | 28 of 34 (0.824) | 94% |
+| coder1.5b | 0.354 | 0.329 | 61% | 5% | 29 of 33 (0.879) | 72% |
+| coder3b | 0.435 | 0.396 | 48% | 6% | 39 of 44 (0.886) | 80% |
+| qwen3b-instruct | 0.500 | 0.258 | 68% | 5% | 23 of 27 (0.852) | 100% |
+
+R1 passes (three models give one answer to 80% or more; qwen3b-instruct
+said no to all 86). R2 and R3 fail again: on the frozen score, which counts
+unsure as wrong, describing doesn't beat choosing. R4 passes: coder1.5b is
+wrong on 5%. **R5 and R6 pass**: on lines no one had asked a model about,
+what the reader reads is right 82% to 89% of the time, every model.
+
+**What it shows.** Run 2's reading held on new items, as a prediction made
+before they were asked. Choosing answers everything and is at or below
+chance: coder1.5b's 0.354 is worse than a coin. Describing, read by code,
+abstains on half and is wrong on 5% to 7%. The unsure answers again say
+what the line is about, not what kind of writing it is ("It is a health
+insurance fund.", "It is a pharmacy in Ballarat.", "It is \"pay
+Telstra\"."), which the reader's words, made for kinds of writing, don't
+read. What would close the gap is a second, plain question to the model
+about the kind of writing, not more words in the reader; that is a new
+freeze, not this one.

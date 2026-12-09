@@ -2422,13 +2422,20 @@ willow/
 │   │   ├── study.py          the questions, both ways of asking, the readers, the score and the rules
 │   │   ├── study2.py         freeze 2's two questions, over study.py's everything else
 │   │   ├── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
-│   │   └── results/
-│   │       ├── run.jsonl     run 1: every reply, and how it was read
-│   │       ├── score.json    run 1's scores and rules
-│   │       ├── record-1.jsonl  run 1's verdict rows
-│   │       ├── run-2.jsonl   run 2: every reply, and how it was read
-│   │       ├── score-2.json  run 2's scores and rules
-│   │       └── record-2.jsonl  run 1's and run 2's verdict rows
+│   │   ├── results/
+│   │   │   ├── run.jsonl     run 1: every reply, and how it was read
+│   │   │   ├── score.json    run 1's scores and rules
+│   │   │   ├── record-1.jsonl  run 1's verdict rows
+│   │   │   ├── run-2.jsonl   run 2: every reply, and how it was read
+│   │   │   ├── score-2.json  run 2's scores and rules
+│   │   │   ├── record-2.jsonl  run 1's and run 2's verdict rows
+│   │   │   ├── record-3.jsonl
+│   │   │   ├── run-3.jsonl
+│   │   │   └── score-3.json
+│   │   ├── FROZEN-3.json
+│   │   ├── items3.json
+│   │   ├── questions3.json
+│   │   └── study3.py         freeze 3 of describe-read. Freeze 2's questions, readers,
 ```
 
 #### demo/, from five-repos/
