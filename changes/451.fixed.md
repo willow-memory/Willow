@@ -1,0 +1,1 @@
+`privacy`: a home address and a phone number said aloud are withheld, as `address` and `phone` ("1418 North Columbia Avenue", "Route 2, Box 47", "HEmlock 3-2271", "six four three, twenty-two seventy-one"), while years said aloud, counting, a transcript's times and a street with no number are left

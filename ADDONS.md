@@ -592,7 +592,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Passages that say the same thing in two files, and which one is newer. \
   *new* `no-install` `offline` · near: contradictions, connect, ref-check
 - <a id="fuzzy-dates"></a>[**fuzzy-dates**](adapters/stdlib/fuzzy-dates/) \
-  Dates that admit doubt ('about 1880', 'sometime in March') read and kept with their doubt, in EDTF. \
+  Dates the kernel doesn't read, in EDTF: doubt kept ('about 1880', 'sometime in March'), worded days, old years ('450 BC'). \
   *new* `no-install` `offline` · near: family-tree, syllabus, sort
 - <a id="on-this-day"></a>[**on-this-day**](adapters/stdlib/on-this-day/) \
   What you wrote on this date in earlier years. \
@@ -823,6 +823,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="accents"></a>[**accents**](adapters/stdlib/accents/) \
   A word typed without its accent read as your files write it, and the words-list lines that make it last. \
   *new* `no-install` `offline` · near: abbreviations, stems, synonyms
+- <a id="hosted-by"></a>[**hosted-by**](adapters/stdlib/hosted-by/) \
+  Which club or group put on an event on record, in a member's own word or its name: each group's events, and series still to say. \
+  *new* `no-install` `offline` · near: memoir, consent-register, stack-row
 - <a id="memoir"></a>[**memoir**](adapters/stdlib/memoir/) \
   A question a week about your life, answered in your own words and kept, so your story is in your files. \
   *new* `no-install` `offline` `story` · near: consent-register, play-quiz, synonyms
@@ -1459,7 +1462,7 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 ### What guards it
 
 - <a id="privacy"></a>[**privacy**](adapters/stdlib/privacy/) \
-  Hides phone numbers, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid. \
+  Hides phone numbers, home addresses, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid. \
   *bot* `no-install` `offline` `numbers` · near: sentences, readings, pii-audit
 
 #### What guards it: ideas, not built yet

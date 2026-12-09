@@ -773,6 +773,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "hook-shell": ("hook_shell.py", ["split", "ls -la"]),
     "hook-start": ("hook_start.py", ["--box", "{box}", *NOW]),
     "hook-stop": ("hook_stop.py", ["check", "--box", "{box}", "--repo", "{tmp}"]),
+    "hosted-by": ("hosted_by.py", ["list", "--box", "{box}"]),
     "hosts": ("hosts.py", ["list"]),
     "hours": ("hours.py", ["--box", "{box}"]),
     "in-toto": ("in_toto.py", ["--box", "{box}", "--to", "{tmp}/in-toto.jsonl"]),

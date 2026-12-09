@@ -8,6 +8,8 @@ body:
         You can also add it yourself, as one entry in adapters/planned.json
         (CONTRIBUTING.md says how). First see what's near it:
         `python adapters/stdlib/similar/similar.py near "your idea"`.
+        Something near is extended, not added again, unless the maintainer
+        says otherwise.
   - type: input
     id: name
     attributes:

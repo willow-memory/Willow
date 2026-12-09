@@ -49,8 +49,10 @@ jobs:
     # What's already on the add-on list near each idea or add-on this pull
     # request adds, written to the run's summary so a fork sees it too, and
     # kept as the `similar` artifact, which willow-bot posts on the pull
-    # request. A suggestion, never a gate: similar.py's own check runs in the
-    # tests.
+    # request. A card added beside one that is near waits on the person
+    # (exit 42): this job fails until the person labels the pull request
+    # `near-ok` and runs it again. The labels are read when the job runs, not
+    # from the event, so a re-run sees a label put on after the push.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:
@@ -62,10 +64,17 @@ jobs:
           python-version: "3.13"
       - env:
           BASE: origin/${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          python adapters/stdlib/similar/similar.py new --base "$BASE" > "$RUNNER_TEMP/similar.md"
+          said=""
+          if gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx near-ok; then said="--near-ok"; fi
+          code=0
+          python adapters/stdlib/similar/similar.py new --base "$BASE" $said > "$RUNNER_TEMP/similar.md" || code=$?
           cat "$RUNNER_TEMP/similar.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
           name: similar
           path: ${{ runner.temp }}/similar.md
@@ -225,9 +234,12 @@ jobs:
     # what reads main's records (mutants-reach, deps, red-on-main, times.py)
     # finds the queue's run by adapters/stdlib/ci/main_run.py. A push the
     # queue didn't test, or one gh can't say of, runs every gate, as before.
+    # It waits first for the queue's run of the commit to end, which goes on
+    # after the merge (find, below).
     # github.py check holds each job that runs a gate to it.
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     permissions:
       actions: read
     outputs:
@@ -237,6 +249,20 @@ jobs:
     steps:
       - id: find
         run: |
+          # The queue merges when its required checks pass, and its run goes
+          # on (mutants, the other Pythons) for up to another hour. A push
+          # that looks while that run is unfinished finds no green run and
+          # runs every gate again beside the next queue entry: on #450,
+          # 98 minutes of runners the queue was waiting for. So it waits,
+          # costing no runner but this one, for the queue's run of this
+          # commit to end, then stands on it if it is green and runs every
+          # gate if it isn't. No queue run of the commit, or gh can't say:
+          # no wait.
+          for _ in $(seq 1 100); do
+            open=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event=merge_group --commit="${GITHUB_SHA}" -L 5 --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)
+            [ "${open:-0}" -gt 0 ] || break
+            sleep 120
+          done
           id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event merge_group --commit "$GITHUB_SHA" --status success -L 1 --json databaseId -q '.[].databaseId' 2>/dev/null || true)
           if [ -n "$id" ]; then
             echo "tested=true" >> "$GITHUB_OUTPUT"
@@ -604,7 +630,12 @@ jobs:
           name: ci-record-mutants-reach
           path: ${{ runner.temp }}/ci-record/*/record.jsonl
 
-  deps:
+  deps-shard:
+    # In three shards (ci.py's --shard, cut by what each gate weighs): forge's
+    # two gates took 55 of the job's 76 minutes in one job, the other sixty
+    # 21, so it ran longer than any other part and the merge waited on it. The
+    # three end together at about half an hour; `deps`, below, is the one job
+    # that says whether all three held, under the name the ruleset requires.
     # Each add-on in adapters/deps gets a fresh virtual environment with only
     # its own pinned requirements, made by ci.py, then another at its floor;
     # deps:floors checks each floor against PyPI, and deps:advisories every
@@ -615,12 +646,17 @@ jobs:
     # behind AppArmor, and bwrap needs one, so this runner lets them be made.
     # On a pull request, main's last deps record is fetched first: a gate
     # whose key (its folder, kernel.py, ci.py, the guard, its pins, the
-    # Python) has a satisfied verdict there is held, not reinstalled. A push
-    # to main fetches nothing and runs every gate, so a bad hold is caught on
-    # the next merge; a record that can't be fetched holds nothing.
+    # Python) has a satisfied verdict there is held, not reinstalled: its
+    # records are a folder, one a shard (or the one of before the shards). A
+    # push to main fetches nothing and runs every gate, so a bad hold is caught
+    # on the next merge; a record that can't be fetched holds nothing.
     needs: [queued, lint, against, changelog]
     if: ${{ !failure() && !cancelled() && needs.queued.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
       actions: read
@@ -640,13 +676,13 @@ jobs:
         # artifact found by name, which a pull request from a fork's own main
         # could have uploaded
         run: |
-          read -r id _ <<< "$(python adapters/stdlib/ci/main_run.py --repo "$GITHUB_REPOSITORY" --artifact ci-record-deps || true)"
-          if [ -n "${id:-}" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n ci-record-deps -D "$RUNNER_TEMP/held" 2>/dev/null; then
+          read -r id _ <<< "$(python adapters/stdlib/ci/main_run.py --repo "$GITHUB_REPOSITORY" --artifact 'ci-record-deps*' || true)"
+          if [ -n "${id:-}" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'ci-record-deps*' -D "$RUNNER_TEMP/held" 2>/dev/null; then
             echo "held by main's deps record, run $id"
-            echo "WILLOW_HELD_RECORD=$RUNNER_TEMP/held/record.jsonl" >> "$GITHUB_ENV"
+            echo "WILLOW_HELD_RECORD=$RUNNER_TEMP/held" >> "$GITHUB_ENV"
           fi
-          [ -f "$RUNNER_TEMP/held/record.jsonl" ] || echo "no deps record from main to hold by: every deps gate runs"
-      - run: python adapters/stdlib/ci/ci.py run deps --box ${{ runner.temp }}/ci-record | tee "$RUNNER_TEMP/ci.log"
+          [ -n "$(find "$RUNNER_TEMP/held" -name record.jsonl 2>/dev/null)" ] || echo "no deps record from main to hold by: every deps gate runs"
+      - run: python adapters/stdlib/ci/ci.py run deps --shard ${{ matrix.shard }}/3 --box ${{ runner.temp }}/ci-record | tee "$RUNNER_TEMP/ci.log"
       - if: failure()
         run: python adapters/stdlib/ci-why/ci_why.py "$RUNNER_TEMP/ci.log" --record "$RUNNER_TEMP/ci-record/record.jsonl" >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
@@ -654,8 +690,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ci-record-deps
+          name: ci-record-deps-${{ matrix.shard }}
           path: ${{ runner.temp }}/ci-record/record.jsonl
+
+
+  deps:
+    # The check the ruleset requires, by the name it has always had: whether
+    # every shard above held. A shard that is red or cancelled is red here; a
+    # run the queue already made (a push it stands on) skips, as the shards do.
+    # It runs no gate, so it takes a runner for seconds.
+    needs: [queued, deps-shard]
+    if: ${{ !cancelled() && needs.queued.outputs.tested != 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          SHARDS: ${{ needs.deps-shard.result }}
+        run: |
+          echo "deps shards: $SHARDS"
+          case "$SHARDS" in success|skipped) ;; *) exit 1 ;; esac
 
   tools:
     # The programs the way-in add-ons are for, each run on the lines its

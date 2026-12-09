@@ -7,7 +7,15 @@
 kernel's) and withholds, in every passage and approved answer it prints:
 
     email, phone            an address; a number with an area code, or +country,
-                            or a national one from 0 in groups (0113 555 0122)
+                            or a national one from 0 in groups (0113 555 0122);
+                            a town's number with none, 643-2271, an exchange's
+                            name (HEmlock 3-2271), or 643 2271 after a word that
+                            says it is a phone; one said a word a digit
+                            ("six four three, twenty-two seventy-one")
+    address                 a house number, a street's name and its kind (1418
+                            North Columbia Avenue, 412 north fifth street), and
+                            a farm's or post office's: Route 2, Box 47; Rural
+                            Route 2; R.R. 3; P.O. Box 113; HC 61 Box 5
     account                 a bank number after its label: sort code, account
                             number, acct, a/c or routing; the label is kept
     card                    13 to 19 digits, or 4x4 groups, that start as a card
@@ -66,8 +74,19 @@ word ("the password is Wendouree") is a miss, said below. A key's value after
 digits, so `token: the lexer's stream` and a bare hash or base64 image, which
 no label names, are left.
 
+A number said aloud is a phone only in three words or more that start with
+the exchange a digit a word and make 7, 10 or 11 digits, so "nineteen
+forty-four, nineteen forty-five" (years) and "one, two, three, ..."
+(counting) are left. A street's kind is in capitals (Way, Drive), or after an
+ordinal (fifth street), since "way" and "drive" are words of prose; a number
+after a colon is a time, not a house; and a house number that reads as a
+year is one only after "at", "on", "lived" and the like: "In 1952 Main
+Street was paved" is left. A route alone (Route 66) is a road.
+
 What it misses, said rather than hidden: a password that is one plain word
-said in a sentence, a secret with no label and no shape, a street address, and a person's name
+said in a sentence, a secret with no label and no shape, a street with no
+number or a house number said as one word ("nine Elm Street"), a phone
+number said with its exchange in tens, and a person's name
 on its own (a name is only a word; the kernel's demo found both getting
 through). A home path's account name is transcript-redact's to take out, not
 this. Checksums keep it from crying wolf on order numbers and serials; an EIN
@@ -202,6 +221,63 @@ PHONE = re.compile(
 # a national number from its trunk 0, in groups: 0113 555 0122, 07700 900123
 PHONE_NATIONAL = re.compile(
     r"(?<![\d+])0\d{2,4}[-.\s]\d{3,4}(?:[-.\s]?\d{3,4})?(?![\d-])"
+)
+# a number with no area code, as a town's phones were written before area
+# codes were dialled: 643-2271 or 643.2271. With a space between only after a
+# word that says it is a phone (`phone 643 2271`), and an exchange's name
+# (`HEmlock 3-2271`) with its two capitals or after such a word
+PHONE_LOCAL = re.compile(r"(?<![\d+.-])\d{3}[-.]\d{4}(?![\d.-]?\d)")
+_PHONE_WORD = (
+    r"\b(?:tele)?phone(?:\s+(?:number|no\.?))?|\bnumber|\bcall(?:ed)?|\bdial(?:led|ed)?"
+)
+PHONE_SAID = re.compile(
+    rf"(?i)(?P<label>(?:{_PHONE_WORD})(?:\s+(?:was|is|at|me\s+at))?[\s:#.,]*)"
+    r"(?P<num>(?-i:[A-Z][A-Za-z]{1,9})\s?\d[-\s]\d{4}|\d{3}\s\d{4})(?!\d)"
+)
+PHONE_EXCHANGE = re.compile(r"\b[A-Z]{2}[a-z]{0,8}\s?\d-\d{4}(?!\d)")
+#: a number said a word at a time: "six four three, twenty-two seventy-one"
+_ONES = "one|two|three|four|five|six|seven|eight|nine"
+_WORD_DIGITS = {
+    **dict.fromkeys(["zero", "oh", *_ONES.split("|")], 1),
+    **dict.fromkeys(
+        "ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+        "eighteen nineteen".split(),
+        2,
+    ),
+}
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+_SAID = rf"(?:(?:{_TENS})(?:[- ](?:{_ONES}))?|double|triple|zero|oh|{_ONES}|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen)"
+SAID_DIGITS = re.compile(rf"(?i)\b{_SAID}\b(?:[ \t]*[,-]?[ \t]*\b{_SAID}\b)+")
+_SAID_TOKEN = re.compile(rf"(?i)\b{_SAID}\b")
+#: a street address: a house number, a direction or none, a street's name
+#: (in capitals, or an ordinal), and what kind of street it is
+_DIRECTION = r"(?:(?:N|S|E|W|NE|NW|SE|SW)\.?|North|South|East|West|Northeast|Northwest|Southeast|Southwest|(?-i:north|south|east|west))"
+_ORDINAL = (
+    r"(?i:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh"
+    r"|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth"
+    r"|nineteenth|twentieth|\d{1,3}(?:st|nd|rd|th))"
+)
+_STREETS = (
+    "street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|court|ct|place|pl"
+    "|way|circle|cir|terrace|ter|parkway|pkwy|trail|trl"
+)
+#: what kind of street, in capitals (`Avenue`, `Ave`); in small letters only
+#: after an ordinal (`fifth street`), since `way` and `drive` are words of prose
+_STREET = rf"(?-i:(?:{'|'.join(s.capitalize() for s in _STREETS.split('|'))})\b)"
+_HOUSE = rf"\d{{1,6}}[A-Za-z]?\b|{_SAID}(?:[\s-]+{_SAID})+"
+STREET_ADDRESS = re.compile(
+    rf"(?P<before>\b\w+\s+)?(?P<num>(?<![\w#.:-])(?:{_HOUSE}))\s+(?:{_DIRECTION}\s+)?"
+    rf"(?:{_ORDINAL}\s+(?:{_STREET}|(?i:{_STREETS})\b)"
+    rf"|[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){{0,2}}\s+{_STREET})"
+)
+#: a farm's or a post office's: Route 2, Box 47; Rural Route 2; R.R. 3;
+#: P.O. Box 113; HC 61 Box 5. A route alone is a road, and left
+RURAL_ADDRESS = re.compile(
+    r"(?i:\b(?:rural\s+route|route|rte\.?)\s*#?\s*\d+,?\s+box\s*#?\s*\d+"
+    r"|\brural\s+route\s*#?\s*\d+"
+    r"|\bp\.?\s?o\.?\s+box\s*#?\s*\d+|\bpost\s+office\s+box\s*#?\s*\d+"
+    r"|\bh\.?c\.?\s*\d+,?\s+box\s*#?\s*\d+)"
+    r"|\bR\.?\s?R\.?\s*#?\s*\d+(?:,?\s+(?i:box)\s*#?\s*\d+)?"
 )
 ACCOUNT = re.compile(
     r"(?P<label>\b(?:sort[\s-]?code|(?:bank\s+)?account(?:\s+(?:number|no\.?|#))?"
@@ -342,9 +418,11 @@ def password_list(path: str) -> bool:
 #: (51-55, 2221-2720), American Express (34, 37), Discover (6011, 644-649, 65),
 #: Diners Club (300-305, 36, 38, 39), JCB (3528-3589), UnionPay (62), Maestro
 #: (50, 56-69), Mir (2200-2204) and RuPay (60, 65, 81, 82, 508). A run of
-#: years (1900-2199), ports or sizes starts with none of them
+#: years (1900-2199), ports, sizes or a library's barcode (3 1833 …) starts
+#: with none of them
 NETWORKS = re.compile(
-    r"(?:3|4|5|6|220[0-4]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720|81|82)"
+    r"(?:30[0-5]|3[46-9]|352[89]|35[3-8]\d|4|5|6|220[0-4]|222[1-9]|22[3-9]\d"
+    r"|2[3-6]\d\d|27[01]\d|2720|81|82)"
 )
 
 
@@ -447,9 +525,81 @@ def scrub(text: str, found: dict, listed: bool = False) -> str:
     text = PHONE.sub(hide("phone"), text)
     digits = lambda v: sum(c.isdigit() for c in v)  # noqa: E731
     text = PHONE_NATIONAL.sub(hide("phone", lambda v: digits(v) not in (10, 11)), text)
+    text = PHONE_SAID.sub(
+        lambda m: m.group("label") + hide("phone")(m), text
+    )  # the word that says it is a phone is kept
+    text = PHONE_EXCHANGE.sub(hide("phone"), text)
+    text = PHONE_LOCAL.sub(hide("phone"), text)
+
+    def said(m: re.Match) -> str:
+        phone = said_digits(m.group(0))
+        if phone is None:
+            return m.group(0)
+        found["phone"] = found.get("phone", 0) + 1
+        return m.group(0)[: len(m.group(0)) - len(phone)] + MARK.format(kind="phone")
+
+    text = SAID_DIGITS.sub(said, text)
+    text = RURAL_ADDRESS.sub(hide("address"), text)
+
+    def street(m: re.Match) -> str:
+        before, num = m.group("before") or "", m.group("num")
+        year = re.fullmatch(r"(?:1[89]|20)\d\d", num)
+        if year and before.strip().lower() not in _AT:
+            return m.group(0)  # a year, as in "In 1952 Main Street was paved"
+        found["address"] = found.get("address", 0) + 1
+        return before + MARK.format(kind="address")
+
+    text = STREET_ADDRESS.sub(street, text)
     text = IPV4.sub(hide("ip", lambda v: bool(NOT_A_HOST.match(v))), text)
     text = IPV6.sub(hide("ip", lambda v: not v6_host(v)), text)
     return text
+
+
+def said_digits(run: str) -> str | None:
+    """The tail of a run of number words that is a phone number said aloud:
+    7, 10 or 11 digits in three words or more, a word's digits counted as
+    said (`six` one, `twenty-two` two, `double two` two). A run counted up or
+    down (`one, two, three, four, ...`) is counting, not a number."""
+    words = [m.group(0).lower() for m in _SAID_TOKEN.finditer(run)]
+    spans = [m.span() for m in _SAID_TOKEN.finditer(run)]
+    sizes, times = [], 1
+    for w in words:
+        if w in ("double", "triple"):
+            sizes.append(0)
+            times = 2 if w == "double" else 3
+            continue
+        base = w.split("-")[0].split(" ")[0]
+        size = _WORD_DIGITS.get(base) or (1 if base in _ONES.split("|") else 0)
+        if not size:  # a tens word: twenty is 20, twenty-two is 22
+            size = 2
+        sizes.append(size * times if size == 1 else size)
+        times = 1
+    ones = _ONES.split("|")
+    values = [ones.index(w) + 1 if w in ones else None for w in words]
+    for start in range(len(words)):
+        if sizes[start] == 0 and start:
+            continue
+        tail = values[start:]
+        if (
+            None not in tail
+            and len(tail) > 2
+            and len({b - a for a, b in zip(tail, tail[1:])}) == 1
+            and abs(tail[1] - tail[0]) == 1
+        ):
+            return None  # counting
+        single = [w in ones or w in ("zero", "oh", "double", "triple") for w in words]
+        if (
+            len(words) - start >= 3
+            and all(single[start : start + 3])  # an exchange said a digit a word
+            and sum(sizes[start:]) in (7, 10, 11)
+        ):
+            return run[spans[start][0] :]
+    return None
+
+
+#: what may come before a year-like number for it to be a house's:
+#: "lived at 1952 Main Street", not "In 1952 Main Street was paved"
+_AT = {"at", "on", "address", "is", "was", "to", "from", "lived", "live", "lives"}
 
 
 def well_formed(argv: list[str]) -> bool:

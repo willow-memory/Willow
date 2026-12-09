@@ -1,0 +1,1 @@
+`decisions`: a `reopen` prints the not-yet's condition beside the reason given, so the two are read together, and one before the latest date its condition names is written all the same, marked `early` with that date, warned of, with exit 42; `ask` shows it. Whether a condition has come true stays the person's call. From osier's toy-store trial (finding 22).

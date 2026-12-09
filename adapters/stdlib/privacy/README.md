@@ -1,9 +1,9 @@
 <!-- willow-addon
 section: Privacy and safety
-line: Hides phone numbers, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid.
+line: Hides phone numbers, home addresses, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid.
 source: bot
 added: 2026-10-23
-version: 0.1.4
+version: 0.1.6
 writes: record
 network: none
 role: guards
@@ -17,7 +17,8 @@ What a question prints, with personal data and keys withheld.
 
 | Withheld | How it's told apart |
 |---|---|
-| phone | a number with an area code, or +country, or a national number from its 0 in groups (`0113 555 0122`, `07700 900123`), 10 or 11 digits |
+| phone | a number with an area code, or +country, or a national number from its 0 in groups (`0113 555 0122`, `07700 900123`), 10 or 11 digits; a town's number with none (`643-2271`), an exchange's name (`HEmlock 3-2271`), or `643 2271` after a word that says it is a phone; one said a word a digit, as a transcript writes it (`six four three, twenty-two seventy-one`, `double two`): three words or more, the exchange said a digit a word, 7, 10 or 11 digits, so years said aloud and counting are left |
+| address | a house number, a street's name and its kind (`1418 North Columbia Avenue`, `412 north fifth street`, `fourteen eighteen North Columbia Avenue`), and a farm's or post office's (`Route 2, Box 47`, `Rural Route 2`, `R.R. 3`, `P.O. Box 113`, `HC 61 Box 5`). The street's kind is in capitals, or after an ordinal, since `way` and `drive` are words of prose; a number after a colon is a transcript's time; a house number that reads as a year counts only after `at`, `on`, `lived` and the like, so `In 1952 Main Street was paved` is left; `Route 66` alone is a road |
 | account | a bank number after its label: sort code, account (number, no.), acct, a/c or routing; six digits or more, never a date. The label stays, so `sort code [withheld: account]` still reads |
 | email | an address |
 | card | 4x4 groups, or 13 to 19 digits, that start as a card network's numbers do (Visa, Mastercard, American Express, Discover, Diners Club, JCB, UnionPay, Maestro, Mir, RuPay) and pass the Luhn check: four years, ports or sizes in a row are left |
@@ -39,7 +40,7 @@ Each becomes `[withheld: KIND]`, and the output counts them
 (`"withheld": {"phone": 2}`). The checksums keep it from crying wolf on order
 numbers and serials.
 
-**Misses, said rather than hidden:** a password that is one plain word in a sentence (`the password is Wendouree`), a secret with no label and no shape (a bare 40-character string beside nothing), a street address, a name on its own, and a
+**Misses, said rather than hidden:** a password that is one plain word in a sentence (`the password is Wendouree`), a secret with no label and no shape (a bare 40-character string beside nothing), a street with no number, a house number said as one word (`nine Elm Street`), a phone number said with its exchange in tens, a name on its own, and a
 secret of a few digits with nothing before it saying what it opens: `4471` alone
 reads as a year, a time or a house number, so it is left. Write what it opens
 beside it (`gate 4471` is not enough; `gate code 4471` is) and it is withheld.

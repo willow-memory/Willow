@@ -40,6 +40,8 @@ def test_a_card_number_passes_luhn_or_is_nobodys():
     assert pa.kinds_of("4242-4242-4242-4242") == ["a card number"]
     assert pa.kinds_of("4242 4242 4242 4243") == [], "one digit off fails Luhn"
     assert pa.kinds_of("1242 4242 4242 4242") == [], "no card starts with 1"
+    # a library's barcode passes Luhn, but no card starts 318
+    assert pa.luhn("31833017066389") and pa.kinds_of("3 1833 01706 6389") == []
     assert pa.luhn("4242424242424242") and not pa.luhn("4242424242424241")
 
 
