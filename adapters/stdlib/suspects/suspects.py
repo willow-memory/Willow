@@ -39,6 +39,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+#: the pytest plugin the tests run under, found on PYTHONPATH by its name
+PLUGIN = HERE / "suspects_trace.py"
 sys.path.insert(0, str(HERE.parents[2]))
 import kernel  # noqa: E402
 
@@ -87,7 +89,7 @@ def traced(repo: Path, tests: list[str], python: str, timeout: int) -> dict:
     """Run TESTS in REPO under the plugin; its record. Raises ValueError."""
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "SUSPECTS_REPO": str(repo),
            "PYTHONPATH": os.pathsep.join(filter(None, [str(HERE), os.environ.get("PYTHONPATH")]))}  # fmt: skip
-    argv = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "suspects_trace",
+    argv = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", PLUGIN.stem,
             "--tb=no", *tests]  # fmt: skip
     try:
         got = subprocess.run(argv, cwd=repo, env=env, stdin=subprocess.PIPE, capture_output=True,

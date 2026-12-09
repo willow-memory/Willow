@@ -45,7 +45,14 @@ class Server:
 
             def do_POST(self):
                 n = int(self.headers["Content-Length"])
-                server.sent.append(json.loads(self.rfile.read(n)))
+                body = json.loads(self.rfile.read(n))
+                if not self.path.endswith("/chat/completions"):
+                    # local-model asks Ollama's /api/show for the window
+                    # first; a server without it answers 404, as this one
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                server.sent.append(body)
                 if server.during:
                     server.during()
                 self.send(
