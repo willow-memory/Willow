@@ -3,7 +3,7 @@ section: Finding things
 line: A model on this machine suggests if a name after 's ("Pat's Helen", "Mom's Weiler") is a person or a thing, citing the line, for your seal.
 source: new
 added: 2026-12-08
-version: 0.1.0
+version: 0.1.1
 writes: record
 network: loopback
 role: suggests
