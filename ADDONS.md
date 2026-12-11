@@ -475,7 +475,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Journiv journal entries, with their moods, as dated lines, once its export format is settled. \
   *new* `no-install` `offline` `journal` `entry` · near: day-one, mood, jrnl
 
-#### Other readers: ideas, not built yet, l to s
+#### Other readers: ideas, not built yet, l to r
 
 - <a id="lessons"></a>**lessons** (idea) \
   Lesson plans from the Emerging Rule community library, by grade and subject, as passages a teacher can ask. \
@@ -498,6 +498,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="package-docs"></a>**package-docs** (idea) \
   The READMEs and docs in packages you've installed (site-packages, node_modules, Cargo's cache), so you can ask your dependencies offline. \
   *new* `no-install` `offline` `install` `package` · near: install-scripts, unpinned, ci-cache
+- <a id="page-data"></a>**page-data** (idea) \
+  The data a saved web page keeps in its scripts (a chart's numbers, a table drawn in the browser), as passages with the page's address. \
+  *new* `no-install` `offline` `web` `address` · near: web-pages, recipes, webarchive
 - <a id="past-papers"></a>**past-papers** (idea) \
   Past exam papers and their mark schemes as passages: which year asked this, and what earned the marks. \
   *new* `no-install` `offline` `exam` `paper` · near: model-exam, bibtex, equations
@@ -513,13 +516,13 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="rpsync"></a>**rpsync** (idea) \
   RPSync's exported social statistics, read from a copy, as dated lines for each platform it collects. \
   *new* `no-install` `offline` `copy` · near: apple-notes, sqlite, discord
+
+#### Other readers: ideas, not built yet, s to y
+
 - <a id="screenshot-stats"></a>**screenshot-stats** (idea) \
   Dashboard screenshots read into dated numbers (views, ratio, upvotes, country shares), each line citing its image. \
   Needs Pillow and the tesseract program, run not linked; MIT-CMU, Apache-2.0. Uses ocr. *new* `needs-install` `offline` `views` `upvotes` · near: post-stats,
   issue-answer, reddit-pro
-
-#### Other readers: ideas, not built yet, s to y
-
 - <a id="scripture"></a>**scripture** (idea) \
   A scripture or other canonical text with your study notes beside it, cited by book, chapter and verse. \
   *new* `no-install` `offline` `book` `verse` · near: readwise, books, gutenberg

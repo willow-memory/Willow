@@ -1294,6 +1294,17 @@
   "version": "0.0.1"
  },
  {
+  "name": "page-data",
+  "kind": "stdlib",
+  "section": "Reading more kinds of files",
+  "line": "The data a saved web page keeps in its scripts (a chart's numbers, a table drawn in the browser), as passages with the page's address.",
+  "source": "new",
+  "writes": "to",
+  "network": "none",
+  "role": "reads",
+  "version": "0.0.1"
+ },
+ {
   "name": "pageviews",
   "kind": "stdlib",
   "section": "Play",
@@ -2430,7 +2441,7 @@
   "name": "words-hi",
   "kind": "stdlib",
   "section": "Your own words",
-  "line": "Hindi common words ('और', 'है').",
+  "line": "Hindi common words ('\u0914\u0930', '\u0939\u0948').",
   "source": "new",
   "writes": "to",
   "network": "none",
