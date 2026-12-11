@@ -106,11 +106,11 @@ def money(cents: int) -> str:
 
 
 def date(day: int) -> str:
-    for month, days in MONTHS:
+    for month, days in MONTHS[:-1]:
         if day < days:
             return f"{month} {day + 1}"
         day -= days
-    return f"{MONTHS[-1][0]} {MONTHS[-1][1] + day + 1}"
+    return f"{MONTHS[-1][0]} {day + 1}"
 
 
 def start(seed: bytes) -> tuple[dict, Stream]:

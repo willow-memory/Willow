@@ -48,7 +48,7 @@ import kernel  # noqa: E402
 
 KIND = "wumpus"
 GENERATOR = "sha256-stream/v1"
-ARROWS, MAX_MOVES, MAX_SHOT = 5, 200, 5
+ARROWS, MAX_MOVES = 5, 200
 WALK = re.compile(r"^m([0-9]+)$")
 SHOOT = re.compile(r"^s([0-9]+(?:-[0-9]+){0,4})$")
 
