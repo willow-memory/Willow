@@ -2091,12 +2091,12 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="play-dice"></a>[**play-dice**](adapters/stdlib/play-dice/) \
   Seeded dice rolls as rows: every roll replayable and checkable. \
   *bot* `no-install` `offline` `dice` `roll` · near: play-dice5e, play-liars-dice, play-backgammon
-
-#### Tools you run yourself, p to t
-
 - <a id="play-dice5e"></a>[**play-dice5e**](adapters/stdlib/play-dice5e/) \
   Full tabletop dice notation (4d6kh3, advantage), rolled on the record and checkable like dice. \
   Uses play-dice. *bot* `no-install` `offline` `dice` `roll` · near: play-dice, play-backgammon, play-ten-thousand
+
+#### Tools you run yourself, p to t
+
 - <a id="play-dominoes"></a>[**play-dominoes**](adapters/stdlib/play-dominoes/) \
   All Fives dominoes on the record, shuffled by the record's tip: the first double a spinner, every multiple of five scored, to 250. \
   *new* `no-install` `offline` `tip` `score` · near: play-crazy-eights, play-hearts, play-ten-thousand
@@ -2135,6 +2135,12 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="play-ten-thousand"></a>[**play-ten-thousand**](adapters/stdlib/play-ten-thousand/) \
   10,000 on the record, five dice and your luck: set aside what scores, throw again or keep, and lose the turn on a throw of nothing. \
   Uses play-dice. *new* `no-install` `offline` `dice` `throw` · near: play-backgammon, play-liars-dice, play-dominoes
+- <a id="play-trail"></a>[**play-trail**](adapters/stdlib/play-trail/) \
+  A wagon trip west on the record: supplies, rivers, hunts and sickness from a seeded stream, every day kept, played again to check. \
+  *new* `no-install` `offline` `seeded` · near: play-catgrid, play-life, play-checkers
+- <a id="play-wumpus"></a>[**play-wumpus**](adapters/stdlib/play-wumpus/) \
+  Hunt the Wumpus in a cave of twenty rooms: pits, bats and a crooked arrow, the cave drawn from a seed and every move played again to check. \
+  *new* `no-install` `offline` `seeded` `move` · near: play-catgrid, play-life, play-checkers
 - <a id="story-ideas"></a>[**story-ideas**](adapters/stdlib/story-ideas/) \
   Story ideas between sessions, dealt from a game box's own words, with what was set up and never played and what's still open. \
   Uses game-master, oracle-text, random-passage. *box* `no-install` `offline` `game` `story` · near: game-master, game-canon, random-passage

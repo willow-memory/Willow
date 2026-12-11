@@ -869,6 +869,8 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "play-quiz": ("play_quiz.py", ["--box", "{box}", "ask", *NOW]),
     "play-tarot": ("play_tarot.py", ["--box", "{box}", "draw", *NOW]),
     "play-ten-thousand": ("play_ten_thousand.py", ["--box", "{box}", "new"]),
+    "play-trail": ("play_trail.py", ["--box", "{box}", "play", *NOW]),
+    "play-wumpus": ("play_wumpus.py", ["--box", "{box}", "play", *NOW]),
     "policy-watch": ("policy_watch.py", ["--url", "http://127.0.0.1:9/terms", "--to", "{tmp}/w"]),
     # the steps it would run, read and listed: nothing of the repo's touched
     "pr-ready": ("pr_ready.py", ["steps"]),
