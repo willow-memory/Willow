@@ -110,15 +110,15 @@ def test_a_quiet_day_eats_by_the_ration_and_makes_miles_by_oxen_and_pace():
     assert st["food"] == 1000 - 12  # the dead eat nothing
 
 
-def test_too_little_food_leaves_none_and_a_quarter_of_the_time_someone_starves():
+def test_too_little_food_leaves_none_and_fifteen_times_in_a_hundred_someone_starves():
     st = fresh(food=4)
-    _, told = one_day(st, Fake(24, at=2))  # the draw: starve below 25
+    _, told = one_day(st, Fake(14, at=2))  # the draw: starve below 15
     assert st["food"] == 0 and told[0] == "There is not enough to eat."
     n = st["people"][2]["name"]
     assert told[1] == f"{n} starves." and not st["people"][2]["alive"]
     assert st["status"] == "open"
     st = fresh(food=4)
-    _, told = one_day(st, Fake(25))
+    _, told = one_day(st, Fake(15))
     assert told == ["There is not enough to eat."] and all(
         p["alive"] for p in st["people"]
     )
@@ -134,9 +134,9 @@ def test_too_little_food_leaves_none_and_a_quarter_of_the_time_someone_starves()
 
 
 def test_sickness_comes_at_a_chance_the_pace_and_rations_raise():
-    for pace, ration, edge in (("steady", "filling", 6), ("strenuous", "filling", 10),
-                               ("grueling", "filling", 14), ("steady", "meager", 12),
-                               ("steady", "bare", 18), ("grueling", "bare", 26)):  # fmt: skip
+    for pace, ration, edge in (("steady", "filling", 8), ("strenuous", "filling", 14),
+                               ("grueling", "filling", 20), ("steady", "meager", 16),
+                               ("steady", "bare", 24), ("grueling", "bare", 36)):  # fmt: skip
         st = fresh()
         _, told = one_day(st, Fake(edge - 1, edge, edge, edge, edge), pace, ration)
         who = st["people"][0]["name"]
@@ -145,17 +145,23 @@ def test_sickness_comes_at_a_chance_the_pace_and_rations_raise():
 
 
 def test_an_ill_person_is_cured_by_medicine_or_may_die_or_mend():
+    name = lambda st: st["people"][1]["name"]  # noqa: E731
     st = fresh(medicine=2)
     st["people"][1]["ill"] = True
-    _, told = one_day(st, Fake())
-    assert told == [f"Medicine cures {st['people'][1]['name']}."]
+    _, told = one_day(st, Fake(999, 79), "steady", "filling", False)
+    assert told == [f"Medicine cures {name(st)}."]
     assert not st["people"][1]["ill"] and st["medicine"] == 1
-    for ration, edge in (("filling", 6), ("meager", 6), ("bare", 10)):
+    st = fresh(medicine=2)  # it's four times in five: the fifth is spent for nothing
+    st["people"][1]["ill"] = True
+    _, told = one_day(st, Fake(999, 80), "steady", "filling", False)
+    assert told == [f"Medicine doesn't take hold in {name(st)}."]
+    assert st["people"][1]["ill"] and st["medicine"] == 1
+    for ration, edge in (("filling", 5), ("meager", 5), ("bare", 9)):
         for r, what in (
             (edge - 1, "dies"),
             (edge, "mends"),
-            (17, "mends"),
-            (18, "stays"),
+            (19, "mends"),
+            (20, "stays"),
         ):
             st = fresh()
             st["people"][1]["ill"] = True
@@ -165,11 +171,8 @@ def test_an_ill_person_is_cured_by_medicine_or_may_die_or_mend():
             if what == "dies":
                 assert not p["alive"] and told == [f"{p['name']} dies of the fever."]
             elif what == "mends":
-                assert (
-                    p["alive"]
-                    and not p["ill"]
-                    and told == [f"{p['name']} is well again."]
-                )
+                assert p["alive"] and not p["ill"]
+                assert told == [f"{p['name']} is well again."]
             else:
                 assert p["alive"] and p["ill"] and told == []
     st = fresh()
@@ -199,17 +202,17 @@ def test_the_whole_party_dying_ends_it_and_so_does_the_leader():
 
 def test_the_road_breaks_wheels_kills_oxen_storms_and_thieves():
     st = fresh()
-    miles, told = one_day(st, Fake(*[999] * 5, 1))  # a wheel, 1 below 2
+    miles, told = one_day(st, Fake(*[999] * 5, 2))  # a wheel, 2 below 3
     assert (
         told == ["A wheel breaks; you fit a spare part."]
         and st["parts"] == 0
         and miles == 12
     )
     st = fresh()
-    miles, told = one_day(st, Fake(*[999] * 5, 2))
+    miles, told = one_day(st, Fake(*[999] * 5, 3))
     assert told == [] and st["parts"] == 1
     st = fresh(parts=0)
-    miles, told = one_day(st, Fake(*[999] * 5, 1))
+    miles, told = one_day(st, Fake(*[999] * 5, 2))
     assert (
         told == ["A wheel breaks and you've no spare; the day is lost."] and miles == 0
     )
@@ -217,7 +220,7 @@ def test_the_road_breaks_wheels_kills_oxen_storms_and_thieves():
     _, told = one_day(st, Fake(*[999] * 5, 99, 0))
     assert told == ["An ox dies."] and st["oxen"] == 3
     st = fresh()
-    _, told = one_day(st, Fake(*[999] * 5, 99, 1))
+    _, told = one_day(st, Fake(*[999] * 5, 99, 2))
     assert told == [] and st["oxen"] == 4
     st = fresh(oxen=0)
     _, told = one_day(st, Fake(*[999] * 5, 99, 0))
@@ -244,7 +247,7 @@ def test_the_road_breaks_wheels_kills_oxen_storms_and_thieves():
     assert f.asked == [1000] * 5
     f = Fake()
     one_day(fresh(), f)
-    assert f.asked == [1000] * 5 + [100, 100, 100, 200]
+    assert f.asked == [1000] * 5 + [100, 200, 100, 200]
 
 
 def test_snow_closes_the_trail_on_the_first_of_december():
@@ -325,12 +328,12 @@ def test_a_river_is_forded_by_its_depth_ferried_or_waited_out():
         assert told == ["You ford the river safely."] and ok["food"] == 900 - 15
         assert ok["river"] is None and ok["next"] == 1 and ok["day"] == 1
         if edge:
-            bad, told = cross("ford", depth, [edge - 1, 30])
+            bad, told = cross("ford", depth, [edge - 1, 40])
             assert told == [
-                "The wagon is swamped fording the river; 300 lb of food is lost."
+                "The wagon is swamped fording the river; 450 lb of food is lost."
             ]
-            assert bad["food"] == 600 - 15 and bad["river"] is None and bad["next"] == 1
-    bad, told = cross("ford", 7, [0, 29], at=2)
+            assert bad["food"] == 450 - 15 and bad["river"] is None and bad["next"] == 1
+    bad, told = cross("ford", 7, [0, 39], at=2)
     drowned = bad["people"][2]
     assert (
         told[1] == f"{drowned['name']} is swept away and drowns."
@@ -406,17 +409,17 @@ def test_a_hunt_spends_up_to_ten_rounds_and_brings_meat_or_nothing():
     quiet = [999] * 5  # the day's sickness draws come first
     st = fresh(ammo=50, food=100)
     told: list[str] = []
-    tm.hunt(st, Fake(*quiet, 99, 59), told)
-    assert st["ammo"] == 40 and st["food"] == 100 - 15 + 179 and st["day"] == 1
-    assert told == ["You fire 10 rounds and bring back 179 lb of meat."]
+    tm.hunt(st, Fake(*quiet, 99, 49), told)
+    assert st["ammo"] == 40 and st["food"] == 100 - 15 + 149 and st["day"] == 1
+    assert told == ["You fire 10 rounds and bring back 149 lb of meat."]
     st = fresh(ammo=4, food=100)
     told = []
-    tm.hunt(st, Fake(*quiet, 25, 0), told)
-    assert st["ammo"] == 0 and st["food"] == 100 - 15 + 48
-    assert told == ["You fire 4 rounds and bring back 48 lb of meat."]
+    tm.hunt(st, Fake(*quiet, 30, 0), told)
+    assert st["ammo"] == 0 and st["food"] == 100 - 15 + 40
+    assert told == ["You fire 4 rounds and bring back 40 lb of meat."]
     st = fresh(ammo=30, food=100)
     told = []
-    tm.hunt(st, Fake(*quiet, 24), told)
+    tm.hunt(st, Fake(*quiet, 29), told)
     assert st["ammo"] == 20 and st["food"] == 85
     assert told == ["You fire 10 rounds and bring nothing back."]
     try:

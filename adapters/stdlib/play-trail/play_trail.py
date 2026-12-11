@@ -166,35 +166,38 @@ def day(
     else:
         st["food"] = 0
         told.append("There is not enough to eat.")
-        if rng.below(100) < 25:
+        if rng.below(100) < 15:
             die(st, rng.pick(people), told, "starves")
     pace_i, ration_i = list(PACES).index(pace), list(RATIONS).index(ration)
     for p in alive(st):
         if p["ill"]:
             if st["medicine"] > 0:
                 st["medicine"] -= 1
-                p["ill"] = False
-                told.append(f"Medicine cures {p['name']}.")
+                if rng.below(100) < 80:
+                    p["ill"] = False
+                    told.append(f"Medicine cures {p['name']}.")
+                else:
+                    told.append(f"Medicine doesn't take hold in {p['name']}.")
             else:
                 r = rng.below(100)
-                if r < 6 + 4 * (ration == "bare"):
+                if r < 5 + 4 * (ration == "bare"):
                     die(st, p, told, "dies of the fever")
-                elif r < 18:
+                elif r < 20:
                     p["ill"] = False
                     told.append(f"{p['name']} is well again.")
-        elif rng.below(1000) < 6 + 4 * pace_i + 6 * ration_i:
+        elif rng.below(1000) < 8 + 6 * pace_i + 8 * ration_i:
             p["ill"] = True
             told.append(f"{p['name']} falls ill.")
     miles = 3 * min(st["oxen"], 5) * PACES[pace] // 10
     if travel:
-        if rng.below(100) < 2:
+        if rng.below(100) < 3:
             if st["parts"] > 0:
                 st["parts"] -= 1
                 told.append("A wheel breaks; you fit a spare part.")
             else:
                 miles = 0
                 told.append("A wheel breaks and you've no spare; the day is lost.")
-        if rng.below(100) < 1 and st["oxen"] > 0:
+        if rng.below(200) < 2 and st["oxen"] > 0:
             st["oxen"] -= 1
             told.append("An ox dies.")
         if rng.below(100) < 8:
@@ -260,12 +263,12 @@ def cross(st: dict, rng: Stream, told: list[str], how: str) -> None:
         st["cash"] -= FERRY
         told.append(f"You pay {money(FERRY)} and the ferry takes you across.")
     elif rng.below(100) < max(0, depth - 2) * 12:
-        lost = st["food"] // 3
+        lost = st["food"] // 2
         st["food"] -= lost
         told.append(
             f"The wagon is swamped fording the river; {lost} lb of food is lost."
         )
-        if rng.below(100) < 30:
+        if rng.below(100) < 40:
             die(st, rng.pick(alive(st)), told, "is swept away and drowns")
     else:
         told.append("You ford the river safely.")
@@ -304,10 +307,10 @@ def hunt(st: dict, rng: Stream, told: list[str]) -> None:
     rounds = min(st["ammo"], 10)
     st["ammo"] -= rounds
     day(st, rng, told, "steady", "filling", False)
-    if rng.below(100) < 25:
+    if rng.below(100) < 30:
         told.append(f"You fire {rounds} rounds and bring nothing back.")
     else:
-        meat = rounds * 12 + rng.below(60)
+        meat = rounds * 10 + rng.below(50)
         st["food"] += meat
         told.append(f"You fire {rounds} rounds and bring back {meat} lb of meat.")
 

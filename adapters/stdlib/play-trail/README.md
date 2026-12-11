@@ -39,7 +39,9 @@ the same seed and moves give the same game on every Python.
 
 A faster pace and thinner rations make more miles and more sickness. A day
 draws, in a fixed order: hunger, sickness, and on the road a broken wheel (a
-spare part mends it), a dead ox, a storm and a thief. Medicine cures. The
+spare part mends it), a dead ox, a storm and a thief. Medicine cures four
+times in five, and is spent either way; it is food that runs short, since a
+hunt brings back meat only seven times in ten. The
 leader dying, the whole party dead, snow, or no oxen and no way to buy one
 ends it lost; the Willamette Valley wins, and what it says is how many of the
 five are alive. A move after the end is refused, and no moves writes the game
