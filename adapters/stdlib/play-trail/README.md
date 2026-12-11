@@ -32,8 +32,8 @@ the same seed and moves give the same game on every Python.
 | Move | Does |
 |---|---|
 | `buy/oxen=4+food=900` | buy at a store: oxen, food (lb), ammo (rounds), parts, medicine; a fort asks a quarter more than Independence |
-| `go/PACE/RATIONS` | travel up to 14 days, or to the next fort or river; PACE is steady, strenuous or grueling, RATIONS filling, meager or bare; `go` alone is steady and filling |
-| `rest/RATIONS` | three days without travel |
+| `go/<pace>/<rations>` | travel up to 14 days, or to the next fort or river; `<pace>` is steady, strenuous or grueling, `<rations>` filling, meager or bare; `go` alone is steady and filling |
+| `rest/<rations>` | three days without travel |
 | `hunt` | a day's hunt with up to ten rounds |
 | `ford`, `ferry`, `wait` | at a river, the only thing you may do: ford it (the deeper, the likelier to swamp the wagon), pay $20 for the ferry, or wait a day for the depth to change |
 
