@@ -24,8 +24,9 @@ def run(*args: str, stdin: str = "") -> subprocess.CompletedProcess:
 
 @pytest.fixture
 def server():
-    """A stand-in server: `routes` maps a path to the JSON it answers (a
-    path it doesn't hold is a 404), and `heard` is every path asked."""
+    """A stand-in server: `routes` maps a path to the JSON it answers, or
+    to (status, JSON) (a path it doesn't hold is a 404), and `heard` is
+    every path asked."""
     routes: dict[str, object] = {}
     heard: list[str] = []
 
@@ -39,8 +40,9 @@ def server():
                 self.send_response(404)
                 self.end_headers()
                 return
+            status, body = body if isinstance(body, tuple) else (200, body)
             data = json.dumps(body).encode()
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -125,6 +127,49 @@ def test_llama_cpp_says_n_ctx_from_props(server):
     got = run("window", "--url", url.removesuffix("/v1"), "--model", "any")
     assert got.returncode == 0, got.stderr
     assert got.stdout.strip() == "any: 12288 tokens, from llama.cpp's /props, n_ctx"
+
+
+LLAMA = {"info": {"title": "\N{LLAMA} llama.cpp Python API", "version": "0.3.38"}}
+REFUSED = {"error": {"message": "This model's maximum context length is 4096 tokens. However, "
+                     "you requested 131103 tokens (131102 in the messages, 1 in the completion).",
+                     "code": "context_length_exceeded"}}  # fmt: skip
+
+
+def test_llama_cpp_python_names_its_window_when_it_refuses_a_longer_chat(server):
+    url, routes, heard = server
+    routes["/openapi.json"], routes["/v1/chat/completions"] = LLAMA, REFUSED
+    got = run("window", "--url", url, "--model", "q")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == (
+        "q: 4096 tokens, from llama-cpp-python's refusal of a chat longer than its window"
+    )
+    assert heard[-2:] == ["/openapi.json", "/v1/chat/completions"]
+
+
+def test_its_refusal_is_read_as_its_http_400_carries_it(server):
+    url, routes, _ = server
+    routes["/openapi.json"], routes["/v1/chat/completions"] = LLAMA, (400, REFUSED)
+    assert mw.window(url, "q") == (
+        4096,
+        "llama-cpp-python's refusal of a chat longer than its window",
+    )
+
+
+def test_only_llama_cpp_python_is_sent_the_long_chat(server):
+    url, routes, heard = server
+    routes["/openapi.json"] = {"info": {"title": "FastAPI"}}
+    routes["/v1/chat/completions"] = REFUSED
+    assert mw.window(url, "q")[0] is None
+    assert "/v1/chat/completions" not in heard, (
+        "a server that might read it is never sent it"
+    )
+
+
+@pytest.mark.parametrize("said", [{"error": {"message": "busy"}}, {"choices": []}])
+def test_a_refusal_naming_no_window_is_no_window(server, said):
+    url, routes, _ = server
+    routes["/openapi.json"], routes["/v1/chat/completions"] = LLAMA, said
+    assert mw.window(url, "q")[0] is None
 
 
 @pytest.mark.parametrize("n_ctx", [0, -5, "4096", True, None])

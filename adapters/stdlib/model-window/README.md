@@ -3,7 +3,7 @@ section: Assistants
 line: The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut.
 source: new
 added: 2026-12-04
-version: 0.1.0
+version: 0.2.0
 writes: nothing
 network: loopback
 role: suggests
@@ -30,6 +30,12 @@ in this order:
    with now.
 2. Ollama's /api/show, when the model's own settings name `num_ctx`.
 3. llama.cpp's /props, its `n_ctx`.
+4. llama-cpp-python's server (its /openapi.json says which it is), which
+   says its window only when it refuses a chat too long for it: it is sent
+   one longer than any window run on a machine like this (131072 words), and
+   weighs a chat before reading it, so the refusal comes at once and names
+   the window. No other server is sent that chat, since one that read it
+   would be busy for minutes.
 
 A model's name without its tag is its `:latest`. A server that won't say
 is said so, and nothing is guessed. Ollama runs a model it hasn't loaded

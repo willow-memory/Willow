@@ -7,8 +7,11 @@
 `window` asks the server on this machine at URL how many tokens NAME runs
 with: Ollama's /api/ps for a model it has loaded (the window it is running
 with now), else Ollama's /api/show `num_ctx` when the model's settings name
-one, else llama.cpp's /props `n_ctx`. `--ctx` says it instead, and nothing is
-asked. A server that won't say is said so, never guessed.
+one, else llama.cpp's /props `n_ctx`, else, from llama-cpp-python's server
+(its /openapi.json says which it is), the window its refusal names of a chat
+longer than any window here, which it weighs before reading and refuses at
+once. `--ctx` says it instead, and nothing is asked. A server that won't say
+is said so, never guessed.
 
 `fit` weighs a chat, as any asker sends one (FILE holds a list of
 {"role", "content"} messages, or {"messages": [...]}; `-` is standard
@@ -35,6 +38,7 @@ import ipaddress
 import json
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -49,6 +53,13 @@ USAGE = (
 CHARS_PER_TOKEN = 3  # high on purpose: JSON and code split finer than prose
 MSG_OVERHEAD_TOKENS = 64  # the role markers and template around each message
 _NUM_CTX = re.compile(r"^\s*num_ctx\s+(\d+)\s*$", re.MULTILINE)
+#: llama-cpp-python's server, as its /openapi.json titles itself (after a llama)
+LLAMA_CPP_PYTHON = "llama.cpp Python API"
+#: words of a chat longer than any window run on this machine: llama-cpp-python
+#: weighs a chat before it reads it, and refuses this one at once
+PROBE = 131072
+#: how llama-cpp-python's refusal names the window
+_REFUSED = re.compile(r"maximum context length is (\d+) tokens")
 
 
 def tokens(text: str) -> int:
@@ -102,6 +113,18 @@ def _ask(url: str, body: dict | None, timeout: float) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
+def _refused(url: str, body: dict, timeout: float) -> str:
+    """What URL says to BODY, a refusal's own words too, through no proxy."""
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})  # fmt: skip
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as r:
+            return r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.read().decode("utf-8", "replace")
+
+
 def _count(n) -> int | None:
     return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else None
 
@@ -142,6 +165,20 @@ def window(url: str, model: str, timeout: float = 3.0) -> tuple[int | None, str]
         if n:
             return n, "llama.cpp's /props, n_ctx"
     except Exception:  # noqa: BLE001 - nothing answers there
+        pass
+    try:
+        title = str(
+            _ask(f"{root}/openapi.json", None, timeout).get("info", {}).get("title", "")
+        )
+        if title.endswith(LLAMA_CPP_PYTHON):
+            said = _refused(f"{root}/v1/chat/completions", {
+                "model": model, "max_tokens": 1,
+                "messages": [{"role": "user", "content": "word " * PROBE}]}, timeout)  # fmt: skip
+            m = _REFUSED.search(said)
+            n = _count(int(m.group(1))) if m else None
+            if n:
+                return n, "llama-cpp-python's refusal of a chat longer than its window"
+    except Exception:  # noqa: BLE001 - not llama-cpp-python, or it said nothing of use
         pass
     return (
         None,
