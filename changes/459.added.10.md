@@ -1,0 +1,1 @@
+`model-window`: the context window a local model really runs with, asked of its own server (Ollama, llama.cpp), and whether a chat fits it, refused whole when it doesn't, never cut; the high count and the window read are ratatosk's

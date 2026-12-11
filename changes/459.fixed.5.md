@@ -1,0 +1,1 @@
+`privacy`: code is no longer read as a typed password: a block's `if password:` and the line under it, and a value that is a call (`password = lexer.get_token()`); hook-leaks had refused a right fix to netrc.py for it

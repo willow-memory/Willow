@@ -46,6 +46,10 @@ has a tag, and the sentence cites the box a fact came from: `[b4]`.
 - **Any form of a box's word is the box's word,** by its ending: waiting
   for waits, tests for tested. A different word for the same thing is not:
   with a box that says "126 tests pass", "succeed" fails.
+- **A whole number under a hundred is one number written either way:**
+  with a box that says "forty minutes", "40 minutes" holds, and with one
+  that says "40", "forty" does. "Forty-one" is not forty, and a number
+  past ninety-nine is held as its digits only.
 - **Accents are folded,** so cafe reads as café. A word in a script the
   boxes don't hold fails.
 - **Your quoted words are yours,** so they aren't held to the boxes. A

@@ -3,9 +3,9 @@ section: Assistants
 line: Suggestions from a GGUF model loaded inside the add-on itself through llama-cpp-python: no server, no port, nothing listening.
 source: new
 added: 2026-11-02
-version: 0.1.0
+version: 0.2.0
 needs: llama-cpp-python; MIT; licence of the model varies
-floor: llama-cpp-python 0.2.29; the rule names 0.1.1, its first release, which reads no GGUF; a seed per chat arrived in 0.2.15, and before 0.2.29 every quiet load opens /dev/null to write, which the guard holds as a write its card doesn't allow
+floor: llama-cpp-python 0.2.34; the rule names 0.1.1, its first release, which reads no GGUF; a seed per chat arrived in 0.2.15, and before 0.2.29 every quiet load opens /dev/null to write, which the guard holds as a write its card doesn't allow; --checked's shape needs the JSON schema mode of 0.2.34, before which the schema is dropped and the grammar writes {}
 writes: record
 network: none
 role: suggests
@@ -38,6 +38,17 @@ and proposed to no one, and so is one that cites and says nothing else: a
 bare `[1]`, or a file and line in brackets, points at a passage and answers
 nothing, and a suggestion with no words in it would wait on nobody. `--system FILE` puts a voice before the rule.
 
+**`--checked`** is [openai-compatible](../../stdlib/openai-compatible/)'s:
+the reply is asked for as JSON, an answer and the numbers of the passages
+it cites, held to that shape by llama.cpp's grammar, and the answer is
+proposed only when [sentence-check](../../stdlib/sentence-check/) finds no
+word in it that the passages it cites lack (the question's own aside). What
+it adds is printed as `struck: …; proposed to no one`, and the claim of one
+that holds ends `held to them by sentence-check`. The grammar follows the
+schema from llama-cpp-python 0.2.34; before that it holds the reply to JSON
+only, and a reply that isn't the shape is read by its brackets and checked
+the same way.
+
 **Its claim** names the model file by its name and SHA-256, never by
 where it lives, in the suggestions contract's one form: `qwen.gguf in this
 process (weights sha256 9c1e…, temperature 0, seed 0) answered from 1 of
@@ -48,8 +59,9 @@ front of it holds the file to its card before it loads.
 threads, no GPU), Qwen2.5 0.5B and 1.5B Instruct at Q4_K_M answered from
 the passage in under 8 seconds, and neither wrote the `[1]` the rule asks
 for, so nothing was proposed. That is the kernel's promise holding: an
-answer with no passage under it isn't one. A larger model, or one tuned to
-cite, is what turns these into suggestions.
+answer with no passage under it isn't one. `--checked` asks for the cite
+in the reply's shape, where a small model can't leave it out, and holds
+what it says to the passage it names instead.
 
 **Its tests** load a model of a few kilobytes that
 [conftest.py](conftest.py) writes from seeded weights (one llama layer,

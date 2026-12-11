@@ -400,6 +400,10 @@ willow/
 │   │   │   ├── build_logs.py CI run logs you downloaded: each failing step as a passage
 │   │   │   ├── test_build_logs.py
 │   │   │   └── README.md     its card
+│   │   ├── call-graph/
+│   │   │   ├── call_graph.py Your Python code as a call graph: each function, its signature, what it calls and what calls it
+│   │   │   ├── test_call_graph.py
+│   │   │   └── README.md     its card
 │   │   ├── code-comments/
 │   │   │   ├── code_comments.py   a source file's comments on the lines they were on
 │   │   │   ├── test_code_comments.py
@@ -436,15 +440,15 @@ willow/
 │   │   │   ├── hurdat2.py    NOAA's hurricane track file (HURDAT2) with each storm's name and id on every track row, so 'Maria' finds Maria's rows
 │   │   │   ├── test_hurdat2.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from jira/
+
+```
 │   │   ├── jira/
 │   │   │   ├── jira.py   a Jira export issue by issue
 │   │   │   ├── test_jira.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from json-paths/
-
-```
 │   │   ├── json-paths/
 │   │   │   ├── json_paths.py   any JSON or JSON Lines file as plain lines, one passage per record
 │   │   │   ├── test_json_paths.py
@@ -1311,7 +1315,9 @@ willow/
 
 ```
 │   │   ├── local-model/
+│   │   │   ├── LICENSE-ratatosk
 │   │   │   ├── local_model.py  suggestions from a model on this machine only, finding the server and model running
+│   │   │   ├── NOTICE
 │   │   │   ├── test_local_model.py
 │   │   │   └── README.md
 │   │   ├── mcp-sampling/
@@ -1343,6 +1349,11 @@ willow/
 │   │   │   ├── connect.py    what a model on this machine says connects two passages, and what of it checks out
 │   │   │   ├── test_connect.py
 │   │   │   └── README.md     its card
+│   │   ├── fix-book/
+│   │   │   ├── fix_book.py   Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked
+│   │   │   ├── starter.json
+│   │   │   ├── test_fix_book.py
+│   │   │   └── README.md     its card
 │   │   ├── model-card/
 │   │   │   ├── model_card.py  a card naming the model behind an assistant, its SHA-256 on the record
 │   │   │   ├── test_model_card.py
@@ -1373,10 +1384,26 @@ willow/
 │   │   │   ├── model_shelf.py  every model on this machine, from each runtime's own folder, with its quantization and hash
 │   │   │   ├── test_model_shelf.py
 │   │   │   └── README.md
+│   │   ├── model-window/
+│   │   │   ├── LICENSE-ratatosk
+│   │   │   ├── model_window.py The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut
+│   │   │   ├── NOTICE
+│   │   │   ├── test_model_window.py
+│   │   │   └── README.md     its card
 │   │   ├── same-way/
 │   │   │   ├── same_way.py  a local model asked each question several times, and how often its answer flips
 │   │   │   ├── test_same_way.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from suspects/
+
+```
+│   │   ├── suspects/
+│   │   │   ├── suspects.py   Where a bug most likely is: the functions failing tests ran and passing tests mostly didn't, ranked
+│   │   │   ├── suspects_trace.py the pytest plugin suspects.py runs the tests with
+│   │   │   ├── test_suspects.py
+│   │   │   └── README.md     its card
 │   │   ├── weights-card/
 │   │   │   ├── weights_card.py  a model card from a GGUF or safetensors file's own header, with the file's SHA-256
 │   │   │   ├── test_weights_card.py
@@ -1448,6 +1475,10 @@ willow/
 │   │   │   ├── hook_ask_first.py a PreToolUse hook that refuses reading by hand a file a
 │   │   │   ├── test_hook_ask_first.py
 │   │   │   └── README.md     its card
+│   │   ├── hook-checks/
+│   │   │   ├── hook_checks.py A PostToolUse hook: the repo's fast checks on the file just edited, and only what failed
+│   │   │   ├── test_hook_checks.py
+│   │   │   └── README.md     its card
 │   │   ├── hook-compact/
 │   │   │   ├── hook_compact.py   what the record holds open, before a summary
 │   │   │   ├── test_hook_compact.py
@@ -1489,15 +1520,15 @@ willow/
 │   │   │   ├── hook_leaks.py   a PreToolUse hook that refuses a write or command holding a key, password or card number, naming only the kind
 │   │   │   ├── test_hook_leaks.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from hook-pin/
+
+```
 │   │   ├── hook-pin/
-│   │   │   ├── hook_pin.py       a hook runs only as the bytes you approved, pinned on the record
+│   │   │   ├── hook_pin.py       a hook runs only as the bytes and command you sealed
 │   │   │   ├── test_hook_pin.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from hook-read-first/
-
-```
 │   │   ├── hook-read-first/
 │   │   │   ├── hook_read_first.py refuses an edit to a file the assistant hasn't read this session, or that changed since
 │   │   │   ├── test_hook_read_first.py
@@ -2057,6 +2088,13 @@ willow/
 │   │   │   ├── requirements-floor.txt  numpy at its floor, also tested
 │   │   │   ├── test_latent.py
 │   │   │   └── README.md
+│   │   ├── layered/
+│   │   │   ├── conftest.py
+│   │   │   ├── layered.py    Suggestions from a model bigger than memory, one layer at a time from disk through AirLLM
+│   │   │   ├── requirements-floor.txt
+│   │   │   ├── requirements.txt
+│   │   │   ├── test_layered.py
+│   │   │   └── README.md     its card
 │   │   ├── llm-cli/
 │   │   │   ├── llm_cli.py    suggestions through the llm command, from any model its plugins reach, its log naming the model
 │   │   │   ├── requirements.txt  llm, pinned
@@ -2093,17 +2131,17 @@ willow/
 │   │   │   ├── requirements-floor.txt  pypdf at its floor, also tested
 │   │   │   ├── test_pdf.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from pgp/
+
+```
 │   │   ├── pgp/
 │   │   │   ├── pgp.py        signs a file with your own gpg key, and checks a signature
 │   │   │   ├── requirements.txt  python-gnupg, pinned
 │   │   │   ├── requirements-floor.txt  python-gnupg at its floor, also tested
 │   │   │   ├── test_pgp.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from photos/
-
-```
 │   │   ├── photos/
 │   │   │   ├── photos.py     when and where each photo was taken, from its EXIF
 │   │   │   ├── requirements.txt  Pillow, pinned
@@ -2150,17 +2188,17 @@ willow/
 │   │   │   ├── stack.md      your Robinhood account, read back
 │   │   │   ├── test_robinhood.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from secure-sum/
+
+```
 │   │   ├── secure-sum/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── secure_sum.py a total of everyone's counts, in which no one's own count is
 │   │   │   ├── test_secure_sum.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from sheets/
-
-```
 │   │   ├── sheets/
 │   │   │   ├── sheets.py     spreadsheets as shown: number formats, formulas and notes kept
 │   │   │   ├── requirements.txt  openpyxl, pinned
@@ -2210,17 +2248,17 @@ willow/
 │   │   │   ├── wake_gate.py  ask out loud only after a wake word you chose
 │   │   │   ├── test_wake_gate.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from wasi-python/
+
+```
 │   │   ├── wasi-python/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── wasi_py.py    a job someone sent you, as a Python script, run on wasi-python's
 │   │   │   ├── test_wasi_py.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from wasm/
-
-```
 │   │   └── wasm/
 │   │       ├── requirements-floor.txt
 │   │       ├── requirements.txt
@@ -2375,6 +2413,34 @@ willow/
 │   │       ├── run-3.json    the third run's, from freeze 3: every rule held
 │   │       ├── record.jsonl  a copy of the record the verdicts are rows on, without its key
 │   │       └── checks.md     what the kernel, xref and claim-check say of the report
+│   ├── describe-read/        a study: does a small model do better describing a line, read by code, than choosing?
+│   │   ├── README.md         the question, the two ways, the rules, and what was seen before the freeze
+│   │   ├── FROZEN.json       the pre-registration: file, tool and model hashes, the pass rules
+│   │   ├── FROZEN-2.json     freeze 2: both questions cut to one plain question, and why
+│   │   ├── items.json        100 lines the habits add-on finds, each labelled habit or not from its generator
+│   │   ├── questions.json    each item's line and three of its days, labelled by file
+│   │   ├── study.py          the questions, both ways of asking, the readers, the score and the rules
+│   │   ├── study2.py         freeze 2's two questions, over study.py's everything else
+│   │   ├── test_describe_read.py holds the frozen files to their hashes, and the readers to their word
+│   │   ├── results/
+│   │   │   ├── run.jsonl     run 1: every reply, and how it was read
+│   │   │   ├── score.json    run 1's scores and rules
+│   │   │   ├── record-1.jsonl  run 1's verdict rows
+│   │   │   ├── run-2.jsonl   run 2: every reply, and how it was read
+│   │   │   ├── score-2.json  run 2's scores and rules
+│   │   │   ├── record-2.jsonl  run 1's and run 2's verdict rows
+│   │   │   ├── record-3.jsonl
+│   │   │   ├── run-3.jsonl
+│   │   │   └── score-3.json
+│   │   ├── FROZEN-3.json
+│   │   ├── items3.json
+│   │   ├── questions3.json
+│   │   └── study3.py         freeze 3 of describe-read. Freeze 2's questions, readers,
+```
+
+#### demo/, from five-repos/
+
+```
 │   ├── five-repos/           five repositories through the stacks: the stacks, the words list, the reports, two records without their keys
 │   │   ├── README.md         what was run, what held, what failed and became #211, and the rule: proposed, never sealed
 │   │   ├── exam.txt          the twelve questions the model was asked
@@ -2396,11 +2462,6 @@ willow/
 │   │   │   ├── 10-timeline.md
 │   │   │   ├── 11-ways-in.md
 │   │   │   └── 12-landed.md
-```
-
-#### demo/five-repos/, from results/
-
-```
 │   │   ├── results/
 │   │   │   ├── play-record/
 │   │   │   │   └── record.jsonl  five games as rows, without its key
@@ -2425,6 +2486,11 @@ willow/
 │   │       ├── proof.md
 │   │       ├── voice.md
 │   │       └── ways-in.md
+```
+
+#### demo/, from game-box/
+
+```
 │   ├── game-box/
 │   │   ├── author.py         a story written as markdown, made into a world game-master plays
 │   │   ├── binder/
@@ -2455,11 +2521,6 @@ willow/
 │   │   │   └── wasp-nest.md  The Wasp Nest
 │   │   ├── table/
 │   │   │   └── test_game_box.py
-```
-
-#### demo/game-box/, from worlds/
-
-```
 │   │   ├── worlds/
 │   │   │   ├── aetheris.json
 │   │   │   ├── clockwork-cellar.json
@@ -2482,6 +2543,11 @@ willow/
 │   │       ├── blind-reporters.txt  the reporters' lines, reworded three ways, blind
 │   │       ├── blind-claims.txt     the claims, reworded three ways, blind
 │   │       └── null.txt        thirty questions about the policy with nothing to do with ads
+```
+
+#### demo/, from hollis/
+
+```
 │   ├── hollis/               built blind, by an agent that never saw the code
 │   │   ├── make_life.py
 │   │   ├── CHARACTER.md

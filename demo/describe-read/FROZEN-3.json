@@ -1,0 +1,52 @@
+{
+ "about": "Freeze 3 of demo/describe-read, made after run 2 and before run 3: freeze 2's questions, readers, score, rules and models, asked of new items (each person's habits ranked 21 to 40, none asked of a model before), with two rules added. Held by test_describe_read.py.",
+ "frozen": "2026-12-09",
+ "why": "Run 2 failed R2 and R3, but its read answers were mostly right (counted after it, not a rule). New items test whether that holds on lines no one has looked at, and R5 and R6 write it down as a prediction before they are asked.",
+ "files": {
+  "items3.json": "888cfd956a388bf04e71e75213e0471a907cd45751ec927321ce4750772689a5",
+  "questions3.json": "b3090597bded099569254672d6f119a49493090ecc3fafe65fc93614c4b27787",
+  "study.py": "9e988eb7242e2c7f3b35839511d4750854e4ace85539db6fae9bdf5253586ad4",
+  "study2.py": "795caf1e9bcb5772b04e3dab1c66476a455ba57c56d668231f3b55be03ba2a04",
+  "study3.py": "6e4114df13728eac375cf7e618d9704e81bfda098e82b133767ee912ef98b74c"
+ },
+ "tools_at_freeze": {
+  "kernel.py": "6cafccb47dedfdd0d0c1274df1fe787119121fc200b8962dbd5d3b0231f9102b",
+  "adapters/stdlib/habits/habits.py": "c4796fb850c5fdc9060191b30cfafda31ecce85c1b5558786dae90acca74b50f",
+  "demo/bernadette/make_life.py": "494998e45b04b1cfc84adab31b1b639c10c7930d6648d7722685b0e05e00a445",
+  "demo/corwin/make_life.py": "15dcc95377f5f889424a617478166c96eb12104db634734e002016c9e9622e2c",
+  "demo/hollis/make_life.py": "c87d03bd9b33c15906201e470495e2a47e1416bf8a552f32ccaa21b4316e75f4",
+  "demo/odile/make_life.py": "8a737fbe4f0a607b46c2743f9f85c2d10e0f20c2e7bc6cf9366119a7fd64f606",
+  "demo/teodora/make_life.py": "0dfc03e3f0b300819e4c86a4ed3dd3aaa7d6f8cfa8ea36ef2d8ce320eac04fb5"
+ },
+ "models": {
+  "qwen0.5b": {
+   "file": "Qwen2.5-0.5B-Instruct Q4_K_M",
+   "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  },
+  "coder1.5b": {
+   "file": "Qwen2.5-Coder-1.5B-Instruct Q4_K_M",
+   "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
+  },
+  "coder3b": {
+   "file": "Qwen2.5-Coder-3B-Instruct Q4_K_M",
+   "sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"
+  },
+  "qwen3b-instruct": {
+   "file": "Qwen2.5-3B-Instruct Q4_K_M",
+   "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+  }
+ },
+ "asking": "one user message, temperature 0, seed 7, max_tokens 30, llama-cpp-python's OpenAI-compatible server, one model loaded at a time",
+ "score": "balanced accuracy: the mean of the share of habit items read habit and of not items read not; unsure is wrong both ways; the excluded item is left out; read_right: of the describe answers code could read (habit or not), the share right",
+ "items": "items3.json: the habits add-on's ranks 21 to 40 for each person (corwin has 6, the rest 20), 86 in all: 27 habit, 58 not, 1 excluded, labelled by freeze 1's rule (README.md) from where each person's make_life.py writes the line",
+ "pass_rules": {
+  "R1-choosing-collapses": "at least 2 of the 4 models give one answer (habit, not or unsure) to 80% or more of the scored items when choosing",
+  "R2-describing-beats-choosing": "at least 3 of the 4 models score 0.10 or more higher in balanced accuracy describing than choosing",
+  "R3-1.5b-describes-well": "coder1.5b scores 0.70 or more in balanced accuracy describing",
+  "R4-1.5b-rarely-wrong": "coder1.5b reads wrong (not unsure) on 20% or less of the scored items describing",
+  "R5-1.5b-read-answers-right": "coder1.5b's describe answers that code reads habit or not are right 85% or more of the time (run 2: 0.939)",
+  "R6-read-answers-right": "at least 3 of the 4 models' describe answers that code reads are right 80% or more of the time (run 2: 0.821, 0.939, 0.86, 0.911)"
+ },
+ "dry_run": "qwen0.5b, every question's lines replaced by nonsense: choosing said \"Yes.\" to all 86; describing said \"It is a single character.\" to all 86, read unsure; every rule failed.",
+ "seen_before": "everything runs 1 and 2 show (README.md); the new items' lines and their generators were read to label them, and questions3.json was read to check it; no model was asked any of them."
+}

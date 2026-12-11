@@ -152,12 +152,12 @@ says how to pick one up:
 <!-- willow:front show=pick week=2026-W50 -->
 **Add-on of the week**
 
-**[sheets](adapters/deps/sheets/)** \
-Spreadsheets with formulas and formatting kept, beyond what the office add-on reads.
+**[play-horoscope](adapters/stdlib/play-horoscope/)** \
+A daily horoscope keyed on your name and the date: same name, same day, same reading, always.
 
-*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 411 built add-ons in name order.*
+*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 412 built add-ons in name order.*
 
-[Every add-on, 411 built of 633, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 412 built of 633, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 

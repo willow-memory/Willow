@@ -1,1 +1,1 @@
-llama-cpp-python==0.2.29
+llama-cpp-python==0.2.34

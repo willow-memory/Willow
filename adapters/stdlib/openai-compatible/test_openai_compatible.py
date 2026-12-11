@@ -23,10 +23,12 @@ NOW = ["--now", "2026-10-31T00:00:00Z"]
 
 
 class Model:
-    """A stand-in endpoint on 127.0.0.1: keeps what it was sent, says `reply`."""
+    """A stand-in endpoint on 127.0.0.1: keeps what it was sent, says `reply`.
+    A `response_format` type in `refuses` is answered 400 naming it, as
+    llama-cpp-python's server answers json_schema."""
 
     def __init__(self):
-        self.reply, self.sent, self.headers = "", [], []
+        self.reply, self.sent, self.headers, self.refuses = "", [], [], set()
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -34,6 +36,13 @@ class Model:
                 n = int(self.headers["Content-Length"])
                 model.sent.append((self.path, json.loads(self.rfile.read(n))))
                 model.headers.append(dict(self.headers))
+                fmt = model.sent[-1][1].get("response_format", {}).get("type")
+                if fmt in model.refuses:
+                    said = f"response_format: input should be 'text' or 'json_object', not {fmt}"
+                    self.send_response(400)
+                    self.send_header("Content-Length", str(len(said)))
+                    self.end_headers()
+                    return self.wfile.write(said.encode())
                 body = json.dumps(
                     {"choices": [{"message": {"content": model.reply}}]}
                 ).encode()
@@ -336,6 +345,118 @@ def test_a_claim_via_another_program_reads_only_before_its_settings():
     assert oc.read_claim("m via llm (temperature 0, seed 0) did")["via"] == "llm"
     assert oc.read_claim("m via llm answered from 1 of the 1 passages served") is None
     assert oc.read_claim(f"m at {'http://x'} answered from 1")["via"] is None
+
+
+def test_an_asker_that_sends_nothing_says_why_and_nothing_is_proposed(
+    box, model, capsys
+):
+    def asker(chat, send):
+        assert chat and chat[-1]["role"] == "user"
+        raise oc.NotAsked("not asked: m at u is too small for this chat")
+
+    opts, q = oc.parse(["ask", "--box", str(box), "--url", model.url, "--model", "gemma",
+                        *NOW, "what goes in biscochitos"])  # fmt: skip
+    assert oc.ask(opts, q, asker) == 42
+    assert capsys.readouterr().out == "not asked: m at u is too small for this chat\n"
+    assert model.sent == []
+    assert [r["kind"] for r in rows(box)] == ["boot", "bite"]
+
+
+# ── --checked: a shaped reply, held to the passages it cites ─────────────────
+
+
+def shaped(answer, cites):
+    return json.dumps({"answer": answer, "cites": cites})
+
+
+def proposals(box) -> list[dict]:
+    return [
+        json.loads(f.read_text()) for f in sorted((box / "proposals").glob("*.json"))
+    ]
+
+
+def test_checked_asks_for_the_shape_and_proposes_what_holds(box, model):
+    model.reply = shaped("Lard, not butter, and a spoonful of anise seed.", [1])
+    got = ask(box, model, "what goes in biscochitos", "--checked")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert got.stdout.startswith(
+        "Lard, not butter, and a spoonful of anise seed. [1]\npass  proposal:"
+    )
+    fmt = model.sent[0][1]["response_format"]
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+    assert fmt["json_schema"]["schema"]["properties"]["cites"]["minItems"] == 1
+    assert fmt["json_schema"]["schema"]["properties"]["cites"]["maxItems"] == len(
+        fmt["json_schema"]["schema"]["properties"]["cites"]["items"]["enum"]
+    ), "a list a grammar ends: no more cites than passages"
+    (prop,) = proposals(box)
+    assert prop["data"] == "Lard, not butter, and a spoonful of anise seed. [1]\n"
+    assert prop["claim"].endswith("passages served, held to them by sentence-check")
+
+
+def test_an_answer_the_cited_passage_doesnt_hold_is_struck(box, model):
+    model.reply = shaped("Butter and cinnamon.", [1])
+    got = ask(box, model, "what goes in biscochitos", "--checked")
+    assert got.returncode == 42
+    assert got.stdout == ("Butter and cinnamon. [1]\nstruck: cinnamon is in no passage it "
+                          "cites; proposed to no one\n")  # fmt: skip
+    assert "proposal" not in [r["kind"] for r in rows(box)]
+
+
+def test_a_cite_of_a_passage_never_served_is_no_cite(box, model):
+    model.reply = shaped("Lard, not butter.", [7])
+    got = ask(box, model, "what goes in biscochitos", "--checked")
+    assert got.returncode == 42 and "cited no passage; proposed to no one" in got.stdout
+
+
+def test_a_server_that_refuses_json_schema_by_name_is_asked_in_llamas_form(box, model):
+    model.refuses = {"json_schema"}
+    model.reply = shaped("Lard, not butter.", [1])
+    got = ask(box, model, "what goes in biscochitos", "--checked")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert [s[1]["response_format"]["type"] for s in model.sent] == [
+        "json_schema",
+        "json_object",
+    ]
+    assert model.sent[1][1]["response_format"]["schema"]["required"] == [
+        "answer",
+        "cites",
+    ]
+
+
+def test_a_server_refusing_every_shape_is_unreachable(box, model):
+    model.refuses = {"json_schema", "json_object"}
+    got = ask(box, model, "what goes in biscochitos", "--checked")
+    assert got.returncode == 42 and got.stdout.startswith("unreachable:")
+    assert len(model.sent) == 2
+
+
+def test_a_server_that_ignores_the_shape_is_held_the_same_way(box, model):
+    model.reply = "Lard, not butter [1]."
+    assert ask(box, model, "what goes in biscochitos", "--checked").returncode == 0
+    model.reply = "Lard and cinnamon [1]."
+    got = ask(box, model, "what goes in biscochitos", "--checked")
+    assert got.returncode == 42 and "struck: cinnamon" in got.stdout
+
+
+def test_without_checked_the_request_and_the_rule_are_as_they_were(box, model):
+    model.reply = "Lard and cinnamon [1]."
+    got = ask(box, model, "what goes in biscochitos")
+    assert got.returncode == 0  # unchecked, as it always was
+    assert "response_format" not in model.sent[0][1]
+
+
+def test_read_shaped_takes_a_shape_or_brackets():
+    served = [{"id": "a", "text": "x"}, {"id": "b", "text": "y"}]
+    assert oc.read_shaped(shaped("Y.", [2, 2, 9, True]), served) == ("Y. [2]", [2])
+    assert oc.read_shaped("X [1] and y [2].", served) == ("X [1] and y [2].", [1, 2])
+    assert oc.read_shaped('{"answer": 3}', served) == ('{"answer": 3}', [])
+    served = [{"id": "a", "text": "lard"}, {"id": "b", "text": "anise"}]
+    assert oc.struck("lard [1]", [1], served, "q") == []
+    assert oc.struck("lard and anise [1]", [1], served, "q") == [
+        "anise is in no passage it cites"
+    ]
+    assert oc.struck("lard and anise [1][2]", [1, 2], served, "q") == []
+    assert oc.struck("[1]", [1], served, "q") == ["it says nothing but its cites"]
 
 
 # ---- what leaves this machine is scrubbed (made-up secrets, never real) ----

@@ -1,0 +1,48 @@
+{
+ "about": "Freeze 2 of demo/describe-read, made after run 1 and before run 2: study2.py cuts both questions to one plain question; the items, material, readers, score, rules and models are freeze 1's, held here again. Held by test_describe_read.py.",
+ "frozen": "2026-12-08",
+ "why": "Run 1's describe question named the days (\"What is the line X, written on N different days?\") and the models answered about counting (\"It is 5 lines.\"). Both questions now ask only about the line, so the two ways stay compared on equal terms.",
+ "files": {
+  "items.json": "fc41de7529d1167a0bf66b6fd43f48ff6c2da2543d809c00cf3eb8b89706cd1d",
+  "questions.json": "42c75abebc1615a3eb39b9fb61351f45ca6e2bb1c5d8f07980b798a262085404",
+  "study.py": "9e988eb7242e2c7f3b35839511d4750854e4ace85539db6fae9bdf5253586ad4",
+  "study2.py": "795caf1e9bcb5772b04e3dab1c66476a455ba57c56d668231f3b55be03ba2a04"
+ },
+ "tools_at_freeze": {
+  "kernel.py": "340bd0456ac2d9e76fec4f9a52d1968f0a2876a676b2f95cc4dea4a5344826db",
+  "adapters/stdlib/habits/habits.py": "c4796fb850c5fdc9060191b30cfafda31ecce85c1b5558786dae90acca74b50f",
+  "demo/bernadette/make_life.py": "494998e45b04b1cfc84adab31b1b639c10c7930d6648d7722685b0e05e00a445",
+  "demo/corwin/make_life.py": "15dcc95377f5f889424a617478166c96eb12104db634734e002016c9e9622e2c",
+  "demo/hollis/make_life.py": "c87d03bd9b33c15906201e470495e2a47e1416bf8a552f32ccaa21b4316e75f4",
+  "demo/odile/make_life.py": "8a737fbe4f0a607b46c2743f9f85c2d10e0f20c2e7bc6cf9366119a7fd64f606",
+  "demo/teodora/make_life.py": "0dfc03e3f0b300819e4c86a4ed3dd3aaa7d6f8cfa8ea36ef2d8ce320eac04fb5"
+ },
+ "models": {
+  "qwen0.5b": {
+   "file": "Qwen2.5-0.5B-Instruct Q4_K_M",
+   "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  },
+  "coder1.5b": {
+   "file": "Qwen2.5-Coder-1.5B-Instruct Q4_K_M",
+   "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
+  },
+  "coder3b": {
+   "file": "Qwen2.5-Coder-3B-Instruct Q4_K_M",
+   "sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"
+  },
+  "qwen3b-instruct": {
+   "file": "Qwen2.5-3B-Instruct Q4_K_M",
+   "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+  }
+ },
+ "asking": "one user message, temperature 0, seed 7, max_tokens 30, llama-cpp-python's OpenAI-compatible server, one model loaded at a time",
+ "score": "balanced accuracy: the mean of the share of habit items read habit and of not items read not; unsure is wrong both ways; the excluded item is left out",
+ "pass_rules": {
+  "R1-choosing-collapses": "at least 2 of the 4 models give one answer (habit, not or unsure) to 80% or more of the scored items when choosing",
+  "R2-describing-beats-choosing": "at least 3 of the 4 models score 0.10 or more higher in balanced accuracy describing than choosing",
+  "R3-1.5b-describes-well": "coder1.5b scores 0.70 or more in balanced accuracy describing",
+  "R4-1.5b-rarely-wrong": "coder1.5b reads wrong (not unsure) on 20% or less of the scored items describing"
+ },
+ "dry_run": "qwen0.5b, every question's lines replaced by nonsense: choosing said \"Yes.\" to all 100; describing said \"It is a single character.\" to all 100, read unsure.",
+ "seen_before": "everything run 1 shows (README.md, 'Run 1'): its replies were read, and freeze 2's questions were written after"
+}

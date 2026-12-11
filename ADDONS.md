@@ -19,7 +19,7 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **411 of 633 built** · 570 need no install · 63 need one
+`█████████████░░░░░░░` **412 of 633 built** · 570 need no install · 63 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
@@ -29,7 +29,7 @@ tag its author chose, if any. *near* names the three add-ons closest to it.
 | Keeping track | 46 | 19 | 63 | 2 |
 | Trust and proof | 41 | 31 | 63 | 9 |
 | Privacy and safety | 15 | 5 | 18 | 2 |
-| Assistants | 52 | 24 | 68 | 8 |
+| Assistants | 53 | 23 | 68 | 8 |
 | Ways to use it | 32 | 20 | 44 | 8 |
 | Play | 29 | 31 | 54 | 6 |
 | For maintainers | 26 | 24 | 45 | 5 |
@@ -83,10 +83,10 @@ its list: someone who speaks the language can add one without much Python.
 ## Add-on of the week
 
 <!-- willow:pick week=2026-W50 -->
-**[sheets](adapters/deps/sheets/)** \
-Spreadsheets with formulas and formatting kept, beyond what the office add-on reads.
+**[play-horoscope](adapters/stdlib/play-horoscope/)** \
+A daily horoscope keyed on your name and the date: same name, same day, same reading, always.
 
-*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 411 built add-ons in name order.*
+*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 412 built add-ons in name order.*
 <!-- /willow:pick -->
 
 <!-- willow:list -->
@@ -338,6 +338,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="build-logs"></a>[**build-logs**](adapters/stdlib/build-logs/) \
   CI run logs you downloaded (GitHub Actions, GitLab CI, Forgejo Actions): each failing step as a passage. \
   *new* `no-install` `offline` `log` `fails` · near: ci-why, logs, irc
+- <a id="call-graph"></a>[**call-graph**](adapters/stdlib/call-graph/) \
+  Your Python code as a call graph, read with no install: each function, its signature, what it calls and what calls it, by file and line. \
+  *new* `no-install` `offline` `codebase` `function` · near: codebase-memory, sigmap, code-comments
 - <a id="code-comments"></a>[**code-comments**](adapters/stdlib/code-comments/) \
   A codebase's comments and docstrings as passages, cited by file and line. \
   *new* `no-install` `offline` `codebase` `sources` · near: codebase-memory, asciidoc, latex
@@ -472,7 +475,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Journiv journal entries, with their moods, as dated lines, once its export format is settled. \
   *new* `no-install` `offline` `journal` `entry` · near: day-one, mood, jrnl
 
-#### Other readers: ideas, not built yet, l to s
+#### Other readers: ideas, not built yet, l to r
 
 - <a id="lessons"></a>**lessons** (idea) \
   Lesson plans from the Emerging Rule community library, by grade and subject, as passages a teacher can ask. \
@@ -495,6 +498,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="package-docs"></a>**package-docs** (idea) \
   The READMEs and docs in packages you've installed (site-packages, node_modules, Cargo's cache), so you can ask your dependencies offline. \
   *new* `no-install` `offline` `install` `package` · near: install-scripts, unpinned, ci-cache
+- <a id="page-data"></a>**page-data** (idea) \
+  The data a saved web page keeps in its scripts (a chart's numbers, a table drawn in the browser), as passages with the page's address. \
+  *new* `no-install` `offline` `web` `address` · near: web-pages, recipes, webarchive
 - <a id="past-papers"></a>**past-papers** (idea) \
   Past exam papers and their mark schemes as passages: which year asked this, and what earned the marks. \
   *new* `no-install` `offline` `exam` `paper` · near: model-exam, bibtex, equations
@@ -510,13 +516,13 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="rpsync"></a>**rpsync** (idea) \
   RPSync's exported social statistics, read from a copy, as dated lines for each platform it collects. \
   *new* `no-install` `offline` `copy` · near: apple-notes, sqlite, discord
+
+#### Other readers: ideas, not built yet, s to y
+
 - <a id="screenshot-stats"></a>**screenshot-stats** (idea) \
   Dashboard screenshots read into dated numbers (views, ratio, upvotes, country shares), each line citing its image. \
   Needs Pillow and the tesseract program, run not linked; MIT-CMU, Apache-2.0. Uses ocr. *new* `needs-install` `offline` `views` `upvotes` · near: post-stats,
   issue-answer, reddit-pro
-
-#### Other readers: ideas, not built yet, s to y
-
 - <a id="scripture"></a>**scripture** (idea) \
   A scripture or other canonical text with your study notes beside it, cited by book, chapter and verse. \
   *new* `no-install` `offline` `book` `verse` · near: readwise, books, gutenberg
@@ -1519,6 +1525,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Suggestions from a GGUF model loaded inside the add-on itself through llama-cpp-python: no server, no port, nothing listening. \
   Needs llama-cpp-python; MIT; licence of the model varies. Uses openai-compatible. *new* `needs-install` `offline` `cpp` `llama` · near: openai-compatible,
   llm-cli, night-batch
+- <a id="layered"></a>[**layered**](adapters/deps/layered/) \
+  Suggestions from a model bigger than this machine's memory, run here one layer at a time from disk through AirLLM: no server. \
+  Needs airllm, and torch, transformers and accelerate through it; Apache-2.0, BSD-3-Clause; licence of the model varies. Uses openai-compatible, in-process.
+  *new* `needs-install` `offline` `server` · near: in-process, local-model, openai-compatible
 - <a id="llm-cli"></a>[**llm-cli**](adapters/deps/llm-cli/) \
   Suggestions through the llm command, so any model its plugins reach (local or hosted) can hand one in, with llm's own log naming the model. \
   Needs llm and the plugin for your model; Apache-2.0. Uses openai-compatible. Goes online: the model its plugin reaches, to ask for suggestions. Hands on
@@ -1526,7 +1536,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   openai-compatible, night-batch
 - <a id="local-model"></a>[**local-model**](adapters/stdlib/local-model/) \
   Suggestions from a model on this machine only, such as Ollama, llama.cpp's server, llamafile, KoboldCpp or Jan. \
-  Uses openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `cpp` `jan` · near: openai-compatible, in-process, model-shelf
+  Uses openai-compatible, model-window. Reaches this machine only. From: code of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk),
+  Apache-2.0. *new* `no-install` `this-machine` `cpp` `jan` · near: openai-compatible, in-process, model-shelf
 - <a id="mcp-sampling"></a>[**mcp-sampling**](adapters/stdlib/mcp-sampling/) \
   Suggestions from whatever model your MCP client already runs, asked through MCP sampling, so willow needs no model or key of its own. \
   Uses openai-compatible. Hands on your question and the passages served, to the model your MCP client runs. *new* `no-install` `to-a-model` `mcp` `client` ·
@@ -1536,8 +1547,8 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   Uses local-model. Reaches this machine only. *new* `no-install` `this-machine` `local` · near: llm-cli, in-process, openai-compatible
 - <a id="openai-compatible"></a>[**openai-compatible**](adapters/stdlib/openai-compatible/) \
   Suggestions from any OpenAI-compatible endpoint you choose (LM Studio, vLLM, LocalAI, OpenRouter, Groq, Mistral...), citing your passages. \
-  Uses privacy. Goes online: the endpoint you configure, to ask for suggestions. *new* `no-install` `online` `cpp` `llama` · near: in-process, llm-cli,
-  local-model
+  Uses sentence-check, privacy. Goes online: the endpoint you configure, to ask for suggestions. *new* `no-install` `online` `cpp` `llama` · near: in-process,
+  llm-cli, local-model
 - <a id="translate"></a>[**translate**](adapters/stdlib/translate/) \
   An answer translated by a local model, the original kept beside it, the translation held until you seal it. \
   Uses local-model, openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `local` `held` · near: night-batch, in-process, llm-cli
@@ -1587,6 +1598,9 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="connect"></a>[**connect**](adapters/stdlib/connect/) \
   What a model on this machine says connects two passages of yours, in a few sentences, each number and name it gives checked against them. \
   Uses model-sentence. Reaches this machine only. *new* `no-install` `this-machine` `sentence` `numbers` · near: model-sentence, contradictions, duplicates
+- <a id="fix-book"></a>[**fix-book**](adapters/stdlib/fix-book/) \
+  Each fix you allowed, kept on the record by its shape, and tried again on the next failure of that shape before any model is asked. \
+  *new* `no-install` `offline` `replayed` · near: hook-replay, hook-compact, asked-again
 - <a id="model-card"></a>[**model-card**](adapters/stdlib/model-card/) \
   A card naming the model behind an assistant (version or weights hash, where it runs, licence, limits), on the record for each suggestion. \
   Uses weights-card. *new* `no-install` `offline` `hash` `weights` · near: weights-card, local-model, weights-pin
@@ -1611,9 +1625,16 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="model-shelf"></a>[**model-shelf**](adapters/stdlib/model-shelf/) \
   Every model already on this machine (Ollama, LM Studio, Jan, GPT4All, the Hugging Face cache): its runtime, size, quantization and hash. \
   Uses weights-card. *new* `no-install` `offline` `jan` `ollama` · near: model-quantized, weights-card, model-fit
+- <a id="model-window"></a>[**model-window**](adapters/stdlib/model-window/) \
+  The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut. \
+  Reaches this machine only. From: code of [willow-memory/ratatosk](https://github.com/willow-memory/ratatosk), Apache-2.0. *new* `no-install` `this-machine`
+  `local` `refuses` · near: local-model, model-fit, model-card
 - <a id="same-way"></a>[**same-way**](adapters/stdlib/same-way/) \
   A local model asked each of your box's questions three times, and how often its answer flips: one that answers the same way can be built on. \
   Uses openai-compatible. Reaches this machine only. *new* `no-install` `this-machine` `local` · near: model-exam, model-drift, night-batch
+- <a id="suspects"></a>[**suspects**](adapters/stdlib/suspects/) \
+  Where a bug most likely is: the functions your failing tests ran and your passing tests mostly didn't, ranked, before anyone reads the code. \
+  *new* `no-install` `offline` `function` `test` · near: hook-sequence, by-function, mutants
 - <a id="weights-card"></a>[**weights-card**](adapters/stdlib/weights-card/) \
   A model card filled in from the weights file's own GGUF or safetensors header: architecture, quantization, context length, licence. \
   *new* `no-install` `offline` `weights` `quantization` · near: model-shelf, weights-pin, model-fit
@@ -1632,6 +1653,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="pool-fit"></a>**pool-fit** (idea) \
   How many passages a model on this machine can be handed at once, measured on your own questions, before its answers add what they lack. \
   Reaches this machine only. *new* `no-install` `this-machine` `fit` `lack` · near: model-sentence, model-exam, model-fit
+- <a id="rat"></a>**rat** (idea) \
+  ratatosk's coding seat and test fixer: code tries small fixes first, a local model one function at a time, nothing written without your y. \
+  Needs willow-ratatosk, by version; Apache-2.0. Uses local-model. Reaches this machine only. *new* `needs-install` `this-machine` `local` `test` · near:
+  translate, local-model, mutants
 - <a id="schema-check"></a>**schema-check** (idea) \
   A model's answer held to a JSON schema before anything reads it, and a reply that doesn't fit recorded as a result, not lost as an error. \
   *box* `no-install` `offline` `fit` `result` · near: weights-pin, pool-fit, model-fit
@@ -1692,6 +1717,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="hook-ask-first"></a>[**hook-ask-first**](adapters/stdlib/hook-ask-first/) \
   A PreToolUse hook that refuses reading by hand a file one of your boxes holds, until that box has been asked this session. \
   Uses hook-shell, stack. *new* `no-install` `offline` `pretooluse` `refuses` `hooks` · near: hook-read-first, hook-leaks, hook-cite
+- <a id="hook-checks"></a>[**hook-checks**](adapters/stdlib/hook-checks/) \
+  A PostToolUse hook that runs the repo's fast checks on the file just edited and hands back only what failed, the same for the same file. \
+  Hands on whether the file just edited compiles, and what failed in the tests that reach it, to the assistant's model. *new* `no-install` `to-a-model`
+  `fails` `edit` `hooks` · near: hook-errors, hook-pin, hook-impact
 - <a id="hook-compact"></a>[**hook-compact**](adapters/stdlib/hook-compact/) \
   A PreCompact hook that prints what the record holds open (seals waiting, questions unanswered), so it survives the assistant's summary. \
   Uses digest. Hands on the waiting suggestions' text and reasons, to the assistant's model before it summarises. *box* `no-install` `to-a-model` `waiting`
@@ -1712,12 +1741,12 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 - <a id="hook-fuzz"></a>[**hook-fuzz**](adapters/stdlib/hook-fuzz/) \
   Throws empty, malformed, oversized and non-UTF-8 input at a hook and fails it if any crash it, since a crashed hook lets the tool run. \
   *new* `no-install` `offline` `crash` `fails` `hooks` · near: hook-fail-closed, fuzz, hook-replay
-- <a id="hook-guard"></a>[**hook-guard**](adapters/stdlib/hook-guard/) \
-  A PreToolUse hook that blocks, by fixed rule, never judgment, a call that would read your key, seal with it, or write your record. \
-  *box* `no-install` `offline` `pretooluse` `key` `hooks` · near: hook-impact, hook-ask-first, hook-leaks
 
 #### What guards it, h to h
 
+- <a id="hook-guard"></a>[**hook-guard**](adapters/stdlib/hook-guard/) \
+  A PreToolUse hook that blocks, by fixed rule, never judgment, a call that would read your key, seal with it, or write your record. \
+  *box* `no-install` `offline` `pretooluse` `key` `hooks` · near: hook-impact, hook-ask-first, hook-leaks
 - <a id="hook-handoff"></a>[**hook-handoff**](adapters/stdlib/hook-handoff/) \
   A Stop hook that writes where the session ended, and the next session's first prompt gets it back, so nothing rides on memory. \
   Hands on the session's id and the folder it ended in, never your files' words, to the next session's model. *new* `no-install` `to-a-model` `assistant`
@@ -1730,7 +1759,7 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   A PreToolUse hook that refuses a write or command holding a key, password or card number, by the privacy add-on's shapes, naming the kind. \
   Uses privacy. *box* `no-install` `offline` `pretooluse` `refuses` `hooks` · near: hook-read-first, hook-ask-first, hook-impact
 - <a id="hook-pin"></a>[**hook-pin**](adapters/stdlib/hook-pin/) \
-  Each hook's SHA-256 kept on the record when you approve it, so a hook that changed since is named before it runs, never trusted silently. \
+  A hook's SHA-256 and command, pinned once you seal them, so a hook that changed since is named before it runs, never trusted silently. \
   *new* `no-install` `offline` `sha` `pin` `hooks` · near: hook-replay, removed, ci-memo
 - <a id="hook-read-first"></a>[**hook-read-first**](adapters/stdlib/hook-read-first/) \
   A PreToolUse hook that refuses an edit to a file the assistant hasn't read this session, or that changed since, each read kept as a hash. \
@@ -1751,9 +1780,6 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
 
 #### What guards it: ideas, not built yet
 
-- <a id="hook-checks"></a>**hook-checks** (idea) \
-  A PostToolUse hook that runs the repo's fast checks on the file just edited and hands back only what failed, the same for the same file. \
-  *new* `no-install` `offline` `fails` `edit` `hooks` · near: hook-errors, hook-pin, hook-impact
 - <a id="hook-cite"></a>**hook-cite** (idea) \
   A hook that refuses an assistant's claim citing a passage the box never served it, checked against the record by id. \
   *new* `no-install` `offline` `refuses` `assistant` `hooks` · near: hook-ask-first, claim-check, cite-honesty

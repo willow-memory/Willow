@@ -3,11 +3,11 @@ section: Assistants
 line: Suggestions from any OpenAI-compatible endpoint you choose (LM Studio, vLLM, LocalAI, OpenRouter, Groq, Mistral...), citing your passages.
 source: new
 added: 2026-10-31
-version: 0.1.2
+version: 0.2.0
 writes: record
 network: the endpoint you configure, to ask for suggestions
 role: suggests
-uses: privacy
+uses: sentence-check, privacy
 output: suggestions
 -->
 # openai-compatible
@@ -87,8 +87,37 @@ thinking (10 tokens, not 233); "/no_think" written in a `--system` file
 didn't, and neither did Ollama's own `think: false`, which that endpoint
 ignores.
 
+**`--checked` holds the answer to the passages it cites.** The reply is
+asked for in a shape, an answer and the numbers of the passages it cites, at
+least one: as `response_format`, OpenAI's json_schema first, and llama.cpp's
+own form when the server refuses that one by name (llama-cpp-python's
+server takes only its own). Then [sentence-check](../sentence-check/)'s
+own checks hold the answer to the passages it cites: every word and number
+in it must be in one of them. One that adds a word, or cites a passage that
+doesn't hold what it says, is printed and struck, and proposed to no one:
+
+```
+late October [1]
+struck: first, comes, late, october are in no passage it cites; proposed to no one
+```
+
+A server that ignores the shape is read as a reply with brackets, and held
+the same way. On this repository's test machine, Qwen2.5 0.5B Instruct, which
+never wrote a `[1]` unasked, had six of seven answers proposed this way, each
+citing the passage that held it; one that cited the wrong passage was struck.
+Without `--checked`, the request and the rule are as they always were.
+
+An add-on that asks in its own way passes `ask` an asker, as
+[local-model](../local-model/)'s ladder of models does: it is handed the
+chat and `send(url, model)`, which asks one model as this add-on would (its
+reasoning and its shape), and returns the reply with the URL and model that
+gave it, and the
+claim names those, or raises `NotAsked` with the reason no model was sent
+it, which is printed as it is (42). The bite, the rule and the proposing stay here.
+
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42
-nothing served, the endpoint unreachable, or a reply citing nothing; 2
+nothing served, the endpoint unreachable, a reply citing nothing, or one
+struck; 2
 refused (a bad command line, a `--system` file that can't be read).
 
 **Uses:** the kernel's `bite` and `propose`, as the kernel's own commands;
