@@ -26,7 +26,7 @@ def run(*args: str, stdin: str = "") -> subprocess.CompletedProcess:
 def server():
     """A stand-in server: `routes` maps a path to the JSON it answers, or
     to (status, JSON) (a path it doesn't hold is a 404), and `heard` is
-    every path asked."""
+    every path asked; what a POST sent is kept in `routes` at ("POST", path)."""
     routes: dict[str, object] = {}
     heard: list[str] = []
 
@@ -34,7 +34,8 @@ def server():
         def answer(self):
             heard.append(self.path)
             if self.command == "POST":
-                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                sent = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                routes[("POST", self.path)] = json.loads(sent or b"null")
             body = routes.get(self.path)
             if body is None:
                 self.send_response(404)
@@ -144,6 +145,11 @@ def test_llama_cpp_python_names_its_window_when_it_refuses_a_longer_chat(server)
         "q: 4096 tokens, from llama-cpp-python's refusal of a chat longer than its window"
     )
     assert heard[-2:] == ["/openapi.json", "/v1/chat/completions"]
+    sent = routes[("POST", "/v1/chat/completions")]
+    assert sent["model"] == "q" and sent["max_tokens"] == 1, (
+        "were it read, one token back"
+    )
+    assert sent["messages"][0]["content"].split() == ["word"] * mw.PROBE
 
 
 def test_its_refusal_is_read_as_its_http_400_carries_it(server):
