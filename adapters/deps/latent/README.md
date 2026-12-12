@@ -3,9 +3,9 @@ section: Finding things
 line: Finds code by meaning, not just matching words, using scan's index: a question reaches code that says the same thing another way.
 source: new
 added: 2026-10-24
-version: 0.2.0
-needs: numpy; BSD-3-Clause
-floor: numpy 2.1.0; the 2020 rule names 1.19, which has no wheel for Python 3.13 (the version the deps CI job runs), and 2.1.0 is the first that does
+version: 0.3.0
+needs: numpy, scipy; BSD-3-Clause
+floor: numpy 2.1.0, scipy 1.14.1; the 2020 rule names numpy 1.19, which has no wheel for Python 3.13 (the version the deps CI job runs), and 2.1.0 is the first that does; scipy 1.14.1 is the first with 3.13 wheels
 writes: to
 network: none
 role: tools
@@ -88,44 +88,57 @@ it put the fix's code in the top three more often than BM25 did
 (demo/php2shell): 84% against 80% over the four releases, and 94% against 88%
 on the two CVEs disclosed after any model was trained.
 
-**How:** builds the TF-IDF matrix of the passages, L2-normalises each row,
-keeps up to 200 SVD dimensions (fewer when there are fewer passages or
-terms), and ranks by cosine to the question in that reduced space. The same
-index and question give the same order every run.
+**How:** reads each passage as its words and its path's (a folder's name is the
+person's word: "Dad" is in the folder, not in the care log), less the kernel's
+common words (`FUNCTION`), a word said nine times weighing 1 + log 9, not 9. It
+builds the TF-IDF matrix of those (sparse: a passage holds a few dozen of the
+thousands of terms), L2-normalises each row, keeps up to 200 SVD dimensions
+(fewer when there are fewer passages or terms), and ranks by cosine to the
+question, read the same way, in that reduced space. A matrix of 64 MiB dense
+or less is cut by numpy's full SVD, exactly; a larger one by scipy's sparse SVD
+of its 200 largest singular values, from a fixed start, so the same index and
+question give the same order every run. The two cut the same space: the tests
+rank the same passages in the same order by either.
 
-**How big:** the matrix is dense, passages × terms × 8 bytes, and it is
-built for every run that has no kept space to read (once for all of
-`--questions`), so a big index costs minutes and gigabytes each time it is
-built. latent refuses (exit 2), before allocating anything, an index whose
-matrix would pass **512 MiB**, saying how many passages and terms it holds
-and the memory it would need. On a 4-core, 15 GiB machine, over a scan index
-of willow's own repo, the build took (each question after it took well under a second):
+On the 37 questions with planted answers of willow's persona demos (hollis,
+bernadette, corwin, teodora, odile; the files PLANTED.md names), reading words
+this way put a planted file first 20 times and in the top five 27 (it was 13
+and 20 reading every word, path out), and reached 4 of the 6 questions the
+kernel serves nothing for. Each part helped a little and none was tried
+before the rest was fixed: dropping common words took the top five from 20 to
+24, a sublinear count from 24 to 26, the path from 26 to 27 and first places
+from 13 to 20. A plain word-form step (`stem`) did not help, and 200
+dimensions beat 50, 100 and 300.
 
-| passages | terms | matrix | time | peak memory |
-|---:|---:|---:|---:|---:|
-| 2,000 | 5,546 | 0.08 GiB | 4 s | 0.6 GiB |
-| 4,000 | 6,661 | 0.20 GiB | 17 s | 1.4 GiB |
-| 6,000 | 7,778 | 0.35 GiB | 42 s | 2.5 GiB |
-| 8,000 | 8,745 | 0.52 GiB | 86 s | 3.8 GiB |
-| 12,000 | 9,918 | 0.89 GiB | 224 s | 6.0 GiB (now refused) |
+**How big:** built for every run that has no kept space to read (once for all
+of `--questions`). On a 4-core, 15 GiB machine, over scan indexes of willow's
+own files (the same as the dense version's table, which it replaces):
 
-Peak memory runs about seven times the matrix, and time grows with the
-square of the passages. Before the bound, on the same size of machine and
-scan indexes repo-pile built over public repositories' code, 21,897 passages
-took 34 minutes and 9.7 GB for one question, and 60,031 (47,257 terms, a
-21.1 GiB matrix) stopped on numpy's allocation error. To ask a big index, rank only what
-changed with `--changed-from`, or only what a word search found with
-`--only`; the bound counts what both leave. Or index less.
+| passages | terms | time | peak memory | the dense version |
+|---:|---:|---:|---:|---|
+| 5,071 | | 1.6 s | 0.16 GiB | 27 s |
+| 18,555 | 11,579 | 3.1 s | 0.31 GiB | refused (1.6 GiB matrix) |
+| 51,303 | | 7.3 s | | refused |
+| 55,903 | | 7.9 s | 0.80 GiB | refused |
 
-**Needs:** numpy, pinned in `requirements.txt` and floored in
+A space kept with `--to` answers three questions in 0.6 s at 56,000 passages
+(a 150 MB file). latent refuses (exit 2), before allocating anything, an index
+whose sparse SVD would take more than **2 GiB** of working memory
+(`working_bytes`: its Lanczos basis, the factors it returns and the matrix),
+saying how many passages and terms it holds and the memory it would need;
+that is about 100,000 passages of prose at 200 dimensions. To ask a bigger
+index, rank only what changed with `--changed-from`, or only what a word
+search found with `--only`; the bound counts what both leave. Or index less.
+
+**Needs:** numpy and scipy, pinned in `requirements.txt` and floored in
 `requirements-floor.txt`; tested at both.
 
 **Uses:** scan's `Index` and `passages`, and the kernel's `words` and `echo`.
 
 **Exit codes:** 0 something ranked; 42 nothing shared a sense, or the index
 held too little; 2 refused (a bad command line, not an index, numpy
-missing, an `--only` FILE that names no passage of the index, a matrix
-past 512 MiB, or a `--to` that is not a kept space or has no folder — never
+or scipy missing, an `--only` FILE that names no passage of the index, a build
+past 2 GiB, or a `--to` that is not a kept space or has no folder — never
 a quiet skip). With `--questions`, 0 when any
 question ranked something.
 

@@ -721,7 +721,7 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
   Uses sort. *new* `no-install` `offline` `category` `sorted` · near: sort, sort-ask, pii-audit
 - <a id="latent"></a>[**latent**](adapters/deps/latent/) \
   Finds code by meaning, not just matching words, using scan's index: a question reaches code that says the same thing another way. \
-  Needs numpy; BSD-3-Clause. Uses batch-ask. *new* `needs-install` `offline` `index` `scan` · near: batch-ask, indexed-bite, index-cache
+  Needs numpy, scipy; BSD-3-Clause. Uses batch-ask. *new* `needs-install` `offline` `index` `scan` · near: batch-ask, indexed-bite, index-cache
 - <a id="misquote"></a>[**misquote**](adapters/stdlib/misquote/) \
   A quote that is almost in your files: the closest passage, and the words it adds, drops or changes, so a misquote shows as one. \
   *new* `no-install` `offline` `quote` `dropped` · near: quotes, quote-check, stale-answers
