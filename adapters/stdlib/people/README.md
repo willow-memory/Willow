@@ -3,7 +3,7 @@ section: Finding things
 line: Everyone your files name, and every place each is mentioned; who has died, once you sealed it.
 source: new
 added: 2026-10-27
-version: 0.2.3
+version: 0.2.4
 writes: nothing
 network: none
 role: page
@@ -107,6 +107,13 @@ what the word is (`Word: Helen`, `Is: person`, as
 [things-ask](../things-ask/) suggests), a person leaves every list of
 things and a thing loses its mark. `--json` gives a group a
 person and a row a line, its thing first.
+
+**What `--things` misses, said rather than hidden.** A word that says
+where or how a thing went doesn't end its name yet: "Rode Deb's Vespa home
+in the rain" lists "Vespa home", and "Walked Grandma's Biscuit round the
+park" lists "Biscuit round" (which also hides that Biscuit is one word to
+weigh). Words like home, round, along, across and past belong among the
+words a thing ends before; a stop or a comma after the thing avoids it.
 
 **Events, with `--events`:** the gatherings the files name, as the
 roster is, and with WHO every line naming one. An event is a name before

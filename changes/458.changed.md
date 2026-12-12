@@ -1,0 +1,1 @@
+`things-ask` asks in one message of the shape every model ask here now takes: the job in capitals, the question plain, the lines labelled with where they are from, then the answer's form; `people`'s README says what `--things` misses: a word like home or round after a thing ("Vespa home") does not end it yet
