@@ -3,7 +3,7 @@ section: Finding things
 line: Finds code by meaning, not just matching words, using scan's index: a question reaches code that says the same thing another way.
 source: new
 added: 2026-10-24
-version: 0.4.0
+version: 0.3.0
 needs: numpy, scipy; BSD-3-Clause
 floor: numpy 2.1.0, scipy 1.14.1; the 2020 rule names numpy 1.19, which has no wheel for Python 3.13 (the version the deps CI job runs), and 2.1.0 is the first that does; scipy 1.14.1 is the first with 3.13 wheels
 writes: to
