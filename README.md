@@ -157,7 +157,7 @@ Spreadsheets with formulas and formatting kept, beyond what the office add-on re
 
 *Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 411 built add-ons in name order.*
 
-[Every add-on, 411 built of 633, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 411 built of 632, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 
