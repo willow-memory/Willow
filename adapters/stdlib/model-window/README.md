@@ -3,7 +3,7 @@ section: Assistants
 line: The context window a local model really runs with, read from its server, and a chat that won't fit it refused whole, never cut.
 source: new
 added: 2026-12-04
-version: 0.2.0
+version: 0.1.0
 writes: nothing
 network: loopback
 role: suggests

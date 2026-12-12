@@ -65,10 +65,30 @@ import kernel  # noqa: E402
 import scan  # noqa: E402
 
 COMPONENTS = 200  # SVD dimensions kept; capped by the passages and terms there are
-#: The most the dense TF-IDF matrix may take (passages x terms x 8 bytes). Past
-#: it a question is refused before anything is allocated: the SVD's time grows
-#: past minutes and its memory to several times the matrix (the card's numbers).
-LIMIT = 2**29  # 512 MiB: about 8,000 passages of code, 85 s and 3.8 GiB a question
+#: The most working memory a build may take. The TF-IDF matrix is sparse (a
+#: passage holds a few dozen of the thousands of terms), so what is bounded is
+#: what the sparse SVD needs: see `working_bytes`. Past it a question is
+#: refused before anything is allocated.
+LIMIT = 2**31  # 2 GiB: about 100,000 passages of prose at 200 dimensions
+#: A matrix this small is cut by the dense SVD, exactly (and svds can't take a
+#: matrix whose rank is about all it has): n x m x 8 bytes, at most 64 MiB.
+DENSE = 2**26
+
+
+def working_bytes(n: int, m: int, nnz: int, k: int) -> int:
+    """What the sparse SVD takes for n passages, m terms, nnz nonzero weights
+    and k dimensions: its Lanczos basis (2k+1 vectors of n or m numbers), the
+    factors it returns (k of each), and the matrix itself."""
+    return (n + m) * (3 * k + 1) * 8 + nnz * 16
+
+
+def tokens(text: str, path: str = "") -> list[str]:
+    """A passage's terms: its words and its path's (a folder's name is the
+    person's word: "Dad" is in the folder, not the care log), less the kernel's
+    common words. The same for a question, which has no path."""
+    return [
+        w for w in kernel.words(text) + kernel.words(path) if w not in kernel.FUNCTION
+    ]
 
 
 def gib(b: int) -> str:
@@ -128,11 +148,14 @@ def space(ix: "scan.Index", lacked: set | None, only: set | None = None):
     """The LSA space of the index's passages (those `lacked` doesn't hold, and
     only those in `only`, if given): the kept passages, each term's column,
     its idf, the right factor V and the passages projected into the reduced
-    space."""
+    space. The TF-IDF matrix is sparse; a small one is cut by the dense SVD,
+    a large one by the sparse SVD of its `k` largest singular values."""
     import numpy as np
+    from scipy import sparse
+    from scipy.sparse.linalg import svds
 
     idxs = chosen(ix, lacked, only)
-    toks = [kernel.words(ix.pile[i]["text"]) for i in idxs]
+    toks = [tokens(ix.pile[i]["text"], ix.pile[i].get("path", "")) for i in idxs]
     df: dict[str, int] = {}
     for t in toks:
         for w in set(t):
@@ -142,28 +165,46 @@ def space(ix: "scan.Index", lacked: set | None, only: set | None = None):
     n, m = len(idxs), len(terms)
     if n < 2 or m < 2:
         return idxs, col, None, None, None
-    if n * m * 8 > LIMIT:
+    k = max(2, min(COMPONENTS, n - 1, m - 1))
+    rows, cols, vals = [], [], []
+    for r, t in enumerate(toks):
+        counts: dict[int, float] = {}
+        for w in t:
+            counts[col[w]] = counts.get(col[w], 0.0) + 1.0
+        rows += [r] * len(counts)
+        cols += counts.keys()
+        vals += [
+            1.0 + np.log(v) for v in counts.values()
+        ]  # sublinear: a word said 9 times is not 9
+    nnz = len(vals)
+    dense = n * m * 8 <= DENSE or min(n, m) <= k  # (k is forced up to 2 on two)
+    if not dense and working_bytes(n, m, nnz, k) > LIMIT:
         raise ValueError(
-            f"{n} passages and {m} terms need a {gib(n * m * 8)} matrix, and its "
-            f"SVD several times that; latent's bound is {gib(LIMIT)}. Rank fewer "
-            "passages: --changed-from, --only, or an index of less"
+            f"{n} passages and {m} terms need about "
+            f"{gib(working_bytes(n, m, nnz, k))} to cut, and latent's bound is "
+            f"{gib(LIMIT)}. Rank fewer passages: --changed-from, --only, or an "
+            "index of less"
         )
     idf = np.array([np.log((n + 1) / (df[w] + 1)) + 1.0 for w in terms])
-    tfidf = np.zeros((n, m), dtype=np.float64)
-    for r, t in enumerate(toks):
-        for w in t:
-            tfidf[r, col[w]] += 1.0
-    tfidf *= idf
-    norm = np.linalg.norm(tfidf, axis=1, keepdims=True)
-    tfidf /= np.where(norm == 0, 1.0, norm)
-    k = max(2, min(COMPONENTS, n - 1, m - 1))
-    _, s, vt = np.linalg.svd(tfidf, full_matrices=False)
-    return idxs, col, idf, vt[:k], tfidf @ vt[:k].T
+    tfidf = sparse.csr_matrix((vals, (rows, cols)), shape=(n, m), dtype=np.float64)
+    tfidf = tfidf @ sparse.diags(idf)
+    norm = np.sqrt(np.asarray(tfidf.multiply(tfidf).sum(axis=1)).ravel())
+    tfidf = sparse.diags(1.0 / np.where(norm == 0, 1.0, norm)) @ tfidf
+    tfidf = sparse.csr_matrix(tfidf)
+    if dense:
+        _, s, vt = np.linalg.svd(tfidf.toarray(), full_matrices=False)
+        vt = vt[:k]
+    else:
+        # a fixed start, so the same index gives the same space every run
+        v0 = np.random.default_rng(0).standard_normal(min(n, m))
+        _, s, vt = svds(tfidf, k=k, v0=v0)
+        vt = vt[np.argsort(-s)]
+    return idxs, col, idf, vt, np.asarray(tfidf @ vt.T)
 
 
 #: What a kept space is called inside its file. A space kept under another
 #: name was laid out another way, and is built again.
-FORMAT = "latent-space-1"
+FORMAT = "latent-space-2"
 
 
 def key_of(ix: "scan.Index", idxs: list[int]) -> str:
@@ -252,7 +293,7 @@ def ranked(ix: "scan.Index", sp: tuple, question: str, top: int) -> list[dict]:
     if vt is None:
         return []
     qv = np.zeros(len(col))
-    for w in kernel.words(question):
+    for w in tokens(question):
         if w in col:
             qv[col[w]] += 1.0
     qv *= idf
@@ -303,6 +344,11 @@ def main(argv: list[str]) -> int:
         import numpy  # noqa: F401
     except ImportError:
         print("refused: latent needs numpy (pip install numpy)", file=sys.stderr)
+        return kernel.REFUSED
+    try:
+        import scipy  # noqa: F401
+    except ImportError:
+        print("refused: latent needs scipy (pip install scipy)", file=sys.stderr)
         return kernel.REFUSED
     try:
         ix = scan.Index(Path(opts["--index"]))

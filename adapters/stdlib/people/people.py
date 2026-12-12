@@ -689,7 +689,8 @@ HELD = (
 
 
 #: a thing's name ends before one of these: "garage since 2021", "apartment
-#: She made", "diabetes every six months"
+#: She made", "diabetes every six months"; not yet "home" or "round" ("Deb's Vespa
+#: home in the rain" lists "Vespa home"): see the card's misses
 ENDS = frozenset(
     "he she i we they you me him them us her his their since until till every"
     " each inside outside before after during about around through per re"

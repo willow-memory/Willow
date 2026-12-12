@@ -561,6 +561,10 @@ willow/
 │   │   │   ├── reading_level.py  how hard each file reads: Flesch by the book, counted as written, easiest first
 │   │   │   ├── test_reading_level.py
 │   │   │   └── README.md
+│   │   ├── which-event/
+│   │   │   ├── which_event.py Which event on record each photo or clip is from: the one that day, near where it was taken, every match cited
+│   │   │   ├── test_which_event.py
+│   │   │   └── README.md     its card
 │   │   ├── who-said/
 │   │   │   ├── who_said.py   your files' quotes, gathered into a dated timeline of who said what
 │   │   │   ├── test_who_said.py
@@ -2064,6 +2068,17 @@ willow/
 │   │   │   ├── test_suggest.py
 │   │   │   ├── defaults.txt
 │   │   │   └── README.md
+│   │   ├── fuse-judge/
+│   │   │   ├── fuse_judge.py ranks a scan index by words and meaning, and serves nothing a reader scores below a cut-off
+│   │   │   ├── requirements-floor.txt  numpy, model2vec and fastembed at their floors, also tested
+│   │   │   ├── requirements.txt  numpy, model2vec and fastembed, pinned
+│   │   │   ├── test_fuse_judge.py
+│   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from in-process/
+
+```
 │   │   ├── in-process/
 │   │   │   ├── conftest.py   a llama-shaped GGUF of a few kilobytes from seeded weights, for the tests
 │   │   │   ├── in_process.py  suggestions from a GGUF model loaded in this process through llama-cpp-python, nothing listening
@@ -2071,11 +2086,6 @@ willow/
 │   │   │   ├── requirements-floor.txt  llama-cpp-python at its floor, also tested
 │   │   │   ├── test_in_process.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from kart/
-
-```
 │   │   ├── kart/
 │   │   │   ├── kart.py       a job someone sent you, run in Kartikeya's sandbox over your folder read-only, once you seal it
 │   │   │   ├── requirements.txt  kartikeya, pinned
@@ -2119,6 +2129,11 @@ willow/
 │   │   │   ├── requirements.txt
 │   │   │   ├── test_noised_count.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from ocr/
+
+```
 │   │   ├── ocr/
 │   │   │   ├── ocr.py        text out of pictures and scanned PDF pages, read by tesseract
 │   │   │   ├── requirements.txt  Pillow and pypdf, pinned
@@ -2131,11 +2146,6 @@ willow/
 │   │   │   ├── requirements-floor.txt  pypdf at its floor, also tested
 │   │   │   ├── test_pdf.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from pgp/
-
-```
 │   │   ├── pgp/
 │   │   │   ├── pgp.py        signs a file with your own gpg key, and checks a signature
 │   │   │   ├── requirements.txt  python-gnupg, pinned
@@ -2174,6 +2184,11 @@ willow/
 │   │   │   ├── requirements-floor.txt  duckdb at its floor, also tested
 │   │   │   ├── test_record_sql.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from ripgrep/
+
+```
 │   │   ├── ripgrep/
 │   │   │   ├── ripgrep.py    exact search through rg, each hit checked against the kernel's passages
 │   │   │   ├── requirements.txt  ripgrep, pinned
@@ -2188,11 +2203,6 @@ willow/
 │   │   │   ├── stack.md      your Robinhood account, read back
 │   │   │   ├── test_robinhood.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from secure-sum/
-
-```
 │   │   ├── secure-sum/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
@@ -2232,6 +2242,11 @@ willow/
 │   │   │   ├── requirements-floor.txt  snowballstemmer at its floor, also tested
 │   │   │   ├── test_stems.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from transcripts/
+
+```
 │   │   ├── transcripts/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
@@ -2248,11 +2263,6 @@ willow/
 │   │   │   ├── wake_gate.py  ask out loud only after a wake word you chose
 │   │   │   ├── test_wake_gate.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from wasi-python/
-
-```
 │   │   ├── wasi-python/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
