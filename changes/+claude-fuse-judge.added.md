@@ -1,0 +1,1 @@
+`fuse-judge`: finds a batch-ask index's passages by BM25 and a small embedding model together, has a cross-encoder read the best five with the question, and serves none below a cut-off the person sets (`loose`, `strict`, `strictest` or a number); on 60 hand-labelled questions `loose` served 35 of 37 unanswerable ones and `strict` 7, keeping 12 of 15 answerable

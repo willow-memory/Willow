@@ -712,6 +712,10 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="first-mention"></a>[**first-mention**](adapters/stdlib/first-mention/) \
   When your files first mention something, and the line that does. \
   *new* `no-install` `offline` `mention` · near: place-names, dialect-dates, people
+- <a id="fuse-judge"></a>[**fuse-judge**](adapters/deps/fuse-judge/) \
+  Finds passages by word match and a small embedding model together, and says nothing when a reading model scores the best too low. \
+  Needs numpy, model2vec, fastembed; BSD-3-Clause, MIT, Apache-2.0. Uses batch-ask. Goes online: huggingface.co, to download two small models the first time,
+  then none. *new* `needs-install` `online` `index` `matched` · near: latent, batch-ask, pile-rungs
 - <a id="land"></a>[**land**](adapters/stdlib/land/) \
   The files sort placed, copied (never moved) into a folder per category, each copy logged with its hash. \
   Uses sort. *new* `no-install` `offline` `category` `sorted` · near: sort, sort-ask, pii-audit

@@ -2033,6 +2033,17 @@ willow/
 │   │   │   ├── test_suggest.py
 │   │   │   ├── defaults.txt
 │   │   │   └── README.md
+│   │   ├── fuse-judge/
+│   │   │   ├── fuse_judge.py ranks a scan index by words and meaning, and serves nothing a reader scores below a cut-off
+│   │   │   ├── requirements-floor.txt  numpy, model2vec and fastembed at their floors, also tested
+│   │   │   ├── requirements.txt  numpy, model2vec and fastembed, pinned
+│   │   │   ├── test_fuse_judge.py
+│   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from in-process/
+
+```
 │   │   ├── in-process/
 │   │   │   ├── conftest.py   a llama-shaped GGUF of a few kilobytes from seeded weights, for the tests
 │   │   │   ├── in_process.py  suggestions from a GGUF model loaded in this process through llama-cpp-python, nothing listening
@@ -2040,11 +2051,6 @@ willow/
 │   │   │   ├── requirements-floor.txt  llama-cpp-python at its floor, also tested
 │   │   │   ├── test_in_process.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from kart/
-
-```
 │   │   ├── kart/
 │   │   │   ├── kart.py       a job someone sent you, run in Kartikeya's sandbox over your folder read-only, once you seal it
 │   │   │   ├── requirements.txt  kartikeya, pinned
@@ -2093,17 +2099,17 @@ willow/
 │   │   │   ├── requirements-floor.txt  pypdf at its floor, also tested
 │   │   │   ├── test_pdf.py
 │   │   │   └── README.md
+```
+
+#### adapters/deps/, from pgp/
+
+```
 │   │   ├── pgp/
 │   │   │   ├── pgp.py        signs a file with your own gpg key, and checks a signature
 │   │   │   ├── requirements.txt  python-gnupg, pinned
 │   │   │   ├── requirements-floor.txt  python-gnupg at its floor, also tested
 │   │   │   ├── test_pgp.py
 │   │   │   └── README.md
-```
-
-#### adapters/deps/, from photos/
-
-```
 │   │   ├── photos/
 │   │   │   ├── photos.py     when and where each photo was taken, from its EXIF
 │   │   │   ├── requirements.txt  Pillow, pinned
@@ -2150,17 +2156,17 @@ willow/
 │   │   │   ├── stack.md      your Robinhood account, read back
 │   │   │   ├── test_robinhood.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from secure-sum/
+
+```
 │   │   ├── secure-sum/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── secure_sum.py a total of everyone's counts, in which no one's own count is
 │   │   │   ├── test_secure_sum.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from sheets/
-
-```
 │   │   ├── sheets/
 │   │   │   ├── sheets.py     spreadsheets as shown: number formats, formulas and notes kept
 │   │   │   ├── requirements.txt  openpyxl, pinned
@@ -2210,17 +2216,17 @@ willow/
 │   │   │   ├── wake_gate.py  ask out loud only after a wake word you chose
 │   │   │   ├── test_wake_gate.py
 │   │   │   └── README.md     its card
+```
+
+#### adapters/deps/, from wasi-python/
+
+```
 │   │   ├── wasi-python/
 │   │   │   ├── requirements-floor.txt
 │   │   │   ├── requirements.txt
 │   │   │   ├── wasi_py.py    a job someone sent you, as a Python script, run on wasi-python's
 │   │   │   ├── test_wasi_py.py
 │   │   │   └── README.md     its card
-```
-
-#### adapters/deps/, from wasm/
-
-```
 │   │   └── wasm/
 │   │       ├── requirements-floor.txt
 │   │       ├── requirements.txt
