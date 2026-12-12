@@ -204,6 +204,8 @@ READERS: dict[str, tuple[str, dict[str, bytes]]] = {
     "calendar": ("cal.py", {"home.ics": (
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART:20261028T140000Z\r\n"
         "SUMMARY:Dentist\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").encode()}),
+    "call-graph": ("call_graph.py", {"garden.py": (
+        b"def water(bed):\n    return bed * 2\n\n\ndef morning():\n    return water(3)\n")}),
     "chats": ("chats.py", {"chat.txt": (
         "[13/12/2024, 08:10:00] Dev Raman: I can do 600 tonight\n"
         "[13/12/2024, 08:11:00] Ada: Done\n").encode()}),
@@ -731,6 +733,8 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "fair-merge": ("fair_merge.py", ["--box", "{box}", "tomatoes"]),
     "first-mention": ("first_mention.py", ["--box", "{box}", "tomatoes"]),
     "first-run": ("first_run.py", ["--pile", "{pile}", "--to", "{tmp}/willow"]),
+    "fix-book": ("fix_book.py", ["try", "--box", "{box}", "--failure", "{pile}/garden.md",
+                                 "--code", "{pile}/garden.md"]),  # fmt: skip
     "fixity": ("fixity.py", ["--box", "{box}", *NOW]),
     "flashcards": ("flashcards.py", ["--box", "{box}", "due", *NOW]),
     "foia": ("foia.py", ["--box", "{box}"]),
@@ -754,6 +758,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "handover": ("handover.py", ["--project", "{box}/.."]),
     "home-upkeep": ("home_upkeep.py", ["--box", "{box}"]),
     "hook-ask-first": ("hook_ask_first.py", ["run", "--boxes", "{tmp}/out"]),
+    "hook-checks": ("hook_checks.py", ["check", "{pile}/garden.md"]),
     "hook-compact": ("hook_compact.py", ["--box", "{box}"]),
     "hook-elsewhere": ("hook_elsewhere.py", ["list"]),
     "hook-errors": ("hook_errors.py", ["check", "--box", "{box}"]),
@@ -764,7 +769,8 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "hook-handoff": ("hook_handoff.py", ["check", "--box", "{box}"]),
     "hook-impact": ("hook_impact.py", ["check", "--box", "{box}", "{pile}/garden.md"]),
     "hook-leaks": ("hook_leaks.py", ["check", "--from", "{pile}/garden.md"]),
-    "hook-pin": ("hook_pin.py", ["--box", "{box}", "approve", "{pile}/garden.md", *NOW]),
+    "hook-pin": ("hook_pin.py", ["--box", "{box}", "approve", "--file", "{pile}/garden.md",
+                                 "--hook", "sh {pile}/garden.md", *NOW]),  # fmt: skip
     "hook-read-first": (
         "hook_read_first.py",
         ["check", "--box", "{box}", "{pile}/garden.md"],
@@ -821,6 +827,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     # a closed port on this machine: no model is asked, the say is unreachable, 42
     "model-sentence": ("model_sentence.py", ["--boxes", "adapters/stdlib/sentence-check/example-boxes.json", "--host", "127.0.0.1:9"]),
     "model-shelf": ("model_shelf.py", ["list", "--home", "{tmp}"]),
+    "model-window": ("model_window.py", ["window", "--url", "http://127.0.0.1:9/", "--model", "tomatoes"]),
     "mood": ("mood.py", ["--box", "{box}"]),
     "narrator-review": ("narrator_review.py", ["list", "--box", "{box}"]),
     "new-kinds": ("new_kinds.py", ["--from", "{pile}"]),
@@ -931,6 +938,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "starter-words": ("starter.py", ["copy", "--to", "{tmp}/words.txt"]),
     "story-ideas": ("story_ideas.py", ["--box", "{box}", "--worlds", "{pile}", "--pile", "{pile}", "--seed", "tomatoes"]),
     "subscriptions": ("subscriptions.py", ["--box", "{box}"]),
+    "suspects": ("suspects.py", ["--repo", "{pile}", "garden.md"]),
     "syllabus": ("syllabus.py", ["--box", "{box}"]),
     "symptoms": ("symptoms.py", ["--box", "{box}", "tomatoes"]),
     "synonyms": ("synonyms.py", ["--box", "{box}", "--data", "{pile}", "tomatoes"]),

@@ -74,6 +74,26 @@ def test_a_pair_never_spans_punctuation(tmp_path):
     assert r.terms("sourdough bread") == ["sourdough", "bread", "sourdough bread"]
 
 
+def test_a_pair_never_spans_a_common_word(tmp_path):
+    """review: common words were dropped before pairing, so "sourdough and
+    bread" counted as the phrase "sourdough bread"."""
+    folder = a_folder(tmp_path, {"a.md": "I like sourdough and bread.\n",
+                                 "b.md": "Sourdough bread is good.\n",
+                                 "c.md": "Bread of the day.\n"})  # fmt: skip
+    r = pile_rank.Ranker(pile_rank.kernel.chunks(folder))
+    assert "sourdough bread" not in r.phrases
+    assert pile_rank.clauses("bread of the day") == [["bread"], ["day"]]
+
+
+def test_a_phrase_in_a_file_s_name_is_listed_with_it(tmp_path):
+    """review: a phrase found only in the path lifted the passage and
+    wasn't listed."""
+    folder = a_folder(tmp_path, {**BAKING, "sourdough-bread.md": "Feed it daily.\n"})
+    row = ask(folder, "sourdough", "bread")
+    by = {s["where"]: s["phrases"] for s in row["served"]}
+    assert by["sourdough-bread.md:1"] == ["sourdough bread"]
+
+
 def test_a_title_and_a_question_line_weigh_more_than_the_body(tmp_path):
     folder = a_folder(
         tmp_path,

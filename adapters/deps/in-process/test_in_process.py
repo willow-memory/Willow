@@ -102,6 +102,17 @@ def test_each_load_answers_the_same_chat_the_same_way(model):
     assert first == ip.answer(ip.load(model), chat)
 
 
+def test_checked_holds_the_real_model_to_the_shape_by_its_grammar(model):
+    """llama.cpp's grammar, not the model, writes the shape's opening: even
+    noise starts as the JSON asked for."""
+    chat = [
+        {"role": "user", "content": "Passages:\n\n[1] (a:1)\nLard.\n\nQuestion: what"}
+    ]
+    first = ip.answer(ip.load(model), chat, 1)
+    assert re.match(r'\{\s*"answer"\s*:', first), first[:80]
+    assert first == ip.answer(ip.load(model), chat, 1)
+
+
 def test_nothing_served_loads_no_model(box, tmp_path):
     not_a_model = tmp_path / "x.gguf"
     not_a_model.write_bytes(b"not a model")
@@ -197,6 +208,61 @@ def test_a_model_that_fails_or_says_nothing(box, model, monkeypatch, capsys):
     assert code == 42 and out == "\ncited no passage; proposed to no one\n"
 
 
+# ── --checked: a shaped reply, held to what it cites ─────────────────────────
+
+
+def test_checked_asks_for_the_shape_and_proposes_what_its_cites_hold(
+    box, model, monkeypatch, capsys
+):
+    stand_in = StandIn('{"answer": "Lard, not butter, and anise seed.", "cites": [1]}')
+    code, out = ask_with(monkeypatch, capsys, stand_in, "--box", box, "--model", model,
+                         "--checked", *NOW, Q)  # fmt: skip
+    assert code == 0, out
+    lines = out.splitlines()
+    assert lines[0] == "Lard, not butter, and anise seed. [1]"
+    fmt = stand_in.asked[0]["response_format"]
+    assert fmt == {"type": "json_object", "schema": ip.oc.shape(1)}
+    subj = lines[1].split()[1]
+    prop = json.loads((box / "proposals" / f"{subj[9:]}.json").read_text())
+    assert prop["claim"].endswith(
+        "answered from 1 of the 1 passages served, held to them by sentence-check"
+    )
+    assert prop["data"] == "Lard, not butter, and anise seed. [1]\n"
+
+
+def test_unchecked_asks_for_no_shape(box, model, monkeypatch, capsys):
+    stand_in = StandIn()
+    ask_with(monkeypatch, capsys, stand_in, "--box", box, "--model", model, *NOW, Q)
+    assert "response_format" not in stand_in.asked[0], "the call it always was"
+
+
+def test_checked_strikes_what_its_cites_lack(box, model, monkeypatch, capsys):
+    for reply, said in (
+        ('{"answer": "Cinnamon and nutmeg.", "cites": [1]}',
+         "struck: cinnamon, nutmeg are in no passage it cites; proposed to no one"),
+        ('{"answer": "[1]", "cites": [1]}',
+         "struck: it says nothing but its cites; proposed to no one"),
+        ('{"answer": "Lard and anise seed.", "cites": []}',
+         "cited no passage; proposed to no one"),
+        ('{"answer": "Lard and anise seed.", "cites": [7]}',
+         "cited no passage; proposed to no one"),
+    ):  # fmt: skip
+        code, out = ask_with(monkeypatch, capsys, StandIn(reply), "--box", box,
+                             "--model", model, "--checked", *NOW, Q)  # fmt: skip
+        assert code == 42, out
+        assert out.splitlines()[-1] == said, out
+    assert "proposal" not in kinds(box)
+
+
+def test_checked_reads_a_reply_that_isnt_json_by_its_brackets(
+    box, model, monkeypatch, capsys
+):
+    code, out = ask_with(monkeypatch, capsys, StandIn(), "--box", box, "--model", model,
+                         "--checked", *NOW, Q)  # fmt: skip
+    assert code == 0, out
+    assert out.splitlines()[0] == "Lard, not butter, and anise seed [1]."
+
+
 def test_a_voice_comes_before_the_rule(box, model, monkeypatch, capsys, tmp_path):
     voice = tmp_path / "voice.md"
     voice.write_text("You are terse.\n")
@@ -253,7 +319,8 @@ def test_a_bad_command_line_is_refused(box, model, tmp_path):
                  ["ask", "--box", box, "--model", model], ["ask", "--box", box, "--model", model, Q, "more"],
                  ["ask", "--box", box, "--model", model, "--box", box, Q],
                  ["ask", "--box", box, "--model", "", Q], ["ask", "--box", box, "--model", model, "--x"],
-                 ["ask", "--box", box, "--model", model, " "]):  # fmt: skip
+                 ["ask", "--box", box, "--model", model, " "],
+                 ["ask", "--box", box, "--model", model, "--checked", "--checked", Q]):  # fmt: skip
         got = run(*argv)
         assert got.returncode == 2 and "in_process.py" in got.stderr, argv
     got = run("ask", "--box", box, "--model", tmp_path / "missing.gguf", Q)

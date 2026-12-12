@@ -62,8 +62,21 @@ def line_terms(line: str) -> list[str]:
 
 
 def clauses(line: str) -> list[list[str]]:
-    """A line's terms, cut at punctuation: "sourdough, bread" is no pair."""
-    return [ts for part in BREAK.split(line) if (ts := line_terms(part))]
+    """A line's terms, cut at punctuation and at a common word: neither
+    "sourdough, bread" nor "sourdough and bread" is a pair."""
+    out: list[list[str]] = []
+    for part in BREAK.split(line):
+        run: list[str] = []
+        for w in kernel.words(part):
+            if w in kernel.FUNCTION:
+                if run:
+                    out.append(run)
+                run = []
+            else:
+                run.append(kernel.stem(w))
+        if run:
+            out.append(run)
+    return out
 
 
 def pairs(ws: list[str]) -> list[str]:
@@ -143,7 +156,11 @@ class Ranker:
             (
                 self.pile[i],
                 score[i],
-                [t for t in ts if " " in t and t in self.counts[i]["body"]],
+                [
+                    t
+                    for t in ts
+                    if " " in t and any(t in self.counts[i][f] for f in WEIGHT)
+                ],
             )
             for i in best
         ]

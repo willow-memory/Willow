@@ -1,0 +1,1 @@
+`fix-book`: the twelve starter candidates take each shape's first place before any shape's second; before, a common shape with many places (`1` to `2` in a function full of 1s) took them all, and a rarer one (`and` to `or`) was never tried

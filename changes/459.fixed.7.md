@@ -1,0 +1,1 @@
+wasi-python: a cache is used only when it is yours alone (as wasi-python requires) and holds what was compiled, so a run never writes it; a job past ten minutes is `out of time`, not `failed`; output cut at 16 MiB is never proposed; a runtime that breaks takes back FILE.

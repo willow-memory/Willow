@@ -46,6 +46,11 @@ def stripped(tmp: Path, without: tuple[str, ...]) -> Path:
     for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "stripped"]):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
                        cwd=copy, check=True, capture_output=True)  # fmt: skip
+        if args[0] == "init":  # the repo's own commits, reachable as in a checkout
+            objects = subprocess.run(["git", "rev-parse", "--path-format=absolute",
+                                      "--git-common-dir"], cwd=ROOT, check=True,
+                                     capture_output=True, text=True).stdout.strip()  # fmt: skip
+            (copy / ".git/objects/info/alternates").write_text(objects + "/objects\n")
     return copy
 
 

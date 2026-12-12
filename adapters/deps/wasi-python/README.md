@@ -3,7 +3,7 @@ section: Ways to use it
 line: A job someone sent you as a Python script, run on CPython for WebAssembly over your folder read-only: one runtime, the same answer anywhere.
 source: new
 added: 2026-11-04
-version: 0.1.3
+version: 0.1.4
 needs: wasi-python; Apache-2.0
 floor: wasi-python 0.1.0a5; the rule names its first release, 0.1.0a3, which installs without wasmtime, so run() refuses until wasi-python[run] is asked for; 0.1.0a5 is the first that brings it
 writes: record, to
@@ -45,7 +45,9 @@ carry, so `kart gather` adds them, and [noised-count](../noised-count/) and
 folder at /pile, read-only, and nothing else of this machine: no other path,
 no network (WASI here has no way to ask for one), no environment variable of
 yours, no box and no key. `--fuel` bounds the work (100,000,000,000 by
-default); a script that runs out is stopped. `test_wasi_py.py` runs a probe
+default), ten minutes of wall clock and 1 GiB of memory the rest; a script
+that runs out of either fuel or time is stopped, and the row says which
+(`out of fuel`, `out of time`). `test_wasi_py.py` runs a probe
 that writes to the folder, opens a file of this machine's and one above the
 folder, opens a socket and lists its environment, and holds it to each
 being refused.
@@ -54,23 +56,27 @@ being refused.
 output's SHA-256, wasi-python's and Wasmtime's versions, `tools` (the
 SHA-256 of the runtime and of its library zip) and the fuel it used; never
 the output. What it printed goes to FILE, new, outside the box and your
-folder. A script that failed or ran out of fuel, or whose output broke
-`--shape numbers`, proposes nothing.
+folder. A script that failed or ran out of fuel or time, whose output passed the
+runtime's 16 MiB and was cut, or whose output broke `--shape numbers`,
+proposes nothing. If the runtime itself breaks before the script runs,
+FILE is taken back and nothing is recorded.
 
 **The runtime, compiled once.** Compiling the runtime takes most of a
 minute. wasi-python would keep it compiled under your home folder; that is a
 write this card doesn't name, so it's off. Instead, the way
 [index-cache](../../stdlib/index-cache/) keeps scan's index: `warm --to
 CACHE` compiles it into a folder you make and name (`mkdir -m 700`: native
-code, so a folder only you can write), with what it was
+code, so a folder only you can read or write, wasi-python's own rule), with what it was
 compiled from beside it (the runtime's and library's SHA-256, wasi-python's
 and Wasmtime's versions), and does nothing while that is still current; a
 new release is compiled again, in place of the old. `run --cache CACHE` only
 reads it. Here a run took 52 seconds without it and 2 with it; the cache is
-about 330 MB. A cache made for another runtime, one others can write, or
-none, is left alone, and the runtime is compiled in memory, as the `ran`
-row's `cache` says (`used`, `stale`, `open`, `none`). `warm` refuses a
-folder that holds anything else. wasi-python also
+about 330 MB. A cache made for another runtime, one others can read or
+write, one with nothing compiled in it (wasmtime would write it), or none,
+is left alone, and the runtime is compiled in memory, as the `ran`
+row's `cache` says (`used`, `stale`, `open`, `empty`, `none`). `warm` refuses a
+folder that holds anything else, and writes no manifest when the runtime
+left nothing compiled. wasi-python also
 unpacks its library and keeps lock files in the temporary folder, under
 names of its own; `run` points it at one scratch folder of its own, made by
 `tempfile` and removed when it ends, so nothing is left in /tmp.
@@ -88,10 +94,10 @@ Python you installed. Everyone asked should run the same release, or
 `gather` says the tools differ.
 
 **Exit codes:** 0 a cache compiled, or current already; 42 a result proposed, waiting on your seal, or a script
-that failed, ran out of fuel or broke its shape; 2 refused (no wasi-python;
+that failed, ran out of fuel or time, was cut or broke its shape; 2 refused (no wasi-python;
 a job not sealed, not taken, or asking for the network; FILE already there
 or inside the box or folder; a cache folder that isn't there, holds other
-things, or others can write).
+things, or others can read or write; a runtime that broke).
 
 **Uses:** [kart](../kart/) for its door and its results' shape, and
 [share](../../stdlib/share/) for FILE's rules; the kernel's `read`,

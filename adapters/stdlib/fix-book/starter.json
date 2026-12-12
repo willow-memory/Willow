@@ -1,0 +1,621 @@
+{
+ "_what": "Fixes most people make, by their shape: the one-token edits of operators, keywords and constants that human-written fixes in popular Python projects made most often, each made at least 15 times. fix-book tries them after the fixes you kept, on any kind of failure; a passing one is a suggestion, and none is on your record until you allow it.",
+ "source": "PySStuBs: Single-Statement Bugs in Popular Open-Source Python Projects, by Arthur V. Kamienski, Luisa Palechor, Cor-Paul Bezemer and Abram Hindle (MSR Mining Challenge 2021), https://doi.org/10.5281/zenodo.4589607",
+ "licence": "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; counted from the dataset, not copied from it",
+ "counted": "73,013 line pairs from 1,000 projects' bug-fixing commits before January 2021. Each pair that tokenizes alone (48,125) diffed by tokens; kept where the one edit is made only of operators, keywords, None, True, False and the numbers 0, 1, 2 (3,777); a count is how many fixes made that edit, with the token before it for an insertion or a deletion.",
+ "shapes": [
+  {
+   "said": "True to False",
+   "count": 534,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "True"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "False"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "False to True",
+   "count": 488,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "False"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "True"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "1 to 2",
+   "count": 196,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "1"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "2"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "0 to 1",
+   "count": 172,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "1"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "/ to //",
+   "count": 169,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "/"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "//"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "1 to 0",
+   "count": 156,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "1"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "2 to 1",
+   "count": 145,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "2"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "1"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "False to None",
+   "count": 105,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "False"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "None to False",
+   "count": 64,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "False"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "if x to if not x",
+   "count": 57,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [
+       {
+        "part": "is",
+        "text": "if"
+       }
+      ],
+      "old": [],
+      "after": [
+       {
+        "part": "isnt",
+        "text": "not"
+       }
+      ],
+      "new": [
+       {
+        "part": "is",
+        "text": "not"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "if not x to if x",
+   "count": 52,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [
+       {
+        "part": "is",
+        "text": "if"
+       }
+      ],
+      "old": [
+       {
+        "part": "is",
+        "text": "not"
+       }
+      ],
+      "after": [],
+      "new": [],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "0 to None",
+   "count": 48,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "None to 0",
+   "count": 46,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "0 to - 1",
+   "count": 40,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "-"
+       },
+       {
+        "part": "is",
+        "text": "1"
+       }
+      ],
+      "spaced": [
+       ""
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "said": "or to and",
+   "count": 35,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "or"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "and"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "and to or",
+   "count": 32,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "and"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "or"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "None to True",
+   "count": 31,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "True"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "0 to False",
+   "count": 23,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "False"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "- 1 to 0",
+   "count": 19,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "-"
+       },
+       {
+        "part": "is",
+        "text": "1"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "0 to 2",
+   "count": 19,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "2"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "+ to -",
+   "count": 17,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "+"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "-"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "2 to 0",
+   "count": 16,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "2"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "0"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  },
+  {
+   "said": "True to None",
+   "count": 15,
+   "shape": {
+    "kind": null,
+    "edits": [
+     {
+      "before": [],
+      "old": [
+       {
+        "part": "is",
+        "text": "True"
+       }
+      ],
+      "after": [],
+      "new": [
+       {
+        "part": "is",
+        "text": "None"
+       }
+      ],
+      "spaced": []
+     }
+    ]
+   }
+  }
+ ]
+}

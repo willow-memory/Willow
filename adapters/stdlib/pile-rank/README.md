@@ -3,7 +3,7 @@ section: Finding things
 line: Finds passages that use your folder's own phrases ("sourdough bread"), not just the separate words, ranked without any AI model.
 source: bot
 added: 2026-10-28
-version: 0.1.0
+version: 0.1.1
 writes: nothing
 network: none
 role: tools
@@ -25,9 +25,11 @@ Each passage is read as three fields: its **body**; its **title**, the file's
 path and any `# heading` line; and its **question lines**, those ending in
 `?`. A term is a word (split and with common words dropped the kernel's way,
 in its plain form by `kernel.stem`) or a **pair** of such words side by side
-in one clause of a line (no comma or full stop between), kept only when two
-or more of the folder's texts use it. A pair one note happens to hold is not
-a phrase of yours, and neither is "sourdough, bread".
+in one clause of a line (no comma or full stop between, and no common word),
+kept only when two or more of the folder's texts use it. A pair one note
+happens to hold is not a phrase of yours, and neither is "sourdough, bread"
+or "sourdough and bread". A passage's phrases are the ones it holds in any
+of its fields, its file's name too.
 
 BM25F: a term's count in each field, weighted (title 2, question lines 1.5,
 body 1) and normalised by that field's length against its mean (b 0.75), is

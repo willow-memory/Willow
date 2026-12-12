@@ -80,6 +80,30 @@ NUMBER = re.compile(r"\d+(?:\.\d+)*")
 #: any run of letters in any script, so a word the scan can't read is still
 #: seen, and fails, and doesn't slip past
 WORD = re.compile(r"[^\W\d_]+")
+#: whole numbers a box may write out, so "forty" in a box and "40" in the
+#: sentence are one number, either way round; nothing past ninety-nine
+ONES = (
+    "zero one two three four five six seven eight nine ten eleven twelve "
+    "thirteen fourteen fifteen sixteen seventeen eighteen nineteen"
+).split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+SPELLED = re.compile(
+    r"\b(%s)(?:[\s-]+(%s))?\b|\b(%s)\b"
+    % ("|".join(TENS), "|".join(ONES[1:10]), "|".join(ONES))
+)
+
+
+def value(m: re.Match) -> str:
+    """The digits of one written-out number SPELLED matched."""
+    if m.group(3):
+        return str(ONES.index(m.group(3)))
+    n = 20 + 10 * TENS.index(m.group(1))
+    return str(n + (ONES.index(m.group(2)) if m.group(2) else 0))
+
+
+def spelled(text: str) -> list[str]:
+    """The whole numbers TEXT writes out, as digits: "forty-two" is 42."""
+    return [value(m) for m in SPELLED.finditer(text)]
 
 
 def _n(text: str) -> str:
@@ -141,12 +165,14 @@ def lacking(
     facts = _fold(re.sub(r"['’]s\b", "", " ".join(b["text"] for b in boxes)))
     if not _words(text):
         return ["(no word)"]
-    have = set(NUMBER.findall(facts))
+    have = set(NUMBER.findall(facts)) | set(spelled(facts))
     out = [n for n in dict.fromkeys(NUMBER.findall(text)) if n not in have]
     human_n = _n(human)
     outside = QUOTE.sub(
         lambda m: " " if _n(m.group(1)) in human_n else m.group(0), _bare(sentence)
     )
+    # a number a box holds may be written out in the sentence, whole
+    outside = SPELLED.sub(lambda m: " " if value(m) in have else m.group(0), outside)
     vocab = {_stem(w) for w in WORD.findall(facts)}
     vocab |= {_stem(w) for g in GLUE for w in WORD.findall(_fold(g))}
     vocab |= {_stem(w) for w in STOP}

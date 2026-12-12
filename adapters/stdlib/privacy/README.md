@@ -3,7 +3,7 @@ section: Privacy and safety
 line: Hides phone numbers, home addresses, emails, card, bank and ID numbers, and API keys in what a question prints, and says what it hid.
 source: bot
 added: 2026-10-23
-version: 0.1.6
+version: 0.1.7
 writes: record
 network: none
 role: guards
