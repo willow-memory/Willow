@@ -1769,18 +1769,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "rerank",
-  "kind": "deps",
-  "section": "Finding things",
-  "line": "A small model on the CPU that reorders the top passages by reading the question and each passage together.",
-  "source": "new",
-  "needs": "FlashRank; Apache-2.0",
-  "writes": "nothing",
-  "network": "the model, downloaded once",
-  "role": "tools",
-  "version": "0.0.1"
- },
- {
   "name": "roll-for-merge",
   "kind": "stdlib",
   "section": "Play",

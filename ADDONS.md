@@ -19,12 +19,12 @@ is written: `no-install` or `needs-install`; `offline`, `this-machine` or
 tag its author chose, if any. *near* names the three add-ons closest to it.
 
 <!-- willow:pools -->
-`█████████████░░░░░░░` **411 of 633 built** · 570 need no install · 63 need one
+`█████████████░░░░░░░` **411 of 632 built** · 570 need no install · 62 need one
 
 | Section | Built | Ideas | No install | Needs one |
 |---|---|---|---|---|
 | Reading more kinds of files | 102 | 41 | 133 | 10 |
-| Finding things | 43 | 20 | 53 | 10 |
+| Finding things | 43 | 19 | 53 | 9 |
 | Your own words | 25 | 7 | 29 | 3 |
 | Keeping track | 46 | 19 | 63 | 2 |
 | Trust and proof | 41 | 31 | 63 | 9 |
@@ -715,6 +715,10 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="first-mention"></a>[**first-mention**](adapters/stdlib/first-mention/) \
   When your files first mention something, and the line that does. \
   *new* `no-install` `offline` `mention` · near: place-names, dialect-dates, people
+- <a id="fuse-judge"></a>[**fuse-judge**](adapters/deps/fuse-judge/) \
+  Finds passages by word match and a small embedding model together, and says nothing when a reading model scores the best too low. \
+  Needs numpy, model2vec, fastembed; BSD-3-Clause, MIT, Apache-2.0. Uses batch-ask. Goes online: huggingface.co, to download two small models the first time,
+  then none. *new* `needs-install` `online` `index` `matched` · near: latent, batch-ask, pile-rungs
 - <a id="land"></a>[**land**](adapters/stdlib/land/) \
   The files sort placed, copied (never moved) into a folder per category, each copy logged with its hash. \
   Uses sort. *new* `no-install` `offline` `category` `sorted` · near: sort, sort-ask, pii-audit
@@ -800,9 +804,6 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="promises"></a>**promises** (idea) \
   What a candidate or a council said, by date and source, from the documents you saved. \
   *new* `no-install` `offline` `saved` `council` · near: who-said, timeline, thesis
-- <a id="rerank"></a>**rerank** (idea) \
-  A small model on the CPU that reorders the top passages by reading the question and each passage together. \
-  Needs FlashRank; Apache-2.0. Goes online: the model, downloaded once. *new* `needs-install` `online` `top` · near: all-passages, model-fit, pile-store
 - <a id="standards"></a>**standards** (idea) \
   Curriculum standards beside your lessons: which standard each lesson meets, each cited. \
   *new* `no-install` `offline` `lesson` `standard` · near: my-lessons, lesson-time, grant-report
