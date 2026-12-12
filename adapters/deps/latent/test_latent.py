@@ -137,31 +137,68 @@ def test_past_the_bound_it_refuses_before_allocating(tmp_path, monkeypatch, caps
     import latent  # puts the repo root, and so the kernel, on the path
     import scan
 
-    import kernel
-
     ix = index(tmp_path, "big", CORPUS)
-    texts = [c["text"] for c in scan.passages(ix)]
-    n, m = len(texts), len({w for t in texts for w in kernel.words(t)})
+    toks = [latent.tokens(c["text"], c.get("path", "")) for c in scan.passages(ix)]
+    n, m = len(toks), len({w for t in toks for w in t})
+    nnz = sum(len(set(t)) for t in toks)
+    k = max(2, min(latent.COMPONENTS, n - 1, m - 1))
+    need = latent.working_bytes(n, m, nnz, k)
+    monkeypatch.setattr(latent, "DENSE", 0)  # this small, it would be cut dense
     argv = ["rank", "--index", str(ix), "outstanding invoice payment"]
     # exactly at the bound it still ranks
-    monkeypatch.setattr(latent, "LIMIT", n * m * 8)
+    monkeypatch.setattr(latent, "LIMIT", need)
     assert latent.main(argv) == 0
     capsys.readouterr()
     # one byte under, it refuses, naming the passages and the memory; gib()
     # is made exact here, since this small a matrix rounds to 0.0 GiB
-    monkeypatch.setattr(latent, "LIMIT", n * m * 8 - 1)
+    monkeypatch.setattr(latent, "LIMIT", need - 1)
     monkeypatch.setattr(latent, "gib", lambda b: f"<{b} bytes>")
     assert latent.main(argv) == 2
     err = capsys.readouterr().err
     assert err.startswith("refused") and f"{n} passages and {m} terms" in err
-    assert f"need a <{n * m * 8} bytes> matrix" in err
-    assert f"bound is <{n * m * 8 - 1} bytes>" in err
+    assert f"need about <{need} bytes>" in err
+    assert f"bound is <{need - 1} bytes>" in err
 
 
-def test_the_bound_is_the_cards():
+def test_the_bounds_are_the_cards():
     import latent
 
-    assert latent.LIMIT == 2**29  # 512 MiB, as the card says
+    assert latent.LIMIT == 2**31  # 2 GiB of working memory, as the card says
+    assert latent.DENSE == 2**26  # a matrix of 64 MiB or less is cut dense
+
+
+def test_sparse_and_dense_cut_the_same_space(tmp_path, monkeypatch):
+    """The same passages ranked the same order by either SVD."""
+    import latent
+    import scan
+
+    ix = index(tmp_path, "same", CORPUS)
+    questions = [
+        "payment",
+        "invoice",
+        "outstanding invoice payment",
+        "weather",
+        "money",
+    ]
+    dense = [[c["id"] for c in latent.rank(scan.Index(ix), q, 4)] for q in questions]
+    monkeypatch.setattr(latent, "DENSE", 0)
+    sparse = [[c["id"] for c in latent.rank(scan.Index(ix), q, 4)] for q in questions]
+    assert sparse == dense and any(dense)
+
+
+def test_a_folders_name_is_a_term_and_a_common_word_is_not(tmp_path):
+    """ "Dad" is in the folder, not in the care log; "the" is in everything."""
+    import latent
+    import scan
+
+    files = dict(CORPUS)
+    files["dad/care-log.md"] = "the weight was 71 kg\n\nthe weight was 75 kg today\n"
+    ix = index(tmp_path, "dad", files)
+    _, col, *_ = latent.space(scan.Index(ix), None)
+    assert "dad" in col and "weight" in col
+    assert "the" not in col and "by" not in col
+    top = latent.rank(scan.Index(ix), "dad weight", 2)
+    assert top and top[0]["where"].startswith("dad/care-log.md")
 
 
 def test_gib_says_gibibytes():
@@ -336,7 +373,8 @@ def test_the_bound_counts_only_what_only_kept(tmp_path, monkeypatch, capsys):
     f.write_text(
         ids["the client owed money"] + "\n" + ids["the client paid money"] + "\n"
     )
-    monkeypatch.setattr(latent, "LIMIT", 2 * 5 * 8)  # two passages, five terms
+    monkeypatch.setattr(latent, "DENSE", 0)  # this small, it would be cut dense
+    monkeypatch.setattr(latent, "LIMIT", 1000)  # fits two passages, not the index
     assert latent.main(["rank", "--index", str(ix), "client money"]) == 2
     assert "--only" in capsys.readouterr().err
     assert (
