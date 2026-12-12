@@ -609,6 +609,9 @@ Each writes plain text into a mirror folder the kernel searches, so your origina
 - <a id="reading-level"></a>[**reading-level**](adapters/stdlib/reading-level/) \
   How hard a passage reads (sentence length, word length, Flesch), so a teacher can find texts for a class. \
   *new* `no-install` `offline` `sentence` `length` · near: sentences, pile-sweep, connect
+- <a id="which-event"></a>[**which-event**](adapters/stdlib/which-event/) \
+  Which event on record each photo or clip is from: the one that day, near where it was taken, every match cited. \
+  *new* `no-install` `offline` `clip` `taken` `photos` · near: photos, videos, record-history
 - <a id="who-said"></a>[**who-said**](adapters/stdlib/who-said/) \
   Your own quotes, gathered: every 'so-and-so, on this date: "..."' in your files, as a dated timeline of what was decided. \
   *new* `no-install` `offline` `timeline` `quote` · near: amounts, timeline, debts

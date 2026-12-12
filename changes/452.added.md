@@ -1,0 +1,1 @@
+`which-event`: which event on record each photo or clip is from, by its day, its place and the folder it is kept in (`IOW 2008/`, `Rides of March/`): listed with each as sure, never one chosen for it, and "too many to tell" when a month holds more than five; it reads what `photos` and `videos` wrote, never the files themselves
