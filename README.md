@@ -149,15 +149,15 @@ says how to pick one up:
 - **For maintainers:** the repo's own tools: CI, the list, tests that can fail. For example [mutants](adapters/stdlib/mutants/) and [ci](adapters/stdlib/ci/).
 <!-- /willow:summary -->
 
-<!-- willow:front show=pick week=2026-W50 -->
+<!-- willow:front show=pick week=2026-W51 -->
 **Add-on of the week**
 
-**[sheets](adapters/deps/sheets/)** \
-Spreadsheets with formulas and formatting kept, beyond what the office add-on reads.
+**[joplin](adapters/stdlib/joplin/)** \
+Joplin's .jex export, read without unpacking it: each note as plain text with its title and dates.
 
-*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 411 built add-ons in name order.*
+*Drawn for 2026-W51: SHA-256 of "willow add-on of the week 2026-W51", modulo the 415 built add-ons in name order.*
 
-[Every add-on, 411 built of 633, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 415 built of 637, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 

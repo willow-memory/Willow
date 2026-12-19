@@ -72,10 +72,8 @@ URL = "http://127.0.0.1:11434/v1"
 SEED, CUT, OPENING = 7, 600, 30
 #: lines a word is asked about, at most; they must agree
 LINES = 3
-RULE = (
-    "You read a few lines from someone's own files and say what one word "
-    "names, in a few words."
-)
+#: the one job, in capitals, as rat's fix asks: "THIS IS YOUR TASK."
+QUESTION = "THIS IS YOUR QUESTION."
 
 
 def on_this_machine(url: str) -> bool:
@@ -107,12 +105,15 @@ def around(passage: dict, line: str) -> str:
 
 
 def messages(owner: str, word: str, line: str, passage: dict) -> list[dict]:
-    """The lines around it and one question, answered in a few words, free
-    form: a small model says "Helen is a woman" better than it picks one of
-    two words (each model asked so picked the same one for every word)."""
-    user = (f"{around(passage, line)[:CUT]}\n\nIn \"{line}\", what is {owner}'s {word}? "
-            f"Answer in a few words, starting \"{word} is\".")  # fmt: skip
-    return [{"role": "system", "content": RULE}, {"role": "user", "content": user}]
+    """One message, in the shape every ask here has: the job in capitals,
+    the question plain; the lines, labelled with where they are; and what
+    the answer looks like. A few words, free form: a small model says
+    "Helen is a woman" better than it picks one of two words (each model
+    asked so picked the same one for every word)."""
+    user = (f"{QUESTION} What is {owner}'s {word}, in the line \"{line}\"?\n\n"
+            f"The lines, from {passage['where']}:\n{around(passage, line)[:CUT]}\n\n"
+            f"Answer in a few words, starting \"{word} is\", and nothing else.")  # fmt: skip
+    return [{"role": "user", "content": user}]
 
 
 #: a word that, in "Helen is a woman", says a person
