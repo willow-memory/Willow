@@ -157,12 +157,12 @@ def test_records_are_not_sentences():
         f"2024-06-{d:02},Gideon Inchley,tuning,135.00\n" for d in range(1, 9)
     )
     chat = "28/10/2025, 8:41 pm - Bernie: not home for tea\n" * 3
-    long = "".join(f"word{n} runs on\n" for n in range(ks.RUN_ON)) + "and ends.\n"
+    long = "".join(f"word{n} runs on\n" for n in range(6)) + "and ends.\n"
     pile = [{"path": "a.csv", "line": 1, "text": rows + "\nThen a sentence here.\n"},
             {"path": "c.txt", "line": 1, "text": chat},
             {"path": "l.txt", "line": 1, "text": long}]  # fmt: skip
     assert [s["text"] for s in ks.sentences(pile)] == ["Then a sentence here."]
-    short = "".join(f"word{n} runs on\n" for n in range(ks.RUN_ON - 1)) + "and ends.\n"
+    short = "".join(f"word{n} runs on\n" for n in range(5)) + "and ends.\n"
     assert len(ks.sentences([{"path": "s", "line": 1, "text": short}])) == 1
 
 

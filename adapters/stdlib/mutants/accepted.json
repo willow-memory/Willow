@@ -17,6 +17,9 @@
   "flashcards": {
     "02e79d23c4db": "`last` is None only on a card's first review, when `card` is None too and step() returns before it reads `days`, so the days passed there (0 or 1) change no result."
   },
+  "key-sentences": {
+    "00a5f23b3ed9": "The width of a report with no rows: max's default is used only when there are no rows, and then no row is printed, so any number there prints the same."
+  },
   "land": {
     "0d2be111d6b6": "The width a report's where column falls back to when it has no rows: with no rows nothing is padded to it, so any number there prints the same report."
   },
