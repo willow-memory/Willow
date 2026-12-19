@@ -1,0 +1,1 @@
+- Search words: pdf, paper, papers, chart, figure and image now reach the pdf and ocr readers. A new idea, page-data: the numbers a saved web page keeps in its scripts, such as a chart's.

@@ -326,3 +326,61 @@ def test_a_box_of_sources_is_refused_in_a_line_and_nothing_written(tmp_path):
     )
     assert "Traceback" not in got.stderr and got.stdout == ""
     assert not out.exists() and (box / "record.jsonl").read_bytes() == record
+
+
+def test_a_job_past_its_time_is_out_of_time_not_failed(
+    walt, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(wasi_py, "DEADLINE_S", 1.0)
+    code, out = walt.py(monkeypatch, capsys, "--job", walt.job("while True: pass"),
+                        "--to", tmp_path / "o")  # fmt: skip
+    assert code == 42 and "out of time" in out and walt.ran()["status"] == "out of time"
+
+
+def test_a_cut_output_or_a_runtime_that_breaks_proposes_nothing(
+    walt, tmp_path, monkeypatch, capsys
+):
+    before = sum(r["kind"] == "proposal" for r in walt.rows())
+    done = {"status": "completed", "returncode": 0, "stdout": "2\n", "stderr": "",
+            "fuel": 1, "cut": True}  # fmt: skip
+    monkeypatch.setattr(wasi_py, "execute", lambda *a: done)
+    code, out = walt.py(monkeypatch, capsys, "--job", walt.job(COUNT), "--to",
+                        tmp_path / "o")  # fmt: skip
+    assert code == 42 and "was cut" in out and walt.ran()["cut"] is True
+
+    def broke(*a):
+        raise RuntimeError("no engine")
+
+    monkeypatch.setattr(wasi_py, "execute", broke)
+    code, _ = walt.py(
+        monkeypatch, capsys, "--job", walt.job(COUNT), "--to", tmp_path / "p"
+    )
+    assert code == 2 and not (tmp_path / "p").exists(), "FILE made for it is taken back"
+    assert sum(r["kind"] == "proposal" for r in walt.rows()) == before + 1, (
+        "the job alone"
+    )
+
+
+def test_a_cache_others_can_read_or_with_nothing_compiled_is_not_used(
+    walt, tmp_path, monkeypatch, capsys
+):
+    cache = tmp_path / "cache"
+    cache.mkdir(mode=0o700)
+    (cache / "wasi-py.json").write_text(json.dumps(wasi_py.stamp()))
+    assert wasi_py.cache_for(cache) == (None, "empty"), "wasmtime would write it"
+    (cache / "x.cwasm").write_bytes(b"")
+    assert wasi_py.cache_for(cache) == (cache, "used")
+    cache.chmod(0o750)
+    assert wasi_py.cache_for(cache) == (None, "open")
+    got = run(PY, "warm", "--to", cache)
+    assert got.returncode == 2 and "yours alone" in got.stderr
+
+
+def test_warm_that_compiles_nothing_writes_no_manifest(tmp_path, monkeypatch, capsys):
+    cache = tmp_path / "cache"
+    cache.mkdir(mode=0o700)
+    monkeypatch.setattr(
+        wasi_py, "execute", lambda *a: {"status": "completed", "stderr": ""}
+    )
+    assert wasi_py.main(["warm", "--to", str(cache)]) == 2
+    assert not (cache / "wasi-py.json").exists()

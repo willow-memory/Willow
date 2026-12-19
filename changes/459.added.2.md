@@ -1,0 +1,1 @@
+demo/describe-read: a study, frozen before any model is asked it: does a small model do better describing a line, read by code, than choosing yes or no? 100 lines the habits add-on finds in five demo people's files, labelled from their generators, four local models, four pass rules

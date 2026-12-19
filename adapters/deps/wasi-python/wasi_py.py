@@ -12,7 +12,8 @@ CPython 3.15 compiled to WebAssembly, run by Wasmtime, with its standard
 library (and numpy, pandas and the rest it carries) read-only. The guest sees
 your folder read-only at /pile and nothing else of this machine: no network,
 which WASI here can't ask for, no environment of yours, no box and no key.
-`--fuel` bounds the work (100,000,000,000 by default).
+`--fuel` bounds the work (100,000,000,000 by default); ten minutes of wall
+clock and 1 GiB of memory bound the rest.
 
 What it records, as kart does: a `ran` row with the job, how it ended, its
 exit code, its output's SHA-256, the engine, and `tools`, the SHA-256 of the
@@ -30,7 +31,7 @@ reads it, and starts in a moment. A cache made for another runtime, or that
 others can write, is left alone and the runtime compiled in memory.
 
 Exit codes, the kernel's: 0 a cache compiled or current; 42 a result proposed, waiting on your seal, or a
-job that failed, ran out of fuel or broke its shape; 2 refused (no
+job that failed, ran out of fuel or time, printed past 16 MiB or broke its shape; 2 refused (no
 wasi-python, a job not sealed or not taken, one asking for the network).
 """
 
@@ -40,6 +41,7 @@ import atexit
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -59,6 +61,8 @@ FLAGS = {
 }
 MANIFEST = "wasi-py.json"  # what a cache was compiled from, beside it
 FUEL = 100_000_000_000
+DEADLINE_S = 600.0  # wall-clock, past fuel: a job waiting on nothing still ends
+MEMORY = 1 << 30  # the guest's linear memory, wasi-python's own default, named
 
 
 def refuse(why: str) -> int:
@@ -99,18 +103,30 @@ def stamp() -> dict:
             "wasmtime": md.version("wasmtime")}  # fmt: skip
 
 
+def yours(folder: Path) -> bool:
+    """wasi-python's own rule for a cache: this user's, and nobody else may
+    read or write it. Looser, it warns and compiles again into the folder,
+    which a run would then have written."""
+    st = folder.stat()
+    mine = not hasattr(os, "getuid") or st.st_uid == os.getuid()
+    return mine and not st.st_mode & 0o077
+
+
 def cache_for(folder: Path) -> tuple[Path | None, str]:
     """(the cache folder to read, or None; what it is): current only when
-    `warm` made it for the runtime installed now, and nobody else can write
-    it. A run only reads it; anything else, it compiles in memory."""
+    `warm` made it for the runtime installed now, it holds what was compiled,
+    and it is yours alone. A run only reads it; anything else, it compiles
+    in memory."""
     try:
         made = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None, "none"
     if made != stamp():
         return None, "stale"
-    if folder.stat().st_mode & 0o022:
+    if not yours(folder):
         return None, "open"  # another user could put native code in it
+    if not any(folder.glob("*.cwasm")):
+        return None, "empty"  # read, wasmtime would compile into it
     return folder, "used"
 
 
@@ -124,7 +140,8 @@ def execute(
     try:
         done = w.run(["-c", script.replace("{pile}", "/pile")], root=False,
                      grants=[] if pile is None else [w.Grant(str(pile), "/pile")],
-                     env={}, fuel=fuel, cache_dir=str(cache) if cache else False)  # fmt: skip
+                     env={}, fuel=fuel, deadline_s=DEADLINE_S, memory_bytes=MEMORY,
+                     cache_dir=str(cache) if cache else False)  # fmt: skip
     finally:
         tempfile.tempdir = was
 
@@ -140,11 +157,13 @@ def execute(
         status = "completed"
     elif "fuel" in trapped:
         status = "out of fuel"
+    elif trapped == "deadline":
+        status = "out of time"
     else:
         status = "failed"
     return {"status": status, "returncode": done.exit_code, "stdout": text(done.stdout),
             "stderr": (text(done.stderr) + trapped)[-4000:], "fuel": done.fuel_used,
-            "cut": bool(done.truncated)}  # fmt: skip
+            "cut": "stdout" in (done.truncated or ())}  # fmt: skip
 
 
 def do_run(opts: dict, ts: str) -> int:
@@ -187,18 +206,22 @@ def do_run(opts: dict, ts: str) -> int:
         return refuse("--fuel is a whole number")
     if fuel < 1:
         return refuse("--fuel is at least 1")
+    used = tools()  # before FILE is made: a runtime that won't read leaves nothing
     to = Path(opts["--to"])
     why = share.new_file(to, "", 0o600, box)  # new, outside the box and folder
     if why:
         return refuse(why)
-    used = tools()
     cache, cached = (
         (None, "none") if "--cache" not in opts else cache_for(Path(opts["--cache"]))
     )
     if "--cache" in opts and cache is None:
         print(f"  the cache at {opts['--cache']} is {cached} for this runtime, so it is left "
               "alone and the runtime compiled in memory; wasi_py.py warm --to it makes it current")  # fmt: skip
-    result = execute(prop["data"], pile, fuel, cache)
+    try:
+        result = execute(prop["data"], pile, fuel, cache)
+    except Exception as e:  # the runtime itself, not the job: nothing ran, nothing kept
+        to.unlink(missing_ok=True)
+        return refuse(f"the runtime didn't run it: {e}")
     out, status = result["stdout"], result["status"]
     to.write_text(out, encoding="utf-8")
     import importlib.metadata as md  # noqa: PLC0415
@@ -217,6 +240,11 @@ def do_run(opts: dict, ts: str) -> int:
     print(f"output written to {to} ({len(out)} characters)")
     if status != "completed":
         print(f"  {result['stderr'].strip()[-300:]}")
+        return kernel.ESCALATE
+    if result["cut"]:
+        print(
+            "  its output passed the runtime's 16 MiB and was cut: nothing is proposed"
+        )
         return kernel.ESCALATE
     if not held:
         print(
@@ -257,9 +285,10 @@ def do_warm(opts: dict) -> int:
         return refuse(
             f"{to} is not a folder; make it first, yours alone (mkdir -m 700)"
         )
-    if to.is_dir() and to.stat().st_mode & 0o022:
+    if not yours(to):
         return refuse(
-            f"{to} can be written by others; a cache of native code is yours alone"
+            f"{to} may be written by others or read by them; a cache of native code is "
+            "yours alone (chmod 700)"
         )
     if ours and cache_for(to)[0] is not None:
         print(f"current  {to}: compiled for this runtime already; nothing done")
@@ -271,6 +300,8 @@ def do_warm(opts: dict) -> int:
     )  # metered, as run's are: a compile of its own
     if done["status"] != "completed":
         return refuse(f"the runtime didn't start: {done['stderr'].strip()[-200:]}")
+    if not any(to.glob("*.cwasm")):
+        return refuse(f"the runtime ran but left nothing compiled in {to}")
     (to / MANIFEST).write_text(json.dumps(stamp(), indent=1) + "\n", encoding="utf-8")
     size = sum(p.stat().st_size for p in to.glob("*.cwasm"))
     print(

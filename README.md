@@ -152,12 +152,12 @@ says how to pick one up:
 <!-- willow:front show=pick week=2026-W51 -->
 **Add-on of the week**
 
-**[joplin](adapters/stdlib/joplin/)** \
-Joplin's .jex export, read without unpacking it: each note as plain text with its title and dates.
+**[typosquat](adapters/stdlib/typosquat/)** \
+Dependency names a letter off from a popular one (reqeusts, lodahs), checked against a list of top packages you downloaded.
 
-*Drawn for 2026-W51: SHA-256 of "willow add-on of the week 2026-W51", modulo the 415 built add-ons in name order.*
+*Drawn for 2026-W51: SHA-256 of "willow add-on of the week 2026-W51", modulo the 416 built add-ons in name order.*
 
-[Every add-on, 415 built of 637, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 416 built of 637, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 

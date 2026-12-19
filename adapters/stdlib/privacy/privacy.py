@@ -64,15 +64,17 @@ A password's label is kept, so the line still reads. A value only looks like
 a password with six characters or more, a letter and a digit:
 "password policy", "pw reset" and "and / or" are prose and left alone, and so
 is a placeholder ("changeme", "example", "None") or a value that names where
-the password comes from (`env:WIFI`, `$PASS`, `${DB_PASS}`). A placeholder is
-the whole value or its start ("your-password-here"), not a value that holds
-the word (`hunter2example` is a password). After "password is" the value must
-look typed (a digit, a capital inside it, or a symbol): "the password is
-required" and "the password policy is reviewed yearly" are prose; a plain
-word ("the password is Wendouree") is a miss, said below. A key's value after
-`api_key`, `secret` or `token` must be 16 characters or more of letters and
-digits, so `token: the lexer's stream` and a bare hash or base64 image, which
-no label names, are left.
+the password comes from (`env:WIFI`, `$PASS`, `${DB_PASS}`,
+`lexer.get_token()`). A placeholder is the whole value or its start
+("your-password-here"), not a value that holds the word (`hunter2example` is
+a password). A typed password is on its label's line, so code's `if
+password:` and the line under it are left alone. After "password is" the
+value must look typed (a digit, a capital inside it, or a symbol): "the
+password is required" and "the password policy is reviewed yearly" are prose;
+a plain word ("the password is Wendouree") is a miss, said below. A key's
+value after `api_key`, `secret` or `token` must be 16 characters or more of
+letters and digits, so `token: the lexer's stream` and a bare hash or base64
+image, which no label names, are left.
 
 A number said aloud is a phone only in three words or more that start with
 the exchange a digit a word and make 7, 10 or 11 digits, so "nineteen
@@ -306,11 +308,14 @@ _LABEL = r"(?:password|passwd|passphrase|passcode|pwd|pw)"
 #: the end of a variable's name in a config or .env file: `DB_PASSWORD`,
 #: `MYSQL_ROOT_PASSWORD`, `SMTP_PASS`; `pass` only this way, never on its own
 _ENV_LABEL = r"(?:[A-Za-z0-9]+_)+(?:password|passwd|passphrase|passcode|pass|pwd|pw)"
-_SOURCE = r'(?:""|"?(?:None|null|NULL)"?(?![\w-])|"?env:|\$)'
-#: willow-bot's onescript/scrub.py typed_password: a label, a : or =, a value;
-#: never a comparison, a label alone, or a value that names a source
+#: a value that names where the password comes from: none, an env var, a
+#: variable, or a call (`password = lexer.get_token()`, `os.getenv("PW")`)
+_SOURCE = r'(?:""|"?(?:None|null|NULL)"?(?![\w-])|"?env:|\$|[A-Za-z_][\w.]*\()'
+#: willow-bot's onescript/scrub.py typed_password: a label, a : or =, a value
+#: on the same line; never a comparison, a label alone, a value that names a
+#: source, or code's `if password:` and the line under it
 TYPED = re.compile(
-    rf"(?i)(?P<label>(?<![\w$])\$?(?:{_ENV_LABEL}|{_LABEL})\b['\"]?\s*(?<![=!<>])[:=](?!=)\s*)"
+    rf"(?i)(?P<label>(?<![\w$])\$?(?:{_ENV_LABEL}|{_LABEL})\b['\"]?\s*(?<![=!<>])[:=](?!=)[ \t]*)"
     rf"(?!{_SOURCE})(?P<pw>\"[^\"\n]+\"|'[^'\n]+'|[^\s\"',;)}}\]]+)"
 )
 #: the label, a space, the value: `pw Wendouree#14`
