@@ -651,6 +651,10 @@ willow/
 │   │   │   ├── first_mention.py  when the files first mention something: the earliest dated line that holds every word
 │   │   │   ├── test_first_mention.py
 │   │   │   └── README.md
+│   │   ├── key-sentences/
+│   │   │   ├── key_sentences.py The few sentences the rest of a file or folder leans on most, each with its file and line, or a plain word that nothing stands out
+│   │   │   ├── test_key_sentences.py
+│   │   │   └── README.md     its card
 │   │   ├── land/
 │   │   │   ├── land.py       The files sort placed, copied (never moved) into a folder per category, each copy logged with its hash
 │   │   │   ├── test_land.py
@@ -675,15 +679,15 @@ willow/
 │   │   │   ├── pile_rungs.py  a question climbs words, phrases, embedder; each rung says why it answered or stopped
 │   │   │   ├── test_pile_rungs.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from pile-sweep/
+
+```
 │   │   ├── pile-sweep/
 │   │   │   ├── pile_sweep.py  your sealed answers asked at several passage sizes, the best one named
 │   │   │   ├── test_pile_sweep.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from quote-check/
-
-```
 │   │   ├── quote-check/
 │   │   │   ├── quote_check.py is this exact quote in my files, and where
 │   │   │   ├── test_quote_check.py

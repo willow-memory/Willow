@@ -1,0 +1,1 @@
+`key-sentences`: the few sentences the rest of a file or folder leans on most, each with its file and line, scored the way TextRank scores them, and a plain "nothing stands out" when no sentence shares words with another.
