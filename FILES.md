@@ -652,7 +652,7 @@ willow/
 │   │   │   ├── test_first_mention.py
 │   │   │   └── README.md
 │   │   ├── key-sentences/
-│   │   │   ├── key_sentences.py The few sentences the rest of a file or folder leans on most, each with its file and line, or a plain word that nothing stands out
+│   │   │   ├── key_sentences.py  the sentences the rest of your files lean on most, each with its file and line
 │   │   │   ├── test_key_sentences.py
 │   │   │   └── README.md     its card
 │   │   ├── land/
