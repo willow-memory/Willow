@@ -25,10 +25,12 @@ NOW = ["--now", "2026-10-31T00:00:00Z"]
 class Model:
     """A stand-in endpoint on 127.0.0.1: keeps what it was sent, says `reply`.
     A `response_format` type in `refuses` is answered 400 naming it, as
-    llama-cpp-python's server answers json_schema."""
+    llama-cpp-python's server answers json_schema. With `status`, every ask
+    is answered that status with `error` as its body."""
 
     def __init__(self):
         self.reply, self.sent, self.headers, self.refuses = "", [], [], set()
+        self.status, self.error = 200, b""
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -37,6 +39,11 @@ class Model:
                 model.sent.append((self.path, json.loads(self.rfile.read(n))))
                 model.headers.append(dict(self.headers))
                 fmt = model.sent[-1][1].get("response_format", {}).get("type")
+                if model.status != 200:
+                    self.send_response(model.status)
+                    self.send_header("Content-Length", str(len(model.error)))
+                    self.end_headers()
+                    return self.wfile.write(model.error)
                 if fmt in model.refuses:
                     said = f"response_format: input should be 'text' or 'json_object', not {fmt}"
                     self.send_response(400)
@@ -176,6 +183,33 @@ def test_an_endpoint_that_is_not_there_is_42_not_a_crash(box, tmp_path):
               "--model", "m", *NOW, "biscochitos")  # fmt: skip
     assert got.returncode == 42
     assert got.stdout == "unreachable: http://127.0.0.1:9/v1 (URLError)\n"
+
+
+@pytest.mark.parametrize("checked", [False, True])
+@pytest.mark.parametrize(
+    "error, said",
+    [  # Ollama's 500 for a model looping under a JSON schema, as it came
+        (b'{"error":{"message":"prediction aborted, token repeat limit reached",'
+         b'"type":"api_error"}}', ": prediction aborted, token repeat limit reached"),
+        (b'{"error":"model \\"m\\" not found, try pulling it first"}',
+         ': model "m" not found, try pulling it first'),
+        (b"Bad Gateway\n  upstream\n", ": Bad Gateway upstream"),
+        (b"x" * 500, ": " + "x" * 200),
+        (b"", ""),
+    ],
+)  # fmt: skip
+def test_a_server_that_answers_no_says_its_status_and_reason(
+    box, model, error, said, checked
+):
+    """A server that answered and refused can be reached: the status and its
+    own reason are what to put right, never "unreachable". Asked for a shaped
+    reply, the body ask_model read to look for a refused shape is the one
+    said."""
+    model.status, model.error = 500, error
+    got = ask(box, model, "biscochitos", *(["--checked"] if checked else []))
+    assert got.returncode == 42 and len(model.sent) == 1
+    assert got.stdout == f"refused by the server: {model.url} said 500{said}\n"
+    assert not (box / "proposals").exists()
 
 
 def test_a_key_goes_as_a_bearer_only_when_set(box, model):
@@ -423,10 +457,14 @@ def test_a_server_that_refuses_json_schema_by_name_is_asked_in_llamas_form(box, 
     ]
 
 
-def test_a_server_refusing_every_shape_is_unreachable(box, model):
+def test_a_server_refusing_every_shape_says_so_in_its_own_words(box, model):
     model.refuses = {"json_schema", "json_object"}
     got = ask(box, model, "what goes in biscochitos", "--checked")
-    assert got.returncode == 42 and got.stdout.startswith("unreachable:")
+    assert got.returncode == 42
+    assert got.stdout == (
+        f"refused by the server: {model.url} said 400: response_format: input "
+        "should be 'text' or 'json_object', not json_object\n"
+    ), "the last shape's refusal, read once by ask_model and kept"
     assert len(model.sent) == 2
 
 

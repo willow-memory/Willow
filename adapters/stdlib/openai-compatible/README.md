@@ -116,9 +116,18 @@ claim names those, or raises `NotAsked` with the reason no model was sent
 it, which is printed as it is (42). The bite, the rule and the proposing stay here.
 
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42
-nothing served, the endpoint unreachable, a reply citing nothing, or one
-struck; 2
+nothing served, the endpoint unreachable, the endpoint refusing, a reply
+citing nothing, or one struck; 2
 refused (a bad command line, a `--system` file that can't be read).
+
+**A server that answers no says why.** An HTTP error is printed as
+`refused by the server: URL said STATUS: REASON`, the reason the server's
+own (an OpenAI-shaped `error.message`, Ollama's plain `error`, or the
+body's text, on one line, 200 characters at most); a server that refuses
+every shape says its refusal of the last. `unreachable` is kept for a
+server that can't be reached at all. Ollama's 500 "prediction aborted,
+token repeat limit reached", a small model looping under the answer's JSON
+schema, was printed as `unreachable (HTTPError)` before.
 
 **Uses:** the kernel's `bite` and `propose`, as the kernel's own commands;
 privacy's `scrub`.

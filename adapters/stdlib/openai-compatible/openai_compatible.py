@@ -49,8 +49,9 @@ brackets, and held the same way.
 An API key, when the endpoint wants one, is read from OPENAI_API_KEY.
 
 Exit codes, the kernel's: 0 a suggestion is waiting on your seal; 42 nothing
-served, the endpoint unreachable, a reply citing nothing, or one struck; 2
-refused.
+served, the endpoint unreachable, the endpoint refusing (an HTTP error,
+printed with its status and the server's own reason), a reply citing
+nothing, or one struck; 2 refused.
 """
 
 from __future__ import annotations
@@ -305,6 +306,7 @@ def ask_model(
                 return _ask_model(url, model, chat, reasoning, seed, fmt)
             except urllib.error.HTTPError as e:
                 said = e.read().decode("utf-8", "replace")
+                e.said = said  # read once: kept for said_by, the reason printed
                 if i + 1 == len(formats(shaped)) or "response_format" not in said:
                     raise
     return _ask_model(url, model, chat, reasoning, seed, None)
@@ -387,6 +389,29 @@ def kernel_says(argv: list[str]) -> tuple[int, str]:
     return code, got.getvalue()
 
 
+def said_by(e: urllib.error.HTTPError) -> str:
+    """The server's own reason for an HTTP error, on one line, as ": REASON",
+    or "" when it gave none: an OpenAI-shaped {"error": {"message"}}, a plain
+    {"error": "..."} (Ollama's own), or the body's text, 200 characters at
+    most. A server that answered and refused is not one that can't be reached.
+    The body ask_model already read, to see whether the shape was refused, is
+    the one it kept."""
+    body = getattr(e, "said", None)
+    if body is None:
+        try:
+            body = e.read().decode("utf-8", "replace")
+        except (OSError, ValueError):
+            return ""
+    try:
+        doc = json.loads(body)
+        err = doc.get("error", doc) if isinstance(doc, dict) else doc
+        reason = err.get("message", "") if isinstance(err, dict) else err
+    except ValueError:
+        reason = body
+    reason = " ".join(str(reason or "").split())[:200]
+    return f": {reason}" if reason else ""
+
+
 class NotAsked(Exception):
     """An asker's word that it sent the chat to no model, and why (local-model's
     window): printed as it is, and the exit is 42."""
@@ -451,6 +476,9 @@ def ask(opts: dict, question: str, asker=None) -> int:
             reply = send(url, model)
     except NotAsked as e:
         print(e)
+        return kernel.ESCALATE
+    except urllib.error.HTTPError as e:  # the server answered, and said no
+        print(f"refused by the server: {opts['--url']} said {e.code}{said_by(e)}")
         return kernel.ESCALATE
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         print(f"unreachable: {opts['--url']} ({e.__class__.__name__})")
