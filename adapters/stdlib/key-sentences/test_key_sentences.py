@@ -137,15 +137,33 @@ def test_top_keeps_the_best_first(tmp_path):
     assert len(every) > 2 and two == every[:2]
 
 
-def test_a_sentence_runs_on_across_lines_and_stops_at_a_blank_or_an_item():
-    text = "The first one runs\non to here. A second\n\n- an item\n- another item\n# A heading here\n"
+def test_a_sentence_ends_with_its_stop_and_what_never_ends_is_left_out():
+    text = (
+        "The first one runs\non to here. A second never\n\n"
+        "- an item that ends.\n- another item without a stop\n# A heading here\n"
+        'He said "the end." She left!\n'
+    )
     got = [
         (s["line"], s["text"])
         for s in ks.sentences([{"path": "p", "line": 10, "text": text}])
     ]
-    assert got == [(10, "The first one runs on to here."), (11, "A second"),
-                   (13, "- an item"), (14, "- another item"),
-                   (15, "# A heading here")]  # fmt: skip
+    assert got == [(10, "The first one runs on to here."),
+                   (13, "- an item that ends."),
+                   (16, 'He said "the end."'), (16, "She left!")]  # fmt: skip
+
+
+def test_records_are_not_sentences():
+    rows = "".join(
+        f"2024-06-{d:02},Gideon Inchley,tuning,135.00\n" for d in range(1, 9)
+    )
+    chat = "28/10/2025, 8:41 pm - Bernie: not home for tea\n" * 3
+    long = "".join(f"word{n} runs on\n" for n in range(ks.RUN_ON)) + "and ends.\n"
+    pile = [{"path": "a.csv", "line": 1, "text": rows + "\nThen a sentence here.\n"},
+            {"path": "c.txt", "line": 1, "text": chat},
+            {"path": "l.txt", "line": 1, "text": long}]  # fmt: skip
+    assert [s["text"] for s in ks.sentences(pile)] == ["Then a sentence here."]
+    short = "".join(f"word{n} runs on\n" for n in range(ks.RUN_ON - 1)) + "and ends.\n"
+    assert len(ks.sentences([{"path": "s", "line": 1, "text": short}])) == 1
 
 
 def test_code_blocks_and_tables_are_not_sentences_even_across_passages():
@@ -175,7 +193,7 @@ def test_too_many_sentences_ask_for_a_file(tmp_path, monkeypatch):
 
 def test_a_long_sentence_is_cut_where_it_is_shown():
     s = {"text": "word " * 100, "times": 1}
-    assert len(ks.shown(s)) == ks.SHOWN and ks.shown(s).endswith("…")
+    assert len(ks.shown(s)) == 160 and ks.shown(s).endswith("…")
 
 
 def test_a_bad_command_line_is_refused_and_names_the_script(tmp_path):

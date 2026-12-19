@@ -9,21 +9,25 @@ other, stand out: TextRank's way of scoring them (Mihalcea and Tarau, 2004),
 a sentence's score fed by its neighbours' in turn until the scores settle.
 It quotes sentences your files hold and writes none of its own.
 
-    key-sentences: populated, 3 of 41 sentences stand out, in 2 files
-      notes/kernel.md:4   The kernel serves a passage only when it holds half the words.
-      notes/kernel.md:9   A passage the kernel serves names its file and line.
-      plan.md:2           Every answer the kernel serves is held by a passage.
+    key-sentences: populated, 3 of 6 sentences stand out, in 1 file
+      k.md:8  The kernel never changes.  (3 times)
+      k.md:3  The kernel ranks passages by content words.
+      k.md:5  Add-ons use the kernel and never change it.
 
 A sentence stands out when its score is above the average of the
 sentences it leans on, near or far (two that lean only on each other score
-the same, and neither stands out); at most
-`--top` of them are shown (5), the best first. When no sentence shares a
-word with another, or each scores the same as the rest, nothing stands
-out, and it says so: it never picks one at random to have something to show. A
-sentence needs three words that aren't common ones to count, and a code
-block or a table's row isn't one: a list item and a heading start a new one. A sentence said word for word more than once is
-shown once, at its first place, with how many times. Ties go to the first
-file and line in sorted order, so the same files give the same answer.
+the same, and neither stands out); at most `--top` of them are shown (5),
+the best first. When no sentence shares a word with another, or each
+scores the same as the rest, nothing stands out, and it says so: it never
+picks one at random to have something to show.
+
+A sentence ends with . ! or ?, and needs three words that aren't common
+ones. A record of a CSV or a log, a chat line with no stop, a heading, a
+code block and a table's row aren't sentences (`sentences` says how each
+is told). A sentence said again, word for word but for its numbers (a
+message's time, an invoice's number), is shown once, at its first place,
+with how many times. Ties go to the first file and line in sorted order,
+so the same files give the same answer.
 
 `--file` reads one file of the box, by the path an answer names it with;
 without it, the whole box. Past 3000 sentences it doesn't try: name a file.
@@ -47,6 +51,7 @@ import kernel  # noqa: E402
 
 NAME = "key-sentences"
 USAGE = "usage: key_sentences.py --box DIR [--file PATH] [--top N] [--json]"
+RUN_ON = 6  # lines a sentence may run on across before it ends
 MIN_WORDS = 3  # a sentence's own words, the common ones left out
 MOST = 3000  # sentences scored at once; past this, name a file
 DAMPING = 0.85  # TextRank's, PageRank's
@@ -54,8 +59,10 @@ SETTLED = 1e-6  # the largest change in a round that counts as settled
 ROUNDS = 200
 SHOWN = 160  # characters of a sentence shown
 FENCE = re.compile(r"(```|~~~)")  # a code block opens or closes
-ITEM = re.compile(r"([-*+]|\d+[.)]|#+)\s")  # a list item or a heading
-END = re.compile(r"(?<=[.!?])[\"')\]]*\s+")  # a sentence ends, space after
+ITEM = re.compile(r"[-*+]\s|[\d\[]")  # a list item, or a record: a date, a [time]
+END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][\"')\]])\s+")  # one ends, space after
+DIGIT = re.compile(r"\d")
+ENDS = re.compile(r"[.!?][\"')\]]*$")  # and the piece it ends
 
 
 # ── the report: the shape every report add-on prints (ci/README.md) ─────────
@@ -106,39 +113,37 @@ def say(doc: dict, as_json: bool) -> None:
 # ── sentences ───────────────────────────────────────────────────────────────
 def sentences(pile: list[dict]) -> list[dict]:
     """Each sentence of the passages, with its file and the line it starts
-    on. A sentence runs on across lines until it ends (. ! or ?, then a
-    space), or a blank line, a list item or a heading does; a passage's end
-    ends one too. A code block and a table's rows are not sentences: they
-    end one, and are left out."""
+    on. A sentence ends with . ! or ? and may run on across lines to get
+    there; what a blank line, a list item, a line that opens with a digit
+    or a [ (a record's date or time) or a passage's end breaks off
+    first never ended, and isn't one (a record of a CSV or a log, a line of
+    a chat). A heading, a code block and a table's rows aren't sentences
+    either. Nor is one that runs on across more than RUN_ON lines
+    before it ends: that's a run of records, not a sentence."""
     out, fenced, path = [], False, None
     for c in sorted(pile, key=lambda c: (c["path"], c["line"])):
         if c["path"] != path:  # a code block runs on across a file's passages
             fenced, path = False, c["path"]
-        held, start = [], 0
+        held: list[str] = []
         for i, line in enumerate(c["text"].splitlines()):
             bare = line.strip()
             if FENCE.match(bare):
                 fenced = not fenced
-            if fenced or not bare or FENCE.match(bare) or bare.startswith("|"):
-                if held:
-                    out.append(sentence(c["path"], start, held))
+            if fenced or not bare or FENCE.match(bare) or bare[:1] in "|#":
                 held = []
                 continue
-            if held and ITEM.match(bare):
-                out.append(sentence(c["path"], start, held))
+            if ITEM.match(bare):
                 held = []
-            pieces = END.split(line.strip())
-            for k, piece in enumerate(pieces):
+            for piece in END.split(bare):
                 if not piece:
                     continue
                 if not held:
                     start = c["line"] + i
                 held.append(piece)
-                if k < len(pieces) - 1 or END.search(piece + " "):
-                    out.append(sentence(c["path"], start, held))
+                if ENDS.search(piece):
+                    if c["line"] + i - start < RUN_ON:
+                        out.append(sentence(c["path"], start, held))
                     held = []
-        if held:
-            out.append(sentence(c["path"], start, held))
     return out
 
 
@@ -150,13 +155,14 @@ def sentence(path: str, line: int, held: list[str]) -> dict:
 
 
 def distinct(found: list[dict]) -> list[dict]:
-    """The sentences that count, each once: one said word for word again
-    keeps its first place and counts the times."""
+    """The sentences that count, each once: one said again, word for word
+    but for its numbers (a message's time, an invoice's number), keeps its
+    first place and counts the times."""
     seen: dict[str, dict] = {}
     for s in found:
         if s["n"] < MIN_WORDS:
             continue
-        key = " ".join(kernel.words(s["text"]))
+        key = " ".join(w for w in kernel.words(s["text"]) if not DIGIT.search(w))
         if key in seen:
             seen[key]["times"] += 1
         else:

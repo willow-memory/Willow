@@ -42,18 +42,24 @@ with no code taken and nothing to install).
   at random to have something to show.
 - **The same files, the same answer.** Ties go to the first file and line in
   sorted order.
-- **What counts as a sentence.** One runs on across lines until it ends
-  (`.`, `!` or `?`, then a space), or a blank line, a list item or a heading
-  does. It needs three words that aren't common ones. A code block and a
-  table's rows aren't sentences. A sentence said word for word more than
-  once is shown once, at its first place, with how many times.
+- **What counts as a sentence.** One ends with `.`, `!` or `?`, and may run
+  on across up to six lines to get there. It needs three words that aren't
+  common ones. What a blank line, a list item, a line that opens with a
+  date or a `[time]`, or a passage's end breaks off first never ended, and
+  isn't one: a CSV's rows, a log's records, a chat line with no stop. A
+  heading, a code block and a table's rows aren't sentences either.
+- **Said again, shown once.** A sentence said again, word for word but for
+  its numbers (a message's time, an invoice's number), is shown once, at
+  its first place, with how many times.
 
 `--file` reads one file of the box, by the path an answer names it with;
 without it, the whole box. Past 3000 sentences it doesn't try, and asks for
 a file (unreachable, exit 42). `--top` is how many it shows at most (5).
 
 Over a whole folder, long sentences tend to win: they share more words with
-more of the rest. On one file it reads best.
+more of the rest. On one file it reads best. It reads each file as the
+kernel's box does: a mail or a page read raw shows its headers and markup,
+so point it at a mirror a reader made ([mail](../mail/), [web-pages](../web-pages/)) for those.
 
 States and exit codes: populated, 0; empty, 0, nothing stands out;
 unreachable, 42, too many sentences to score at once; 2 refused. It only
