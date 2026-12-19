@@ -786,6 +786,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
     "jetbrains": ("jetbrains.py", ["--box", "{box}"]),
     "job-hunt": ("job_hunt.py", ["--box", "{box}"]),
     "kept-clash": ("kept_clash.py", ["{pile}/garden.md"]),
+    "key-sentences": ("key_sentences.py", ["--box", "{box}"]),
     "land": ("land.py", ["--of", "{pile}/sort.json", "--from", "{pile}", "--to", "{tmp}/landed", "--dry-run"]),
     "launcher": ("launcher.py", ["--box", "{box}"]),
     "lending": ("lending.py", ["--box", "{box}"]),
