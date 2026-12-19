@@ -149,15 +149,15 @@ says how to pick one up:
 - **For maintainers:** the repo's own tools: CI, the list, tests that can fail. For example [mutants](adapters/stdlib/mutants/) and [ci](adapters/stdlib/ci/).
 <!-- /willow:summary -->
 
-<!-- willow:front show=pick week=2026-W50 -->
+<!-- willow:front show=pick week=2026-W51 -->
 **Add-on of the week**
 
-**[play-horoscope](adapters/stdlib/play-horoscope/)** \
-A daily horoscope keyed on your name and the date: same name, same day, same reading, always.
+**[typosquat](adapters/stdlib/typosquat/)** \
+Dependency names a letter off from a popular one (reqeusts, lodahs), checked against a list of top packages you downloaded.
 
-*Drawn for 2026-W50: SHA-256 of "willow add-on of the week 2026-W50", modulo the 412 built add-ons in name order.*
+*Drawn for 2026-W51: SHA-256 of "willow add-on of the week 2026-W51", modulo the 416 built add-ons in name order.*
 
-[Every add-on, 412 built of 632, and how to add one: ADDONS.md](ADDONS.md)
+[Every add-on, 416 built of 637, and how to add one: ADDONS.md](ADDONS.md)
 <!-- /willow:front -->
 
 
