@@ -226,3 +226,13 @@ def test_a_bad_command_line_is_refused_and_names_the_script(tmp_path):
         got = run(*argv)
         assert got.returncode == 2, argv
         assert "out_of_scope.py" in got.stderr, argv
+
+
+def test_a_bad_name_is_cut_short_where_it_is_said(tmp_path):
+    long = "Bad-" + "x" * 100
+    f = tmp_path / "d.json"
+    f.write_text(json.dumps({"train": [["a", long]], "test": [["a", long]],
+                             "oos_test": [["b", "oos"]]}))  # fmt: skip
+    got = run("run", "--to", str(tmp_path / "r"), "--from", str(f))
+    assert got.returncode == 2
+    assert f"a request named {long[:40]!r}: names are" in got.stderr
