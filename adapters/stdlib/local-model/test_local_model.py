@@ -370,7 +370,12 @@ def test_a_failure_of_the_ask_itself_stops_the_ladder(box, server, fail):
     got = ladder_run(
         box, "--url", server.url, "--model", "qwen3:8b", "--model", "gemma3:4b"
     )
-    assert got.returncode == 42 and got.stdout.startswith(f"unreachable: {server.url}")
+    said = (  # a server that answered no is said as refusing, by its status
+        f"refused by the server: {server.url} said {fail}"
+        if isinstance(fail, int)
+        else f"unreachable: {server.url}"
+    )
+    assert got.returncode == 42 and got.stdout.startswith(said)
     assert "stepped" not in got.stdout
     assert [s["model"] for s in server.sent] == ["qwen3:8b"]
     assert "proposal" not in kinds(box)
@@ -394,7 +399,7 @@ def test_every_model_failing_ends_on_the_last_ones_word(box, server):
     )
     assert got.returncode == 42
     assert got.stdout == (f"stepped: qwen3:8b at {server.url} overloaded; asking gemma3:4b\n"
-                          f"unreachable: {server.url} (HTTPError)\n")  # fmt: skip
+                          f"refused by the server: {server.url} said 429\n")  # fmt: skip
     assert "proposal" not in kinds(box)
 
 
