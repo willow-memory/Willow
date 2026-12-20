@@ -22,8 +22,9 @@ is a box where the right answer to a thousand questions is nothing.
 
 DIR is an empty folder, or a new one in a folder that is there: it makes
 DIR, never a folder above it. A folder an earlier run made is run again,
-its files made again and a download that's still the pinned file kept;
-a folder holding anything else is refused. The questions are asked through
+its files made again and a download that's still the pinned file kept; a
+folder holding anything else, or a link where an earlier run's file or
+folder would be, is refused, so nothing past a link is deleted or written. The questions are asked through
 [batch-ask](../batch-ask/)'s `scan`, which gives the kernel's own answers
 from an index: all 5,500 in under twenty seconds, where the kernel alone
 takes a tenth of a second each.
@@ -77,7 +78,12 @@ asking one thing is a folder dense in the words people ask with.
   the one pinned (unreachable, exit 42: give `--from` a copy). `--from FILE`
   reads a copy you have, or any file of the same shape: an object whose
   `train`, `test` and `oos_test` are lists of `[question, request]` pairs.
-  A request's name is its file's, so it is `a-z`, `0-9` and `_` only.
+  A request's name is its file's, so it is `a-z`, `0-9` and `_` only, at
+  most 100 of them, and never `oos`, which is what no request holds.
+- **What would make a count wrong is refused, never counted:** an empty
+  question, a question holding a control character (a NUL would have the
+  kernel read its file as binary, and that request could never be found),
+  and a file the kernel reads no passage of, whatever the reason.
 - **The folder** is `<DIR>/pile`: a file a request, its training questions one a
   line. `<DIR>/index` is scan's index of it.
 - **The questions** are the test set: each of `oos_test`, where nothing is

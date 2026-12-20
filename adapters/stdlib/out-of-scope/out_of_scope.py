@@ -34,7 +34,9 @@ anything else in it is refused. Everything goes in it: the data,
 once, from the commit of clinc/oos-eval pinned here, and refused unless its
 SHA-256 is the one pinned. `--from FILE` reads a copy you have, or any file
 of the same shape: an object whose `train`, `test` and `oos_test` are lists
-of [question, request] pairs.
+of [question, request] pairs. What would make a count wrong is refused,
+never counted: an empty question, one with a control character, a request
+named oos, and a file the kernel reads no passage of.
 
 It prints a report (ci/README.md, "The report contract"); `--json` gives
 the same as one object. States and exit codes: populated, 0; unreachable,
@@ -63,10 +65,13 @@ SCAN = ROOT / "adapters" / "stdlib" / "batch-ask" / "scan.py"
 COMMIT = "828f8093932c8fe6ca7936c3d2e52903b1c523de"  # clinc/oos-eval
 URL = f"https://raw.githubusercontent.com/clinc/oos-eval/{COMMIT}/data/data_full.json"
 SHA256 = "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0"
-REQUEST = re.compile(r"[a-z0-9_]+")  # a request's name, a file's name
+REQUEST = re.compile(r"[a-z0-9_]{1,100}")  # a request's name, a file's name
 SPACE = re.compile(r"\s+")
-#: what a run puts in DIR: a folder holding only these is an earlier run's
-OURS = {"answers.jsonl", "data_full.json", "index", "pile", "questions.txt"}
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # after spaces are one space
+#: what a run puts in DIR, each a folder or a file: a folder holding only
+#: these, each what it should be and none a link, is an earlier run's
+OURS = {"answers.jsonl": "file", "data_full.json": "file", "index": "folder",
+        "pile": "folder", "questions.txt": "file"}  # fmt: skip
 
 
 class Refused(Exception):
@@ -139,6 +144,23 @@ def fetched(to: Path) -> bytes:
     return raw
 
 
+def earlier(to: Path) -> str | None:
+    """Why DIR can't be run in, or None: it is empty, or holds only what an
+    earlier run made, each a file or a folder as it should be and none a link
+    (a link would have this delete, or write, what lies past it)."""
+    if not to.is_dir():
+        return "isn't a folder"
+    for p in sorted(to.iterdir()):
+        kind = OURS.get(p.name)
+        if kind is None:
+            return f"holds {p.name}, which an earlier run didn't make"
+        if p.is_symlink():
+            return f"holds {p.name} as a link"
+        if (kind == "folder") != p.is_dir() or (kind == "file") != p.is_file():
+            return f"holds {p.name}, which isn't a {kind}"
+    return None
+
+
 def kept(to: Path) -> bool:
     """An earlier run's download, still the pinned file: not fetched again."""
     f = to / "data_full.json"
@@ -155,7 +177,14 @@ def pairs(data: dict, key: str) -> list[tuple[str, str]]:
             isinstance(p, list) and len(p) == 2 and all(isinstance(x, str) for x in p)
         ):
             raise Refused(f"{key} holds {str(p)[:60]}, not a [question, request] pair")
-        out.append((SPACE.sub(" ", p[0]).strip(), p[1]))
+        q = SPACE.sub(" ", p[0]).strip()
+        if not q:
+            raise Refused(f"{key} holds an empty question")
+        if CONTROL.search(q):
+            raise Refused(
+                f"{key} holds a question with a control character: {q[:40]!r}"
+            )
+        out.append((q, p[1]))
     return out
 
 
@@ -169,7 +198,14 @@ def read(raw: bytes) -> dict[str, list[tuple[str, str]]]:
     out = {k: pairs(data, k) for k in ("train", "test", "oos_test")}
     for _, request in out["train"] + out["test"]:
         if not REQUEST.fullmatch(request):
-            raise Refused(f"a request named {request[:40]!r}: names are a-z, 0-9 and _")
+            raise Refused(
+                f"a request named {request[:40]!r}: names are a-z, 0-9 and _, "
+                "at most 100 of them"
+            )
+        if request == "oos":
+            raise Refused(
+                "train or test names a request oos: oos is what no request holds"
+            )
     unknown = {r for _, r in out["test"]} - {r for _, r in out["train"]}
     if unknown:
         raise Refused(
@@ -206,6 +242,12 @@ def asked(to: Path, data: dict) -> list[dict]:
     """Every test question's answer, with what it was: oos (no file holds
     it) or the request whose file does."""
     pile = lay_out(to, data["train"])
+    read_by_kernel = {c["path"] for c in kernel.chunks(pile)}
+    left = sorted(p.name for p in pile.iterdir() if p.name not in read_by_kernel)
+    if left:
+        raise Refused(
+            f"the kernel reads no passage of pile/{left[0]}, so its request couldn't be found"
+        )
     scan("index", "--from", str(pile), "--to", str(to / "index"))
     qs = [("oos", q) for q, _ in data["oos_test"]] + [(r, q) for q, r in data["test"]]
     (to / "questions.txt").write_text(
@@ -292,11 +334,10 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return kernel.REFUSED
     to = Path(opts["--to"])
-    if to.exists() and (not to.is_dir() or {p.name for p in to.iterdir()} - OURS):
+    why = earlier(to) if to.exists() else None
+    if why:
         print(
-            f"refused: {to} holds more than an earlier run made; "
-            "name a new folder or an empty one",
-            file=sys.stderr,
+            f"refused: {to} {why}; name a new folder or an empty one", file=sys.stderr
         )
         return kernel.REFUSED
     if not to.exists():
@@ -307,10 +348,12 @@ def main(argv: list[str]) -> int:
             )
             return kernel.REFUSED
         to.mkdir()
-    for name in sorted(OURS - {"data_full.json"}):  # an earlier run's, made again
-        if (to / name).is_dir():
+    for name, kind in sorted(OURS.items()):  # an earlier run's, made again
+        if name == "data_full.json":
+            continue
+        if kind == "folder" and (to / name).is_dir():
             shutil.rmtree(to / name)
-        elif (to / name).exists():
+        elif (to / name).is_file():
             (to / name).unlink()
     try:
         if "--from" in opts:

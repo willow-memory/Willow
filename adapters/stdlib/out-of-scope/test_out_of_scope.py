@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -146,12 +147,15 @@ def test_the_folder_is_new_or_empty_and_only_it_is_made(tmp_path):
     d = to(tmp_path)
     (d / "kept.txt").write_text("mine\n")
     got = run("run", "--to", str(d), "--from", str(SAMPLE))
-    assert got.returncode == 2 and "holds more than an earlier run made" in got.stderr
+    assert (
+        got.returncode == 2
+        and "holds kept.txt, which an earlier run didn't make" in got.stderr
+    )
     assert [p.name for p in d.iterdir()] == ["kept.txt"]
     f = tmp_path / "a-file"
     f.write_text("x\n")
     got = run("run", "--to", str(f), "--from", str(SAMPLE))
-    assert got.returncode == 2 and "holds more than an earlier run made" in got.stderr
+    assert got.returncode == 2 and "isn't a folder" in got.stderr
 
 
 def test_a_folder_an_earlier_run_made_is_run_again(tmp_path):
@@ -236,3 +240,97 @@ def test_a_bad_name_is_cut_short_where_it_is_said(tmp_path):
     got = run("run", "--to", str(tmp_path / "r"), "--from", str(f))
     assert got.returncode == 2
     assert f"a request named {long[:40]!r}: names are" in got.stderr
+
+
+def test_a_link_left_in_an_earlier_run_s_folder_is_refused_and_nothing_past_it_goes(
+    tmp_path,
+):
+    for name in ("pile", "answers.jsonl"):
+        d = tmp_path / f"run-{name}"
+        assert run("run", "--to", str(d), "--from", str(SAMPLE)).returncode == 0
+        victim = tmp_path / f"theirs-{name}"
+        victim.mkdir()
+        (victim / "precious.txt").write_text("mine\n")
+        p = d / name
+        shutil.rmtree(p) if p.is_dir() else p.unlink()
+        p.symlink_to(victim)
+        got = run("run", "--to", str(d), "--from", str(SAMPLE))
+        assert got.returncode == 2 and f"holds {name} as a link" in got.stderr, name
+        assert "Traceback" not in got.stderr
+        assert (victim / "precious.txt").read_text() == "mine\n"
+
+
+def test_an_earlier_run_s_file_that_is_a_folder_is_refused(tmp_path):
+    d = tmp_path / "run"
+    d.mkdir()
+    (d / "data_full.json").mkdir()
+    got = run("run", "--to", str(d))
+    assert (
+        got.returncode == 2 and "holds data_full.json, which isn't a file" in got.stderr
+    )
+    assert "Traceback" not in got.stderr
+
+
+def data(tmp_path: Path, **change) -> Path:
+    d = json.loads(SAMPLE.read_text())
+    d.update(change)
+    f = tmp_path / "data.json"
+    f.write_text(json.dumps(d))
+    return f
+
+
+def test_names_past_100_characters_are_refused_before_any_file_is_made(tmp_path):
+    base = json.loads(SAMPLE.read_text())
+    long = "x" * 101
+    f = data(tmp_path, train=base["train"] + [["a b c", long]],
+             test=base["test"] + [["a b c", long]])  # fmt: skip
+    got = run("run", "--to", str(tmp_path / "r"), "--from", str(f))
+    assert got.returncode == 2 and "at most 100" in got.stderr
+    assert not (tmp_path / "r" / "pile").exists()
+    ok = "x" * 100
+    f = data(tmp_path, train=base["train"] + [["a b c", ok]],
+             test=base["test"] + [["a b c", ok]])  # fmt: skip
+    assert run("run", "--to", str(tmp_path / "r2"), "--from", str(f)).returncode == 0
+
+
+def test_a_control_character_or_an_empty_question_is_refused_not_counted(tmp_path):
+    base = json.loads(SAMPLE.read_text())
+    cases = {
+        "a NUL": dict(train=[["set a timer\u0000 now", "timer"]] + base["train"]),
+        "an escape": dict(oos_test=base["oos_test"] + [["\x1b[31mred", "oos"]]),
+        "DEL": dict(test=base["test"] + [["timer\x7f", "timer"]]),
+        "empty": dict(test=base["test"] + [["   ", "timer"]]),
+    }
+    for n, (why, change) in enumerate(cases.items()):
+        got = run(
+            "run",
+            "--to",
+            str(tmp_path / f"r{n}"),
+            "--from",
+            str(data(tmp_path, **change)),
+        )
+        assert got.returncode == 2, why
+        assert "control character" in got.stderr or "empty question" in got.stderr, why
+
+
+def test_a_file_the_kernel_doesn_t_read_is_refused_not_counted_as_missed(
+    tmp_path, monkeypatch, capsys
+):
+    real = oos.kernel.chunks
+    monkeypatch.setattr(
+        oos.kernel,
+        "chunks",
+        lambda pile: [c for c in real(pile) if c["path"] != "timer.txt"],
+    )
+    d = tmp_path / "r"
+    monkeypatch.setattr(sys, "argv", ["out_of_scope.py", "run", "--to", str(d)])
+    assert oos.main(["run", "--to", str(d), "--from", str(SAMPLE)]) == 2
+    assert "the kernel reads no passage of pile/timer.txt" in capsys.readouterr().err
+
+
+def test_a_request_named_oos_is_refused(tmp_path):
+    base = json.loads(SAMPLE.read_text())
+    f = data(tmp_path, train=base["train"] + [["play my jazz playlist", "oos"]],
+             test=base["test"] + [["play jazz", "oos"]])  # fmt: skip
+    got = run("run", "--to", str(tmp_path / "r"), "--from", str(f))
+    assert got.returncode == 2 and "oos is what no request holds" in got.stderr
