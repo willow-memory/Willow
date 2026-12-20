@@ -334,3 +334,12 @@ def test_a_request_named_oos_is_refused(tmp_path):
              test=base["test"] + [["play jazz", "oos"]])  # fmt: skip
     got = run("run", "--to", str(tmp_path / "r"), "--from", str(f))
     assert got.returncode == 2 and "oos is what no request holds" in got.stderr
+
+
+def test_a_question_with_a_control_character_is_cut_short_where_it_is_said(tmp_path):
+    base = json.loads(SAMPLE.read_text())
+    q = "\x07" + "ring " * 30
+    f = data(tmp_path, oos_test=base["oos_test"] + [[q, "oos"]])
+    got = run("run", "--to", str(tmp_path / "r"), "--from", str(f))
+    assert got.returncode == 2
+    assert f"a control character: {q.strip()[:40]!r}\n" in got.stderr
