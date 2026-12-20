@@ -842,6 +842,7 @@ COMMANDS: dict[str, tuple[str, list[str]]] = {
                           "http://127.0.0.1:9/v1", "--model", "m", "tomatoes"]),
     "opencode": ("opencode.py", ["--box", "{box}"]),
     "oracle-text": ("oracle_text.py", ["--seed", "demo"]),
+    "out-of-scope": ("out_of_scope.py", ["run", "--to", "{tmp}/oos", "--from", "adapters/stdlib/out-of-scope/example-data.json"]),
     "outdated": ("outdated.py", ["--box", "{box}"]),
     "outside-addresses": ("outside_addresses.py", ["--box", "{box}"]),
     "package-contents": ("package_contents.py", ["--box", "{box}"]),

@@ -1,0 +1,228 @@
+"""out-of-scope: CLINC150's requests as a folder, asked questions none of
+them hold; what the kernel serves to those, counted, never hidden."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SAMPLE = HERE / "example-data.json"
+spec = importlib.util.spec_from_file_location("out_of_scope", HERE / "out_of_scope.py")
+oos = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(oos)
+
+REPORT = [
+    "out-of-scope: populated, of 6 questions no request holds, 5 got nothing (83.3%) "
+    "and 1 a passage anyway; of 7 a request holds, 4 found it first (57.1%)",
+    "## questions no request holds",
+    "  nothing served   5 (83.3%)",
+    "  served anyway    1 (16.7%)",
+    "## questions a request holds",
+    "  its file first   4 (57.1%)",
+    "  another's first  1 (14.3%)",
+    "  nothing served   2 (28.6%)",
+    "## no request holds them, by their own words",
+    "  2 words          0 (0.0%) of 2 served anyway",
+    "  3 words          1 (25.0%) of 4 served anyway",
+    "## served anyway, the first few",
+    "  recipe.txt:1     how long to cook rice",
+]
+
+
+def run(*argv: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(HERE / "out_of_scope.py"), *argv],
+        capture_output=True,
+        text=True,
+    )
+
+
+def to(tmp_path: Path, name: str = "run") -> Path:
+    d = tmp_path / name
+    d.mkdir()
+    return d
+
+
+def test_the_sample_is_counted_both_ways(tmp_path):
+    d = to(tmp_path)
+    got = run("run", "--to", str(d), "--from", str(SAMPLE))
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.splitlines() == REPORT
+    assert sorted(p.name for p in d.iterdir()) == [
+        "answers.jsonl", "index", "pile", "questions.txt"]  # fmt: skip
+    assert sorted(p.name for p in (d / "pile").iterdir()) == [
+        "recipe.txt", "timer.txt", "weather.txt"]  # fmt: skip
+    assert (d / "pile" / "timer.txt").read_text().splitlines()[
+        0
+    ] == "set a timer for ten minutes"
+    assert len((d / "answers.jsonl").read_text().splitlines()) == 13
+
+
+def test_json_is_the_same_report(tmp_path):
+    got = run("run", "--to", str(to(tmp_path)), "--from", str(SAMPLE), "--json")
+    doc = json.loads(got.stdout)
+    assert doc["addon"] == "out-of-scope" and doc["state"] == "populated"
+    assert doc["said"] == REPORT[0].removeprefix("out-of-scope: populated, ")
+    assert [g["name"] for g in doc["groups"]] == [
+        "questions no request holds", "questions a request holds",
+        "no request holds them, by their own words", "served anyway, the first few"]  # fmt: skip
+    assert doc["groups"][3]["rows"] == [
+        {"where": "recipe.txt:1", "what": "how long to cook rice"}]  # fmt: skip
+
+
+def test_examples_sets_how_many_are_shown(tmp_path):
+    got = run(
+        "run", "--to", str(to(tmp_path)), "--from", str(SAMPLE), "--examples", "0"
+    )
+    assert got.returncode == 0
+    assert got.stdout.splitlines() == REPORT[:-2]
+
+
+def test_own_words_leave_out_the_common_ones_and_five_is_five_or_more(tmp_path):
+    assert oos.own_words("what is the capital of peru") == 2
+    assert oos.own_words("how do i") == 0
+    data = {"train": [("sunny day out", "weather")], "test": [("sunny", "weather")],
+            "oos_test": [("one two three four five six seven", "oos"),
+                         ("what is", "oos")]}  # fmt: skip
+    found = [{"want": "oos", "question": q, "served": []} for q, _ in data["oos_test"]]
+    found.append({"want": "weather", "question": "sunny", "served": []})
+    said, groups = oos.tally(found, 5)
+    assert dict(groups)["no request holds them, by their own words"] == [
+        ("0 words", "0 (0.0%) of 1 served anyway"),
+        ("5+ words", "0 (0.0%) of 1 served anyway"),
+    ]
+    assert said.startswith("of 2 questions no request holds, 2 got nothing (100.0%)")
+
+
+def test_a_question_s_spaces_are_one_space_so_its_line_stays_one():
+    got = oos.read(json.dumps({
+        "train": [["a\tb  c", "x"]], "test": [["d\ne", "x"]], "oos_test": [["f", "oos"]]
+    }).encode())  # fmt: skip
+    assert got["train"] == [("a b c", "x")] and got["test"] == [("d e", "x")]
+
+
+def test_data_of_the_wrong_shape_is_refused(tmp_path):
+    cases = {
+        "not json": b"{",
+        "a list": b"[]",
+        "no oos_test": json.dumps(
+            {"train": [["a", "x"]], "test": [["a", "x"]]}
+        ).encode(),
+        "not a pair": json.dumps(
+            {"train": [["a"]], "test": [["a", "x"]], "oos_test": [["b", "oos"]]}
+        ).encode(),  # fmt: skip
+        "a name": json.dumps(
+            {
+                "train": [["a", "../up"]],
+                "test": [["a", "../up"]],
+                "oos_test": [["b", "oos"]],
+            }
+        ).encode(),  # fmt: skip
+        "no file": json.dumps(
+            {"train": [["a", "x"]], "test": [["a", "y"]], "oos_test": [["b", "oos"]]}
+        ).encode(),  # fmt: skip
+    }
+    for n, (why, raw) in enumerate(cases.items()):
+        f = tmp_path / f"d{n}.json"
+        f.write_bytes(raw)
+        got = run("run", "--to", str(to(tmp_path, f"r{n}")), "--from", str(f))
+        assert got.returncode == 2, why
+        assert got.stderr.startswith("refused: "), why
+        assert got.stdout == "", why
+
+
+def test_the_folder_is_new_or_empty_and_only_it_is_made(tmp_path):
+    got = run("run", "--to", str(tmp_path / "new"), "--from", str(SAMPLE))
+    assert got.returncode == 0 and (tmp_path / "new" / "pile").is_dir()
+    got = run("run", "--to", str(tmp_path / "up" / "new"), "--from", str(SAMPLE))
+    assert got.returncode == 2 and "isn't a folder" in got.stderr
+    assert not (tmp_path / "up").exists()
+    d = to(tmp_path)
+    (d / "kept.txt").write_text("mine\n")
+    got = run("run", "--to", str(d), "--from", str(SAMPLE))
+    assert got.returncode == 2 and "holds more than an earlier run made" in got.stderr
+    assert [p.name for p in d.iterdir()] == ["kept.txt"]
+    f = tmp_path / "a-file"
+    f.write_text("x\n")
+    got = run("run", "--to", str(f), "--from", str(SAMPLE))
+    assert got.returncode == 2 and "holds more than an earlier run made" in got.stderr
+
+
+def test_a_folder_an_earlier_run_made_is_run_again(tmp_path):
+    d = tmp_path / "run"
+    first = run("run", "--to", str(d), "--from", str(SAMPLE))
+    (d / "pile" / "stray.txt").write_text("set a timer for ten minutes\n")
+    again = run("run", "--to", str(d), "--from", str(SAMPLE))
+    assert again.returncode == 0 and again.stdout == first.stdout
+    assert not (d / "pile" / "stray.txt").exists()
+
+
+def test_a_missing_from_file_is_refused(tmp_path):
+    got = run("run", "--to", str(to(tmp_path)), "--from", str(tmp_path / "none.json"))
+    assert got.returncode == 2 and "can't read" in got.stderr
+
+
+def test_the_download_is_kept_only_when_it_is_the_pinned_file(tmp_path, monkeypatch):
+    raw = SAMPLE.read_bytes()
+
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    asked = []
+    monkeypatch.setattr(
+        oos.urllib.request,
+        "urlopen",
+        lambda url, timeout: asked.append(url) or Answer(raw),
+    )
+    d = to(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["out_of_scope.py", "run", "--to", str(d)])
+    assert oos.main(["run", "--to", str(d)]) == 42  # not the pinned file
+    assert asked == [oos.URL] and oos.COMMIT in oos.URL
+    assert list(d.iterdir()) == []
+    monkeypatch.setattr(oos, "SHA256", hashlib.sha256(raw).hexdigest())
+    assert oos.main(["run", "--to", str(d)]) == 0
+    assert (d / "data_full.json").read_bytes() == raw
+    assert oos.main(["run", "--to", str(d)]) == 0
+    assert asked == [oos.URL, oos.URL]  # kept, not fetched a third time
+
+
+def test_a_download_that_fails_is_unreachable(tmp_path, monkeypatch, capsys):
+    def down(url, timeout):
+        raise OSError("no route")
+
+    monkeypatch.setattr(oos.urllib.request, "urlopen", down)
+    d = to(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["out_of_scope.py", "run", "--to", str(d)])
+    assert oos.main(["run", "--to", str(d), "--json"]) == 42
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["state"] == "unreachable" and "give --from" in doc["said"]
+
+
+def test_the_pin_is_the_real_one():
+    assert (
+        oos.SHA256 == "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0"
+    )
+    assert oos.URL == (
+        "https://raw.githubusercontent.com/clinc/oos-eval/"
+        "828f8093932c8fe6ca7936c3d2e52903b1c523de/data/data_full.json"
+    )
+
+
+def test_a_bad_command_line_is_refused_and_names_the_script(tmp_path):
+    d = str(tmp_path)
+    for argv in ([], ["go"], ["run"], ["run", "--to"], ["run", "--to", d, "--wat"],
+                 ["run", "--to", d, "--examples", "x"], ["run", "--to", d, "--from", ""],
+                 ["run", "--to", d, "--to", d]):  # fmt: skip
+        got = run(*argv)
+        assert got.returncode == 2, argv
+        assert "out_of_scope.py" in got.stderr, argv

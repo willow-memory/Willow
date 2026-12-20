@@ -1334,6 +1334,10 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="kept-clash"></a>[**kept-clash**](adapters/stdlib/kept-clash/) \
   Sealed answers people sent you, side by side: one thing given two dates, times or amounts, or one word defined two ways. \
   Uses share, contradictions. *new* `no-install` `offline` `sent` `amounts` · near: contradictions, share, wasm
+- <a id="out-of-scope"></a>[**out-of-scope**](adapters/stdlib/out-of-scope/) \
+  How often the kernel rightly says "not in your files": CLINC150's 150 requests as a folder, asked 1,000 that none of them hold. \
+  Uses batch-ask. Goes online: raw.githubusercontent.com, CLINC150's data (CC BY 3.0) downloaded once. *new* `no-install` `online` · near: run-answer,
+  box-health, bench
 - <a id="restore-drill"></a>[**restore-drill**](adapters/stdlib/restore-drill/) \
   A backup zip restored into scratch and verified there, chain and every file, so you know it restores before the day you need it. \
   Uses backup. *new* `no-install` `offline` `backup` `zip` · near: backup, diverge, ci
@@ -1398,9 +1402,6 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="opentimestamps"></a>**opentimestamps** (idea) \
   The record's newest hash anchored by OpenTimestamps, proof that it existed by a given block. \
   Goes online: the OpenTimestamps calendars, sent only the hash. *new* `no-install` `online` `hash` `existed` · near: notary, merkle, three-two-one
-- <a id="out-of-scope"></a>**out-of-scope** (idea) \
-  How often the kernel rightly says "not in your files": CLINC150's 150 requests as a folder, asked 1,000 that none of them hold. \
-  Goes online: raw.githubusercontent.com, CLINC150's data (CC BY 3.0) downloaded once. *new* `no-install` `online` · near: seals-waiting, same-way, fair-merge
 - <a id="provenance"></a>**provenance** (idea) \
   Checks a package's Sigstore provenance or PyPI attestation names the repo and commit it claims, before you trust it. \
   Needs sigstore; Apache-2.0. Goes online: the registry and Sigstore's log, to fetch the attestation. *new* `needs-install` `online` `trust` `package` · near:

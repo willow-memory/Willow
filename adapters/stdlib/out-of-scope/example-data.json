@@ -1,0 +1,108 @@
+{
+ "train": [
+  [
+   "what is the weather like today",
+   "weather"
+  ],
+  [
+   "will it rain tomorrow",
+   "weather"
+  ],
+  [
+   "is it sunny outside",
+   "weather"
+  ],
+  [
+   "how cold is it this morning",
+   "weather"
+  ],
+  [
+   "set a timer for ten minutes",
+   "timer"
+  ],
+  [
+   "start a timer for the pasta",
+   "timer"
+  ],
+  [
+   "cancel my kitchen timer",
+   "timer"
+  ],
+  [
+   "how long is left on the timer",
+   "timer"
+  ],
+  [
+   "find me a recipe for lasagna",
+   "recipe"
+  ],
+  [
+   "how do i make pancakes",
+   "recipe"
+  ],
+  [
+   "give me a soup recipe",
+   "recipe"
+  ],
+  [
+   "what can i cook with rice",
+   "recipe"
+  ]
+ ],
+ "test": [
+  [
+   "is it going to rain this afternoon",
+   "weather"
+  ],
+  [
+   "what will the weather be on friday",
+   "weather"
+  ],
+  [
+   "put a timer on for twenty minutes",
+   "timer"
+  ],
+  [
+   "how much time is left on my timer",
+   "timer"
+  ],
+  [
+   "a quick recipe for dinner",
+   "recipe"
+  ],
+  [
+   "how do i make soup taste better",
+   "recipe"
+  ],
+  [
+   "give me the timer recipe for rain",
+   "weather"
+  ]
+ ],
+ "oos_test": [
+  [
+   "who won the football match",
+   "oos"
+  ],
+  [
+   "what is the capital of peru",
+   "oos"
+  ],
+  [
+   "book me a table for dinner",
+   "oos"
+  ],
+  [
+   "how do i reset my password",
+   "oos"
+  ],
+  [
+   "play some jazz",
+   "oos"
+  ],
+  [
+   "how long to cook rice",
+   "oos"
+  ]
+ ]
+}

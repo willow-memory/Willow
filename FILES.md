@@ -1204,6 +1204,11 @@ willow/
 │   │   │   ├── kept_clash.py sealed answers other people sent you, read side by side
 │   │   │   ├── test_kept_clash.py
 │   │   │   └── README.md     its card
+│   │   ├── out-of-scope/
+│   │   │   ├── example-data.json a small set of its shape, written here, for the tests
+│   │   │   ├── out_of_scope.py   how often the kernel rightly says "not in your files", on CLINC150
+│   │   │   ├── test_out_of_scope.py
+│   │   │   └── README.md     its card
 │   │   ├── restore-drill/
 │   │   │   ├── restore_drill.py  a backup zip restored into scratch; the chain and every file checked there
 │   │   │   ├── test_restore_drill.py
@@ -1228,15 +1233,15 @@ willow/
 │   │   │   ├── thesis.py     a document's claims, each against your sources, and the ones no passage holds
 │   │   │   ├── test_thesis.py
 │   │   │   └── README.md
+```
+
+#### adapters/stdlib/, from three-two-one/
+
+```
 │   │   ├── three-two-one/
 │   │   │   ├── three_two_one.py  how many verified copies of the record exist, held to three, two kinds, one away
 │   │   │   ├── test_three_two_one.py
 │   │   │   └── README.md
-```
-
-#### adapters/stdlib/, from weights-pin/
-
-```
 │   │   ├── weights-pin/
 │   │   │   ├── weights_pin.py  a weights file held to the SHA-256 and size on its model card before it runs
 │   │   │   ├── test_weights_pin.py

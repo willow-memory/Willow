@@ -1283,17 +1283,6 @@
   "version": "0.0.1"
  },
  {
-  "name": "out-of-scope",
-  "kind": "stdlib",
-  "section": "Trust and proof",
-  "line": "How often the kernel rightly says \"not in your files\": CLINC150's 150 requests as a folder, asked 1,000 that none of them hold.",
-  "source": "new",
-  "writes": "to",
-  "network": "raw.githubusercontent.com, CLINC150's data (CC BY 3.0) downloaded once",
-  "role": "tools",
-  "version": "0.0.1"
- },
- {
   "name": "package-docs",
   "kind": "stdlib",
   "section": "Reading more kinds of files",
