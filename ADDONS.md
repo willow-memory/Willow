@@ -1398,6 +1398,9 @@ The blind tests' biggest gap: on day one, a person's words aren't their files' w
 - <a id="opentimestamps"></a>**opentimestamps** (idea) \
   The record's newest hash anchored by OpenTimestamps, proof that it existed by a given block. \
   Goes online: the OpenTimestamps calendars, sent only the hash. *new* `no-install` `online` `hash` `existed` · near: notary, merkle, three-two-one
+- <a id="out-of-scope"></a>**out-of-scope** (idea) \
+  How often the kernel rightly says "not in your files": CLINC150's 150 requests as a folder, asked 1,000 that none of them hold. \
+  Goes online: raw.githubusercontent.com, CLINC150's data (CC BY 3.0) downloaded once. *new* `no-install` `online` · near: seals-waiting, same-way, fair-merge
 - <a id="provenance"></a>**provenance** (idea) \
   Checks a package's Sigstore provenance or PyPI attestation names the repo and commit it claims, before you trust it. \
   Needs sigstore; Apache-2.0. Goes online: the registry and Sigstore's log, to fetch the attestation. *new* `needs-install` `online` `trust` `package` · near:
@@ -2399,6 +2402,10 @@ Each hands in suggestions through propose. None can approve: every suggestion wa
   What willow's repo needs from SourceHut: its host.json for patches by email and a builds.sr.ht manifest. \
   Goes online: sr.ht, through hut, to read the author of a patch a security report points to. *new* `no-install` `online` `host` `build` · near: forgejo,
   gitlab, repo-digest
+- <a id="summary-check"></a>**summary-check** (idea) \
+  How close key-sentences comes to a person's summary: the words its picks share with Multi-News editors' summaries. \
+  Uses key-sentences. Goes online: the Multi-News test set, downloaded once from where its authors publish it, for research use under their agreement. *new*
+  `no-install` `online` `sentence` `share` · near: key-sentences, stack-share, sentence-check
 - <a id="welcome"></a>**welcome** (idea) \
   One plain thank-you on a first-time contributor's first pull request, once per person, and only where it's turned on. \
   Goes online: the forge, through the workflow's token, to post the thank-you. *bot* `no-install` `online` `pull` `request` · near: ci-baseline, against,

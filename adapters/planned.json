@@ -1283,6 +1283,17 @@
   "version": "0.0.1"
  },
  {
+  "name": "out-of-scope",
+  "kind": "stdlib",
+  "section": "Trust and proof",
+  "line": "How often the kernel rightly says \"not in your files\": CLINC150's 150 requests as a folder, asked 1,000 that none of them hold.",
+  "source": "new",
+  "writes": "to",
+  "network": "raw.githubusercontent.com, CLINC150's data (CC BY 3.0) downloaded once",
+  "role": "tools",
+  "version": "0.0.1"
+ },
+ {
   "name": "package-docs",
   "kind": "stdlib",
   "section": "Reading more kinds of files",
@@ -2118,6 +2129,18 @@
   "writes": "record",
   "network": "none",
   "role": "tools",
+  "version": "0.0.1"
+ },
+ {
+  "name": "summary-check",
+  "kind": "stdlib",
+  "section": "For maintainers",
+  "line": "How close key-sentences comes to a person's summary: the words its picks share with Multi-News editors' summaries.",
+  "source": "new",
+  "writes": "to",
+  "network": "the Multi-News test set, downloaded once from where its authors publish it, for research use under their agreement",
+  "role": "tools",
+  "uses": "key-sentences",
   "version": "0.0.1"
  },
  {

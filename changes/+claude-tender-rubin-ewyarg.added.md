@@ -1,0 +1,1 @@
+`out-of-scope` and `summary-check`, two ideas on the list: how often the kernel rightly says "not in your files", asked the CLINC150 questions no folder of its requests holds, and how close `key-sentences` comes to the summaries Multi-News's editors wrote.
