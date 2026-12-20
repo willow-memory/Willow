@@ -1849,6 +1849,19 @@ willow/
 │   │   │   ├── play_ten_thousand.py 10,000 played on the record, five dice, every throw dice's own row
 │   │   │   ├── test_play_ten_thousand.py
 │   │   │   └── README.md     its card
+│   │   ├── play-trail/
+│   │   │   ├── play_trail.py A wagon trip west on the record: supplies, rivers, hunts and sickness from a seeded stream, played again to check
+│   │   │   ├── test_play_trail.py
+│   │   │   └── README.md     its card
+│   │   ├── play-wumpus/
+│   │   │   ├── play_wumpus.py Hunt the Wumpus in a cave of twenty rooms: pits, bats and a crooked arrow, drawn from a seed, played again to check
+│   │   │   ├── test_play_wumpus.py
+│   │   │   └── README.md     its card
+```
+
+#### adapters/stdlib/, from story-ideas/
+
+```
 │   │   ├── story-ideas/
 │   │   │   ├── story_ideas.py story ideas between sessions, dealt from a game box's own words
 │   │   │   ├── test_story_ideas.py
